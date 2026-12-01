@@ -1,14 +1,21 @@
-import { computed, reactive, ref, shallowRef, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { browserId, toUrl, type Bookmark, type BrowserTab } from '@shared/browser'
+import type { FolderMenuAction, FolderMenuPick } from '@shared/browser/bookmarkMenu'
 import { bookmarkPath, findBookmark, flatBookmarks, insertBookmark, parentOfBookmark, withoutBookmarks, withTabIcons } from '@shared/browser/bookmarkTree'
 import { bookmarks, hostOf, tabs } from '../../lib/browser'
+
+/**
+ * A press on a folder's chip this soon after its popup closed is the press that closed it (the popup is a window of
+ * its own: a press on the main window takes its focus away, and it closes): it stays closed — the chip toggles it.
+ */
+const FOLDER_RECLICK_MS = 250
 
 /** A bookmark or a folder being made / changed (the dialog's fields). */
 export type BookmarkEdit = { id: string; title: string; url: string; folder: string; isFolder: boolean; icon?: string }
 
 /**
- * The bookmarks: the bar, the star in the address line, a folder's list under its chip (deeper inside it, back with ‹),
- * their menu, the dialog that makes / changes one; the start page's tiles (bookmarks and the most visited).
+ * The bookmarks: the bar, the star in the address line, a folder's contents (its popup window under its chip — over
+ * the pages: main/browser/folderPopup), their menu, the dialog that makes / changes one; the start page's tiles (bookmarks and the most visited).
  */
 export function useBookmarks(deps: { active: () => boolean; byId: (id?: string) => BrowserTab | undefined; isBlank: (url?: string) => boolean; openUrl: (url: string, inNew?: boolean) => void }) {
   const { byId, isBlank } = deps
@@ -51,33 +58,45 @@ export function useBookmarks(deps: { active: () => boolean; byId: (id?: string) 
     saveBms(insertBookmark(list, into || undefined, item))
   }
 
-  // ---------- a folder's contents: a list under its chip (going deeper inside it, back with ‹) ----------
-  const folderPop = ref<{ id: string; trail: string[] }>()
+  // ---------- a folder's contents: its popup window under its chip (over the pages, as a browser's) ----------
   /** A bookmark being dragged (its id). */
   const bmDrag = ref<string>()
-  /** The chip the list opened from: the list stays by it (BookmarkFolderPopover), closes when it is gone. */
-  const folderAnchor = shallowRef<HTMLElement>()
-  function openFolder(id: string, anchor?: HTMLElement, deeper = false): void {
-    if (!deeper && folderPop.value?.id === id && !bmDrag.value) return void (folderPop.value = undefined)
-    if (anchor && !deeper) folderAnchor.value = anchor
-    const p = folderPop.value
-    folderPop.value = deeper && p ? { ...p, id, trail: [...p.trail, p.id] } : { id, trail: [] }
+  /** The folder whose menu is open (its chip shown pressed). */
+  const folderOpen = ref<string>()
+  /** The last folder menu closed, and when: the press on its own chip that closed it only closes it. */
+  let folderShut = { id: '', at: 0 }
+  async function openFolder(b: Bookmark, chip: HTMLElement, pressedAt: number): Promise<void> {
+    if (folderShut.id === b.id && pressedAt - folderShut.at < FOLDER_RECLICK_MS) return
+    const r = chip.getBoundingClientRect()
+    folderOpen.value = b.id
+    const pick = await window.qa.browser('folderMenu', b.id, { x: r.left, top: r.top - 2, bottom: r.bottom + 2 })
+    folderOpen.value = undefined
+    folderShut = { id: b.id, at: performance.now() }
+    if (pick) FOLDER_PICKS[pick.action](pick)
   }
-  function folderBack(): void {
-    const p = folderPop.value
-    if (p?.trail.length) folderPop.value = { ...p, id: p.trail[p.trail.length - 1], trail: p.trail.slice(0, -1) }
+  /** A folder menu's picks: what each does (shared/browser/bookmarkMenu). */
+  const FOLDER_PICKS: Record<FolderMenuAction, (p: FolderMenuPick) => void> = {
+    open: (p) => {
+      const url = findBm((b) => b.id === p.id)?.url
+      if (url) deps.openUrl(url, !!p.newTab)
+    },
+    openAll: (p) => {
+      for (const b of findBm((x) => x.id === p.id)?.children ?? []) if (b.url) deps.openUrl(b.url, true)
+    },
+    edit: (p) => BM_MENU_ACTIONS.edit(findBm((b) => b.id === p.id)),
+    del: (p) => BM_MENU_ACTIONS.del(findBm((b) => b.id === p.id)),
+    newFolder: (p) => newFolder(p.id),
   }
-  const popFolder = computed(() => (folderPop.value ? findBm((b) => b.id === folderPop.value!.id) : undefined))
 
+  /** A bookmark clicked (`e.timeStamp` — when it was pressed): a folder — its menu, a bookmark — its page. */
   function openBm(b: Bookmark, e: MouseEvent): void {
-    const el = e.currentTarget as HTMLElement | null
-    // a folder in a folder's list opens in that list; on the bar — under its chip
-    if (b.children) openFolder(b.id, el?.classList?.contains('bmrow') ? undefined : (el ?? undefined), !!el?.classList?.contains('bmrow'))
-    else if (b.url) {
-      folderPop.value = undefined
-      deps.openUrl(b.url, e.ctrlKey || e.metaKey || e.button === 1)
-    }
+    const chip = e.currentTarget as HTMLElement | null
+    if (b.children) {
+      if (chip) void openFolder(b, chip, e.timeStamp)
+    } else if (b.url) deps.openUrl(b.url, e.ctrlKey || e.metaKey || e.button === 1)
   }
+  /** The dialog for a new folder: on the bar, or inside a folder (its id). */
+  const newFolder = (into = '') => (bmEdit.value = { id: '', title: 'Новая папка', url: '', folder: into, isFolder: true })
   async function onBmMenu(b: Bookmark | undefined, e: MouseEvent): Promise<void> {
     const items = b
       ? [...(b.url ? [{ id: 'new', label: 'Открыть в новой вкладке' }, { id: '-', label: '' }] : []), { id: 'edit', label: b.children ? 'Переименовать…' : 'Изменить…' }, { id: 'del', label: b.children ? 'Удалить папку' : 'Удалить' }, { id: '-', label: '' }, { id: 'folder', label: 'Новая папка…' }]
@@ -97,7 +116,7 @@ export function useBookmarks(deps: { active: () => boolean; byId: (id?: string) 
       // (a folder with something in it — asked first)
       if (b && (!b.children?.length || confirm(`Удалить папку «${b.title}» со всем, что в ней?`))) saveBms(withoutBookmarks(bookmarks.value, (x) => x.id === b.id))
     },
-    folder: () => (bmEdit.value = { id: '', title: 'Новая папка', url: '', folder: folderPop.value?.id ?? '', isFolder: true }),
+    folder: () => newFolder(),
   }
 
   // ---------- the start page: bookmarks and the most visited ----------
@@ -108,5 +127,5 @@ export function useBookmarks(deps: { active: () => boolean; byId: (id?: string) 
     { immediate: true },
   )
   const flatBms = computed(() => flatBookmarks(bookmarks.value, 24))
-  return { findBm, parentOf, starred, saveBms, badIcon, hasFolders, bmEdit, toggleStar, saveBmEdit, folderPop, folderAnchor, bmDrag, openFolder, folderBack, popFolder, openBm, onBmMenu, popular, flatBms }
+  return { findBm, parentOf, starred, saveBms, badIcon, hasFolders, bmEdit, toggleStar, saveBmEdit, folderOpen, bmDrag, openBm, onBmMenu, popular, flatBms }
 }

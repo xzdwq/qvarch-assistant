@@ -1,4 +1,5 @@
 import type { AppContext } from '../app/appContext'
+import { applyAppEnv } from '../app/appEnvironment'
 import { handle, listen } from './router'
 
 /** The app itself: its settings (applied where they act), the island's place and focus, opening the main window, commands. */
@@ -18,6 +19,7 @@ export function registerAppIpc(app: AppContext): void {
     if (patch.countKeys !== undefined) app.probe.setKeys(patch.countKeys)
     if (patch.voice) app.emitToAll('onVoice', app.voice.state())
     if (patch.transport) app.transport.configure()
+    if (patch.env !== undefined) void applyAppEnv(store.cfg.env)
     // attributes deleted / values taken out: the days they went off are shown again
     if (patch.attributes) app.broadcast()
     const s = store.publicSettings()

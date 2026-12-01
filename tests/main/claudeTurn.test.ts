@@ -50,7 +50,9 @@ describe('a Claude Code turn: its command line', () => {
 
 describe('note_results within a turn', () => {
   const toolOf = (reports: string[]) => {
-    const ctx = { ui: async () => reports.shift() } as unknown as ToolCtx
+    // (the notes asked for are there: a tool finds its note in the vault's tree)
+    const tree = () => ['a.md', 'b.md'].map((path) => ({ path, name: path, dir: false, mtime: 0, ctime: 0 }))
+    const ctx = { ui: async () => reports.shift(), tree } as unknown as ToolCtx
     return runTools(ctx).find((t) => t.name === 'note_results')!
   }
   it('the same results again — said so (no run since), the report still given', async () => {

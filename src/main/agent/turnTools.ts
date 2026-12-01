@@ -9,6 +9,7 @@ import { reasonText, type RelatedNote } from '../../shared/notebook/graph'
 import { META_PLACE } from '../../shared/agent/docAiSearch'
 import { applyEdits, editsOf, TEXT_EDIT_PROPS, TEXT_EDITS_PROP } from '../../shared/agent/textEdits'
 import type { McpTool } from '../mcp'
+import { noteArg } from '../tools/toolArgs'
 
 /**
  * The tools of one agent's turn: the app's tools (MCP's) and the turn's own — the note the chat is in, its links,
@@ -32,7 +33,6 @@ const str = (v: unknown, name: string, max = 200_000): string => {
   if (typeof v !== 'string' || !v.trim()) throw new Error(`Нужен параметр ${name}`)
   return v.slice(0, max)
 }
-const notePath = (p: string) => (/\.(md|qboard)$/i.test(p) ? p : `${p}.md`).replace(/^\/+/, '')
 const noteTitle = (path: string) => (path.split('/').pop() ?? path).replace(/\.md$/i, '')
 const READ_MAX = 60_000
 const cut = (s: string) => (s.length > READ_MAX ? `${s.slice(0, READ_MAX)}\n…(обрезано: ещё ${s.length - READ_MAX} символов)` : s)
@@ -118,7 +118,7 @@ export function turnTools(c: TurnToolsCtx): McpTool[] {
       description: 'Связи заметки path («» — текущий документ): кто ссылается сюда, куда ссылается она, заметки с общими тегами, таблицами SQL, запросами, задачами — сильнейшие первыми, с причинами.',
       inputSchema: { type: 'object', properties: { path: { type: 'string' } } },
       run: async (a) => {
-        const path = typeof a.path === 'string' && a.path.trim() ? notePath(a.path.trim()) : doc?.path
+        const path = typeof a.path === 'string' && a.path.trim() ? noteArg(c.tree, a.path) : doc?.path
         if (!path) return 'Чат без документа — укажи path'
         const list = c.related(path).filter((r) => inFolders(c.profile, r.path))
         return list.length ? list.map((r) => `${r.path}: ${r.reasons.map(reasonText).join(', ')}`).join('\n') : `У ${path} нет связанных заметок`
@@ -189,7 +189,7 @@ export function turnTools(c: TurnToolsCtx): McpTool[] {
         'Дать заметку участникам чата. mode=link — ссылка на общую заметку (если заметка не общая — она станет общей, участники получат доступ на чтение по ссылке); вставь возвращённую ссылку в ответ. mode=file — отправить в чат копию файлом.',
       inputSchema: { type: 'object', properties: { path: { type: 'string' }, mode: { type: 'string', enum: ['link', 'file'] }, text: { type: 'string', description: 'Подпись к файлу' } }, required: ['path'] },
       run: async (a) => {
-        const path = notePath(str(a.path, 'path', 1000))
+        const path = noteArg(c.tree, a.path)
         if (a.mode === 'file') return `Отправлен файл ${await c.ui<string>('forward', { room: c.req.room, path, agent: c.req.agent, text: typeof a.text === 'string' ? a.text : '' })}`
         return `Ссылка для ответа: ${await c.ui<string>('shareLink', { path })}`
       },

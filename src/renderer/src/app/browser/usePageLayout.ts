@@ -1,6 +1,8 @@
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch, type Ref } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch, type Ref } from 'vue'
 import { deviceFit, type BrowserTab } from '@shared/browser'
-import { bLayout, tabs, useOverlay } from '../../lib/browser'
+import { clearOf } from '@shared/browser/pageRoom'
+import { bLayout, floatingPanels, tabs, useOverPages } from '../../lib/browser'
+import { usePopMirror } from '../../lib/popMirror'
 
 type Box = { x: number; y: number; w: number; h: number }
 const DEV_H = 'qa.browser.devH'
@@ -11,16 +13,14 @@ const LAYOUT_POLL_MS = 300
 
 /**
  * Where the pages go: each pane's page box (and its docked tools, its device frame) reported to the main process,
- * which puts the native pages there; while something of the app is over them they make way — their pictures shown.
+ * which puts the native pages there. The pages are never put away: what of the app opens over them (a menu, a list, a
+ * dialog) is shown in the layer above them (lib/popMirror). What of the window's own layout floats over the sections
+ * (the terminal's popped panel — lib/browser floatingPanels) is never under a page: the pages get what it leaves clear.
  */
 export function usePageLayout(deps: {
   active: () => boolean
   byId: (id?: string) => BrowserTab | undefined
   pageShown: (id?: string) => boolean
-  /** The address suggestions open (over the pages). */
-  suggestFor: Readonly<Ref<string | undefined>>
-  /** A tab dragged (its ghost over the pages). */
-  tabDrag: Readonly<Ref<unknown>>
   recOpen: Ref<boolean>
   recW: Ref<number>
 }) {
@@ -31,44 +31,30 @@ export function usePageLayout(deps: {
   /** Each pane's device area (under its device bar) and where the device's page sits in it. */
   const areaEls = new Map<string, HTMLElement>()
   const devFits = shallowRef<Record<string, Box & { scale: number }>>({})
-  // (the page put under its picture only when a popover is over it — a menu in the side panel needs nothing)
-  const overlay = useOverlay(() => [...pageEls.values(), ...devEls.values()])
-  const covering = computed(() => overlay.value || !!deps.suggestFor.value || !!deps.tabDrag.value)
-  /** The pages' pictures (JPEG, base64) by tab id (`id:dev` — its tools') while they make way. */
-  const shots = ref<Record<string, string>>({})
-  let coverSeq = 0
-  /** Two frames drawn: what was put on the screen is there. */
-  const drawn = () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))
-  // covered: the pictures first, on the screen — then the pages hidden (no frame with neither: no flicker);
-  // uncovered: the pages back, then the pictures taken away
-  watch(covering, async (on) => {
-    const my = ++coverSeq
-    if (!on) {
-      await window.qa.browser('cover', false)
-      if (my === coverSeq) requestAnimationFrame(() => (shots.value = {}))
-      return
-    }
-    const s = await window.qa.browser('shots')
-    if (my !== coverSeq) return
-    shots.value = s
-    await nextTick()
-    await drawn()
-    if (my === coverSeq) await window.qa.browser('cover', true)
-  })
+  // what of the app is over the pages (a menu, a list, a dialog — only over them: a menu beside them needs nothing)
+  // is shown in the layer above them; the pages stay live under it
+  // (only where a site's page is on the screen — a native view: the start page, an error are the window's own)
+  const sitePages = () => bLayout.panes.filter((p) => p.active && pageShown(p.active)).map((p) => pageEls.get(p.id)).filter((el): el is HTMLElement => !!el)
+  const { over } = useOverPages(() => [...sitePages(), ...devEls.values()])
+  usePopMirror(over)
   let lastSent = ''
   function sendLayout(): void {
     const rects: Array<Box & { id: string; dev?: Box; scale?: number }> = []
     const fits: Record<string, Box & { scale: number }> = {}
-    const box = (el: Element): Box => {
+    const rawBox = (el: Element): Box => {
       const r = el.getBoundingClientRect()
       return { x: r.left, y: r.top, w: r.width, h: r.height }
     }
+    // (what floats over the sections — the terminal's popped panel: a page only gets what it leaves clear)
+    const floating = [...floatingPanels].map(rawBox)
+    const box = (el: Element): Box => clearOf(rawBox(el), floating)
     if (deps.active()) {
       for (const p of bLayout.panes) {
         const el = pageEls.get(p.id)
         if (!el || !p.active || !pageShown(p.active)) continue
         const dv = devEls.get(p.id)
-        const dev = dv && byId(p.active)?.devtools ? { dev: box(dv) } : {}
+        const devBox = dv && byId(p.active)?.devtools ? box(dv) : undefined
+        const dev = devBox && devBox.h >= 1 ? { dev: devBox } : {}
         const device = byId(p.active)?.device
         const area = areaEls.get(p.id)
         if (device && area) {
@@ -80,7 +66,11 @@ export function usePageLayout(deps: {
           const z = (area as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom || 1
           fits[p.id] = { x: (fit.x - a.x) / z, y: (fit.y - a.y) / z, w: fit.w / z, h: fit.h / z, scale: fit.scale }
           rects.push({ id: p.active, x: fit.x, y: fit.y, w: fit.w, h: fit.h, scale: fit.scale, ...dev })
-        } else rects.push({ id: p.active, ...box(el), ...dev })
+        } else {
+          const b = box(el)
+          // (all of it under a panel: nothing of the page to show)
+          if (b.h >= 1) rects.push({ id: p.active, ...b, ...dev })
+        }
       }
     }
     const fk = JSON.stringify(fits)
@@ -100,6 +90,20 @@ export function usePageLayout(deps: {
     clearInterval(tick)
     tick = on ? setInterval(sendLayout, LAYOUT_POLL_MS) : undefined
   }
+  /**
+   * The floating panels watched: one shown, hidden or resized — the pages placed again at once (in the same frame its
+   * layout changed: the page makes room before it is painted, as far as a native view can).
+   */
+  const floatRo = new ResizeObserver(() => sendLayout())
+  watch(
+    () => [...floatingPanels],
+    (els) => {
+      floatRo.disconnect()
+      for (const el of els) floatRo.observe(el)
+      void nextTick(sendLayout)
+    },
+    { immediate: true },
+  )
   onMounted(() => {
     ro = new ResizeObserver(() => requestAnimationFrame(sendLayout))
     window.addEventListener('resize', sendLayout)
@@ -107,6 +111,7 @@ export function usePageLayout(deps: {
   })
   watch(() => deps.active(), pollLayout)
   onBeforeUnmount(() => {
+    floatRo.disconnect()
     ro?.disconnect()
     pollLayout(false)
     window.removeEventListener('resize', sendLayout)
@@ -177,5 +182,5 @@ export function usePageLayout(deps: {
   function pageRef(pid: string, el: unknown): void {
     observed(pageEls, pid, el)
   }
-  return { devFits, shots, devH, devW, devSide, dragDev, devRef, areaRef, pageRef }
+  return { devFits, devH, devW, devSide, dragDev, devRef, areaRef, pageRef }
 }

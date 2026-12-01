@@ -1,6 +1,9 @@
 import { REPORT_STATES } from './constants'
 import { CHECK_EXPECTS } from './report'
 
+/** A check's note (said in the schema: the full path, as the turn's document is given). */
+const CHECK_PATH = { type: 'string', description: 'Заметка с блоком: полный путь от корня блокнота (как в строке «Документ (…)»), например папка/Имя.md' }
+
 /** The harness's tools as the model is told of them (main serves them in a harness turn). */
 export const HARNESS_GUIDES_TOOL = {
   name: 'harness_guides_read',
@@ -23,7 +26,7 @@ export const HARNESS_PLAN_TOOL = {
           type: 'object',
           properties: {
             text: { type: 'string' },
-            path: { type: 'string' },
+            path: CHECK_PATH,
             block: { type: 'string' },
             step: { type: 'number' },
             expect: { type: 'string', enum: [...CHECK_EXPECTS], description: 'complete — тест должен пройти до конца, найденные им дефекты — его результат (тест на поиск дефектов); не дан — проверка должна пройти' },
@@ -55,7 +58,7 @@ export const HARNESS_REPORT_TOOL = {
       },
       checks: {
         type: 'array',
-        items: { type: 'object', properties: { criterion: { type: 'number' }, path: { type: 'string' }, block: { type: 'string' }, expect: { type: 'string', enum: [...CHECK_EXPECTS] } }, required: ['criterion', 'path', 'block'] },
+        items: { type: 'object', properties: { criterion: { type: 'number' }, path: CHECK_PATH, block: { type: 'string' }, expect: { type: 'string', enum: [...CHECK_EXPECTS] } }, required: ['criterion', 'path', 'block'] },
       },
     },
     required: ['state', 'note'],

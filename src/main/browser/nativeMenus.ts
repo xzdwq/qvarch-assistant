@@ -1,26 +1,8 @@
-import { Menu, type BrowserWindow, type MenuItemConstructorOptions } from 'electron'
-import type { Bookmark } from '../../shared/browser'
+import { clipboard, Menu, type BrowserWindow, type MenuItemConstructorOptions } from 'electron'
+import { isSearchText } from '../../shared/browser'
+import type { FieldEditState } from '../../shared/browser/api'
 
 /** Native menus of the section — they open over the pages (the app's own menus would hide under them). */
-
-/** A bookmark folder's contents as a native menu; a pick → `open` (Ctrl — in a new tab). */
-export function folderMenu(bookmarks: Bookmark[], id: string, x: number, y: number, win: BrowserWindow | undefined, open: (url: string, newTab: boolean) => void): void {
-  const find = (list: Bookmark[]): Bookmark | undefined => {
-    for (const b of list) {
-      if (b.id === id) return b
-      const f = b.children && find(b.children)
-      if (f) return f
-    }
-    return undefined
-  }
-  const folder = find(bookmarks)
-  if (!folder?.children) return
-  const toItems = (list: Bookmark[]): MenuItemConstructorOptions[] =>
-    list.length
-      ? list.map((b) => (b.children ? { label: b.title, submenu: toItems(b.children) } : { label: b.title || b.url!, click: (_m, _w, ev) => b.url && open(b.url, !!(ev.ctrlKey || ev.metaKey)) }))
-      : [{ label: '(пусто)', enabled: false }]
-  Menu.buildFromTemplate(toItems(folder.children)).popup({ window: win, x: Math.round(x), y: Math.round(y) })
-}
 
 /** A native menu of choices: '-' — a line, '#…' — a heading, `checked` — the current one. The picked id, or nothing. */
 export function chooseMenu(items: Array<{ id: string; label: string; checked?: boolean }>, x: number, y: number, win: BrowserWindow | undefined): Promise<string | undefined> {
@@ -37,5 +19,29 @@ export function chooseMenu(items: Array<{ id: string; label: string; checked?: b
       // the click comes before the close
       callback: () => setTimeout(() => res(picked), 0),
     })
+  })
+}
+
+/**
+ * The address line's right-click menu, as a browser's: the field's own editing (undo, cut, copy, paste, delete,
+ * select all — Chromium's own commands on the field with the typing, as in any text field) and «Вставить и перейти»
+ * (or «… и найти» — the clipboard's text is not an address). At the pointer. The clipboard's text when that was
+ * picked, else nothing.
+ */
+export async function addressMenu(field: FieldEditState, win: BrowserWindow | undefined): Promise<string | undefined> {
+  const clip = ((await clipboard.readText().catch(() => '')) ?? '').trim()
+  return new Promise((res) => {
+    let go = false
+    Menu.buildFromTemplate([
+      { role: 'undo', label: 'Отменить', enabled: field.canUndo },
+      { type: 'separator' },
+      { role: 'cut', label: 'Вырезать', enabled: field.hasSelection },
+      { role: 'copy', label: 'Копировать', enabled: field.hasSelection },
+      { role: 'paste', label: 'Вставить', enabled: !!clip },
+      { label: isSearchText(clip) ? 'Вставить и найти' : 'Вставить и перейти', enabled: !!clip, click: () => (go = true) },
+      { role: 'delete', label: 'Удалить', enabled: field.hasSelection },
+      { type: 'separator' },
+      { role: 'selectAll', label: 'Выделить всё', enabled: field.hasText },
+    ]).popup({ window: win, callback: () => setTimeout(() => res(go ? clip : undefined), 0) })
   })
 }

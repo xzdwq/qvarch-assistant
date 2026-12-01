@@ -15,6 +15,14 @@ export const PAGE_MARK = {
   shadow: 'rgba(0,0,0,.3)',
 } as const
 
+/** The search's marks at the page's scrollbar (Ctrl+F): every match, the one shown. */
+export const FIND_MARK = {
+  match: '#e2b93b',
+  active: '#ff8c1a',
+  /** A thin edge around a mark: seen on a light page and a dark one. */
+  edge: 'rgba(0,0,0,.35)',
+} as const
+
 /** The link under the pointer, in the page's bottom corner (a view of its own over the page — no app CSS there). */
 export const LINK_STATUS_MARK = {
   bg: '#161b22',
@@ -46,6 +54,21 @@ export const INSPECT_MARK = {
   warn: '#d29922',
   bad: '#f85149',
   shadow: 'rgba(0,0,0,.45)',
+} as const
+
+/**
+ * A select's list drawn by the inspector in place of Chromium's own: the system's colours (CSS system colour keywords),
+ * resolved by the select's own color-scheme — it looks as the page's own list would (light on a light page).
+ */
+export const SELECT_LIST_MARK = {
+  bg: 'Field',
+  text: 'FieldText',
+  /** The item under the pointer / the chosen one. */
+  active: 'SelectedItem',
+  activeText: 'SelectedItemText',
+  /** A disabled item, a group's heading. */
+  muted: 'GrayText',
+  line: 'ButtonBorder',
 } as const
 
 /** The rulers over a page (dark bars along the top and the left, the guides pulled out of them). */

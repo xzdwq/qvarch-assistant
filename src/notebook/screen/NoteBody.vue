@@ -59,7 +59,7 @@ const statusBar = ref<HTMLElement>()
       />
     </div>
     <NoteText v-else :p="p" :path="path" />
-    <div ref="statusBar" class="pstatus tw:group-[.paired]/pbody:[&:not(.pairsw)]:mr-26 tw:flex-none tw:flex tw:items-center tw:gap-8 tw:py-4 tw:px-12 tw:border-t tw:border-t-border tw:text-muted tw:text-[11.5px]">
+    <div ref="statusBar" class="pstatus tw:group-[.paired]/pbody:[&:not(.pairsw)]:mr-26 tw:flex-none tw:flex tw:items-center tw:gap-8 tw:h-30 tw:px-12 tw:border-t tw:border-t-border tw:text-muted tw:text-[11.5px]">
       <span v-if="docs.get(path)?.error" class="err tw:text-down-fg">{{ docs.get(path)!.error }}</span>
       <span v-else>{{ isDirty(path) ? 'Сохраняется…' : 'Сохранено' }}</span>
       <DocAiButton v-if="!isBoard(path)" :path="path" :bar="statusBar" />

@@ -1,6 +1,6 @@
 import { nextTick, reactive, ref, watch } from 'vue'
 import type { BrowserTab } from '@shared/browser'
-import { toUrl } from '@shared/browser'
+import { isSearchText, toUrl } from '@shared/browser'
 import { bLayout } from '../../lib/browser'
 
 type Suggestion = { url: string; title: string; bookmark: boolean }
@@ -52,7 +52,7 @@ export function useAddressLine(deps: { byId: (id?: string) => BrowserTab | undef
       e.preventDefault()
       const pick = suggestions.value[sugIdx.value]
       // (the field's own text — what is seen is what goes, whatever happened to the edit's state)
-      submitUrl(pi, pick ? pick.url : (e.target as HTMLInputElement).value)
+      typeUrl(pi, pick ? pick.url : (e.target as HTMLInputElement).value)
     },
   }
   function onUrlKey(e: KeyboardEvent, pi: number): void {
@@ -72,6 +72,14 @@ export function useAddressLine(deps: { byId: (id?: string) => BrowserTab | undef
     if (url === was) return void window.qa.browser('nav', p.active, 'reload')
     sentUrl[p.id] = { want: url, was, at: Date.now() }
     window.qa.browser('go', p.active, url)
+  }
+  /**
+   * An address sent from the line (typed, or a suggestion picked — as a browser counts both): remembered as typed, the
+   * suggestions put it first next time; a search is not.
+   */
+  function typeUrl(pi: number, text: string): void {
+    if (text.trim() && !isSearchText(text)) window.qa.browser('typed', toUrl(text))
+    submitUrl(pi, text)
   }
   /** Suggestions closed; the edit itself kept (focus going elsewhere does not lose what was typed — as in any browser). */
   function endSuggest(): void {
@@ -125,5 +133,5 @@ export function useAddressLine(deps: { byId: (id?: string) => BrowserTab | undef
     el?.focus()
     el?.select()
   }
-  return { urlEdit, urlEls, urlwEls, suggestFor, suggestions, sugIdx, bounced, partsFor, urlShown, onUrlInput, onUrlKey, submitUrl, endSuggest, openFromParts, focusUrl, leaveLine }
+  return { urlEdit, urlEls, urlwEls, suggestFor, suggestions, sugIdx, bounced, partsFor, urlShown, onUrlInput, onUrlKey, submitUrl, typeUrl, endSuggest, openFromParts, focusUrl, leaveLine }
 }

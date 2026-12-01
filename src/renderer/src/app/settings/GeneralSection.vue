@@ -1,5 +1,6 @@
 <script setup lang="ts">
-/** Settings · general: idle → lunch, the call polling, autostart, call titles, key combos. */
+/** Settings · general: idle → lunch, the call polling, autostart, call titles, key combos, the app's environment (proxy). */
+import { ENV_MAX } from '@shared/agent/profiles'
 import { useSettingsContext } from './settingsContext'
 
 const { f } = useSettingsContext()
@@ -19,5 +20,9 @@ const { f } = useSettingsContext()
           <input class="tw:[.secret_&]:flex-1" v-model="f.countKeys" type="checkbox" /> Считать комбо нажатий клавиш
         </label>
       </div>
+      <label class="tw:flex tw:flex-col tw:gap-4 tw:mt-14 tw:text-[12px] tw:text-muted" title="Применяются сразу после сохранения: прокси — к браузеру, браузерам заметок, окнам и запросам приложения; все переменные — к программам, запущенным после (терминал, Claude Code, сценарии)">
+        Переменные окружения приложения (по строке «ИМЯ=значение»): прокси и любые другие
+        <textarea v-model="f.env" rows="4" :maxlength="ENV_MAX" spellcheck="false" class="tw:font-data" placeholder="HTTP_PROXY=http://proxy.local:3128&#10;HTTPS_PROXY=http://proxy.local:3128&#10;NO_PROXY=localhost,127.0.0.1,.corp.local" />
+      </label>
     </section>
 </template>

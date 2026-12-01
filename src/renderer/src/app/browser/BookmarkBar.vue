@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { onMounted } from 'vue'
 import Icon from '../../components/Icon.vue'
 import { bookmarks, hostOf, recState } from '../../lib/browser'
 import { useBrowserView } from './browserViewContext'
@@ -9,12 +10,14 @@ import { useBrowserView } from './browserViewContext'
  */
 const view = useBrowserView()
 const { openUrl } = view.tabs
-const { badIcon, bmDrag, folderPop, onBmMenu } = view.bookmarks
+const { badIcon, bmDrag, folderOpen, onBmMenu } = view.bookmarks
 const { onBmDown, dropCls } = view.bookmarkDrag
 const { pwAsk, pwReply, pwOpen } = view.passwords
 const { download, reveal } = view.site
 const { recOpen, checkNew, checkHigh } = view.side
 const { openHistory } = view.history
+// the folders' popup window made ready with the bar: the first folder opens at once
+onMounted(() => void window.qa.browser('folderMenuPrepare'))
 </script>
 
 <template>
@@ -25,7 +28,7 @@ const { openHistory } = view.history
       v-for="b in bookmarks"
       :key="b.id"
       class="bm tw:group/bm tw:flex-none tw:inline-flex tw:items-center tw:gap-5 tw:max-w-180 tw:h-24 tw:py-0 tw:px-8 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text-2 tw:text-[12px] tw:touch-none tw:hover:not-[&.dragging]:not-[&.open]:bg-hover tw:hover:not-[&.open]:text-text tw:[&.dragging]:not-[&.open]:bg-accent/18 tw:[&.open]:bg-accent/18 tw:[&.open]:text-text-hi tw:[&.dropin]:[outline:1px_solid_var(--accent)] tw:[&.nav]:not-[&.bmrow]:flex-none tw:[&.nav]:not-[&.key]:not-[&.rec]:not-[&.bmrow]:flex tw:[&.nav]:not-[&.bmrow]:items-center tw:[&.nav]:not-[&.bmrow]:gap-2 tw:[&.nav]:h-38 tw:[&.nav]:not-[&.key]:not-[&.body]:not-[&.bmrow]:py-0 tw:[&.nav]:not-[&.key]:not-[&.body]:not-[&.bmrow]:px-6 tw:[&.nav]:not-[&.key]:not-[&.bmrow]:border-b tw:[&.nav]:not-[&.key]:not-[&.bmrow]:border-b-border tw:[&.nav]:not-hover:not-[&.dragging]:not-[&.open]:not-[&.key]:not-[&.rec]:not-[&.body]:not-[&.bmrow]:bg-panel tw:[&.u-scheme]:not-hover:not-[&.open]:not-[&.u-host]:not-[&.u-path]:not-[&.u-sep]:not-[&.u-key]:not-[&.u-val]:not-[&.u-hash]:not-[&.key]:not-[&.bmrow]:text-muted tw:[&.u-host]:not-hover:not-[&.open]:not-[&.u-path]:not-[&.u-sep]:not-[&.u-key]:not-[&.u-val]:not-[&.u-hash]:not-[&.key]:not-[&.bmrow]:text-text-hi tw:[&.u-path]:not-hover:not-[&.open]:not-[&.u-sep]:not-[&.u-key]:not-[&.u-val]:not-[&.u-hash]:not-[&.key]:not-[&.bmrow]:text-text-2 tw:[&.u-sep]:not-hover:not-[&.open]:not-[&.u-key]:not-[&.u-val]:not-[&.u-hash]:not-[&.key]:not-[&.bmrow]:text-muted tw:[&.u-key]:not-hover:not-[&.open]:not-[&.u-val]:not-[&.u-hash]:not-[&.key]:not-[&.bmrow]:text-accent-fg tw:[&.u-val]:not-hover:not-[&.open]:not-[&.u-hash]:not-[&.key]:not-[&.bmrow]:text-accent tw:[&.u-hash]:not-hover:not-[&.open]:not-[&.key]:not-[&.bmrow]:text-info-fg tw:[&.key]:not-[&.rec]:absolute tw:[&.key]:right-52 tw:[&.key]:not-[&.rec]:not-[&.bmrow]:inline-flex tw:[&.key]:not-[&.body]:not-[&.bmrow]:p-5 tw:[&.key]:not-[&.rec]:not-[&.bmrow]:border-0 tw:[&.key]:not-hover:not-[&.dragging]:not-[&.open]:not-[&.rec]:not-[&.body]:not-[&.bmrow]:bg-transparent tw:[&.key]:not-hover:not-[&.open]:not-[&.bmrow]:text-warn tw:[&.rec]:relative tw:[&.rec]:not-[&.bmrow]:flex tw:[&.rec]:flex-col tw:[&.rec]:min-w-0 tw:[&.rec]:min-h-0 tw:[&.rec]:not-[&.bmrow]:border-l tw:[&.rec]:not-[&.bmrow]:border-l-border tw:[&.rec]:not-hover:not-[&.dragging]:not-[&.open]:not-[&.body]:not-[&.bmrow]:bg-panel tw:[&.body]:max-h-260 tw:[&.body]:overflow-auto tw:[&.body]:mt-8 tw:[&.body]:mr-0 tw:[&.body]:mb-0 tw:[&.body]:ml-0 tw:[&.body]:not-[&.bmrow]:p-8 tw:[&.body]:not-[&.bmrow]:rounded-r2 tw:[&.body]:not-hover:not-[&.dragging]:not-[&.open]:not-[&.bmrow]:bg-bg tw:[&.body]:font-data tw:[&.body]:not-[&.bmrow]:text-[11px] tw:[&.body]:whitespace-pre-wrap tw:[&.body]:break-all tw:[&.bmrow]:flex-none tw:[&.bmrow]:flex tw:[&.bmrow]:items-center tw:[&.bmrow]:gap-8 tw:[&.bmrow]:py-6 tw:[&.bmrow]:px-8 tw:[&.bmrow]:border-0 tw:[&.bmrow]:rounded-r2 tw:[&.bmrow]:not-hover:not-[&.dragging]:not-[&.open]:bg-transparent tw:[&.bmrow]:not-hover:not-[&.open]:text-text tw:[&.bmrow]:text-[12.5px] tw:[&.bmrow]:text-left tw:[&.bmrow]:touch-none tw:[&.bmrow]:hover:not-[&.dragging]:not-[&.dropin]:bg-hover tw:[&.bmrow]:[&.dragging]:not-[&.dropin]:bg-accent/18 tw:[&&&&]:[&.bmrow]:[&.dropin]:bg-accent/18 tw:[&&&]:hover:enabled:border-border-3"
-      :class="[{ folder: !!b.children, dragging: bmDrag === b.id, open: folderPop?.id === b.id && !folderPop.trail.length }, dropCls(b.id)]"
+      :class="[{ folder: !!b.children, dragging: bmDrag === b.id, open: folderOpen === b.id }, dropCls(b.id)]"
       :data-bm="b.id"
       :title="b.url ?? b.title"
       @pointerdown="onBmDown($event, b)"

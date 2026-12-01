@@ -2,7 +2,6 @@
 import { bLayout } from '../lib/browser'
 import BookmarkBar from './browser/BookmarkBar.vue'
 import BookmarkEditDialog from './browser/BookmarkEditDialog.vue'
-import BookmarkFolderPopover from './browser/BookmarkFolderPopover.vue'
 import { provideBrowserView } from './browser/browserViewContext'
 import BrowserPane from './browser/BrowserPane.vue'
 import BrowserSidePanel from './browser/BrowserSidePanel.vue'
@@ -53,8 +52,6 @@ const { bmGhost } = view.bookmarkDrag
     <BrowserSidePanel />
 
     <Teleport to="body">
-      <!-- a bookmark folder's contents -->
-      <BookmarkFolderPopover />
       <div v-if="bmGhost" class="bghost bv-ignore tw:fixed tw:z-3000 tw:py-4 tw:px-10 tw:border tw:border-accent tw:rounded-r2 tw:bg-panel tw:shadow-pop tw:text-text-hi tw:text-[12px] tw:pointer-events-none" :style="{ left: bmGhost.x + 12 + 'px', top: bmGhost.y + 10 + 'px' }">{{ bmGhost.title }}</div>
       <!-- the site's connection -->
       <CertPopover />

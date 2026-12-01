@@ -223,6 +223,8 @@ export interface Settings {
   autoStart: boolean
   island: IslandPrefs
   ui: UiPrefs
+  /** The app's environment variables, a line each («ИМЯ=значение»): the proxy (HTTP_PROXY…) and any other (main/app/appEnvironment). */
+  env: string
 }
 
 /** Settings as exposed to renderers. */
@@ -245,6 +247,7 @@ export interface SettingsPatch {
   autoStart?: boolean
   island?: Partial<IslandPrefs>
   ui?: UiPrefsPatch
+  env?: string
 }
 
 export interface LiveStatus {

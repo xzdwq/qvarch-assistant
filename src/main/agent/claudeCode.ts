@@ -2,6 +2,8 @@ import { execFile, spawn } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { withEnv } from '../../shared/agent/agentEnv'
+import { appEnvVars } from '../app/appEnvironment'
 import { claudeCodeUsage, type TurnUsage } from '../../shared/agent/usage'
 import { CLAUDE_MISSING, commandOf, findClaude, viaShell } from './claudePath'
 import { claudeFlags, type ClaudeFlag } from './claudeFlags'
@@ -18,6 +20,8 @@ export interface ClaudeTurn {
   model?: string
   /** A folder it may read (its own Read / Grep / Glob). */
   project?: string
+  /** Variables put over the app's environment (the profile's: ANTHROPIC_BASE_URL…). */
+  env?: Record<string, string>
   /** The app's MCP server for this turn. */
   mcp: { url: string; token: string }
   signal: AbortSignal
@@ -77,7 +81,7 @@ export async function claudeCodeTurn(t: ClaudeTurn): Promise<ClaudeTurnOut> {
       return fail(new Error('Остановлено'))
     }
     const shell = viaShell(bin)
-    const p = spawn(commandOf(bin), shell ? args.map(shellArg) : args, { shell, windowsHide: true, cwd: t.project || dir, env: bin.env })
+    const p = spawn(commandOf(bin), shell ? args.map(shellArg) : args, { shell, windowsHide: true, cwd: t.project || dir, env: withEnv(withEnv(bin.env, appEnvVars()), t.env ?? {}) })
     let out = ''
     let err = ''
     const done = (e?: Error, got?: ClaudeTurnOut) => {

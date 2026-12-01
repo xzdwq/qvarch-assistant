@@ -35,9 +35,14 @@ nsis:
 portable:
   artifactName: ${productName} ${version} portable.${ext}
   # one fixed folder in %TEMP% for every run and version: Windows keys the tray icon by the exe path (a random
-  # folder each run made a new 'app' in the taskbar settings), and a new version overwrites the old copy
+  # folder each run made a new 'app' in the taskbar settings), the folder is trusted by the antivirus, and a new
+  # version overwrites the old copy
   unpackDirName: QvarchAssistant
 asar: true
+# Chromium's UI strings only for the languages the app is used in (each unpacked on every portable run)
+electronLanguages:
+  - ru
+  - en-US
 # no asar checksum written into the exe (it would edit Electron's exe — see win.signAndEditExecutable; the fuse that
 # checks it is off anyway)
 disableAsarIntegrity: true

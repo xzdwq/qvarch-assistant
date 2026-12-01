@@ -1,5 +1,6 @@
 import { runAgentLoop, type ModelTrace, type ToolSpec, type TraceLine } from '../../shared/agent/agentLoop'
 import { buildPack, type Pack } from '../../shared/agent/contextPack'
+import { parseEnvLines } from '../../shared/agent/agentEnv'
 import { baseUrlOf, headersOf, modelOf, sessionHeaderOf, type AgentProfile } from '../../shared/agent/profiles'
 import { AGENT_PROVIDERS, type AgentProtocol } from '../../shared/agent/providers'
 import type { TurnAnswer, TurnRequest } from '../../shared/agent/turn'
@@ -20,6 +21,8 @@ import { openAiModels, OpenAiSession } from './sessions/openaiSession'
 import { turnTools } from './turnTools'
 import { HarnessTurn, harnessGuarded } from './harnessTools'
 import type { HarnessGuide } from '../../shared/agent/harness/guides'
+import { existingNote, notePathOf, plannedNote } from '../../shared/agent/notePaths'
+import { filesOf } from '../../shared/vault'
 
 /** What a turn of one protocol is given. */
 interface TurnRun {
@@ -95,7 +98,7 @@ const RUNNERS: Record<AgentProtocol, ProtocolRunner> = {
       }))
       const open = host.mcp.openTurn(() => traced)
       try {
-        return await claudeCodeTurn({ system: r.pack.system, prompt: r.pack.prompt, model: r.profile.model || undefined, project: r.profile.project, mcp: { url: open.url, token: open.token }, signal: r.signal })
+        return await claudeCodeTurn({ system: r.pack.system, prompt: r.pack.prompt, model: r.profile.model || undefined, project: r.profile.project, env: parseEnvLines(r.profile.env), mcp: { url: open.url, token: open.token }, signal: r.signal })
       } finally {
         open.close()
       }
@@ -204,7 +207,13 @@ export class AgentRunner {
       const ui = <T>(op: string, args: Record<string, unknown>) => this.host.toolCtx.ui<T>(op, { ...args, quiet: true, by: { turn: req.turn, name: req.agentName } })
       const vault = this.app.vault
       // a harness turn: its plan and report tools (what they give goes back to the window, which leads the run)
-      const harness = req.harness ? new HarnessTurn(this.guides()) : undefined
+      const files = () => filesOf(vault.tree())
+      const harness = req.harness ? new HarnessTurn(this.guides(), (p) => plannedNote(p, files())) : undefined
+      // (a run's path as note_run finds it: a name alone too — the guard is not passed by a short name)
+      const runNote = (p: string) => {
+        const r = existingNote(p, files())
+        return 'path' in r ? r.path : notePathOf(p)
+      }
       const own = turnTools({
         req,
         profile,
@@ -215,7 +224,7 @@ export class AgentRunner {
         mkdir: (dir, name) => vault.create(dir, 'folder', name),
         ui,
       })
-      const tools = touchedBy(touches, req.doc?.path ?? '', traj.timed([...(req.harness?.checks?.length ? harnessGuarded(own, req.harness.checks) : own), ...(harness?.tools() ?? [])]))
+      const tools = touchedBy(touches, req.doc?.path ?? '', traj.timed([...(req.harness?.checks?.length ? harnessGuarded(own, req.harness.checks, runNote) : own), ...(harness?.tools() ?? [])]))
       const pack = buildPack({ agentName: req.agentName, owner: req.owner, instructions: profile.instructions, doc: req.doc, links: req.links, folder: req.folder, messages: req.messages, question: req.question, budget: AGENT_PROVIDERS[profile.provider].budget, tools: !runner.ownTools, components: componentsBrief(), ...(req.memory ? { memory: req.memory } : {}), ...(req.harness ? { harness: req.harness.system } : {}) })
       given = { system: pack.system, prompt: pack.prompt }
       traj.given(pack, Date.now() - t0, req.messages[req.question]?.text ?? '', { memory: !!req.memory?.memory, links: req.links.length, messages: req.messages.length })

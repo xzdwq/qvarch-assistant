@@ -6,9 +6,14 @@ import type { CheckProblem, CheckSettings, CheckState } from '../shared/check'
 import type { BrowserHook, HookHit, HookStatus } from '../shared/hooks'
 import { BrowserCore } from './browser/browserCore'
 import { findOnPage, stopFindOnPage } from './browser/findOnPage'
+import { selectedText } from './browser/findMarks'
+import type { TabStats } from '../shared/browser/tabStats'
+import type { FieldEditState } from '../shared/browser/api'
+import type { FolderAnchor, FolderMenuPick } from '../shared/browser/bookmarkMenu'
+import type { FolderPopup } from './browser/folderPopup'
 import type { ClosedPlace, ClosedTab } from '../shared/browser/closedTabs'
 import type { Tab } from './browser/tab'
-import { chooseMenu, folderMenu } from './browser/nativeMenus'
+import { addressMenu, chooseMenu } from './browser/nativeMenus'
 import { clearSiteData, readLocalStorage } from './browser/pageTools'
 import { findSwagger, type SwaggerFound } from './browser/swaggerFind'
 import { lookAtTab, takeLookReply } from './browser/pageLook'
@@ -91,6 +96,14 @@ export class Browser extends BrowserCore implements BrowserApi {
   findStop(id: string): void {
     const t = this.tabs.get(id)
     if (t && !t.asleep) stopFindOnPage(t.view.webContents)
+  }
+  async tabStats(id: string): Promise<TabStats | undefined> {
+    const t = this.tabs.get(id)
+    return t && !t.asleep && !t.view.webContents.isDestroyed() ? this.traffic.stats(t.view.webContents) : undefined
+  }
+  async selectionText(id: string): Promise<string> {
+    const t = this.tabs.get(id)
+    return t && !t.asleep ? selectedText(t.view.webContents) : ''
   }
   /** A tab's device mode told to its page again (a run's window size undone over it). */
   deviceAgain(t: Tab): void {
@@ -212,6 +225,9 @@ export class Browser extends BrowserCore implements BrowserApi {
   suggest(q: string): Array<{ url: string; title: string; bookmark: boolean }> {
     return this.store.suggest(q)
   }
+  typed(url: string): void {
+    this.store.typed(url)
+  }
   visits(): Visit[] {
     return this.store.visits()
   }
@@ -221,13 +237,21 @@ export class Browser extends BrowserCore implements BrowserApi {
   clearHistory(): void {
     this.store.clearHistory()
   }
-  /** A bookmark folder's contents as a native menu (it opens over the pages). Picks → the renderer. */
-  folderMenu(id: string, x: number, y: number): void {
-    folderMenu(this.store.bookmarks(), id, x, y, this.win, (url, newTab) => this.emit('open', { url, newTab }))
+  /** The bookmark folders' popup window (main/browser/folderPopup) — given by the app (it is a window of its own). */
+  folderPopup?: FolderPopup
+  folderMenuPrepare(): void {
+    this.folderPopup?.prepare()
+  }
+  /** A bookmark folder's contents in its popup (over the pages) by its chip: the pick, once it is closed. */
+  folderMenu(id: string, at: FolderAnchor): Promise<FolderMenuPick | undefined> {
+    return this.folderPopup?.open(id, at) ?? Promise.resolve(undefined)
   }
   /** A native menu (over the pages): '-' — a line, '#…' — a heading, `checked` — the current one. */
   choose(items: Array<{ id: string; label: string; checked?: boolean }>, x: number, y: number): Promise<string | undefined> {
     return chooseMenu(items, x, y, this.win)
+  }
+  addressMenu(field: FieldEditState): Promise<string | undefined> {
+    return addressMenu(field, this.win)
   }
 
   // ---------- the recordings: the requests, a Playwright scenario ----------

@@ -1,23 +1,24 @@
 import { guidesText, type HarnessGuide } from '../../shared/agent/harness/guides'
 import { harnessInText, planOf, reportOf, type PlanRules, type TurnHarness } from '../../shared/agent/harness/report'
 import { HARNESS_GUIDES_TOOL, HARNESS_PLAN_TOOL, HARNESS_REPORT_TOOL } from '../../shared/agent/harness/tools'
+import { notePathOf, type NoteFound } from '../../shared/agent/notePaths'
 import type { McpTool } from '../mcp'
 import { isName } from '../../notebook/domain/blockInfo'
 
-const notePath = (p: string) => (/\.(md|qboard)$/i.test(p) ? p : `${p}.md`).replace(/^\/+/, '')
 /**
  * The turn's tools with the harness's checks kept to the harness: a run of a block a criterion is checked by (or of
  * the whole note it is in) refused — the harness runs it after the step, once; the agent says check instead (a long
  * check run by the agent mid-turn is run again by the harness: twice for nothing, and its turns spent waiting).
+ * `noteOf` — the note a run's path names, as the run itself finds it (by a name alone too).
  */
-export function harnessGuarded(tools: McpTool[], checks: ReadonlyArray<{ path: string; block: string }>): McpTool[] {
+export function harnessGuarded(tools: McpTool[], checks: ReadonlyArray<{ path: string; block: string }>, noteOf: (path: string) => string = notePathOf): McpTool[] {
   return tools.map((t) =>
     t.name !== 'note_run'
       ? t
       : {
           ...t,
           run: async (a) => {
-            const path = notePath(String(a.path ?? ''))
+            const path = noteOf(String(a.path ?? ''))
             const block = typeof a.block === 'string' && a.block.trim() ? a.block.trim() : undefined
             const hit = checks.find((c) => c.path === path && (!block || c.block === block))
             if (hit) throw new Error(`«${hit.block}» — проверка критерия: её запускает harness после шага (один раз, с результатом по каждому значению). Закончи шаг и сообщи harness_report state=check — результат придёт в следующем ходе.`)
@@ -35,9 +36,15 @@ export class HarnessTurn {
   private got: TurnHarness = {}
   private rules: PlanRules
 
-  /** `guides` — the person's instructions now (the catalog the agent chose from). */
-  constructor(private guides: readonly HarnessGuide[]) {
-    this.rules = { nameOk: isName, guides: new Set(guides.filter((g) => g.enabled).map((g) => g.id)) }
+  /**
+   * `guides` — the person's instructions now (the catalog the agent chose from); `noteOf` — the note a check's path
+   * names (none — the path as written).
+   */
+  constructor(
+    private guides: readonly HarnessGuide[],
+    noteOf?: (path: string) => NoteFound,
+  ) {
+    this.rules = { nameOk: isName, guides: new Set(guides.filter((g) => g.enabled).map((g) => g.id)), ...(noteOf ? { noteOf } : {}) }
   }
 
   tools(): McpTool[] {
@@ -66,7 +73,7 @@ export class HarnessTurn {
         ...HARNESS_REPORT_TOOL,
         access: 'read',
         run: async (a) => {
-          const report = reportOf(a, isName)
+          const report = reportOf(a, this.rules)
           if (typeof report === 'string') throw new Error(report)
           this.got = { ...this.got, report }
           return 'Отчёт принят. Закончи ход — приложение продолжит само.'

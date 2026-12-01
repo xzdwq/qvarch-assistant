@@ -1,7 +1,7 @@
 import { cronCheck, jobTitle, nextDue, type CronJob, type CronRun } from '../../shared/cronJobs'
 import type { McpTool } from '../mcp'
 import type { ToolCtx } from '../mcpTools'
-import { notePath, opt, str } from './toolArgs'
+import { noteArg, opt, str } from './toolArgs'
 
 /** What a scheduled note is for the agent: its schedule in words, its next and last runs. */
 const RUN_WORD: Record<CronRun['state'], string> = { ok: 'выполнен', error: 'ошибка', missed: 'пропущен' }
@@ -43,7 +43,7 @@ export function cronTools(c: ToolCtx): McpTool[] {
         const expr = str(a.expr, 'expr', 200)
         const check = cronCheck(expr)
         if (!check.ok) throw new Error(`Неверное выражение: ${check.error}`)
-        return `Создано:\n${jobLine(c.crons.save({ note: notePath(str(a.path, 'path', 1000)), expr, title: opt(a.title) ?? '', on: true }))}`
+        return `Создано:\n${jobLine(c.crons.save({ note: noteArg(c.tree, a.path), expr, title: opt(a.title) ?? '', on: true }))}`
       },
     },
     {

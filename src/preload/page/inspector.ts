@@ -5,6 +5,7 @@ import { sigOf } from '../recorder/cssPath'
 import { locatorFor } from '../recorder/locators'
 import { InspectFrame } from './inspectFrame'
 import { bridgeComponents, elementInfo } from './inspectInfo'
+import { inspectSelects, optionOf } from './inspectSelect'
 
 /**
  * The inspector in a browser page (on while main says so — a new page asks): the element under the pointer framed
@@ -48,15 +49,23 @@ function draw(): void {
   if (!pinned) hovered = pointer ? deepAt(pointer.x, pointer.y) : null
   const el = shown()
   if (!on || !el || !el.isConnected) return frame.clear()
-  if (info?.el !== el || performance.now() - info.at > INFO_FRESH_MS) info = { el, at: performance.now(), data: elementInfo(el, sigOf(el)) }
+  if (info?.el !== el || performance.now() - info.at > INFO_FRESH_MS) info = { el, at: performance.now(), data: infoOf(el) }
   frame.draw(el, info.data, !!pinned, pointer)
 }
 const redraw = () => void (raf ||= requestAnimationFrame(draw))
+/** The card's facts: an item of a select's list (inspectSelect) tells of its own <option>, the size — the item's. */
+function infoOf(el: Element): ReturnType<typeof elementInfo> {
+  const option = optionOf(el)
+  if (!option) return elementInfo(el, sigOf(el))
+  const r = el.getBoundingClientRect()
+  return { ...elementInfo(option, sigOf(option)), width: Math.round(r.width * 10) / 10, height: Math.round(r.height * 10) / 10 }
+}
 
 function start(): void {
   if (on) return
   on = true
   bridgeComponents()
+  inspectSelects(true)
   ac = new AbortController()
   const o = { capture: true, passive: true, signal: ac.signal }
   addEventListener(
@@ -86,6 +95,7 @@ function start(): void {
 function stop(): void {
   on = false
   ac?.abort()
+  inspectSelects(false)
   hovered = pinned = null
   frame.remove()
 }
@@ -127,7 +137,8 @@ addEventListener(
   (e) => {
     const deep = (e.composedPath()[0] as Element) ?? e.target
     if (!(deep instanceof Element)) return
-    menuTarget = pinned && pinned.contains(deep) ? pinned : deep
+    // (an item of a select's list: its own <option>)
+    menuTarget = pinned && pinned.contains(deep) ? pinned : (optionOf(deep) ?? deep)
     if (pinned && menuTarget !== pinned) pinned = null
   },
   true,

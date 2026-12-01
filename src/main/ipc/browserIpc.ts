@@ -8,6 +8,7 @@ import { Browser } from '../browser'
 import { openExternalFrom } from '../browser/externalApps'
 import { guestOf, netClear, netListen, setupNoteBrowser } from '../noteBrowser'
 import { registerBrowserPageIpc } from './browserPageIpc'
+import { registerFolderPopupIpc } from './folderPopupIpc'
 import { emit, handle, handleDispatch, listen } from './router'
 
 /**
@@ -20,6 +21,7 @@ export function registerBrowserIpc(app: AppContext): void {
   const browser = new Browser(app.store.root, { preload, hookWorker: app.script('hookWorker.js'), inspectWorker: app.script('inspectWorker.js') }, (type, payload) => app.emitToMain('onBrowser', ...([type, payload] as BrowserEventArgs)))
   app.browser = browser
   registerBrowserPageIpc(browser)
+  registerFolderPopupIpc(app, browser)
   if (app.windows.main && !app.windows.main.isDestroyed()) browser.attach(app.windows.main)
   electronApp.on('will-quit', () => browser.hooks.stop())
   // a file picked while recording: into the notebook's «Записанные»

@@ -1,3 +1,4 @@
+import { TabTraffic } from './tabTraffic'
 import { app, WebContentsView, type BrowserWindow, type Session, type WebContents } from 'electron'
 import { release } from 'node:os'
 import { chromeMetadata, identityHeaders, windowsPlatformVersion, type UaMetadata, type UaSystem } from '../../shared/browser/chromeIdentity'
@@ -123,6 +124,8 @@ export class BrowserCore implements TabEventsHost {
     // every request as Chrome's: its Client Hints say Chrome too (each page is also told so — chromeLike; this covers
     // what the protocol does not reach: workers, a page's very first request, the notes' browsers)
     this.ses.webRequest.onBeforeSendHeaders((d, cb) => {
+      // (a tab's network at a glance: counted here, nothing attached to the page)
+      this.traffic.note(d)
       const o = this.uaOverride()
       cb({ requestHeaders: identityHeaders(d.requestHeaders, d.url, o.userAgent, o.userAgentMetadata) })
     })
@@ -159,6 +162,8 @@ export class BrowserCore implements TabEventsHost {
   // ---------- what the parts share ----------
   /** The browser's news to the window (bound: the parts take it as a function). */
   readonly emit: BrowserEmit = (type, payload) => this.emitEvent(type, payload)
+  /** Each page's requests counted (the status line's word about the tab shown). */
+  readonly traffic = new TabTraffic()
   window(): BrowserWindow | undefined {
     return this.win
   }
@@ -227,13 +232,6 @@ export class BrowserCore implements TabEventsHost {
   }
   layout(rects: Rect[]): void {
     this.pages.layout(rects)
-    this.linkStatus.follow()
-  }
-  shots(): Promise<Record<string, string>> {
-    return this.pages.shots()
-  }
-  cover(on: boolean): void {
-    this.pages.cover(on)
     this.linkStatus.follow()
   }
 

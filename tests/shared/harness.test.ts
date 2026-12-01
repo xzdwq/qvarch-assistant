@@ -201,7 +201,7 @@ describe('harness course', () => {
   it('refuses a section title as a block name', () => {
     const latin = (s: string) => /^[A-Za-z_$][\w$]*$/.test(s)
     expect(planOf({ steps: ['a'], criteria: [{ text: 'x', path: 'T', block: 'Поиск — матрица' }] }, { nameOk: latin })).toMatch(/name=/)
-    expect(reportOf({ state: 'check', note: '', checks: [{ criterion: 1, path: 'T', block: 'search_matrix' }] }, latin)).toMatchObject({ checks: [{ criterion: 1, path: 'T.md', block: 'search_matrix' }] })
+    expect(reportOf({ state: 'check', note: '', checks: [{ criterion: 1, path: 'T', block: 'search_matrix' }] }, { nameOk: latin })).toMatchObject({ checks: [{ criterion: 1, path: 'T.md', block: 'search_matrix' }] })
   })
   it('tells the turn where the work stands', () => {
     const r = play(start(), turn({ kind: 'turn', harness: { plan } }), checked(false, 'нет')).run

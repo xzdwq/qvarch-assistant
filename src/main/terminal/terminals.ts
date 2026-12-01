@@ -1,3 +1,5 @@
+import { withEnv } from '../../shared/agent/agentEnv'
+import { appEnvVars } from '../app/appEnvironment'
 import { existsSync, readdirSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import * as pty from '@lydell/node-pty'
@@ -106,7 +108,7 @@ export class Terminals {
    */
   async create(cwd?: string): Promise<TermSession> {
     const dir = this.folderFor(cwd)
-    const env = await windowsShellEnv(shellEnv(process.env))
+    const env = withEnv(await windowsShellEnv(shellEnv(process.env)), appEnvVars()) as Record<string, string>
     const used = new Set(this.list().map((s) => s.title))
     let n = 1
     while (used.has(`pwsh ${n}`)) n++
@@ -166,7 +168,7 @@ export class Terminals {
       return
     }
     const dir = this.folderFor(ses.s.info.cwd)
-    const env = await windowsShellEnv(shellEnv(process.env))
+    const env = withEnv(await windowsShellEnv(shellEnv(process.env)), appEnvVars()) as Record<string, string>
     if (this.sessions.get(id) !== ses || ses.s.exited === undefined) return
     Object.assign(ses.s, { exited: undefined, failed: undefined, busy: false })
     Object.assign(ses, { carry: '', hid: undefined, hook: undefined, running: false, interrupted: false, startedAt: undefined })

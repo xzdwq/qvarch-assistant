@@ -1,5 +1,6 @@
 import { REPORT_STATES, type ReportState } from './constants'
 import { planGuidesOf, type PlanGuides } from './guides'
+import { notePathOf, type NoteFound } from '../notePaths'
 
 /**
  * A criterion as the agent plans it: what must hold; a runnable block of a note that checks it (none — the review
@@ -28,10 +29,14 @@ export interface HarnessPlan {
   /** (none — none chosen) */
   guides?: PlanGuides
 }
-/** What a plan is checked against: a block's name rule, the instructions there are (none given — any). */
+/**
+ * What a plan (and a report's checks) is checked against: a block's name rule, the instructions there are, the note a
+ * check's path names (none given — any; the path as written).
+ */
 export interface PlanRules {
   nameOk?: BlockNameRule
   guides?: ReadonlySet<string>
+  noteOf?: (path: string) => NoteFound
 }
 /** A criterion's check put on a block (the agent's own check: the block it wrote, by its name=). */
 export interface CheckBinding {
@@ -67,7 +72,8 @@ const STEPS_MAX = 20
 const CRITERIA_MAX = 20
 const TEXT_MAX = 600
 const text = (v: unknown, max = TEXT_MAX): string => (typeof v === 'string' ? v.trim().slice(0, max) : '')
-const notePath = (p: string) => (/\.(md|qboard)$/i.test(p) ? p : `${p}.md`).replace(/^\/+/, '')
+/** A check's note as the rules find it (none — the path as written). */
+const checkNote = (path: string, rules: PlanRules): NoteFound => rules.noteOf?.(path) ?? { path: notePathOf(path) }
 
 /** A check's block named as a block's name= is (the title of its section is not its name). */
 const blockNameError = (block: string, nameOk?: BlockNameRule) =>
@@ -93,7 +99,9 @@ export function planOf(a: unknown, rules: PlanRules = {}): HarnessPlan | string 
     if (bad) return `Критерий «${t}»: ${bad}`
     const step = Number(x.step)
     if (x.step !== undefined && !(Number.isInteger(step) && step >= 1 && step <= steps.length)) return `Критерий «${t}»: step — номер шага от 1 до ${steps.length}`
-    criteria.push({ text: t, ...(path ? { check: { path: notePath(path), block } } : {}), ...(x.step !== undefined ? { step } : {}), ...(path ? expectOf(x.expect) : {}) })
+    const note = path ? checkNote(path, rules) : undefined
+    if (note && 'error' in note) return `Критерий «${t}»: ${note.error}`
+    criteria.push({ text: t, ...(note ? { check: { path: note.path, block } } : {}), ...(x.step !== undefined ? { step } : {}), ...(path ? expectOf(x.expect) : {}) })
   }
   if (!criteria.length) return 'Нужен хотя бы один критерий приёмки (criteria)'
   if (criteria.length > CRITERIA_MAX) return `Критериев больше ${CRITERIA_MAX} — оставь главные`
@@ -108,7 +116,7 @@ export function planOf(a: unknown, rules: PlanRules = {}): HarnessPlan | string 
 }
 
 /** The report as the tool was called (wrong — what to fix). */
-export function reportOf(a: unknown, nameOk?: BlockNameRule): HarnessReport | string {
+export function reportOf(a: unknown, rules: PlanRules = {}): HarnessReport | string {
   const o = (a ?? {}) as Record<string, unknown>
   const state = o.state as ReportState
   if (!REPORT_STATES.includes(state)) return `state — одно из: ${REPORT_STATES.join(', ')}`
@@ -122,9 +130,11 @@ export function reportOf(a: unknown, nameOk?: BlockNameRule): HarnessReport | st
     const path = text(x.path, 1000)
     const block = text(x.block, 120)
     if (!Number.isInteger(criterion) || !path || !block) return 'checks — список { criterion: номер критерия, path: заметка, block: имя блока (name=…) }'
-    const bad = blockNameError(block, nameOk)
+    const bad = blockNameError(block, rules.nameOk)
     if (bad) return bad
-    checks.push({ criterion, path: notePath(path), block, ...expectOf(x.expect) })
+    const note = checkNote(path, rules)
+    if ('error' in note) return `checks, критерий ${criterion}: ${note.error}`
+    checks.push({ criterion, path: note.path, block, ...expectOf(x.expect) })
   }
   const step = Number(o.step)
   const unmet = Array.isArray(o.unmet) ? [...new Set(o.unmet.map(Number).filter((n) => Number.isInteger(n) && n > 0))] : []
@@ -152,7 +162,7 @@ export function harnessInText(answer: string, rules: PlanRules = {}): { text: st
   const rest = answer.trimEnd().slice(0, m.index).trimEnd()
   try {
     const o = JSON.parse(m[1]) as Record<string, unknown>
-    const read = 'steps' in o ? planOf(o, rules) : reportOf(o, rules.nameOk)
+    const read = 'steps' in o ? planOf(o, rules) : reportOf(o, rules)
     if (typeof read === 'string') return { text: answer }
     return { text: rest, harness: 'steps' in read ? { plan: read } : { report: read } }
   } catch {

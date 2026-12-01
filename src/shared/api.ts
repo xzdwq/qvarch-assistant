@@ -1,4 +1,7 @@
 import type { AgentProfile, AgentProfileView } from './agent/profiles'
+import type { PopFrame, PopInput, PopStyles } from './popLayer'
+import type { FolderMenuPick, FolderPopupData } from './browser/bookmarkMenu'
+import type { BookmarkPlace } from './browser/bookmarkTree'
 import type { TurnAnswer, TurnRequest } from './agent/turn'
 import type { TurnLog } from './agent/turnLog'
 import type { DocAi } from './agent/docAi'
@@ -315,6 +318,31 @@ export interface QaApi {
   browserLayout(rects: Array<{ id: string; x: number; y: number; w: number; h: number; dev?: { x: number; y: number; w: number; h: number }; scale?: number }>): void
   /** The browser's news by name (BrowserEvents): tabs, rec, opened, key, login, open, download, bookmarks… */
   onBrowser(cb: (...e: BrowserEventArgs) => void): () => void
+  /**
+   * The layer above the browser's pages (shared/popLayer) made ready while the pages are shown — its page loaded, the
+   * window's styles in it — so the first popover over a page is drawn there at once.
+   */
+  popLayerPrepare(css: PopStyles): void
+  /** The layer's own page: the window's styles, before any frame. */
+  onPopLayerStyles(cb: (css: PopStyles) => void): () => void
+  /** The popovers over the browser's pages shown in the layer above them, or none any more. */
+  popLayerShow(frame: PopFrame): void
+  popLayerHide(): void
+  /** The layer's own page: the frame to show; what was done in it. */
+  onPopLayerFrame(cb: (frame: PopFrame) => void): () => void
+  popLayerInput(input: PopInput): void
+  /** The window: what was done in the layer, to do on the popovers themselves. */
+  onPopLayerInput(cb: (input: PopInput) => void): () => void
+  /** A bookmark folder's popup window (main/browser/folderPopup), its own page: the folder to show. */
+  onFolderPopup(cb: (data: FolderPopupData) => void): () => void
+  /** The popup's page: its rows' size, drawn for the data of `seq` (the window is placed, then shown). */
+  folderPopupSize(seq: number, w: number, h: number): void
+  /** The popup's page: a pick (the popup closes); none — closed without one (Esc). */
+  folderPopupPick(pick?: FolderMenuPick): void
+  /** The popup's page: an item right-clicked (none — the empty place) in the folder `here` — its menu. */
+  folderPopupItemMenu(id: string, here: string): void
+  /** The popup's page: a bookmark dragged to a place (the popup stays, shown anew). */
+  folderPopupMove(id: string, place: BookmarkPlace): void
   /** A page of the Jira releases of the projects (unreleased first). */
   jiraVersions(q: string, offset: number, limit: number): Promise<{ items: JiraVersion[]; total: number; unreleased: number }>
   /** The task keys of a Jira release. */

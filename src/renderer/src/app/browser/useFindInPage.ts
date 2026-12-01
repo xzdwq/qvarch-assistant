@@ -19,21 +19,38 @@ export function useFindInPage(deps: Tabs & { active: () => boolean }) {
     if (!find.text) find.active = find.total = 0
     void window.qa.browser('find', find.tab, find.text, forward, next)
   }
-  /** The bar opened on a pane's shown page (open already — its text selected to type anew). */
-  function openFind(pi: number): void {
+  /**
+   * Ctrl+F: the bar opened on a pane's shown page, the cursor in it; open already on that page — closed. Text selected
+   * on the page becomes what is searched, at once (as in any browser); none — the last text searched again.
+   */
+  async function openFind(pi: number): Promise<void> {
     const p = bLayout.panes[pi]
     const tab = p?.active
     if (!p || !tab || !deps.pageShown(tab)) return
+    // open on this tab already: Ctrl+F again closes it (the page takes the keyboard back)
+    if (find.pane === p.id && find.tab === tab) return closeFind()
     if (find.pane && find.tab !== tab) void window.qa.browser('findStop', find.tab)
     const again = find.tab === tab && !!find.text
     find.pane = p.id
     find.tab = tab
-    void nextTick(() => {
-      const el = inputs.get(p.id)
-      el?.focus()
-      el?.select()
-    })
-    if (again) search(true, false)
+    const selectAll = () =>
+      void nextTick(() => {
+        const el = inputs.get(p.id)
+        // (a key from a page: main gave the window the keyboard first — PAGE_KEY_TAKES_KEYBOARD)
+        el?.focus()
+        el?.select()
+      })
+    selectAll()
+    const typedBefore = find.text
+    const picked = await window.qa.browser('selectionText', tab).catch(() => '')
+    // (closed, moved to another tab or typed into meanwhile: what happened since wins)
+    if (find.pane !== p.id || find.tab !== tab || find.text !== typedBefore) return
+    if (picked && picked !== find.text) {
+      find.text = picked
+      search(true, false)
+      return selectAll()
+    }
+    if (again || picked) search(true, false)
   }
   /** The bar closed (`back` — the page takes the keyboard). */
   function closeFind(back = true): void {
@@ -78,7 +95,7 @@ export function useFindInPage(deps: Tabs & { active: () => boolean }) {
   function onKey(e: KeyboardEvent): void {
     if (!deps.active() || !(e.ctrlKey || e.metaKey) || e.altKey || shortcutLetter(e.key, e.code) !== 'f') return
     e.preventDefault()
-    openFind(bLayout.cur)
+    void openFind(bLayout.cur)
   }
   onMounted(() => window.addEventListener('keydown', onKey))
   onBeforeUnmount(() => window.removeEventListener('keydown', onKey))

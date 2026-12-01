@@ -113,9 +113,13 @@ export class AppWindows {
     this.tray.setContextMenu(menu)
     this.tray.on('click', () => this.showMain())
   }
-  /** Starting with Windows (the packaged app only), hidden in the tray. */
+  /**
+   * Starting with Windows (the packaged app only), hidden in the tray. The portable app starts by its own exe: the copy
+   * it runs from is unpacked into %TEMP% for this run only.
+   */
   applyAutoStart(): void {
     if (!app.isPackaged) return
-    app.setLoginItemSettings({ openAtLogin: this.app.store.cfg.autoStart, args: ['--hidden'] })
+    const portable = process.env.PORTABLE_EXECUTABLE_FILE
+    app.setLoginItemSettings({ openAtLogin: this.app.store.cfg.autoStart, args: ['--hidden'], ...(portable ? { path: portable } : {}) })
   }
 }

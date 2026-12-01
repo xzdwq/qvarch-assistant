@@ -30,6 +30,8 @@ export default defineConfig({
         input: {
           index: resolve('src/renderer/index.html'),
           island: resolve('src/renderer/island.html'),
+          pop: resolve('src/renderer/pop.html'),
+          folderpop: resolve('src/renderer/folderpop.html'),
         },
       },
     },

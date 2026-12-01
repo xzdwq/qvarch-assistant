@@ -1,0 +1,136 @@
+import { Menu, screen, type BrowserWindow, type MenuItemConstructorOptions } from 'electron'
+import type { Bookmark } from '../../shared/browser'
+import { folderItemMenu, folderPopupBounds, type FolderAnchor, type FolderMenuPick } from '../../shared/browser/bookmarkMenu'
+import { findBookmark, moveBookmark, type BookmarkPlace } from '../../shared/browser/bookmarkTree'
+import { emit } from '../ipc/router'
+import { createFolderPopupWindow } from '../windows'
+
+/** The folder shown and the one waiting for its pick. */
+type Showing = { id: string; anchor: FolderAnchor; seq: number; done: (pick?: FolderMenuPick) => void }
+
+/**
+ * A bookmark folder's contents under its chip, as a browser shows them: a window of its own over the main one (over
+ * the pages too), its page the rows — the sites' icons, deeper folders opened inside, scrolled when long; the wheel's
+ * click — a new tab; a right-click — the item's native menu; rows dragged — moved. One window, made ready when the
+ * bar is shown and kept hidden: a folder opens at once. Shown only once its rows are drawn and it is placed (no old
+ * rows, no jump). Closed by a pick, Esc, or a click anywhere else (it loses the focus); the pick goes to the window.
+ */
+export class FolderPopup {
+  private win?: BrowserWindow
+  private loaded: Promise<void> = Promise.resolve()
+  private showing?: Showing
+  private seq = 0
+  /** An item's right-click menu is open (the popup keeps it: its blur then is not a click elsewhere). */
+  private menuOpen = false
+
+  constructor(
+    private readonly mainDir: string,
+    private readonly main: () => BrowserWindow | undefined,
+    private readonly tree: { get: () => Bookmark[]; set: (list: Bookmark[]) => void },
+  ) {}
+
+  /** The window made and its page loaded, ahead of the first folder. */
+  prepare(): void {
+    this.ensure()
+  }
+
+  /** The popup's own page (its messages are taken from it only). */
+  isPage(wc: Electron.WebContents): boolean {
+    return !!this.win && !this.win.isDestroyed() && this.win.webContents === wc
+  }
+
+  /** A folder opened by its chip (its box in the main window): the pick once closed; the same chip again — closed. */
+  open(id: string, at: FolderAnchor): Promise<FolderMenuPick | undefined> {
+    if (this.showing?.id === id) return Promise.resolve(void this.close())
+    this.close()
+    const parent = this.main()
+    const win = this.ensure()
+    if (!parent || parent.isDestroyed() || !win || !this.folder(id)) return Promise.resolve(undefined)
+    const c = parent.getContentBounds()
+    const anchor = { x: c.x + at.x, top: c.y + at.top, bottom: c.y + at.bottom }
+    return new Promise((done) => {
+      const s: Showing = { id, anchor, seq: ++this.seq, done }
+      this.showing = s
+      void this.loaded.then(() => this.showing === s && this.send(true))
+    })
+  }
+
+  /** The page drew the rows (for its showing `seq`): placed by the chip, shown — focused, for its keys. */
+  sized(seq: number, w: number, h: number): void {
+    const s = this.showing
+    const win = this.win
+    if (!s || s.seq !== seq || !win || win.isDestroyed()) return
+    const work = screen.getDisplayNearestPoint({ x: Math.round(s.anchor.x), y: Math.round(s.anchor.bottom) }).workArea
+    win.setBounds(folderPopupBounds(s.anchor, { w, h }, work))
+    if (!win.isVisible()) win.show()
+    win.focus()
+  }
+
+  /** Closed — with a pick, or none. */
+  close(pick?: FolderMenuPick): void {
+    const s = this.showing
+    this.showing = undefined
+    if (this.win && !this.win.isDestroyed() && this.win.isVisible()) this.win.hide()
+    s?.done(pick)
+  }
+
+  /** An item's right-click menu (none — the empty place) inside the folder `here`: its pick closes the popup. */
+  itemMenu(id: string, here: string): void {
+    const win = this.win
+    if (!this.showing || !win || win.isDestroyed() || !this.folder(here)) return
+    const b = id ? findBookmark(this.tree.get(), (x) => x.id === id) : undefined
+    let picked: FolderMenuPick | undefined
+    const items = folderItemMenu(b, here).map((e): MenuItemConstructorOptions => (e === '-' ? { type: 'separator' } : { label: e.label.replace(/&/g, '&&'), click: () => (picked = e.pick) }))
+    this.menuOpen = true
+    Menu.buildFromTemplate(items).popup({
+      window: win,
+      // the click comes before the close; none picked and the popup left meanwhile — closed as a click elsewhere
+      callback: () =>
+        setTimeout(() => {
+          this.menuOpen = false
+          if (picked) this.close(picked)
+          else if (!win.isDestroyed() && !win.isFocused()) this.close()
+        }, 0),
+    })
+  }
+
+  /** A bookmark dragged in the popup to a place: moved, the popup shown anew (it stays open). */
+  move(id: string, place: BookmarkPlace): void {
+    if (!this.showing) return
+    const list = this.tree.get()
+    const next = moveBookmark(list, id, place)
+    if (next === list) return
+    this.tree.set(next)
+    this.send(false)
+  }
+
+  private folder(id: string): Bookmark | undefined {
+    const f = findBookmark(this.tree.get(), (b) => b.id === id)
+    return f?.children ? f : undefined
+  }
+
+  private send(fresh: boolean): void {
+    const s = this.showing
+    const folder = s && this.folder(s.id)
+    if (!s || !this.win || this.win.isDestroyed()) return
+    if (!folder) return this.close()
+    if (!fresh) s.seq = ++this.seq
+    emit(this.win.webContents, 'onFolderPopup', { folder, seq: s.seq, fresh })
+  }
+
+  private ensure(): BrowserWindow | undefined {
+    if (this.win && !this.win.isDestroyed()) return this.win
+    const parent = this.main()
+    if (!parent || parent.isDestroyed()) return undefined
+    const win = createFolderPopupWindow(this.mainDir, parent)
+    this.loaded = new Promise((res) => win.webContents.once('did-finish-load', () => res()))
+    // a click anywhere else (the main window, another app): closed
+    win.on('blur', () => !this.menuOpen && this.close())
+    win.on('closed', () => {
+      if (this.win === win) this.win = undefined
+      this.close()
+    })
+    this.win = win
+    return win
+  }
+}

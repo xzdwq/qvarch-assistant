@@ -1,6 +1,6 @@
 import type { McpTool } from '../mcp'
 import type { ToolCtx } from '../mcpTools'
-import { notePath, opt, str } from './toolArgs'
+import { noteArg, opt, str } from './toolArgs'
 import { RUN_GUIDE } from './runGuide'
 import { QA_CHECKS } from '../../shared/qaChecks'
 import { checkBlockIn } from '../../notebook/blocks/pw/model'
@@ -45,7 +45,7 @@ export function runTools(c: ToolCtx): McpTool[] {
       description: 'Выполнить заметку: все блоки сверху вниз (как «Выполнить всё») или один исполняемый блок / цикл по имени (HTTP, код, Playwright, SQL, оболочка, текст по шаблону, цикл). Скрипт оболочки, изменённый тобой, пользователь сначала подтверждает в приложении. Ждёт конца и возвращает отчёт: статусы, шаги тестов, ошибки, результаты.',
       inputSchema: { type: 'object', properties: { path: { type: 'string' }, block: { type: 'string', description: 'Имя блока или цикла (name=…); пусто — вся заметка' } }, required: ['path'] },
       run: async (a) => {
-        const path = notePath(str(a.path, 'path', 1000))
+        const path = noteArg(c.tree, a.path)
         return c.ui<string>('run', { path, block: opt(a.block) })
       },
     },
@@ -56,7 +56,7 @@ export function runTools(c: ToolCtx): McpTool[] {
         'Последние результаты заметки без запуска: отчёт по блокам и значения переменных. Если по заметке идёт прогон — сначала дожидается его конца (до 5 мин), поэтому опрашивать по кругу не нужно; результат своего note_run бери из его ответа.',
       inputSchema: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'] },
       run: async (a) => {
-        const path = notePath(str(a.path, 'path', 1000))
+        const path = noteArg(c.tree, a.path)
         const report = await c.ui<string>('report', { path })
         const same = seenResults.get(path) === report
         seenResults.set(path, report)
@@ -73,7 +73,7 @@ export function runTools(c: ToolCtx): McpTool[] {
         required: ['path', 'block', 'kind'],
       },
       run: async (a) => {
-        const path = notePath(str(a.path, 'path', 1000))
+        const path = noteArg(c.tree, a.path)
         const check = QA_CHECKS.find((k) => k.id === a.kind)
         if (!check) throw new Error(`Нет проверки ${String(a.kind)}: есть ${QA_CHECKS.map((k) => k.id).join(', ')}`)
         const r = checkBlockIn(await c.ui<string>('read', { path }), str(a.block, 'block', 120), check.id)
@@ -105,7 +105,7 @@ export function runTools(c: ToolCtx): McpTool[] {
         required: ['path', 'block', 'kind'],
       },
       run: async (a) => {
-        const path = notePath(str(a.path, 'path', 1000))
+        const path = noteArg(c.tree, a.path)
         const values: CheckValues =
           a.kind === 'fuzz'
             ? { kind: 'fuzz', request: String(a.request ?? ''), params: Array.isArray(a.params) ? (a.params as FuzzParam[]) : [], ...(typeof a.found === 'string' ? { found: a.found } : {}) }

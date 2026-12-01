@@ -25,6 +25,7 @@ export function settingsFormFrom(s: PublicSettings) {
     idleMin: Math.round(s.idleThresholdSec / 60),
     sampleSec: s.sampleIntervalMs / 1000,
     autoStart: s.autoStart,
+    env: s.env,
   }
 }
 export type SettingsForm = ReturnType<typeof settingsFormFrom>
@@ -37,6 +38,7 @@ export function settingsPatchFrom(f: SettingsForm): SettingsPatch {
     idleThresholdSec: Math.max(1, f.idleMin) * 60,
     sampleIntervalMs: Math.max(1, f.sampleSec) * 1000,
     autoStart: f.autoStart,
+    env: f.env,
     captureTitles: f.captureTitles,
     countKeys: f.countKeys,
     island: { opacity: f.pillOpacity / 100 },

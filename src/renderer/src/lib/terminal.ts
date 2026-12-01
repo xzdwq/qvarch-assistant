@@ -78,6 +78,16 @@ watch(
   },
   { deep: true },
 )
+// (the terminal's popped panel is a window of its own with the same storage: the tabs laid out there come here too)
+window.addEventListener('storage', (e) => {
+  if (e.key !== KEY || !e.newValue) return
+  try {
+    const v = JSON.parse(e.newValue) as TermLayout
+    if (v?.panes?.length && JSON.stringify(v) !== JSON.stringify(termLayout)) Object.assign(termLayout, v)
+  } catch {
+    // a broken value — this window's own layout stays
+  }
+})
 /** The tabs follow the shells: closed ones go, ones nobody shows (a window drawn again) join the current pane. */
 export function syncLayout(list: TermSession[]): void {
   const ids = new Set(list.map((s) => s.id))

@@ -3,11 +3,15 @@ import { fencedBlocksOf } from '../../notebook/domain/noteBlocks'
 import { findLoops } from '../../notebook/domain/loop'
 import { BLOCK_SPECS } from '../../notebook/blocks/specs'
 import { componentsGuide } from '../../notebook/blocks/catalog'
-import type { VaultNode } from '../../shared/vault'
+import { filesOf, type VaultNode } from '../../shared/vault'
 import { applyEdits, editsOf, TEXT_EDIT_PROPS, TEXT_EDITS_PROP } from '../../shared/agent/textEdits'
+import { noteToWrite } from '../../shared/agent/notePaths'
 import type { McpTool } from '../mcp'
 import type { ToolCtx } from '../mcpTools'
-import { notePath, opt, str } from './toolArgs'
+import { noteArg, opt, str } from './toolArgs'
+
+/** What every note's path is (said in the tools' schema). */
+const PATH = { type: 'string', description: 'Полный путь от корня блокнота: папка/Имя (как в строке «Документ (…)»); имя без папки — единственная заметка с таким именем' }
 
 function flat(nodes: VaultNode[], under = ''): Array<{ path: string; dir: boolean; board: boolean }> {
   const out: Array<{ path: string; dir: boolean; board: boolean }> = []
@@ -85,9 +89,9 @@ export function notesTools(c: ToolCtx): McpTool[] {
       name: 'note_read',
       access: 'read',
       description: 'Текст заметки (Markdown с блоками) и список её блоков (вид, имя, строка).',
-      inputSchema: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'] },
+      inputSchema: { type: 'object', properties: { path: PATH }, required: ['path'] },
       run: async (a) => {
-        const path = notePath(str(a.path, 'path', 1000))
+        const path = noteArg(c.tree, a.path)
         const text = await c.ui<string>('read', { path })
         const bl = blocksOf(text)
         return `${text}\n\n---\nБлоки: ${bl.length ? bl.map((b) => `${b.kind} (${b.title})${b.name ? ` «${b.name}»` : ''} (строка ${b.line}${b.runnable ? ', выполняется' : ''}${b.lib ? ', lib' : ''}${b.soft ? ', soft' : ''})`).join('; ') : 'нет'}`
@@ -106,21 +110,23 @@ export function notesTools(c: ToolCtx): McpTool[] {
     {
       name: 'note_write',
       access: 'write',
-      description: 'Записать заметку целиком (существующую — заменить текст; новой по этому пути — создать).',
-      inputSchema: { type: 'object', properties: { path: { type: 'string' }, text: { type: 'string' } }, required: ['path', 'text'] },
+      description:
+        'Записать заметку целиком по полному пути (существующую — заменить весь текст; новой по этому пути — создать). В текущий документ пиши doc_section / doc_edit: note_write заменит его целиком, вместе с чатом.',
+      inputSchema: { type: 'object', properties: { path: { ...PATH, description: 'Полный путь от корня блокнота: папка/Имя (как в строке «Документ (…)»)' }, text: { type: 'string' } }, required: ['path', 'text'] },
       run: async (a) => {
-        const path = notePath(str(a.path, 'path', 1000))
-        await c.ui('write', { path, text: str(a.text, 'text') })
-        return `Записано: ${path}`
+        const to = noteToWrite(str(a.path, 'path', 1000), filesOf(c.tree()))
+        if ('error' in to) throw new Error(to.error)
+        await c.ui('write', { path: to.path, text: str(a.text, 'text') })
+        return to.created ? `Создана новая заметка: ${to.path}` : `Записано (текст заменён целиком): ${to.path}`
       },
     },
     {
       name: 'note_edit',
       access: 'write',
       description: 'Точечная правка: заменить фрагмент find на replace (find должен встречаться ровно один раз), или after — вставить text после строки, содержащей after, или append — дописать в конец. Несколько правок сразу — одним вызовом в edits.',
-      inputSchema: { type: 'object', properties: { path: { type: 'string' }, ...TEXT_EDIT_PROPS, edits: TEXT_EDITS_PROP }, required: ['path'] },
+      inputSchema: { type: 'object', properties: { path: PATH, ...TEXT_EDIT_PROPS, edits: TEXT_EDITS_PROP }, required: ['path'] },
       run: async (a) => {
-        const path = notePath(str(a.path, 'path', 1000))
+        const path = noteArg(c.tree, a.path)
         const text = applyEdits(await c.ui<string>('read', { path }), editsOf(a), 'прочитай заметку заново (note_read)')
         await c.ui('write', { path, text })
         return `Изменено: ${path}`
@@ -130,9 +136,9 @@ export function notesTools(c: ToolCtx): McpTool[] {
       name: 'data_set',
       access: 'write',
       description: 'Мок-данные / настройки в заметку: блок данных с именем name (```json name=…) — заменяет значение, если такой есть, иначе добавляет блок (после заголовка «## Данные», если он есть, иначе в конец). Значение доступно другим блокам как переменная.',
-      inputSchema: { type: 'object', properties: { path: { type: 'string' }, name: { type: 'string', description: 'Имя переменной (латиница)' }, value: { description: 'Любое JSON-значение' } }, required: ['path', 'name', 'value'] },
+      inputSchema: { type: 'object', properties: { path: PATH, name: { type: 'string', description: 'Имя переменной (латиница)' }, value: { description: 'Любое JSON-значение' } }, required: ['path', 'name', 'value'] },
       run: async (a) => {
-        const path = notePath(str(a.path, 'path', 1000))
+        const path = noteArg(c.tree, a.path)
         const name = str(a.name, 'name', 60)
         if (!/^[A-Za-z_$][\w$]*$/.test(name)) throw new Error('name — латиница, цифры, _ (не с цифры)')
         const body = JSON.stringify(a.value, null, 2)

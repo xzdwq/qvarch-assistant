@@ -24,12 +24,15 @@ export interface AgentProfile {
   sessionHeader?: string
   /** A harness: headers of its own, a line each («Имя: значение»). */
   headers?: string
+  /** A program run here (the provider's `env`): its environment variables, a line each («ИМЯ=значение»). */
+  env?: string
 }
 /** A profile as main gives it to the window: whether a key is kept for it. */
 export type AgentProfileView = AgentProfile & { hasKey: boolean }
 
 export const AGENT_NAME_MAX = 60
 export const INSTRUCTIONS_MAX = 8000
+export const ENV_MAX = 4000
 /** An agent's name when none is typed: «ИИ · <its owner>». */
 export const defaultAgentName = (owner: string): string => `ИИ · ${owner.trim() || 'я'}`.slice(0, AGENT_NAME_MAX)
 /** An agent as a chat knows it: its owner's device and its profile (one id everywhere). */
@@ -46,6 +49,7 @@ export function cleanProfile(x: unknown, owner: string): AgentProfile {
   const project = str(p.project, 1000)
   const sessionHeader = str(p.sessionHeader, 100)
   const headers = str(p.headers, 2000)
+  const env = str(p.env, ENV_MAX)
   return {
     id: typeof p.id === 'string' && /^[\w-]{1,64}$/.test(p.id) ? p.id : crypto.randomUUID(),
     name: str(p.name, AGENT_NAME_MAX) || defaultAgentName(owner),
@@ -58,6 +62,7 @@ export function cleanProfile(x: unknown, owner: string): AgentProfile {
     workRoot: cleanPath(p.workRoot),
     ...(sessionHeader && (sessionHeader === '-' || HEADER_NAME.test(sessionHeader)) ? { sessionHeader } : {}),
     ...(headers ? { headers } : {}),
+    ...(env ? { env } : {}),
   }
 }
 /** A header's name as HTTP allows it. */

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, screen, shell, type Rectangle } from 'electron'
+import { app, BrowserWindow, screen, shell, WebContentsView, type Rectangle } from 'electron'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import type { IslandLayout } from '../shared/api'
@@ -7,7 +7,7 @@ import { ISLAND_PILL, ISLAND_WINDOW, nextDock, type Dock } from '../shared/islan
 import { makeIcon } from './icon'
 
 /** A window's page: the dev server's, else the built one next to the main process's folder (`mainDir` — ctx.mainDir). */
-function load(win: BrowserWindow, page: 'index' | 'island', mainDir: string): void {
+function load(win: BrowserWindow, page: 'index' | 'island' | 'folderpop', mainDir: string): void {
   if (process.env.ELECTRON_RENDERER_URL) void win.loadURL(`${process.env.ELECTRON_RENDERER_URL}/${page}.html`)
   else void win.loadFile(join(mainDir, `../renderer/${page}.html`))
 }
@@ -21,6 +21,51 @@ function forwardConsole(win: BrowserWindow, name: string): void {
 
 function common(mainDir: string): Electron.WebPreferences {
   return { preload: join(mainDir, '../preload/index.js'), sandbox: false, contextIsolation: true, nodeIntegration: false }
+}
+
+/**
+ * The layer of the popovers over the browser's pages (shared/popLayer): a see-through view inside the main window,
+ * above its pages — in the window's own coordinates, as the pages are (nothing to follow, nothing rounded apart).
+ */
+export function createPopLayerView(mainDir: string): WebContentsView {
+  const view = new WebContentsView({ webPreferences: { ...common(mainDir), backgroundThrottling: false } })
+  view.setBackgroundColor('#00000000')
+  const wc = view.webContents
+  if (process.env.ELECTRON_RENDERER_URL) void wc.loadURL(`${process.env.ELECTRON_RENDERER_URL}/pop.html`)
+  else void wc.loadFile(join(mainDir, '../renderer/pop.html'))
+  wc.on('console-message', (e) => {
+    if (e.level === 'warning' || e.level === 'error' || !app.isPackaged) console.warn(`[pop] ${e.message}`)
+  })
+  return view
+}
+
+/**
+ * A bookmark folder's popup (main/browser/folderPopup): a window of its own over the main one — over the browser's
+ * pages too, as a browser's menus are. Made once and kept hidden (its page loaded: shown at once); painted while
+ * hidden, so it is shown with its new rows, not the last ones.
+ */
+export function createFolderPopupWindow(mainDir: string, parent: BrowserWindow): BrowserWindow {
+  const win = new BrowserWindow({
+    parent,
+    show: false,
+    frame: false,
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    hasShadow: true,
+    roundedCorners: true,
+    backgroundColor: WINDOW_BG,
+    paintWhenInitiallyHidden: true,
+    width: 300,
+    height: 100,
+    webPreferences: { ...common(mainDir), backgroundThrottling: false },
+  })
+  win.setMenu(null)
+  load(win, 'folderpop', mainDir)
+  forwardConsole(win, 'folderpop')
+  return win
 }
 
 export const TITLEBAR_HEIGHT = 38

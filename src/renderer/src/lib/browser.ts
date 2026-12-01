@@ -1,4 +1,4 @@
-import { onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
+import { onBeforeUnmount, onMounted, reactive, ref, shallowReactive, shallowRef, watch } from 'vue'
 import type { Bookmark, BrowserEventArgs, BrowserTab, RecItem, RecState } from '@shared/browser'
 import { DEFAULT_CHECK, type CheckProblem, type CheckState } from '@shared/check'
 import type { InspectNews } from '@shared/browser/inspect/types'
@@ -16,6 +16,12 @@ export const checkProblems = shallowRef<CheckProblem[]>([])
 /** «Карта API»: its sites (host, endpoints, calls), news of it (a change) as a counter. */
 export const apiMapHosts = shallowRef<Array<{ host: string; endpoints: number; calls: number; last: number }>>([])
 export const apiMapTick = ref(0)
+/**
+ * Parts of the window's own layout that float over the sections (the terminal's popped panel), each registered by
+ * itself while it floats: the browser's native pages are given only what they leave clear (shared/browser/pageRoom
+ * clearOf) — a native page is drawn over the window, it never stands on them.
+ */
+export const floatingPanels = shallowReactive(new Set<HTMLElement>())
 /** A handler of the browser's news: its name, then its payload (typed by BrowserEvents). */
 type Listener = (...e: BrowserEventArgs) => void
 const listeners = new Set<Listener>()
@@ -171,27 +177,25 @@ export function splitWith(from: number, id: string, side: 'left' | 'right'): voi
 }
 
 /**
- * The mark of a panel that stays in <body> and is only shown or hidden (v-show — the terminal's): the pages make way
- * when it shows. Anything else in <body> is looked at when it comes or goes.
+ * The mark of a part of the window's layout that is shown over a page while it is there (a tab's drop zones while a
+ * tab is dragged): the layer above the pages shows it too (lib/popMirror).
  */
-export const OVER_PAGES = 'data-over-pages'
+export const POP_MIRROR = 'data-pop-mirror'
 /**
- * Something of the app is open over the pages — a dialog or a menu teleported into <body>:
- * the native pages would hide it, so they make way meanwhile.
+ * What of the app is over the pages now — a dialog or a menu teleported into <body>, a marked part of the layout
+ * (POP_MIRROR): the native pages would hide it, so it is shown in the layer above them (lib/popMirror). The pages
+ * themselves stay as they are, live.
  */
-export function useOverlay(pages?: () => Element[]) {
-  const on = ref(false)
+export function useOverPages(pages: () => Element[]) {
+  const over = shallowRef<HTMLElement[]>([])
   let mo: MutationObserver | undefined
-  /** The elements in <body> shown or hidden in place (their style / class). */
-  let shown: MutationObserver | undefined
   let raf = 0
-  /** Over a page (its native view): only then the page is put under its picture — a menu beside it needs nothing. */
-  const overPage = (el: HTMLElement) => {
-    if (!pages) return true
+  /** Over a page (its native view): only then it needs the layer — a menu beside it needs nothing. */
+  const overPage = (el: HTMLElement, part = false) => {
     // (a popover not placed yet — no position of its own, or not shown: it covers nothing; placed a frame later, it is
-    // looked at again)
+    // looked at again; a marked part of the layout stands where its layout puts it)
     const cs = getComputedStyle(el)
-    if ((cs.position !== 'fixed' && cs.position !== 'absolute') || cs.visibility === 'hidden' || cs.display === 'none') return false
+    if ((!part && cs.position !== 'fixed' && cs.position !== 'absolute') || cs.visibility === 'hidden' || cs.display === 'none') return false
     const r = el.getBoundingClientRect()
     return pages().some((p) => {
       const q = p.getBoundingClientRect()
@@ -202,27 +206,25 @@ export function useOverlay(pages?: () => Element[]) {
     raf = 0
     const app = document.getElementById('app')
     const outside = [...document.body.children].filter((el): el is HTMLElement => el !== app && el instanceof HTMLElement && el.tagName !== 'SCRIPT')
-    // (a panel kept in <body> and only shown / hidden — it says so itself, OVER_PAGES — is watched for that too)
-    for (const el of outside) if (el.hasAttribute(OVER_PAGES)) shown?.observe(el, { attributes: true, attributeFilter: ['style', 'class'] })
     const pops = outside.filter((el) => el.getClientRects().length > 0 && !el.classList.contains('bv-ignore'))
-    // (the title bar's menu too: teleported into <body> like any other)
-    on.value = pops.some(overPage)
+    // (the marked parts anywhere in the layout; not inside a popover: it goes whole)
+    const marked = [...document.querySelectorAll<HTMLElement>(`[${POP_MIRROR}]`)].filter((el) => el.getClientRects().length > 0 && !pops.some((p) => p.contains(el)))
+    const next = [...pops.filter((el) => overPage(el)), ...marked.filter((el) => overPage(el, true))]
+    if (next.length !== over.value.length || next.some((el, i) => el !== over.value[i])) over.value = next
     // (a popover placed a frame after it appears, moved with its button — looked at again while one is open)
-    if (pops.length && pages) setTimeout(schedule, 150)
+    if (pops.length || marked.length) setTimeout(schedule, 150)
   }
   const schedule = () => (raf ||= requestAnimationFrame(check))
   onMounted(() => {
     mo = new MutationObserver(schedule)
     mo.observe(document.body, { childList: true })
-    shown = new MutationObserver(schedule)
     check()
   })
   onBeforeUnmount(() => {
     mo?.disconnect()
-    shown?.disconnect()
     if (raf) cancelAnimationFrame(raf)
   })
-  return on
+  return { over, recheck: schedule }
 }
 
 /** A host of a URL (or the URL itself). */

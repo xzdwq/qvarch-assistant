@@ -4,6 +4,7 @@ import { browserId, cleanSession, DEFAULT_BROWSER_SETTINGS, type Bookmark, type 
 import { cleanZoomMemory, clampDevtoolsZoom, siteZoom, withSiteZoom, type ZoomMemory } from '../../shared/browser/zoom'
 import { cleanClosed, takeClosed, withClosed, type ClosedTab } from '../../shared/browser/closedTabs'
 import { cleanExternalMemory, externalAllowed, withExternalAllowed, type ExternalMemory } from '../../shared/browser/externalLinks'
+import { rankSuggestions, withTyped, type UrlSuggestion } from '../../shared/browser/urlSuggest'
 import type { Tab } from './tab'
 
 const MAX_HISTORY = 3000
@@ -241,21 +242,14 @@ export class BrowserStore {
     this.save()
   }
   /** The address line's suggestions: bookmarks and history matching the words. */
-  suggest(q: string): Array<{ url: string; title: string; bookmark: boolean }> {
-    const words = q.toLowerCase().split(/\s+/).filter(Boolean)
-    const hit = (s: string) => words.every((w) => s.toLowerCase().includes(w))
-    const out: Array<{ url: string; title: string; bookmark: boolean }> = []
-    const walk = (list: Bookmark[]) => {
-      for (const b of list) {
-        if (b.url && hit(`${b.title} ${b.url}`)) out.push({ url: b.url, title: b.title, bookmark: true })
-        if (b.children) walk(b.children)
-      }
-    }
-    walk(this.data.bookmarks)
-    for (const h of [...this.data.history].sort((a, b) => b.count - a.count || b.last - a.last)) {
-      if (out.length >= 10) break
-      if (hit(`${h.title} ${h.url}`) && !out.some((x) => x.url === h.url)) out.push({ url: h.url, title: h.title, bookmark: false })
-    }
-    return out.slice(0, 10)
+  suggest(q: string): UrlSuggestion[] {
+    return rankSuggestions(q, this.data.bookmarks, this.data.history, Date.now())
+  }
+  /** An address typed by hand and sent: remembered for the suggestions (not with the history off). */
+  typed(url: string): void {
+    if (!/^https?:/i.test(url) || !this.data.settings.history) return
+    this.data.history = withTyped(this.data.history, url, Date.now())
+    if (this.data.history.length > MAX_HISTORY) this.data.history.length = MAX_HISTORY
+    this.save()
   }
 }

@@ -82,6 +82,9 @@ export interface HistoryItem {
   title: string
   last: number
   count: number
+  /** Typed by hand in the address line: how many times, the last time (the suggestions weigh it more). */
+  typed?: number
+  typedAt?: number
 }
 /** One opening of a page (the history, by days). */
 export interface Visit {
@@ -114,11 +117,14 @@ export const DEFAULT_BROWSER_SETTINGS: BrowserSettings = { history: true, ua: ''
 
 export const browserId = () => Math.random().toString(36).slice(2, 10)
 /** What the address line turns into a URL: a host → https, words → a search. */
+const SEARCH_URL = 'https://www.google.com/search?q='
+/** Text the address line would search for (not open as an address). */
+export const isSearchText = (text: string): boolean => toUrl(text).startsWith(SEARCH_URL)
 export function toUrl(text: string): string {
   const t = text.trim()
   if (!t) return 'about:blank'
   if (/^(https?|file|about|data|view-source):/i.test(t)) return t
   if (/^localhost(:\d+)?(\/|$)/i.test(t) || /^\d{1,3}(\.\d{1,3}){3}(:\d+)?(\/|$)/.test(t)) return `http://${t}`
   if (!/\s/.test(t) && /^[\w-]+(\.[\w-]+)+(:\d+)?(\/.*)?$/.test(t)) return `https://${t}`
-  return `https://www.google.com/search?q=${encodeURIComponent(t)}`
+  return `${SEARCH_URL}${encodeURIComponent(t)}`
 }

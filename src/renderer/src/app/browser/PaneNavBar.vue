@@ -10,6 +10,7 @@ import { bLayout, hostOf, type BPane } from '../../lib/browser'
 import { inspectNotice } from '../../lib/browserInspect'
 import { useBrowserView } from './browserViewContext'
 import { originOf } from './usePasswords'
+import { useUrlFieldMenu } from './useUrlFieldMenu'
 
 /**
  * A pane's navigation: back, forward, reload, the site's data reset; the address line (its colours, the lock, the
@@ -19,7 +20,7 @@ import { originOf } from './usePasswords'
 const props = defineProps<{ p: BPane; pi: number }>()
 const view = useBrowserView()
 const { byId, pageShown } = view.tabs
-const { urlEdit, urlEls, urlwEls, suggestFor, suggestions, sugIdx, bounced, partsFor, urlShown, onUrlInput, onUrlKey, submitUrl, endSuggest, openFromParts } = view.address
+const { urlEdit, urlEls, urlwEls, suggestFor, suggestions, sugIdx, bounced, partsFor, urlShown, onUrlInput, onUrlKey, typeUrl, endSuggest, openFromParts } = view.address
 const { nav, zoom, toggleRuler, resetSite, showCert, certCls } = view.site
 const { sitePasswords, pwOpen } = view.passwords
 const { starred, toggleStar } = view.bookmarks
@@ -30,6 +31,8 @@ const endSuggestSoon = () => void setTimeout(endSuggest, 150)
 /** This pane's suggestions shown (the line owns the keys: Esc there ends the edit). */
 const sugOpen = computed({ get: () => suggestFor.value === props.p.id, set: (on) => void (on || endSuggest()) })
 const lineWidth = (el: HTMLElement) => el.getBoundingClientRect().width
+/** The line's right-click menu («Вставить и перейти» — sent as typed). */
+const { openMenu } = useUrlFieldMenu((text) => typeUrl(props.pi, text))
 </script>
 
 <template>
@@ -52,6 +55,7 @@ const lineWidth = (el: HTMLElement) => el.getBoundingClientRect().width
         @input="onUrlInput(p.id, ($event.target as HTMLInputElement).value)"
         @keydown="onUrlKey($event, pi)"
         @blur="endSuggestSoon()"
+        @contextmenu.prevent="openMenu($event.target as HTMLInputElement)"
       />
       <button class="upb tw:absolute tw:right-28 tw:inline-flex tw:p-5 tw:border-0 tw:rounded-[4px] tw:bg-transparent tw:text-muted tw:hover:enabled:bg-hover tw:[&.on]:bg-hover tw:hover:enabled:text-text tw:[&.on]:text-text tw:hover:enabled:border-border-3" :class="{ on: partsFor === p.id }" title="Адрес по частям: путь, параметры запроса — изменить, убрать, добавить и открыть" :disabled="!pageShown(p.active)" @click="partsFor = partsFor === p.id ? undefined : p.id"><Icon name="chevronDown" :size="13" /></button>
       <div v-if="urlEdit[p.id] === undefined && urlShown(p.id, p.active)" class="urlview tw:absolute tw:left-31 tw:right-84 tw:top-0 tw:bottom-0 tw:flex tw:items-center tw:overflow-hidden tw:whitespace-pre tw:pointer-events-none tw:font-data tw:text-[12.5px]" aria-hidden="true"><span class="tw:[&.nav]:not-[&.key]:not-[&.rec]:not-[&.bmrow]:flex tw:[&.nav]:not-[&.bmrow]:items-center tw:[&.nav]:not-[&.bmrow]:gap-2 tw:[&.nav]:h-38 tw:[&.nav]:not-[&.key]:not-[&.body]:not-[&.bmrow]:py-0 tw:[&.nav]:not-[&.key]:not-[&.body]:not-[&.bmrow]:px-6 tw:[&.nav]:not-[&.key]:not-[&.bmrow]:border-b tw:[&.nav]:not-[&.key]:not-[&.bmrow]:border-b-border tw:[&.nav]:not-[&.key]:not-[&.rec]:not-[&.body]:not-[&.bmrow]:bg-panel tw:flex-none tw:[&.u-scheme]:not-[&.u-host]:not-[&.u-path]:not-[&.u-sep]:not-[&.u-key]:not-[&.u-val]:not-[&.u-hash]:not-[&.key]:not-[&.bmrow]:text-muted tw:[&.u-host]:not-[&.u-path]:not-[&.u-sep]:not-[&.u-key]:not-[&.u-val]:not-[&.u-hash]:not-[&.key]:not-[&.bmrow]:text-text-hi tw:[&.u-path]:not-[&.u-sep]:not-[&.u-key]:not-[&.u-val]:not-[&.u-hash]:not-[&.key]:not-[&.bmrow]:text-text-2 tw:[&.u-sep]:not-[&.u-key]:not-[&.u-val]:not-[&.u-hash]:not-[&.key]:not-[&.bmrow]:text-muted tw:[&.u-key]:not-[&.u-val]:not-[&.u-hash]:not-[&.key]:not-[&.bmrow]:text-accent-fg tw:[&.u-val]:not-[&.u-hash]:not-[&.key]:not-[&.bmrow]:text-accent tw:[&.u-hash]:not-[&.key]:not-[&.bmrow]:text-info-fg tw:[&.key]:not-[&.rec]:absolute tw:[&.key]:right-52 tw:[&.key]:not-[&.rec]:not-[&.bmrow]:inline-flex tw:[&.key]:not-[&.body]:not-[&.bmrow]:p-5 tw:[&.key]:not-[&.rec]:not-[&.bmrow]:border-0 tw:[&.key]:not-[&.rec]:not-[&.body]:not-[&.bmrow]:bg-transparent tw:[&.key]:not-[&.bmrow]:text-warn tw:[&.rec]:relative tw:[&.rec]:not-[&.bmrow]:flex tw:[&.rec]:flex-col tw:[&.rec]:min-w-0 tw:[&.rec]:min-h-0 tw:[&.rec]:not-[&.bmrow]:border-l tw:[&.rec]:not-[&.bmrow]:border-l-border tw:[&.rec]:not-[&.body]:not-[&.bmrow]:bg-panel tw:[&.body]:max-h-260 tw:[&.body]:overflow-auto tw:[&.body]:mt-8 tw:[&.body]:mr-0 tw:[&.body]:mb-0 tw:[&.body]:ml-0 tw:[&.body]:not-[&.bmrow]:p-8 tw:[&.body]:not-[&.bmrow]:rounded-r2 tw:[&.body]:not-[&.bmrow]:bg-bg tw:[&.body]:font-data tw:[&.body]:not-[&.bmrow]:text-[11px] tw:[&.body]:whitespace-pre-wrap tw:[&.body]:break-all tw:[&.bmrow]:flex tw:[&.bmrow]:items-center tw:[&.bmrow]:gap-8 tw:[&.bmrow]:py-6 tw:[&.bmrow]:px-8 tw:[&.bmrow]:border-0 tw:[&.bmrow]:rounded-r2 tw:[&.bmrow]:bg-transparent tw:[&.bmrow]:text-text tw:[&.bmrow]:text-[12.5px] tw:[&.bmrow]:text-left tw:[&.bmrow]:touch-none tw:[&.bmrow]:hover:not-[&.dropin]:bg-hover tw:[&.bmrow]:[&.dropin]:bg-accent/18" v-for="(x, i) in addressParts(urlShown(p.id, p.active))" :key="i" :class="x.c">{{ x.t }}</span></div>
@@ -59,7 +63,7 @@ const lineWidth = (el: HTMLElement) => el.getBoundingClientRect().width
       <button class="star tw:absolute tw:right-4 tw:inline-flex tw:p-5 tw:border-0 tw:bg-transparent tw:text-muted tw:[&.on]:text-warn tw:hover:enabled:bg-hover tw:hover:enabled:border-border-3" :class="{ on: starred(p.active) }" :title="starred(p.active) ? 'Убрать из закладок' : 'В закладки (Ctrl+D)'" :disabled="!pageShown(p.active)" @click="toggleStar(p.active)"><Icon name="star" :size="13" /></button>
       <UrlParts v-if="partsFor === p.id && p.active" :url="byId(p.active)?.url ?? ''" :anchor="urlwEls.get(p.id)" @open="(u, n) => openFromParts(pi, u, n)" @close="partsFor = undefined" />
       <Popover v-model:open="sugOpen" :anchor="urlwEls.get(p.id)" :width="lineWidth" align-left :chrome="0" :esc="false" class="sug tw:overflow-y-auto tw:flex tw:flex-col tw:p-4 tw:border tw:border-border-2 tw:rounded-r3 tw:bg-pop tw:shadow-pop">
-          <button class="tw:flex tw:flex-none tw:items-center tw:gap-8 tw:py-6 tw:px-8 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text tw:text-[12.5px] tw:text-left tw:whitespace-nowrap tw:overflow-hidden tw:[&.on]:not-hover:bg-hover tw:hover:bg-hover" v-for="(s, i) in suggestions" :key="s.url" :class="{ on: i === sugIdx }" @mousedown.prevent="submitUrl(pi, s.url)">
+          <button class="tw:flex tw:flex-none tw:items-center tw:gap-8 tw:py-6 tw:px-8 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text tw:text-[12.5px] tw:text-left tw:whitespace-nowrap tw:overflow-hidden tw:[&.on]:not-hover:bg-hover tw:hover:bg-hover" v-for="(s, i) in suggestions" :key="s.url" :class="{ on: i === sugIdx }" @mousedown.prevent="typeUrl(pi, s.url)">
             <Icon :name="s.bookmark ? 'star' : 'clock'" :size="12" /><b class="tw:font-medium tw:overflow-hidden tw:text-ellipsis">{{ s.title || hostOf(s.url) }}</b><span class="tw:text-muted tw:font-data tw:text-[11px] tw:overflow-hidden tw:text-ellipsis">{{ s.url }}</span>
           </button>
       </Popover>

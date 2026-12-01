@@ -11,6 +11,9 @@ import type { DockedDevTools } from './dockedDevTools'
 import type { HookSearch } from './hookSearch'
 import { openExternalFrom } from './externalApps'
 import { reportFound } from './findOnPage'
+import { proxyLogin } from '../app/appEnvironment'
+import { contentsOf } from '../app/appContext'
+import { PAGE_KEY_TAKES_KEYBOARD } from '../../shared/browser/constants'
 import { handlePageKeys } from './pageKeys'
 import { wirePopups } from './popupWindows'
 import type { ScenarioRecorder } from './scenarioRecorder'
@@ -127,13 +130,20 @@ export function wireTab(b: TabEventsHost, tab: Tab): void {
   wirePopups(wc, { owner: () => b.window(), toTab: (url) => b.create(url, t.id), toApp: (from, url) => void openExternalFrom(b, from, url), chrome: () => b.uaOverride(), preload: b.files.preload })
   wc.on('login', (e, _details, info, cb) => {
     e.preventDefault()
+    // (the app's proxy asking: its sign-in from the settings' address)
+    const proxy = proxyLogin(info)
+    if (proxy) return cb(proxy.user, proxy.pass)
     b.askLogin(tab, info, (u, p) => (u === undefined ? cb() : cb(u, p ?? '')))
   })
   handlePageKeys(wc, {
     nav: (a) => b.nav(t.id, a),
     zoomBy: (step) => b.zoom(t.id, t.zoom + step),
     zoomReset: () => b.zoom(t.id, PAGE_ZOOM.base),
-    send: (key) => b.emit('key', { id: t.id, key }),
+    send: (key) => {
+      // (a field of the window takes the typing: the window's page gets the keyboard back from this one first)
+      if (PAGE_KEY_TAKES_KEYBOARD[key]) contentsOf(b.window())?.focus()
+      b.emit('key', { id: t.id, key })
+    },
     save: () => void b.savePage(t.id),
     viewSource: () => b.viewSource(t.id),
     print: () => wc.print(),

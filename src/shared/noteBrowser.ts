@@ -3,14 +3,19 @@
  *
  *   ```browser name=browser1            its tabs (one `url:` line each — the one marked `*` is shown),
  *   url: https://jira.example.com   its height; `name=` — the requests can be put into the note's
- *   url: * https://example.com      context ({{ site.requests }}).
+ *   url: * https://example.com      context ({{ site.requests }}); its pages' zoom, % (100 — no line).
  *   height: 560
+ *   zoom: 90
  *   ```
  */
+import { clampPageZoom, PAGE_ZOOM } from './browser/zoom'
+
 export interface BrowserBlock {
   tabs: string[]
   active: number
   height: number
+  /** The pages' zoom, % (every tab of the block). */
+  zoom: number
 }
 export const BROWSER_MIN_H = 240
 export const BROWSER_DEF_H = 560
@@ -19,6 +24,7 @@ export function parseBrowserBody(body: string): BrowserBlock {
   const tabs: string[] = []
   let active = 0
   let height = BROWSER_DEF_H
+  let zoom: number = PAGE_ZOOM.base
   for (const l of body.split('\n')) {
     const u = /^\s*url\s*:\s*(\*\s*)?(.+?)\s*$/i.exec(l)
     if (u) {
@@ -28,12 +34,14 @@ export function parseBrowserBody(body: string): BrowserBlock {
     }
     const h = /^\s*height\s*:\s*(\d+)\s*$/i.exec(l)
     if (h) height = Math.max(BROWSER_MIN_H, Math.min(2000, Number(h[1])))
+    const z = /^\s*zoom\s*:\s*(\d+)\s*%?\s*$/i.exec(l)
+    if (z) zoom = clampPageZoom(Number(z[1]))
   }
   if (!tabs.length) tabs.push('about:blank')
-  return { tabs, active: Math.min(active, tabs.length - 1), height }
+  return { tabs, active: Math.min(active, tabs.length - 1), height, zoom }
 }
 export function browserBody(b: BrowserBlock): string {
-  return [...b.tabs.map((t, i) => `url: ${i === b.active && b.tabs.length > 1 ? '* ' : ''}${t}`), `height: ${Math.round(b.height)}`].join('\n')
+  return [...b.tabs.map((t, i) => `url: ${i === b.active && b.tabs.length > 1 ? '* ' : ''}${t}`), `height: ${Math.round(b.height)}`, ...(b.zoom !== PAGE_ZOOM.base ? [`zoom: ${clampPageZoom(b.zoom)}`] : [])].join('\n')
 }
 /** What a typed address means: an address (https:// added), else a search. */
 export function addressOf(text: string): string {

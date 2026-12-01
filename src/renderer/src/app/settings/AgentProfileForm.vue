@@ -1,12 +1,13 @@
 <script setup lang="ts">
 /**
  * One AI agent's settings: its name in the chats, the provider and model it runs on, its key (kept encrypted, never
- * shown back), what it is told, the folders it searches, a project it may read (Claude Code), where it makes its work.
+ * shown back), what it is told, the folders it searches, a project it may read (Claude Code), where it makes its work,
+ * the environment variables of a provider run as a program here.
  * «Проверить» — the models the provider offers (the connection and the key checked).
  */
 import { computed, reactive, ref } from 'vue'
 import { AGENT_PROVIDER_IDS, AGENT_PROVIDERS } from '@shared/agent/providers'
-import { INSTRUCTIONS_MAX, type AgentProfile, type AgentProfileView } from '@shared/agent/profiles'
+import { ENV_MAX, INSTRUCTIONS_MAX, type AgentProfile, type AgentProfileView } from '@shared/agent/profiles'
 import { remoteError } from '@shared/remoteError'
 import SuggestInput from '../../components/SuggestInput.vue'
 import { saveAgent } from '../../lib/agents'
@@ -85,6 +86,10 @@ async function saveAndClose(): Promise<void> {
     <label v-if="harness" :class="field">
       Дополнительные заголовки (по строке «Имя: значение»)
       <textarea v-model="form.headers" rows="2" maxlength="2000" placeholder="X-Profile: default" />
+    </label>
+    <label v-if="provider.env" :class="field" title="Добавляются к окружению при каждом запуске; изменения действуют со следующего хода. Значения хранятся в профиле открытым текстом">
+      Переменные окружения (по строке «ИМЯ=значение»)
+      <textarea v-model="form.env" rows="3" :maxlength="ENV_MAX" spellcheck="false" class="tw:font-data" placeholder="ANTHROPIC_BASE_URL=http://localhost:8080" />
     </label>
     <label :class="field">
       Указания (роль, манера, что важно)

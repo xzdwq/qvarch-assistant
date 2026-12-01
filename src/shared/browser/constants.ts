@@ -18,6 +18,21 @@ export type PwAnswer = (typeof PW_ANSWERS)[number]
 /** A page's keys that are the section's own (sent to the window): a new tab, the address line… */
 export const PAGE_KEY_COMMANDS = ['newTab', 'reopenTab', 'closeTab', 'focusUrl', 'bookmark', 'device', 'history', 'terminal', 'find'] as const
 export type PageKeyCommand = (typeof PAGE_KEY_COMMANDS)[number]
+/**
+ * Whether the command's key moves the typing into the window (a field of the app gets the cursor): the page — a native
+ * view holding the keyboard — gives it to the window's own page first, or the field's focus would show no cursor.
+ */
+export const PAGE_KEY_TAKES_KEYBOARD: Record<PageKeyCommand, boolean> = {
+  newTab: true,
+  reopenTab: false,
+  closeTab: false,
+  focusUrl: true,
+  bookmark: true,
+  device: false,
+  history: true,
+  terminal: true,
+  find: true,
+}
 
 /** A download's state: going, or how it ended (Electron's DownloadItem states). */
 export const DOWNLOAD_STATES = ['progress', 'completed', 'cancelled', 'interrupted'] as const

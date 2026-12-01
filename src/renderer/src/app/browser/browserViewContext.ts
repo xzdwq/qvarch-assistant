@@ -18,7 +18,7 @@ import { useSiteTools } from './useSiteTools'
 import { useSwaggerSearch } from './useSwaggerSearch'
 
 /** The browser's news the section itself handles (each one has its handler below — the compiler checks). */
-type SectionEvent = 'opened' | 'pageFocus' | 'key' | 'open' | 'login' | 'download' | 'recError' | 'deviceError' | 'pwAsk' | 'passwords' | 'history' | 'settings' | 'closed' | 'found'
+type SectionEvent = 'opened' | 'pageFocus' | 'key' | 'login' | 'download' | 'recError' | 'deviceError' | 'pwAsk' | 'passwords' | 'history' | 'settings' | 'closed' | 'found'
 
 /**
  * Everything the Браузер section's parts share — its tabs and panes, the address lines, where the pages go, the
@@ -31,7 +31,7 @@ function createBrowserView(active: () => boolean, openHttp: (requestId: string) 
   const address = useAddressLine(tabs)
   const paneDrag = usePaneDrag(tabs)
   const side = useSidePanel()
-  const layout = usePageLayout({ ...tabs, active, suggestFor: address.suggestFor, tabDrag: paneDrag.tabDrag, recOpen: side.recOpen, recW: side.recW })
+  const layout = usePageLayout({ ...tabs, active, recOpen: side.recOpen, recW: side.recW })
   const device = useDeviceMode(tabs)
   const bookmarks = useBookmarks({ ...tabs, active })
   const bookmarkDrag = useBookmarkDrag(bookmarks)
@@ -52,7 +52,7 @@ function createBrowserView(active: () => boolean, openHttp: (requestId: string) 
     bookmark: (id) => bookmarks.toggleStar(id),
     device: (id) => device.toggleDevice(id),
     history: () => history.openHistory(),
-    find: (_id, pi) => find.openFind(pi),
+    find: (_id, pi) => void find.openFind(pi),
   }
   /** The browser's news the section handles, by name (the tabs, the recording, bookmarks — lib/browser keeps those). */
   const EVENTS: BrowserEventTable<SectionEvent> = {
@@ -62,9 +62,12 @@ function createBrowserView(active: () => boolean, openHttp: (requestId: string) 
       placeTab(pi < 0 ? bLayout.cur : pi, id, opener)
     },
     // a page took the focus (a click on it): the address line let go — its selection with it
-    pageFocus: () => address.leaveLine(),
+    // a page pressed: the address line let go, and — as a press anywhere outside them — the popovers close
+    pageFocus: () => {
+      address.leaveLine()
+      window.dispatchEvent(new PointerEvent('pointerdown'))
+    },
     key: ({ id, key }) => PAGE_KEYS[key]?.(id, Math.max(0, tabs.paneOf(id))),
-    open: ({ url, newTab }) => tabs.openUrl(url, newTab),
     login: (p) => (site.login.value = { ...p, user: '', pass: '' }),
     download: (p) => (site.download.value = p),
     recError: (p) => (recording.recError.value = p),

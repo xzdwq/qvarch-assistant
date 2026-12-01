@@ -34,6 +34,25 @@ export function insertBookmark(list: Bookmark[], folder: string | undefined, ite
   if (!folder) return put(list)
   return list.map((b) => (b.id === folder ? { ...b, children: put(b.children ?? []) } : b.children ? { ...b, children: insertBookmark(b.children, folder, item, at) } : b))
 }
+/** Where a bookmark is moved: into a folder (at its end), or a place in a list (a folder's; none — the bar). */
+export type BookmarkPlace = { into: string } | { folder?: string; at: number }
+/**
+ * The tree with a bookmark moved to a place. In the list it was in, `at` counts it where it was (its own place left
+ * it: the ones after it move up by one). A folder never goes into itself, nor deeper inside itself — then, and for
+ * a bookmark not there, the tree as it was.
+ */
+export function moveBookmark(list: Bookmark[], id: string, to: BookmarkPlace): Bookmark[] {
+  const b = findBookmark(list, (x) => x.id === id)
+  const target = 'into' in to ? to.into : to.folder
+  if (!b || (target && (target === id || bookmarkPath(list, target).includes(id)))) return list
+  const rest = withoutBookmarks(list, (x) => x.id === id)
+  if ('into' in to) return insertBookmark(rest, to.into, b)
+  const from = parentOfBookmark(list, id)?.id
+  const sibs = from ? (findBookmark(list, (x) => x.id === from)?.children ?? []) : list
+  const was = sibs.findIndex((x) => x.id === id)
+  const at = (to.folder ?? '') === (from ?? '') && was >= 0 && was < to.at ? to.at - 1 : to.at
+  return insertBookmark(rest, to.folder || undefined, b, at)
+}
 /** A folder as a row of the «where» tree: its depth (0 — on the bar), whether folders are inside it, open or shut. */
 export interface FolderRow {
   id: string

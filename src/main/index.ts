@@ -5,8 +5,10 @@ import { dayKey, dayStart, shiftDay } from '../shared/timeline'
 import { isWhisperModel } from '../shared/voice'
 import { AppContext } from './app/appContext'
 import { registerAppIpc } from './ipc/appIpc'
+import { applyAppEnv } from './app/appEnvironment'
 import { registerIslandChatIpc } from './ipc/islandChatIpc'
 import { registerBrowserIpc } from './ipc/browserIpc'
+import { registerPopLayerIpc } from './ipc/popLayerIpc'
 import { registerFilesIpc } from './ipc/filesIpc'
 import { registerHistoryIpc } from './ipc/historyIpc'
 import { registerIntegrationsIpc } from './ipc/integrationsIpc'
@@ -73,6 +75,8 @@ app.whenReady().then(() => {
   // shared with the island). Text fields keep their own undo, copy and paste.
   Menu.setApplicationMenu(null)
   const activity = makeServices()
+  // the settings' environment and proxy — before the first page or request
+  void applyAppEnv(ctx.store.cfg.env)
   // recording a call: the system sound (loopback — the other side) comes with a screen capture request
   session.defaultSession.setDisplayMediaRequestHandler(
     (_req, callback) => {
@@ -167,6 +171,7 @@ function registerIpc(activity: Activity): void {
   registerIntegrationsIpc(ctx)
   registerToolsIpc(ctx)
   registerBrowserIpc(ctx)
+  registerPopLayerIpc(ctx)
   registerAppIpc(ctx)
   registerIslandChatIpc(ctx)
   registerNotebookIpc(ctx)

@@ -1,3 +1,4 @@
+import type { TabStats } from './tabStats'
 import type { ApiEndpoint } from '../apiMap'
 import type { CheckProblem, CheckSettings, CheckState } from '../check'
 import type { BrowserHook, HookHit, HookStatus } from '../hooks'
@@ -9,6 +10,14 @@ import type { BrowserSession } from './session'
 import type { ClosedPlace, ClosedTab } from './closedTabs'
 import type { Bookmark, BrowserSettings, BrowserTab, CertInfo, PasswordInfo, Visit } from './tabs'
 import type { DownloadState, NavAction, PageKeyCommand, PwAnswer } from './constants'
+import type { FolderAnchor, FolderMenuPick } from './bookmarkMenu'
+
+/** A text field as its right-click menu needs it: what of its editing can be done now. */
+export interface FieldEditState {
+  canUndo: boolean
+  hasSelection: boolean
+  hasText: boolean
+}
 
 /** An «Карта API» site as its list shows it. */
 export type ApiMapHost = { host: string; endpoints: number; calls: number; last: number }
@@ -24,8 +33,6 @@ export interface BrowserEvents {
   pageFocus: { id: string }
   /** A key pressed in a page that is the section's own. */
   key: { id: string; key: PageKeyCommand }
-  /** A bookmark folder's pick. */
-  open: { url: string; newTab: boolean }
   /** A site asks to sign in (Windows / basic auth). */
   login: { reqId: string; tabId: string; host: string; realm: string }
   download: { name: string; path: string; state: DownloadState }
@@ -102,6 +109,10 @@ export interface BrowserApi {
   find(id: string, text: string, forward: boolean, next: boolean): void
   /** The search ended (the match found stays selected). */
   findStop(id: string): void
+  /** The text selected on a tab's page ('' — none, or not one line of sense to search). */
+  selectionText(id: string): Promise<string>
+  /** A tab's page at a glance: its memory, its requests (none — asleep or gone). */
+  tabStats(id: string): Promise<TabStats | undefined>
   go(id: string, url: string): void
   nav(id: string, action: NavAction): void
   zoom(id: string, percent: number): void
@@ -109,13 +120,11 @@ export interface BrowserApi {
   focusPage(id: string): void
   trust(id: string, host: string): void
   loginReply(reqId: string, user?: string, pass?: string): void
-  /** The shown pages' pictures (by tab id; `id:dev` — its docked tools'), JPEG in base64. */
-  shots(): Promise<Record<string, string>>
-  /** The shown pages hidden while something of the app is over them (their pictures in their place), or back. */
-  cover(on: boolean): void
   bookmarks(): Bookmark[]
   setBookmarks(list: Bookmark[]): void
   suggest(q: string): Array<{ url: string; title: string; bookmark: boolean }>
+  /** An address typed by hand in the address line and sent (the suggestions weigh it more). */
+  typed(url: string): void
   clearHistory(): void
   /** Every page opening kept, newest first. */
   visits(): Visit[]
@@ -127,8 +136,16 @@ export interface BrowserApi {
   defaultUa(): string
   /** A tab as a device (undefined — as itself). */
   device(id: string, d?: DeviceMode): void
-  folderMenu(id: string, x: number, y: number): void
+  /** The bookmark folders' popup window made ready (its page loaded) — the first folder opens at once. */
+  folderMenuPrepare(): void
+  /**
+   * A bookmark folder's contents in its popup window (over the pages) by its chip (the chip's box in the window):
+   * the pick, once it is closed (none — closed without one; the same folder's chip again — closed).
+   */
+  folderMenu(id: string, at: FolderAnchor): Promise<FolderMenuPick | undefined>
   choose(items: Array<{ id: string; label: string; checked?: boolean }>, x: number, y: number): Promise<string | undefined>
+  /** The address line's right-click menu (native — over the pages): the clipboard's text when «Вставить и перейти» was picked. */
+  addressMenu(field: FieldEditState): Promise<string | undefined>
   recState(): RecState
   rec(on: boolean, documents?: boolean): RecState
   recClear(): void
@@ -186,4 +203,4 @@ export interface BrowserApi {
   /** An element of the log (its CSS path) shown on the page (`scroll` — brought into view); no path — the mark taken off. */
   inspectShow(id: string, selector?: string, scroll?: boolean): Promise<boolean>
 }
-export const BROWSER_METHODS: Array<keyof BrowserApi> = ['pwRecStart', 'pwRecStop', 'pwRecState', 'hooksList', 'hookPut', 'hookRemove', 'hookHits', 'hookClearHits', 'hookSkip', 'hookPause', 'hookStatus', 'hookReapply', 'list', 'takeSession', 'saveSession', 'create', 'close', 'closedTabs', 'takeClosed', 'find', 'findStop', 'go', 'nav', 'zoom', 'focusPage', 'trust', 'loginReply', 'shots', 'cover', 'bookmarks', 'setBookmarks', 'suggest', 'clearHistory', 'visits', 'visitsDelete', 'settings', 'setSettings', 'defaultUa', 'device', 'folderMenu', 'choose', 'recState', 'rec', 'recClear', 'recList', 'recFull', 'reveal', 'resetSite', 'passwords', 'pwAnswer', 'pwReveal', 'pwDelete', 'pwFill', 'importSources', 'importBookmarks', 'importPasswords', 'neverList', 'neverRemove', 'certInfo', 'ruler', 'swaggerFind', 'savePage', 'viewSource', 'apiMapHosts', 'apiMapList', 'apiMapAuth', 'apiMapClear', 'checkState', 'checkList', 'checkSet', 'checkClear', 'checkMute', 'checkNote', 'checkShow', 'checkShot', 'inspect', 'inspectView', 'inspectClear', 'inspectRequest', 'inspectPassport', 'inspectReport', 'inspectShow']
+export const BROWSER_METHODS: Array<keyof BrowserApi> = ['pwRecStart', 'pwRecStop', 'pwRecState', 'hooksList', 'hookPut', 'hookRemove', 'hookHits', 'hookClearHits', 'hookSkip', 'hookPause', 'hookStatus', 'hookReapply', 'list', 'takeSession', 'saveSession', 'create', 'close', 'closedTabs', 'takeClosed', 'find', 'findStop', 'selectionText', 'tabStats', 'go', 'nav', 'zoom', 'focusPage', 'trust', 'loginReply', 'bookmarks', 'setBookmarks', 'suggest', 'typed', 'clearHistory', 'visits', 'visitsDelete', 'settings', 'setSettings', 'defaultUa', 'device', 'folderMenuPrepare', 'folderMenu', 'choose', 'addressMenu', 'recState', 'rec', 'recClear', 'recList', 'recFull', 'reveal', 'resetSite', 'passwords', 'pwAnswer', 'pwReveal', 'pwDelete', 'pwFill', 'importSources', 'importBookmarks', 'importPasswords', 'neverList', 'neverRemove', 'certInfo', 'ruler', 'swaggerFind', 'savePage', 'viewSource', 'apiMapHosts', 'apiMapList', 'apiMapAuth', 'apiMapClear', 'checkState', 'checkList', 'checkSet', 'checkClear', 'checkMute', 'checkNote', 'checkShow', 'checkShot', 'inspect', 'inspectView', 'inspectClear', 'inspectRequest', 'inspectPassport', 'inspectReport', 'inspectShow']

@@ -1,8 +1,7 @@
 <script setup lang="ts">
 const version = __APP_VERSION__
 import { computed } from 'vue'
-import { formatDuration } from '@shared/timeline'
-import { workDay } from '@shared/work'
+import { agoShort, memoryShort } from '@shared/browser/tabStats'
 import { useDay } from '../lib/useDay'
 import { todayKey } from '../lib/today'
 import { termLight, useTermSessions } from '../lib/terminal'
@@ -11,11 +10,13 @@ import { recItems, recState, startBrowser } from '../lib/browser'
 import { useTransport } from '../lib/transport'
 import { aiWaiting, aiWorking } from '../lib/aiSignals'
 import { noteTitle, openNote } from '../lib/mentions'
+import { useTabStats } from '../lib/useTabStats'
 import Icon from './Icon.vue'
 
 /**
  * The window's bottom line (a terminal's status bar): the call, the terminal (always: its light, a click — its bottom
- * panel), the AI at work / waiting, today's time, the clock. The connections (Jira, Outlook) — in the settings.
+ * panel), the AI at work / waiting; while the Браузер is open — its shown tab at a glance (memory, requests, the last
+ * XHR / WebSocket); the clock. The connections (Jira, Outlook) — in the settings.
  */
 defineProps<{ section: string }>()
 const emit = defineEmits<{ browser: [] }>()
@@ -23,8 +24,8 @@ startBrowser()
 const terms = useTermSessions()
 /** The server's version, by the app's (the last known; none — never connected). */
 const transport = useTransport()
-const { data, live, now } = useDay(todayKey)
-const today = computed(() => workDay(data.value).totals)
+const { live, now } = useDay(todayKey)
+const { stats: tab, now: tabNow } = useTabStats()
 const clock = computed(() => new Date(now.value).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' }))
 const date = computed(() => new Date(now.value).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' }))
 </script>
@@ -49,10 +50,13 @@ const date = computed(() => new Date(now.value).toLocaleDateString('ru-RU', { da
       <template v-if="aiWaiting.length"><Icon name="users" :size="11" class="tw:animate-[Shared-blink-35_1s_steps(2)_infinite]" />ИИ ЖДЁТ<template v-if="aiWaiting.length > 1"> · {{ aiWaiting.length }}</template></template>
       <template v-else><i class="led tw:w-6 tw:h-6 tw:rounded-[50%] tw:bg-up tw:animate-pulse tw:[box-shadow:0_0_6px_color-mix(in_srgb,var(--up)_60%,transparent)]"></i>ИИ РАБОТАЕТ<template v-if="aiWorking.length > 1"> · {{ aiWorking.length }}</template></template>
     </button>
-    <span class="sep tw:flex-none tw:w-1 tw:h-12 tw:bg-border-2"></span>
-    <span class="it n tw:inline-flex tw:items-center tw:gap-6 tw:flex-none tw:tabular-nums">СЕГОДНЯ <b class="tw:text-text tw:font-semibold">{{ formatDuration(today.all) }}</b></span>
-    <span class="it n opt tw:inline-flex tw:items-center tw:gap-6 tw:flex-none tw:tabular-nums tw:[&&]:@max-[760px]:hidden">ЗАДАЧИ <b class="tw:text-text tw:font-semibold">{{ formatDuration(today.tasks) }}</b></span>
-    <span class="it n opt tw:inline-flex tw:items-center tw:gap-6 tw:flex-none tw:tabular-nums tw:[&&]:@max-[760px]:hidden">ВСТРЕЧИ <b class="tw:text-text tw:font-semibold">{{ formatDuration(today.meetings) }}</b></span>
+    <template v-if="tab">
+      <span class="sep tw:flex-none tw:w-1 tw:h-12 tw:bg-border-2"></span>
+      <span class="it n tw:inline-flex tw:items-center tw:gap-6 tw:flex-none tw:tabular-nums" title="Память процесса страницы активной вкладки">ПАМЯТЬ <b class="tw:text-text tw:font-semibold">{{ memoryShort(tab.memoryKb) }}</b></span>
+      <span class="it n tw:inline-flex tw:items-center tw:gap-6 tw:flex-none tw:tabular-nums" title="Запросов с открытия страницы">ЗАПРОСЫ <b class="tw:text-text tw:font-semibold">{{ tab.requests }}</b></span>
+      <span class="it n tw:inline-flex tw:items-center tw:gap-6 tw:flex-none tw:tabular-nums tw:[&&]:@max-[760px]:hidden" title="Сколько прошло с последнего XHR / fetch">HTTP <b class="tw:text-text tw:font-semibold">{{ agoShort(tab.lastHttp, tabNow) }}</b></span>
+      <span class="it n tw:inline-flex tw:items-center tw:gap-6 tw:flex-none tw:tabular-nums tw:[&&]:@max-[760px]:hidden" title="Сколько прошло с последнего подключения WebSocket (сообщения внутри соединения не видны)">WS <b class="tw:text-text tw:font-semibold">{{ agoShort(tab.lastWs, tabNow) }}</b></span>
+    </template>
     <span class="grow tw:flex-1"></span>
     <span class="it sec tw:inline-flex tw:items-center tw:gap-6 tw:flex-none tw:text-accent-fg tw:uppercase">{{ section }}</span>
     <span class="sep tw:flex-none tw:w-1 tw:h-12 tw:bg-border-2"></span>

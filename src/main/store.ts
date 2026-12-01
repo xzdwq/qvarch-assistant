@@ -8,6 +8,7 @@ import { DEFAULT_UI, mergeUi } from '../shared/ui'
 import { attrRemovals, cleanAttrs, withoutRemoved } from '../shared/tracker/attributes'
 import { cleanChat, cleanTransport, DEFAULT_CHAT, DEFAULT_TRANSPORT } from '../shared/transport/constants'
 import { dayKey, unnest } from '../shared/timeline'
+import { ENV_MAX } from '../shared/agent/profiles'
 import { nextTaskKey, taskNo } from '../shared/board'
 import type { DayData, KindDef, LocalTask, PublicSettings, Settings, SettingsPatch } from '../shared/types'
 
@@ -28,6 +29,7 @@ const DEFAULT_SETTINGS: Settings = {
   autoStart: true,
   island: {},
   ui: DEFAULT_UI,
+  env: '',
 }
 
 /** Settings keys of removed integrations / features (OpenAI, Microsoft, the AI analysis) — dropped from disk. */
@@ -72,6 +74,7 @@ export class Store {
       transport: cleanTransport(raw.transport),
       chat: cleanChat(raw.chat),
       ui: mergeUi(DEFAULT_UI, raw.ui),
+      env: typeof raw.env === 'string' ? raw.env : '',
     }
     delete (this.settings.island as Record<string, unknown>).windowHours
     if (hadLegacy) {
@@ -214,6 +217,7 @@ export class Store {
     if (patch.idleThresholdSec !== undefined) s.idleThresholdSec = patch.idleThresholdSec
     if (patch.sampleIntervalMs !== undefined) s.sampleIntervalMs = patch.sampleIntervalMs
     if (patch.autoStart !== undefined) s.autoStart = patch.autoStart
+    if (patch.env !== undefined) s.env = String(patch.env).slice(0, ENV_MAX)
     writeAtomic(this.settingsFile, JSON.stringify(s, null, 2))
   }
 

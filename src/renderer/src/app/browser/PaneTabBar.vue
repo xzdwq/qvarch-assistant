@@ -17,7 +17,7 @@ const { tabDrag, onTabDown, onTabClick } = view.paneDrag
         <div
           v-for="id in p.tabs"
           :key="id"
-          class="tab tw:group/tab tw:flex-[0_1_200px] tw:min-w-90 tw:flex tw:items-center tw:gap-7 tw:h-30 tw:pt-0 tw:pr-6 tw:pb-0 tw:pl-10 tw:rounded-[6px_6px_0_0] tw:text-muted tw:text-[12px] tw:cursor-pointer tw:select-none tw:touch-none tw:hover:not-[&.on]:not-[&.dragging]:bg-white/4 tw:hover:not-[&.on]:text-text tw:[&.on]:not-[&.dragging]:bg-panel tw:[&.on]:text-text-hi tw:[&.dragging]:bg-accent/16"
+          class="tab tw:group/tab tw:flex-[0_1_200px] tw:w-200 tw:min-w-90 tw:flex tw:items-center tw:gap-7 tw:h-30 tw:pt-0 tw:pr-6 tw:pb-0 tw:pl-10 tw:rounded-[6px_6px_0_0] tw:text-muted tw:text-[12px] tw:cursor-pointer tw:select-none tw:touch-none tw:hover:not-[&.on]:not-[&.dragging]:bg-white/4 tw:hover:not-[&.on]:text-text tw:[&.on]:not-[&.dragging]:bg-panel tw:[&.on]:text-text-hi tw:[&.dragging]:bg-accent/16"
           :class="{ on: p.active === id, dragging: tabDrag?.id === id, asleep: byId(id)?.asleep }"
           :data-id="id"
           :title="byId(id)?.asleep ? `${byId(id)?.url}\nВкладка спит (память освобождена) — откроется при показе` : byId(id)?.url"

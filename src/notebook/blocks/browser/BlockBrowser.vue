@@ -9,6 +9,8 @@ import { addressOf, BROWSER_MIN_H, browserBody, parseBrowserBody, type NetItem, 
 import { isName } from '@nb/domain/blockInfo'
 import { BROWSER_PARTITION } from '@shared/browser/constants'
 import Icon from '@renderer/components/Icon.vue'
+import ZoomChip from '@renderer/components/ZoomChip.vue'
+import { PAGE_ZOOM } from '@shared/browser/zoom'
 import BrowserLogins from './BrowserLogins.vue'
 import { useBrowserName } from './useBrowserName'
 import { holdNoteBrowser } from '@nb/engine/noteBrowsers'
@@ -34,6 +36,7 @@ interface WebView extends HTMLElement {
   isLoading(): boolean
   openDevTools(): void
   getWebContentsId(): number
+  setZoomFactor(factor: number): void
 }
 interface Tab {
   key: number
@@ -57,6 +60,8 @@ const first = parseBrowserBody(splitFence(props.src).body)
 const tabs = reactive<Tab[]>(first.tabs.map((u) => ({ key: ++seq, start: u, url: u, title: '', loading: false, back: false, fwd: false })))
 const active = ref(first.active)
 const height = ref(first.height)
+/** The pages' zoom, % (every tab; kept in the note). */
+const zoom = ref(first.zoom)
 const cur = computed(() => tabs[active.value] ?? tabs[0])
 
 // ---------- kept in the note (the addresses, the shown tab, the height) ----------
@@ -66,7 +71,7 @@ function save(now = false): void {
   clearTimeout(saveTimer)
   const run = () => {
     const p = splitFence(mine)
-    const src = joinFence(p.fence, p.info, browserBody({ tabs: tabs.map((t) => t.url), active: active.value, height: height.value }))
+    const src = joinFence(p.fence, p.info, browserBody({ tabs: tabs.map((t) => t.url), active: active.value, height: height.value, zoom: zoom.value }))
     if (src === mine) return
     mine = src
     props.onChange?.(src)
@@ -82,6 +87,7 @@ watch(
     mine = s
     const b = parseBrowserBody(splitFence(s).body)
     height.value = b.height
+    zoom.value = b.zoom
     b.tabs.forEach((u, i) => {
       const t = tabs[i]
       if (!t) tabs.push({ key: ++seq, start: u, url: u, title: '', loading: false, back: false, fwd: false })
@@ -119,11 +125,20 @@ function bind(t: Tab, el: unknown): void {
     t.back = wv.canGoBack()
     t.fwd = wv.canGoForward()
   }
+  // (Chromium puts a site's own zoom on each page it opens: the block's put back)
+  const zoomIn = () => {
+    try {
+      wv.setZoomFactor(zoom.value / 100)
+    } catch {
+      // not attached yet: its dom-ready puts it
+    }
+  }
   const list = [
     on<Event & { url: string }>('did-navigate', (e) => {
       t.url = e.url
       t.error = undefined
       nav()
+      zoomIn()
       save()
     }),
     on<Event & { url: string; isMainFrame: boolean }>('did-navigate-in-page', (e) => {
@@ -141,6 +156,7 @@ function bind(t: Tab, el: unknown): void {
     }),
     on('dom-ready', () => {
       const id = wv.getWebContentsId()
+      zoomIn()
       if (t.wc !== id) {
         t.wc = id
         if (netOn.value && cur.value === t) void listen(t)
@@ -154,6 +170,14 @@ onBeforeUnmount(() => {
   if (netFor !== undefined) void window.qa.nbNet(netFor, false).catch(() => undefined)
 })
 const wv = () => views.get(cur.value.key)
+/** The zoom changed (the chip, the text): every tab's page at once, kept in the note. */
+function setZoom(z: number): void {
+  zoom.value = z
+  save()
+}
+watch(zoom, (z) => {
+  for (const t of tabs) if (t.wc !== undefined) views.get(t.key)?.setZoomFactor(z / 100)
+})
 async function go(i: number, url: string): Promise<void> {
   const t = tabs[i]
   const v = t && views.get(t.key)
@@ -357,6 +381,7 @@ const { draft: nameDraft, bad: nameBad } = name
       <input ref="addrEl" v-model="addr" class="addr tw:flex-1 tw:min-w-0 tw:h-28 tw:py-0 tw:px-10 tw:border tw:border-border-2 tw:rounded-[14px] tw:bg-panel tw:text-text tw:text-[12.5px]" spellcheck="false" placeholder="Адрес или поиск" @focus="editing = true" @blur="editing = false" @keydown.enter.prevent="submit" @keydown.esc.prevent="(addr = cur.url === 'about:blank' ? '' : cur.url), ($event.target as HTMLInputElement).blur()" />
       <button class="tx tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:gap-5 tw:min-w-28 tw:h-28 tw:py-0 tw:px-6 tw:border-0 tw:rounded-[6px] tw:bg-transparent tw:text-text-2 tw:text-[12px] tw:hover:enabled:bg-hover tw:disabled:opacity-35 tw:[&.on]:bg-accent/18 tw:[&.on]:text-accent-fg" :class="{ on: netOn }" title="Запросы страницы: время каждого, размер, водопад; DOMContentLoaded и load" @mousedown.prevent @click="netOn = !netOn"><Icon name="timeline" :size="13" />Запросы</button>
       <button class="tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:gap-5 tw:min-w-28 tw:h-28 tw:py-0 tw:px-6 tw:border-0 tw:rounded-[6px] tw:bg-transparent tw:text-text-2 tw:text-[12px] tw:hover:enabled:bg-hover tw:disabled:opacity-35" title="Инструменты разработчика" @mousedown.prevent @click="wv()?.openDevTools()"><Icon name="code" :size="13" /></button>
+      <ZoomChip :model-value="zoom" :min="PAGE_ZOOM.min" :max="PAGE_ZOOM.max" title="Масштаб страниц этого браузера · колесо — изменить, клик — 100%" @update:model-value="setZoom" />
       <BrowserLogins :tab="cur.wc" :url="cur.url" />
       <button class="tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:gap-5 tw:min-w-28 tw:h-28 tw:py-0 tw:px-6 tw:border-0 tw:rounded-[6px] tw:bg-transparent tw:text-text-2 tw:text-[12px] tw:hover:enabled:bg-hover tw:disabled:opacity-35" title="Открыть в разделе «Браузер»" @mousedown.prevent @click="openInBrowser"><Icon name="external" :size="13" /></button>
     </div>

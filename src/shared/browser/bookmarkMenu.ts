@@ -1,0 +1,66 @@
+import type { Bookmark } from './tabs'
+
+/** What a pick in a bookmark folder's popup does (to the bookmark / folder of its `id`). */
+export const FOLDER_MENU_ACTIONS = ['open', 'openAll', 'edit', 'del', 'newFolder'] as const
+export type FolderMenuAction = (typeof FOLDER_MENU_ACTIONS)[number]
+
+/** A pick in a folder's popup; `newTab` — in a new tab (the wheel's click, Ctrl / Shift held). */
+export interface FolderMenuPick {
+  action: FolderMenuAction
+  id: string
+  newTab?: boolean
+}
+
+/** A folder chip's box on the screen (where its popup opens: under it, or over it when there is no room below). */
+export interface FolderAnchor {
+  x: number
+  top: number
+  bottom: number
+}
+
+/** What a folder's popup shows: the folder opened from the bar (deeper folders are opened inside the popup). */
+export interface FolderPopupData {
+  folder: Bookmark
+  /** Which showing it is: the page's size told for an older one is not taken. */
+  seq: number
+  /** A new opening (from the folder itself, at the top); else the same one shown anew (a bookmark moved). */
+  fresh: boolean
+}
+
+/** The popup's size: as wide as its titles within these, as tall as its rows up to `maxH` (then scrolled). */
+export const FOLDER_POPUP = { minW: 220, maxW: 360, maxH: 520, edge: 8 } as const
+
+type Rect = { x: number; y: number; width: number; height: number }
+
+/**
+ * Where a folder's popup goes on the screen: under its chip from the chip's left edge; no room for all of it below
+ * and more above — over the chip; never past the work area (shorter then — it scrolls).
+ */
+export function folderPopupBounds(anchor: FolderAnchor, size: { w: number; h: number }, work: Rect): Rect {
+  const { minW, maxW, maxH, edge } = FOLDER_POPUP
+  const width = Math.round(Math.min(Math.max(size.w, minW), maxW, work.width - 2 * edge))
+  const want = Math.round(Math.min(size.h, maxH))
+  const below = work.y + work.height - edge - anchor.bottom
+  const above = anchor.top - work.y - edge
+  const up = want > below && above > below
+  const height = Math.max(1, Math.min(want, up ? above : below))
+  const x = Math.round(Math.min(Math.max(anchor.x, work.x + edge), work.x + work.width - edge - width))
+  return { x, y: Math.round(up ? anchor.top - height : anchor.bottom), width, height }
+}
+
+/** A right-click menu's item: its label and the pick it makes; '-' — a line. */
+export type FolderItemMenuEntry = { label: string; pick: FolderMenuPick } | '-'
+
+/**
+ * The right-click menu of an item in a folder's popup (none — its empty place) inside the folder `here`: a bookmark —
+ * open in a new tab, change, delete; a folder — open all inside, rename, delete; and a new folder here.
+ */
+export function folderItemMenu(b: Bookmark | undefined, here: string): FolderItemMenuEntry[] {
+  const newFolder: FolderItemMenuEntry = { label: 'Новая папка…', pick: { action: 'newFolder', id: here } }
+  if (!b) return [newFolder]
+  const links = (b.children ?? []).filter((x) => x.url).length
+  const own: FolderItemMenuEntry[] = b.children
+    ? [...(links ? [{ label: `Открыть все (${links})`, pick: { action: 'openAll', id: b.id } } as const, '-' as const] : []), { label: 'Переименовать…', pick: { action: 'edit', id: b.id } }, { label: 'Удалить папку', pick: { action: 'del', id: b.id } }]
+    : [{ label: 'Открыть в новой вкладке', pick: { action: 'open', id: b.id, newTab: true } }, '-', { label: 'Изменить…', pick: { action: 'edit', id: b.id } }, { label: 'Удалить', pick: { action: 'del', id: b.id } }]
+  return [...own, '-', newFolder]
+}
