@@ -1,3 +1,4 @@
+import { toggleCodeBlock } from '../editor/toolbar/formatEdits'
 import type { NoteCommand } from './command'
 
 /** The «@» commands that are not a block kind's: plain Markdown and the sub-menus of their own. */
@@ -26,6 +27,7 @@ export const codeFenceCommand: NoteCommand = {
   icon: 'code',
   keys: ['код', 'code', 'snippet', 'sql', 'json'],
   run: () => ({ kind: 'insertText', text: '```', complete: true }),
+  edit: toggleCodeBlock,
 }
 export const dividerCommand: NoteCommand = {
   id: 'divider',

@@ -26,28 +26,45 @@ export function useAddressLine(deps: { byId: (id?: string) => BrowserTab | undef
     const u = byId(tabId)?.url ?? ''
     return isBlank(u) ? '' : u.replace(/^qa-source:/, 'view-source:')
   }
+  /** What the person typed in a pane's line (the suggestions are for it; walking them shows theirs instead). */
+  const typed: Record<string, string> = {}
   function onUrlInput(pid: string, v: string): void {
     urlEdit[pid] = v
+    typed[pid] = v
     sugIdx.value = -1
     clearTimeout(sugTimer)
     sugTimer = setTimeout(async () => {
-      suggestions.value = v.trim() ? await window.qa.browser('suggest', v) : []
-      suggestFor.value = suggestions.value.length ? pid : undefined
+      const list = v.trim() ? await window.qa.browser('suggest', v) : []
+      // (arrows pressed before they came: the line back to what was typed — the old list's pick is gone)
+      if (sugIdx.value >= 0) pickSuggestion(pid, -1)
+      suggestions.value = list
+      suggestFor.value = list.length ? pid : undefined
     }, 120)
   }
-  /** The address line's keys: the arrows walk the suggestions (when there are any), Esc drops the edit, Enter goes. */
+  /** A suggestion picked by the arrows: its address in the line (none — -1 — what was typed back), as in any browser. */
+  function pickSuggestion(pid: string, i: number): void {
+    sugIdx.value = i
+    urlEdit[pid] = suggestions.value[i]?.url ?? typed[pid] ?? ''
+  }
+  /** The arrows over the suggestions: from what was typed (-1) down to the last one and back. */
+  function walkSuggestions(e: KeyboardEvent, pi: number, step: 1 | -1): void {
+    if (!suggestions.value.length || suggestFor.value !== bLayout.panes[pi].id) return
+    e.preventDefault()
+    pickSuggestion(bLayout.panes[pi].id, Math.min(suggestions.value.length - 1, Math.max(-1, sugIdx.value + step)))
+  }
+  /**
+   * The address line's keys: the arrows walk the suggestions (the line shows the one picked), Esc — a suggestion
+   * picked: what was typed back and the list closed, else the edit dropped; Enter goes.
+   */
   const URL_KEYS: Record<string, (e: KeyboardEvent, pi: number) => void> = {
-    ArrowDown: (e) => {
-      if (!suggestions.value.length) return
-      e.preventDefault()
-      sugIdx.value = Math.min(suggestions.value.length - 1, sugIdx.value + 1)
+    ArrowDown: (e, pi) => walkSuggestions(e, pi, 1),
+    ArrowUp: (e, pi) => walkSuggestions(e, pi, -1),
+    Escape: (_e, pi) => {
+      const pid = bLayout.panes[pi].id
+      if (sugIdx.value < 0 || suggestFor.value !== pid) return endUrl(pid, true)
+      pickSuggestion(pid, -1)
+      endSuggest()
     },
-    ArrowUp: (e) => {
-      if (!suggestions.value.length) return
-      e.preventDefault()
-      sugIdx.value = Math.max(-1, sugIdx.value - 1)
-    },
-    Escape: (_e, pi) => endUrl(bLayout.panes[pi].id, true),
     Enter: (e, pi) => {
       e.preventDefault()
       const pick = suggestions.value[sugIdx.value]
@@ -85,6 +102,7 @@ export function useAddressLine(deps: { byId: (id?: string) => BrowserTab | undef
   function endSuggest(): void {
     suggestFor.value = undefined
     suggestions.value = []
+    sugIdx.value = -1
   }
   function endUrl(pid: string, blur = false): void {
     urlEdit[pid] = undefined

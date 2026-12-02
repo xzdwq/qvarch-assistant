@@ -1,3 +1,5 @@
+import type { FormatEdit } from '../editor/toolbar/formatEdits'
+
 /**
  * A command of the note's «@» menu (as Notion's «/»): what it is called, how it is found, and what it does — as
  * data (`CommandEffect`), so a command is a pure function the editor carries out and a test can check.
@@ -49,6 +51,11 @@ export interface NoteCommand {
   /** Words it is found by (Russian and English, synonyms — «curl», «get» for HTTP): a whole word first, then a word's start, then a part. */
   keys: string[]
   run(ctx: CommandContext): CommandEffect
+  /**
+   * Run from the toolbar: a formatting edit tried first (the selection made the thing, a block taken apart); it has
+   * nothing to do (undefined) — the command runs at the cursor.
+   */
+  edit?: FormatEdit
   /** Typed with its argument — offered first, filled in. */
   withArg?: CommandWithArg
 }

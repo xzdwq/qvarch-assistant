@@ -289,7 +289,7 @@ function runTool(a: ToolAction): void {
   view.focus()
   switch (a.kind) {
     case 'edit':
-      return runEdit(view, a.edit)
+      return void runEdit(view, a.edit)
     case 'command':
       return runAtCursor(noteCommand(a.id))
     case 'history':

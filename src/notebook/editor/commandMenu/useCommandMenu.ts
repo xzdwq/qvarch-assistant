@@ -14,6 +14,7 @@ import { pickerMode } from '@nb/commands/registry'
 import { eventsNow } from '@renderer/lib/noteEvents'
 import { searchEmoji, useEmoji, type Emoji } from '@renderer/lib/emoji'
 import { focusNewBlock } from '../components/componentWidget'
+import { runEdit } from '../formatting'
 import { COMPONENT_INPUT, editorHost } from '../editorHost'
 import { commandContext, loadDbConnections } from './commandContext'
 import { createBoard, createChat } from './menuCreate'
@@ -228,14 +229,16 @@ export function useCommandMenu(getView: () => EditorView | undefined) {
   }
   /**
    * A command run at the cursor without «@» typed (the toolbar): as if picked from the menu opened there — a component
-   * on lines of its own, a sub-menu (a table's size, emoji) opened at the cursor; a selection kept (put after it).
+   * on lines of its own, a sub-menu (a table's size, emoji) opened at the cursor; a selection kept (put after it,
+   * whichever way it was selected). A command's own edit first: the selection made the thing (a code block).
    */
   function runAtCursor(cmd: NoteCommand): void {
     const v = getView()
     if (!v) return
     v.focus()
     dismissedAt = -1
-    const at = v.state.selection.main.head
+    if (cmd.edit && runEdit(v, cmd.edit)) return close()
+    const at = v.state.selection.main.to
     const effect = cmd.run(commandContext(v, v.state.facet(editorHost).notePath(), ''))
     const sub = effect.kind === 'insertText' && effect.keepMenu
     // (a sub-menu's «@» glued to a word is not one: a space put before it)

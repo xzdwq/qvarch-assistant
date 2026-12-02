@@ -16,6 +16,22 @@ export function findFenceClose(lines: readonly string[], from: number, marker: s
   return j
 }
 
+/** A fence line's marker, at any indent (inside a list item too). */
+const FENCE_MARK = /^\s*(`{3,}|~{3,})/
+/** The fenced blocks of a text as line indices: opening and closing (`lines.length` — never closed). */
+export function fenceLinesOf(lines: readonly string[]): Array<{ open: number; close: number }> {
+  const trimmed = lines.map((l) => l.trimStart())
+  const out: Array<{ open: number; close: number }> = []
+  for (let i = 0; i < lines.length; i++) {
+    const m = FENCE_MARK.exec(lines[i])
+    if (!m) continue
+    const close = findFenceClose(trimmed, i + 1, m[1])
+    out.push({ open: i, close })
+    i = close
+  }
+  return out
+}
+
 /** A fenced block's text taken apart: its marker, its info line, its body. */
 export interface FenceParts {
   fence: string

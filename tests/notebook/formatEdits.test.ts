@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { EditorSelection, EditorState } from '@codemirror/state'
-import { linkEdit, setHeading, toggleLines, toggleMark, wikiLinkEdit, type FormatEdit } from '../../src/notebook/editor/toolbar/formatEdits'
+import { linkEdit, setHeading, toggleCodeBlock, toggleLines, toggleMark, wikiLinkEdit, type FormatEdit } from '../../src/notebook/editor/toolbar/formatEdits'
 
 /** A text with the selection marked by `⟦` … `⟧` (or a cursor `|`), the edit applied: the text and the selection back. */
 function apply(marked: string, edit: FormatEdit): string {
@@ -54,6 +54,59 @@ describe('lines', () => {
     expect(apply('### Title|', setHeading(1))).toBe('# Title|')
     expect(apply('## Title|', setHeading(2))).toBe('Title|')
     expect(apply('## Title|', setHeading(0))).toBe('Title|')
+  })
+})
+
+describe('marks over several lines', () => {
+  it('a mark on each line’s text (after its sign), empty lines left alone; again — taken away', () => {
+    expect(apply('⟦one\n\ntwo⟧', toggleMark('bold'))).toBe('⟦**one**\n\n**two**⟧')
+    expect(apply('⟦**one**\n\n**two**⟧', toggleMark('bold'))).toBe('⟦one\n\ntwo⟧')
+    expect(apply('⟦- a\n- [ ] b⟧', toggleMark('italic'))).toBe('⟦- *a*\n- [ ] *b*⟧')
+    expect(apply('## ti⟦tle\ntext⟧ more', toggleMark('strike'))).toBe('## ti⟦~~tle~~\n~~text~~⟧ more')
+  })
+  it('some lines marked already — the mark put on the rest', () => {
+    expect(apply('⟦**a**\nb⟧', toggleMark('bold'))).toBe('⟦**a**\n**b**⟧')
+  })
+})
+
+describe('a selection ending at the next line’s start (Shift+↓)', () => {
+  it('that line is not taken along', () => {
+    expect(apply('⟦one\n⟧two', toggleLines('bullet'))).toBe('⟦- one\n⟧two')
+    expect(apply('⟦one\n⟧two', setHeading(1))).toBe('⟦# one\n⟧two')
+  })
+})
+
+describe('code block', () => {
+  it('a part of a line, selected either way: on lines of its own, the text around it kept', () => {
+    expect(apply('run ⟦npm i⟧ now\nnext', toggleCodeBlock)).toBe('run\n```\n⟦npm i⟧\n```\nnow\nnext')
+    const back = EditorState.create({ doc: 'run npm i now', selection: EditorSelection.range(9, 4) })
+    expect(back.update(toggleCodeBlock(back)!).state.doc.toString()).toBe('run\n```\nnpm i\n```\nnow')
+  })
+  it('whole lines: fenced in place, the rest of the note untouched', () => {
+    expect(apply('a\n⟦cmd \\\n  --x > out.gz⟧\nb', toggleCodeBlock)).toBe('a\n```\n⟦cmd \\\n  --x > out.gz⟧\n```\nb')
+    expect(apply('⟦one\ntwo\n⟧three', toggleCodeBlock)).toBe('```\n⟦one\ntwo⟧\n```\nthree')
+  })
+  it('from the middle of a line to the middle of another: both cut there', () => {
+    expect(apply('see ⟦x\ny⟧ end', toggleCodeBlock)).toBe('see\n```\n⟦x\ny⟧\n```\nend')
+  })
+  it('a list item’s indent kept on the fences', () => {
+    expect(apply('- item\n  ⟦code⟧', toggleCodeBlock)).toBe('- item\n  ```\n⟦  code⟧\n  ```')
+  })
+  it('a block inside the selection: never fenced again — its fences taken away', () => {
+    expect(apply('⟦```js\nx\n```⟧\n', toggleCodeBlock)).toBe('⟦x⟧\n')
+    expect(apply('a\n⟦````js\nx\n````⟧', toggleCodeBlock)).toBe('a\n⟦x⟧')
+    expect(apply('⟦t\n```\nx\n```⟧', toggleCodeBlock)).toBe('⟦t\nx⟧')
+  })
+  it('in a code block already (a cursor, a selection in it or over its fences) — back to text', () => {
+    expect(apply('a\n```\n⟦x\ny⟧\n```\nb', toggleCodeBlock)).toBe('a\n⟦x\ny⟧\nb')
+    expect(apply('⟦```sh\nx\n```⟧', toggleCodeBlock)).toBe('⟦x⟧')
+    expect(apply('```\nx|\n```', toggleCodeBlock)).toBe('x|')
+    expect(apply('a\n```|\n```\nb', toggleCodeBlock)).toBe('a\n|b')
+    expect(apply('a\n```\nopen|', toggleCodeBlock)).toBe('a\nopen|')
+  })
+  it('a cursor outside any block, or only line breaks selected: nothing to do', () => {
+    expect(toggleCodeBlock(EditorState.create({ doc: 'text' }))).toBeUndefined()
+    expect(toggleCodeBlock(EditorState.create({ doc: 'a\n\nb', selection: EditorSelection.range(1, 3) }))).toBeUndefined()
   })
 })
 
