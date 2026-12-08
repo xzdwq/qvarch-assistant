@@ -10,6 +10,7 @@ import { workTools } from './tools/workTools'
 import { shellTools } from './tools/shellTools'
 import type { SshSession } from '../shared/ssh/sessions'
 import { dbTools } from './tools/dbTools'
+import { modelMask } from './agent/modelMask'
 import type { DbConn } from '../shared/sql/connection'
 import type { DbSchema, SqlRunOut } from '../shared/sql/result'
 
@@ -45,5 +46,5 @@ export interface ToolCtx {
   }
 }
 
-/** Every tool, by area. */
-export const qvarchTools = (c: ToolCtx): McpTool[] => [...notesTools(c), ...runTools(c), ...cronTools(c), ...workTools(c), ...shellTools(c), ...dbTools(c)]
+/** Every tool, by area (their answers masked: the notes' hidden values never reach the AI). */
+export const qvarchTools = (c: ToolCtx): McpTool[] => modelMask.tools([...notesTools(c), ...runTools(c), ...cronTools(c), ...workTools(c), ...shellTools(c), ...dbTools(c)])

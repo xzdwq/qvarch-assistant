@@ -3,6 +3,7 @@ import type { MenuItem } from '../components/MenuButton.vue'
 import type { GridData } from '@shared/gridData'
 import { rangeHas, rangeSize, tsvCell as esc } from '@shared/gridRange'
 import type { TableFileFormat } from '@shared/tableData'
+import { HIDDEN_ON_SCREEN, isHiddenPath } from '@shared/notebook/hiddenFields'
 import { useFlash } from './useFlash'
 export { asGrid, type GridData } from '@shared/gridData'
 
@@ -33,8 +34,30 @@ function jsonOf(v: unknown): unknown {
   }
 }
 
-export function useGrid(data: Ref<GridData | undefined>, fileName: () => string, limit = 300) {
+/**
+ * `hide` — the block's hidden fields (shared/notebook/hiddenFields), matched by the columns' names: their cells shown
+ * and copied as ••••••, a click on one shows it (in memory only); a file saved has the real values.
+ */
+export function useGrid(data: Ref<GridData | undefined>, fileName: () => string, limit = 300, hide: () => readonly string[] | undefined = () => undefined) {
   const shownRows = computed(() => data.value?.rows.slice(0, limit) ?? [])
+
+  // ---------- hidden columns ----------
+  const hiddenCols = computed(() => {
+    const h = hide()
+    return new Set(h ? (data.value?.columns ?? []).flatMap((c, i) => (isHiddenPath([c.name], h) ? [i] : [])) : [])
+  })
+  const revealedCells = ref(new Set<string>())
+  /** A cell of a hidden column (a NULL tells nothing — never hidden). */
+  const isHiddenCell = (r: number, c: number) => hiddenCols.value.has(c) && data.value?.rows[r]?.[c] !== null
+  /** Shown masked now (not clicked open). */
+  const masked = (r: number, c: number) => isHiddenCell(r, c) && !revealedCells.value.has(`${r}:${c}`)
+  const flipHidden = (r: number, c: number) => {
+    const s = new Set(revealedCells.value)
+    if (!s.delete(`${r}:${c}`)) s.add(`${r}:${c}`)
+    revealedCells.value = s
+  }
+  /** A cell as copied: a hidden one — its mask. */
+  const copyText = (r: number, c: number, v: unknown) => (isHiddenCell(r, c) ? HIDDEN_ON_SCREEN : v === null ? '' : cellText(v))
   /** A column's width that fits its name, its type and its first rows (a long value — cut, shown whole on hover). */
   function fitWidth(i: number): number {
     const t = data.value
@@ -123,7 +146,7 @@ export function useGrid(data: Ref<GridData | undefined>, fileName: () => string,
     const [c0, c1] = [Math.min(x.c0, x.c1), Math.max(x.c0, x.c1)]
     const out: string[] = []
     if (x.head) out.push(t.columns.slice(c0, c1 + 1).map((c) => esc(c.name)).join('\t'))
-    for (let r = Math.min(x.r0, x.r1); r <= Math.max(x.r0, x.r1); r++) out.push(t.rows[r].slice(c0, c1 + 1).map((v) => esc(v === null ? '' : cellText(v))).join('\t'))
+    for (let r = Math.min(x.r0, x.r1); r <= Math.max(x.r0, x.r1); r++) out.push(t.rows[r].slice(c0, c1 + 1).map((v, k) => esc(copyText(r, c0 + k, v))).join('\t'))
     return out.join('\n')
   }
   const selCount = computed(() => rangeSize(sel.value))
@@ -171,7 +194,7 @@ export function useGrid(data: Ref<GridData | undefined>, fileName: () => string,
   // kept (cut to the rows there are)
   watch(
     () => data.value?.columns.map((c) => c.name).join('\u0000'),
-    () => ((sel.value = undefined), (anchor = undefined), (unfolded.value = new Set())),
+    () => ((sel.value = undefined), (anchor = undefined), (unfolded.value = new Set()), (revealedCells.value = new Set())),
   )
   watch(
     () => data.value?.rows.length ?? 0,
@@ -194,10 +217,10 @@ export function useGrid(data: Ref<GridData | undefined>, fileName: () => string,
   async function copyTsv(): Promise<void> {
     const t = data.value
     if (!t) return
-    await navigator.clipboard.writeText([t.columns.map((c) => esc(c.name)).join('\t'), ...t.rows.map((r) => r.map((v) => esc(cellText(v))).join('\t'))].join('\n'))
+    await navigator.clipboard.writeText([t.columns.map((c) => esc(c.name)).join('\t'), ...t.rows.map((r, i) => r.map((v, c) => esc(copyText(i, c, v))).join('\t'))].join('\n'))
     flash(true)
   }
   const exportItems = computed<MenuItem[]>(() => rowsExportItems(copyTsv, exportAs))
 
-  return { data, limit, shownRows, widths, fit, resize, sel, box, inSel, cellDown, cellEnter, pickCol, pickRow, pickAll, selCount, copied, onKey, jsonCells, unfolded, toggleJson, prettyJson, cellMenu, onCellMenu, cellItems, exported, exportItems }
+  return { data, limit, shownRows, isHiddenCell, masked, flipHidden, widths, fit, resize, sel, box, inSel, cellDown, cellEnter, pickCol, pickRow, pickAll, selCount, copied, onKey, jsonCells, unfolded, toggleJson, prettyJson, cellMenu, onCellMenu, cellItems, exported, exportItems }
 }

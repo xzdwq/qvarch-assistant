@@ -112,8 +112,15 @@ export interface BrowserSettings {
   sitePermissions: boolean
   /** The inspector frames the element under the pointer (its card beside it); off — only the log and the passport. */
   inspectFrame: boolean
+  /**
+   * The pages' processes run in Chromium's sandbox. Off — as the app's own windows run: when the system's protection
+   * (application control, an antivirus) does not let the sandboxed process start. For pages opened from then on.
+   */
+  pageSandbox: boolean
+  /** Chromium's command-line switches, a line each (shared/browser/chromeSwitches) — put on at the app's start. */
+  switches: string
 }
-export const DEFAULT_BROWSER_SETTINGS: BrowserSettings = { history: true, ua: '', acceptBadCerts: true, sleepMin: 15, sitePermissions: true, inspectFrame: true }
+export const DEFAULT_BROWSER_SETTINGS: BrowserSettings = { history: true, ua: '', acceptBadCerts: true, sleepMin: 15, sitePermissions: true, inspectFrame: true, pageSandbox: true, switches: '' }
 
 export const browserId = () => Math.random().toString(36).slice(2, 10)
 /** What the address line turns into a URL: a host → https, words → a search. */

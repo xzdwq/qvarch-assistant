@@ -1,10 +1,9 @@
-import { itemLabel, noteRun, runItemNamed, runItemWhereItStands, stopBlockAt, stopLoopAt, syncNoteData, type RunItem } from '@nb/engine'
+import { itemLabel, noteRun, runItemNamed, runItemWhereItStands, stopBlockAt, stopLoopAt, syncNoteData, whenRunWaits, type RunItem } from '@nb/engine'
 import { keyNow } from '@nb/engine/runKeys'
 import type { CheckResult, HarnessCriterion } from '@shared/agent/harness/model'
 import { standingResult } from '@shared/agent/harness/reuse'
 import { files } from '../notebook'
 import { itemReport, itemText, noteRunsLoaded, noteTextOf } from '../noteRunAccess'
-import { doneOrWaiting } from '../runWaitWords'
 
 /** The checks going on in a room: the item running (to stop it), whether the rest is to be skipped. */
 const going = new Map<string, { path: string; text: string; item?: RunItem; stopped: boolean }>()
@@ -20,6 +19,8 @@ export async function runHarnessChecks(
   room: string,
   criteria: readonly HarnessCriterion[],
   ask: { ids: readonly number[]; fresh: boolean; recheck?: readonly string[] },
+  /** A block waits for the person's input (which block, what it asked), or no longer (none). */
+  onInput: (what?: string) => void = () => undefined,
 ): Promise<{ results: Map<number, CheckResult>; bodies: Map<number, string | undefined> }> {
   const results = new Map<number, CheckResult>()
   const bodies = new Map<number, string | undefined>()
@@ -64,18 +65,15 @@ export async function runHarnessChecks(
       }
       Object.assign(g, { path, text, item })
       const run = runItemWhereItStands(path, text, item, { by: 'ai', at: Date.now(), harness: true }, ask.recheck ? [...ask.recheck] : undefined).catch(() => false)
-      // the check's block waits for a person (a terminal's password): said at once — the run goes to «нужен человек»,
-      // the block goes on and the rest wait (they are run again on «Продолжить»)
-      const r = await doneOrWaiting(path, run, item.kind === 'loop' ? undefined : new Set([item.key]))
-      if ('wait' in r) {
-        results.set(c.id, { ok: false, at: Date.now(), error: `Ждёт ввода человека: ${r.wait.prompt}`, waiting: `${itemLabel(item)} — ${r.wait.prompt}` })
-        break
-      }
-      const ok = r.done
+      // the check's block may wait for the person (sudo's password in its terminal): said, and the check waits for its
+      // end — the person types in the block, its result is the check's (never run again for it)
+      const ok = await untilDone(path, item, run, onInput)
       const found = ok || g.stopped ? undefined : findingsOf(path, item)
       if (ok) results.set(c.id, { ok: true, at: Date.now() })
       // (it ran through and its ready checks found the thing tested wrong: what they found, not the run's report)
       else if (found) results.set(c.id, { ok: false, at: Date.now(), error: found, findings: true })
+      // (it had to ask the person — sudo's password — with no terminal to ask on: the person is needed, not a fix around it)
+      else if (!g.stopped && askedWithoutTerminal(path, item)) results.set(c.id, { ok: false, at: Date.now(), error: itemReport(path, item), noTerminal: itemLabel(item) })
       else fail(g.stopped ? 'Остановлено' : itemReport(path, item))
       ran.set(key, { result: results.get(c.id)!, body })
     }
@@ -95,6 +93,33 @@ function findingsOf(path: string, item: RunItem): string | undefined {
   if (!r?.error || !/^Проверка «/.test(r.error) || !r.checks?.length) return undefined
   const bad = r.checks.filter((c) => c.state === 'fail')
   return (bad.length ? bad : r.checks).map((c) => `Проверка «${c.name}»: ${c.summary}`).join('\n')
+}
+
+/**
+ * A check's run to its end, told on the way when it starts waiting for the person (which block, what it asked) and
+ * when that is over (none) — the run itself is not stopped by it: it goes on once they have typed.
+ */
+async function untilDone(path: string, item: RunItem, run: Promise<boolean>, onInput: (what?: string) => void): Promise<boolean> {
+  const w = whenRunWaits(path, item.kind === 'loop' ? undefined : new Set([item.key]))
+  let over = false
+  let told = false
+  void w.wait.then((x) => {
+    if (over) return
+    told = true
+    onInput(`${itemLabel(item)} — ${x.prompt}`)
+  })
+  try {
+    return await run
+  } finally {
+    over = true
+    w.cancel()
+    if (told) onInput(undefined)
+  }
+}
+
+/** Whether a block's failed run had to ask the person (a server's sudo) and had no terminal to ask on. */
+function askedWithoutTerminal(path: string, item: RunItem): boolean {
+  return item.kind !== 'loop' && !!noteRun(path).runs[keyNow(path, item.key)]?.noTerminal
 }
 
 /** The room's checks stopped: the block running stopped, the rest not run. */

@@ -19,6 +19,8 @@ export interface RunTrigger {
   who?: string
   /** The AI's run is a harness check (the app ran a criterion's block). */
   harness?: boolean
+  /** Run for another note's «Значения заметки» block: the notes that asked, in order (one asked again — a cycle). */
+  via?: string[]
 }
 
 /** How a job's run went: done, failed, skipped (when it was due and could not run — why, in `error`). */

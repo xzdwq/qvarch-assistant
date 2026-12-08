@@ -1,6 +1,7 @@
 import { onBeforeUnmount, onMounted } from 'vue'
 import { closeTab, curPane, layout, toggleSplit } from '@nb/workspace/paneLayout'
 import { isShown } from '@renderer/lib/views'
+import type { NoteEditor } from './noteEditors'
 
 /** One shortcut of the notes screen (with Ctrl / ⌘): when it applies and what it does. */
 interface Shortcut {
@@ -8,8 +9,14 @@ interface Shortcut {
   run: (e: KeyboardEvent) => void
 }
 
-/** The notes screen's shortcuts: Ctrl+N — a new note, Ctrl+Shift+F — search, Ctrl+W — close, Ctrl+\ — split, Ctrl+Tab — next tab. */
-export function useNotebookKeys(actions: { newNote: () => unknown; openSearch: () => unknown }) {
+/** A field the user types in (it has its own Ctrl+A). A button or a block's part is not one. */
+const isTextField = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || !!t.closest('input, textarea, select'))
+
+/**
+ * The notes screen's shortcuts: Ctrl+N — a new note, Ctrl+Shift+F — search, Ctrl+W — close, Ctrl+\ — split, Ctrl+Tab — next tab,
+ * Ctrl+A outside a text field — the current pane's note chosen whole (not the page with both panes).
+ */
+export function useNotebookKeys(actions: { newNote: () => unknown; openSearch: () => unknown; curEditor: () => NoteEditor | undefined }) {
   const shortcuts: Shortcut[] = [
     { when: (k, e) => k === 'n' && !e.shiftKey, run: () => void actions.newNote() },
     { when: (k, e) => k === 'f' && e.shiftKey, run: () => void actions.openSearch() },
@@ -28,6 +35,11 @@ export function useNotebookKeys(actions: { newNote: () => unknown; openSearch: (
         const i = p.tabs.findIndex((t) => t.path === p.active)
         if (p.tabs.length) p.active = p.tabs[(i + (e.shiftKey ? -1 : 1) + p.tabs.length) % p.tabs.length].path
       },
+    },
+    // (by the physical key: any keyboard layout; a board / a view in the pane — their own keys)
+    {
+      when: (_k, e) => e.code === 'KeyA' && !e.shiftKey && !e.altKey && !e.defaultPrevented && !isTextField(e.target) && !!actions.curEditor(),
+      run: () => actions.curEditor()?.selectAll(),
     },
   ]
   function onKey(e: KeyboardEvent): void {

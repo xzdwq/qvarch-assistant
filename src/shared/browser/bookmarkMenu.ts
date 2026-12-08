@@ -1,7 +1,7 @@
 import type { Bookmark } from './tabs'
 
 /** What a pick in a bookmark folder's popup does (to the bookmark / folder of its `id`). */
-export const FOLDER_MENU_ACTIONS = ['open', 'openAll', 'edit', 'del', 'newFolder'] as const
+export const FOLDER_MENU_ACTIONS = ['open', 'openAll', 'copy', 'external', 'edit', 'del', 'newFolder'] as const
 export type FolderMenuAction = (typeof FOLDER_MENU_ACTIONS)[number]
 
 /** A pick in a folder's popup; `newTab` — in a new tab (the wheel's click, Ctrl / Shift held). */
@@ -61,6 +61,38 @@ export function folderItemMenu(b: Bookmark | undefined, here: string): FolderIte
   const links = (b.children ?? []).filter((x) => x.url).length
   const own: FolderItemMenuEntry[] = b.children
     ? [...(links ? [{ label: `Открыть все (${links})`, pick: { action: 'openAll', id: b.id } } as const, '-' as const] : []), { label: 'Переименовать…', pick: { action: 'edit', id: b.id } }, { label: 'Удалить папку', pick: { action: 'del', id: b.id } }]
-    : [{ label: 'Открыть в новой вкладке', pick: { action: 'open', id: b.id, newTab: true } }, '-', { label: 'Изменить…', pick: { action: 'edit', id: b.id } }, { label: 'Удалить', pick: { action: 'del', id: b.id } }]
+    : [
+        { label: 'Открыть в новой вкладке', pick: { action: 'open', id: b.id, newTab: true } },
+        { label: 'Открыть в системном браузере', pick: { action: 'external', id: b.id } },
+        { label: 'Копировать адрес', pick: { action: 'copy', id: b.id } },
+        '-',
+        { label: 'Изменить…', pick: { action: 'edit', id: b.id } },
+        { label: 'Удалить', pick: { action: 'del', id: b.id } },
+      ]
   return [...own, '-', newFolder]
+}
+
+/** A native menu's entry for a folder: a bookmark (its pick), a deeper folder (its entries), a line, a note. */
+export type NativeFolderEntry = { label: string; pick: FolderMenuPick } | { label: string; sub: NativeFolderEntry[] } | { label: string; disabled: true } | '-'
+
+/** A title as a native menu shows it: one line, not too long. */
+const NATIVE_LABEL_MAX = 70
+const nativeLabel = (b: Bookmark): string => {
+  const t = (b.title || b.url || '').replace(/\s+/g, ' ').trim()
+  return t.length > NATIVE_LABEL_MAX ? `${t.slice(0, NATIVE_LABEL_MAX - 1)}…` : t
+}
+
+/**
+ * A folder's contents as a native menu (when its popup window cannot be shown — its page's process not let run):
+ * deeper folders as submenus, an empty one says so, «Открыть все» when it holds bookmarks.
+ */
+export function nativeFolderMenu(folder: Bookmark): NativeFolderEntry[] {
+  const list = folder.children ?? []
+  const items: NativeFolderEntry[] = list.flatMap((b): NativeFolderEntry[] => {
+    if (b.children) return [{ label: nativeLabel(b) || 'Папка', sub: nativeFolderMenu(b) }]
+    return b.url ? [{ label: nativeLabel(b), pick: { action: 'open', id: b.id } }] : []
+  })
+  if (!items.length) return [{ label: 'Пусто', disabled: true }]
+  const links = list.filter((b) => b.url).length
+  return links > 1 ? [...items, '-', { label: `Открыть все (${links})`, pick: { action: 'openAll', id: folder.id } }] : items
 }

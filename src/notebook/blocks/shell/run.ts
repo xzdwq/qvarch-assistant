@@ -2,6 +2,7 @@ import { needsPassword } from '../../../shared/ssh/api'
 import type { ShellValue } from '../../../shared/shell/output'
 import { trustVerdict } from '../../../shared/shell/trust'
 import { scriptEnv, shellKindOf, shellTemplate } from '../../../shared/shell/shells'
+import { NO_TERMINAL_HINT, refusedWithoutTerminal, runsInTerminal } from '../../../shared/shell/terminalInput'
 import { infoMd, matchOf } from '../../domain/blockInfo'
 import { resolvePath } from '../../domain/values'
 import type { BlockRunner } from '../../engine/blockRunner'
@@ -9,7 +10,8 @@ import { cutText, tookText } from '../../engine/reportText'
 import { runApi } from '../../engine/runApi'
 import type { BlockItem } from '../../engine/runItems'
 import type { RunEnv } from '../../engine/runEnv'
-import { askShellApproval, cancelShellApproval, connectSsh } from '../../engine/shellApproval'
+import { askShellApproval, cancelShellApproval, connectSsh, type SshSignIn } from '../../engine/shellApproval'
+import { askPasswordInBlock } from '../../engine/sshPasswordAsks'
 import { LatestRuns, trackedRun } from '../../engine/trackedRun'
 import { beginLive, endLive } from '../../engine/shellLive'
 import { liveValue } from '../../engine/shellValueLive'
@@ -21,6 +23,24 @@ const latest = new LatestRuns()
 const ANSWER_ERROR: Record<'no' | 'timeout', string> = {
   no: 'Запуск не разрешён',
   timeout: 'Не одобрено за 10 минут — запуск отменён',
+}
+/** A server run left without its connection: why, as its block says it. */
+const SIGN_IN_ERROR: Record<Exclude<SshSignIn, 'connected'>, string> = {
+  cancelled: 'Подключение к серверу отменено: пароль SSH не введён',
+  timeout: 'Пароль SSH не введён за 10 минут — запуск отменён',
+}
+
+/**
+ * The run's server connected, its password asked in its own block as long as one is needed: an error text when it
+ * is not (cancelled, timed out, or the connection failed otherwise).
+ */
+async function signedIn(env: RunEnv, item: BlockItem, slot: string, session: string): Promise<string | undefined> {
+  try {
+    const r = await connectSsh(session, slot, (reason, signal) => askPasswordInBlock(env.notePath, item.key, reason, signal))
+    return r === 'connected' ? undefined : SIGN_IN_ERROR[r]
+  } catch (e) {
+    return e instanceof Error ? e.message : String(e)
+  }
 }
 
 /**
@@ -54,22 +74,30 @@ export const shellRunner: BlockRunner = {
       if ('error' in vars) return { ok: false, run: { error: vars.error } }
       const refused = await allowed(env, item, slot)
       if (refused) return { ok: false, run: { error: refused } }
-      const job = { lang: item.info.lang, script: filled.script, env: vars.env, cwd: item.info.cwd, ssh: item.info.ssh, tty: item.info.ssh && item.info.tty ? true : undefined, match: matchOf(item.info.match), timeoutSec: item.info.timeout }
+      // (a terminal when the block asks for one, or its script asks the person — sudo's password is typed in the block)
+      const tty = runsInTerminal({ kind, ssh: item.info.ssh, tty: item.info.tty, script: item.body }) || undefined
+      const job = { lang: item.info.lang, script: filled.script, env: vars.env, cwd: item.info.cwd, ssh: item.info.ssh, tty, match: matchOf(item.info.match), timeoutSec: item.info.timeout }
       // its value grows while it runs (the note's own runs: a loop's pass keeps its values to itself)
       const growing = item.info.name && env.root === env ? liveValue(env.notePath, item.info.name, item.key, job.match) : undefined
       beginLive(slot, env.notePath, item.key, growing?.feed)
       let r
       try {
         r = await runApi().runShell(slot, job)
-        if (!r.ok && item.info.ssh && r.error && needsPassword(r.error) && (await connectSsh(item.info.ssh))) r = await runApi().runShell(slot, job)
+        if (!r.ok && item.info.ssh && r.error && needsPassword(r.error)) {
+          const failed = await signedIn(env, item, slot, item.info.ssh)
+          r = failed ? { ok: false, error: failed, ms: r.ms } : await runApi().runShell(slot, job)
+        }
       } finally {
         endLive(slot)
         growing?.end(r?.value)
       }
       const value = r.value
+      // a program had to ask the person and had no terminal (sudo -n, -S): said so — the person is needed, not a workaround
+      const noTerminal = !r.ok && !!job.ssh && !job.tty && refusedWithoutTerminal(`${value?.stderr ?? ''}\n${value?.stdout ?? ''}\n${r.error ?? ''}`)
+      const error = noTerminal ? `${r.error ?? 'Ошибка'}\n${NO_TERMINAL_HINT}` : r.error
       return {
         ok: r.ok,
-        run: { ms: r.ms, error: r.error, value, hasValue: !!value, logs: [] },
+        run: { ms: r.ms, error, value, hasValue: !!value, logs: [], ...(noTerminal ? { noTerminal } : {}) },
         publish: () => value && item.info.name && env.publish(item.info.name, value, 'shell', item.key),
       }
     })

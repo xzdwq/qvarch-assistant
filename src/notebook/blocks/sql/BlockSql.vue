@@ -12,6 +12,7 @@ import Icon from '@renderer/components/Icon.vue'
 import RunHead from '../../ui/RunHead.vue'
 import { useBlockRun } from '../../ui/useBlockRun'
 import { useFenceSource } from '../../ui/useFenceSource'
+import { valueBlockSettings } from '../../ui/blockSettings'
 import { batchToggle } from '../../ui/batchToggle'
 import DbConnections from './DbConnections.vue'
 import SqlLibrary from './SqlLibrary.vue'
@@ -33,6 +34,8 @@ const props = defineProps<{ src: string; path: string; line: number; onChange?: 
 /** Folded to its head (the host's fold, kept per block): the chevron at the head's start. */
 const fold = useBlockFold()
 const fence = useFenceSource(props)
+/** Its settings behind the gear (what it hides from the AI). */
+const settings = valueBlockSettings(fence, () => props.path)
 const { parts, body } = fence
 const { key, run, start, stop, report } = useBlockRun(props, 'sql', fence)
 const rename = (name: string | undefined) => fence.patchInfo({ name })
@@ -116,7 +119,7 @@ const conns = ref(false)
 // (folded or open — as it was left, back from another tab too)
 const open = useFold(() => `${props.path}#${key.value}#result`, true)
 const table = computed(() => run.value?.table)
-const grid = useGrid(table, () => title.value || parts.value.info.name || 'Результат')
+const grid = useGrid(table, () => title.value || parts.value.info.name || 'Результат', undefined, () => parts.value.info.hide)
 const { selCount, copied, exportItems } = grid
 const dur = (ms?: number) => (ms === undefined ? '' : ms < 1000 ? `${Math.round(ms)} мс` : `${(ms / 1000).toFixed(1)} с`)
 
@@ -175,7 +178,7 @@ const planItems = computed<MenuItem[]>(() => [
 
 <template>
   <div class="bs tw:contain-[inline-size] tw:flex tw:flex-col tw:gap-6 tw:min-w-0 tw:pt-8 tw:pr-10 tw:pb-10 tw:pl-10 tw:border tw:border-border tw:[&&]:border-l-3 tw:[&&]:border-l-(--block-sql) tw:rounded-[8px] tw:bg-panel" @keydown.ctrl.enter="(e: KeyboardEvent) => !(e.target as Element).closest('.cm-editor') && (e.preventDefault(), go())">
-    <RunHead :fold="fold" :batch="batch" :report="report" send="sql" icon="database" kind="SQL" :name="parts.info.name" :run="run" name-placeholder="строки" @rename="rename" @run="go()" @stop="stop" />
+    <RunHead :settings="settings" :fold="fold" :batch="batch" :report="report" send="sql" icon="database" kind="SQL" :name="parts.info.name" :run="run" name-placeholder="строки" @rename="rename" @run="go()" @stop="stop" />
     <template v-if="!fold || fold.open">
     <div class="bs-bar tw:flex tw:items-center tw:gap-8 tw:min-w-0 tw:whitespace-nowrap tw:flex-wrap">
       <select class="db tw:h-26 tw:min-w-0 tw:py-0 tw:px-6 tw:border tw:border-border tw:rounded-[4px] tw:bg-field tw:text-text tw:[font-style:inherit] tw:[font-variant:inherit] tw:[font-weight:inherit] tw:font-stretch-[inherit] tw:[line-height:inherit] tw:font-[inherit] tw:[&&]:text-[12.5px] tw:max-w-360" :value="parts.info.db ?? ''" :title="conn ? `${kindTitle(conn.kind)} · ${connWhere(conn)}` : 'Через какое подключение'" @change="setDb(($event.target as HTMLSelectElement).value)">

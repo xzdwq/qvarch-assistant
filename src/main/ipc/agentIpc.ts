@@ -4,6 +4,7 @@ import { AgentRunner } from '../agent/agentRunner'
 import { AgentStore } from '../agent/agentStore'
 import { HarnessStore } from '../agent/harnessStore'
 import { TurnLogStore } from '../agent/turnLogStore'
+import { modelMask } from '../agent/modelMask'
 import { GuideStore } from '../agent/guideStore'
 import { guideIdOf } from '../../shared/agent/harness/guides'
 import type { AppContext } from '../app/appContext'
@@ -23,6 +24,7 @@ export function registerAgentIpc(app: AppContext, host: McpHost): void {
   handle('agentModels', (_e, id) => runner.models(String(id)))
   handle('agentRun', (_e, req: TurnRequest) => runner.run(req))
   listen('agentStop', (_e, turn) => runner.stop(String(turn)))
+  listen('agentHidden', (_e, secrets) => modelMask.set(secrets))
   const harness = new HarnessStore(app.store.root)
   handle('harnessState', () => harness.state())
   handle('harnessSaveSettings', (_e, s) => harness.saveSettings(s))

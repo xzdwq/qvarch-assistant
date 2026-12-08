@@ -60,11 +60,19 @@ export async function withSudo<T>(id: string, what: string, fn: () => Promise<T>
   }
 }
 
+/** A password typed for a session (`save` — kept for next time). */
+type TypedPassword = { password: string; save: boolean }
+/** A password asked in the terminal's dialog (its tabs and explorer: the dialog is in the terminal's pane). */
+function askInDialog(session: SshSession, reason: string): Promise<TypedPassword | undefined> {
+  return new Promise<TypedPassword | undefined>((answer) => (passwordAsk.value = { session, reason, answer })).finally(() => (passwordAsk.value = undefined))
+}
+
 /**
  * A session's connection made, a password asked for as long as it is needed (none kept, or it did not fit): true —
  * connected; false — the person cancelled. Any other failure (no network, the server's key refused) is thrown.
+ * `ask` — where the password is asked (a notebook block asks in itself); by default — the terminal's dialog.
  */
-export async function ensureConnected(id: string): Promise<boolean> {
+export async function ensureConnected(id: string, ask?: (reason: string) => Promise<TypedPassword | undefined>): Promise<boolean> {
   start()
   let password: string | undefined
   let save = false
@@ -81,8 +89,8 @@ export async function ensureConnected(id: string): Promise<boolean> {
       if (!needsPassword(msg)) throw new Error(msg)
       const session = sessions.value.find((s) => s.id === id)
       if (!session) throw new Error('Сессия не найдена')
-      const a = await new Promise<{ password: string; save: boolean } | undefined>((answer) => (passwordAsk.value = { session, reason: password === undefined ? msg : 'Пароль не подошёл', answer }))
-      passwordAsk.value = undefined
+      const reason = password === undefined ? msg : `Пароль для ${session.user}@${session.host} не подошёл`
+      const a = await (ask ? ask(reason) : askInDialog(session, reason))
       if (!a) return false
       password = a.password
       save = a.save

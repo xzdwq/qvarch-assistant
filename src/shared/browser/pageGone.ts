@@ -30,6 +30,22 @@ const EXIT_CODE_NAMES: Record<number, string> = {
   0xc0000022: 'доступ запрещён',
 }
 
+/** The reasons that mean the process was not let start (not a fault of the page). */
+const LAUNCH_BLOCKED_REASONS = new Set(['launch-failed', 'integrity-failure'])
+/**
+ * The exit codes of a sandboxed page's process stopped at its start: the sandbox's own check failing (0x80000003 —
+ * endpoint protection refusing the restricted process), access denied, the process not able to initialise.
+ */
+const LAUNCH_BLOCKED_CODES = new Set([0x80000003, 0xc0000022, 0xc0000142])
+
+/**
+ * A page's process ended as one the system's protection did not let run (a launch refused, the sandbox's start
+ * check failing): the page itself is not to blame — opening pages without the sandbox may help.
+ */
+export function launchBlocked(reason: string, code: number): boolean {
+  return LAUNCH_BLOCKED_REASONS.has(reason) || (Number.isFinite(code) && LAUNCH_BLOCKED_CODES.has(code >>> 0))
+}
+
 /** The text for a page's process gone: its reason. */
 export function goneReasonText(reason: string): string {
   return Object.hasOwn(GONE_REASON_TEXT, reason) ? GONE_REASON_TEXT[reason] : GONE_REASON_OTHER

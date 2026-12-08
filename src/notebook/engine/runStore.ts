@@ -34,6 +34,8 @@ export function loadedRuns(path: string): Promise<NoteRun> {
 }
 /** A note's runs if they are in memory already (nothing made or loaded). */
 export const loadedNoteRun = (path: string): NoteRun | undefined => notes.get(path)
+/** The notes whose runs are in memory. */
+export const loadedNotePaths = (): string[] => [...notes.keys()]
 
 /**
  * The path a run's results go to: a note's runs object keeps its identity when the note is renamed (moveRuns), so a

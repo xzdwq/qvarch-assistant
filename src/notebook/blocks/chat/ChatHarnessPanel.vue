@@ -80,6 +80,8 @@ const guideTitles = computed(() => {
     <div v-if="open" class="tw:flex tw:flex-col tw:gap-6 tw:max-h-320 tw:overflow-y-auto tw:px-12 tw:pb-8 tw:text-[12px] tw:leading-[1.45]">
       <div class="tw:text-text-2 tw:wrap-anywhere">{{ run.goal }}</div>
       <div v-if="run.question" class="tw:py-4 tw:px-8 tw:rounded-[8px] tw:bg-accent/12 tw:wrap-anywhere">❓ {{ run.question }} <span class="tw:text-muted">— ответьте в чате</span></div>
+      <!-- a check's block waits for the person's input (sudo's password): typed in the block, the check goes on by itself -->
+      <div v-if="run.awaiting" class="tw:py-4 tw:px-8 tw:rounded-[8px] tw:bg-accent/12 tw:wrap-anywhere">⌨️ {{ run.awaiting }} <span class="tw:text-muted">— введите ответ в поле блока, проверка продолжится сама</span></div>
       <!-- the plan waiting for «Начать»: corrected here (instructions, steps, criteria, remarks) -->
       <HarnessPlanEditor v-if="run.phase === 'confirm'" v-model:edits="edits" :room="room" :run="run" />
       <div v-if="run.phase !== 'confirm' && guideTitles" class="tw:text-muted tw:text-[11.5px] tw:wrap-anywhere">Инструкции: {{ guideTitles }}</div>

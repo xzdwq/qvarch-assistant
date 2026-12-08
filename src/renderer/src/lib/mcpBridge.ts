@@ -1,5 +1,7 @@
 import { summary } from '@nb/domain/values'
-import { noteReport, noteRun, noteRunsSettled, runAll, runItemNamed, runItemWhereItStands, runWaitsIn, syncNoteData } from '@nb/engine'
+import { hiddenMask, noteReport, noteRun, noteRunsSettled, refreshHidden, runAll, runItemNamed, runItemWhereItStands, runWaitsIn, syncNoteData } from '@nb/engine'
+import { fencedBlocksOf } from '@nb/domain/noteBlocks'
+import { maskValue, restoreHidden } from '@shared/notebook/hiddenFields'
 import type { RunTrigger } from '@shared/cronJobs'
 import { docLinkPath, shareLinkOf } from '@nb/workspace/docLinks'
 import { docs, files, loadTree, openFile, save, setText } from './notebook'
@@ -17,10 +19,16 @@ import { doneOrWaiting, waitWords } from './runWaitWords'
 /** How long the results asked for wait for a run of the note going on. */
 const RESULTS_WAIT_MS = 5 * 60_000
 
-function vars(path: string): string {
+/** The note's values in a line each — a hiding block's masked, every hidden text of the notes too. */
+function vars(path: string, text: string): string {
   const ctx = noteRun(path).ctx
   const keys = Object.keys(ctx)
-  return keys.length ? `Переменные: ${keys.map((k) => `${k} = ${summary(ctx[k].value)}`).join('; ')}` : ''
+  const hides = new Map(fencedBlocksOf(text).flatMap((b) => (b.info.name && b.info.hide ? [[b.info.name, b.info.hide] as const] : [])))
+  const shown = (k: string) => {
+    const p = hides.get(k)
+    return hiddenMask().value(p ? maskValue(ctx[k].value, p) : ctx[k].value)
+  }
+  return keys.length ? `Переменные: ${keys.map((k) => `${k} = ${summary(shown(k))}`).join('; ')}` : ''
 }
 
 const OPS: Record<string, (a: Record<string, unknown>) => Promise<unknown>> = {
@@ -33,8 +41,9 @@ const OPS: Record<string, (a: Record<string, unknown>) => Promise<unknown>> = {
   },
   async write(a) {
     const path = String(a.path)
-    const text = String(a.text)
     const by = agentByOf(a)
+    // (what the AI read masked and left as it was gets its real values back)
+    const text = files.value.includes(path) ? restoreHidden(await textOf(path), String(a.text)) : String(a.text)
     // (an agent's write goes through the note as typed: a shared one gets its lines marked as the agent's)
     if (docs.has(path) || (by && files.value.includes(path))) {
       const before = await textOf(path)
@@ -69,9 +78,10 @@ const OPS: Record<string, (a: Record<string, unknown>) => Promise<unknown>> = {
       // a block waiting for a person (a terminal's password) answers at once — never waited out
       const r = await doneOrWaiting(path, runAll(path, text, trigger))
       if ('wait' in r) return waitWords(text, r.wait)
+      const mask = await refreshHidden()
       const n = noteRun(path)
-      const stop = n.all?.error ? `\n\n⛔ Прогон остановился на «${n.all.at}»: ${n.all.error}` : ''
-      return `${noteReport(path, text)}${stop}\n\n${vars(path)}`.trim()
+      const stop = n.all?.error ? `\n\n⛔ Прогон остановился на «${n.all.at}»: ${mask.text(n.all.error)}` : ''
+      return `${noteReport(path, text)}${stop}\n\n${vars(path, text)}`.trim()
     }
     // any runnable block (HTTP, code, Playwright, SQL, a template) or a loop — by its name or key, where it stands
     const item = runItemNamed(text, want)
@@ -79,7 +89,8 @@ const OPS: Record<string, (a: Record<string, unknown>) => Promise<unknown>> = {
     // (a loop: any of its blocks may ask; a block — itself)
     const r = await doneOrWaiting(path, runItemWhereItStands(path, text, item, trigger), item.kind === 'loop' ? undefined : new Set([item.key]))
     if ('wait' in r) return waitWords(text, r.wait)
-    return `${itemReport(path, item)}\n\n${vars(path)}`.trim()
+    await refreshHidden()
+    return `${itemReport(path, item)}\n\n${vars(path, text)}`.trim()
   },
   /**
    * A scheduled run: «Выполнить всё» in the background (the note not opened; its `trigger` — the schedule); where
@@ -145,7 +156,8 @@ const OPS: Record<string, (a: Record<string, unknown>) => Promise<unknown>> = {
             : ''
     // (the text read after the wait: a run may have given a block its id)
     const text = await textOf(path)
-    return [head, noteReport(path, text), vars(path)].filter(Boolean).join('\n\n').trim()
+    await refreshHidden()
+    return [head, noteReport(path, text), vars(path, text)].filter(Boolean).join('\n\n').trim()
   },
 }
 

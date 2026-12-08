@@ -30,6 +30,8 @@ export type HarnessEvent =
   | { kind: 'settings'; settings: HarnessSettings }
   /** The person wrote meanwhile (a remark on the plan, an answer to the agent's question, a hint). */
   | { kind: 'hint'; text: string }
+  /** A check's block waits for the person's input (`what` — which block, what it asked), or no longer (none). */
+  | { kind: 'input'; what?: string }
   | { kind: 'stop' }
   /** Go on after a stop (the limits anew). */
   | { kind: 'resume' }
@@ -45,7 +47,7 @@ const withStep = (steps: HarnessStep[], i: number, s: Partial<HarnessStep>): Har
 function ended(run: HarnessRun, reason: StopReason, now: number, why = ''): HarnessMove {
   const phase = reason === 'done' ? 'done' : reason === 'help' ? 'help' : 'stopped'
   const head = stopText(run, reason)
-  const r = logged({ ...run, phase, stop: reason, checking: undefined }, why ? `${head}: ${why}` : head, reason === 'done' ? 'ok' : 'fail', now)
+  const r = logged({ ...run, phase, stop: reason, checking: undefined, awaiting: undefined }, why ? `${head}: ${why}` : head, reason === 'done' ? 'ok' : 'fail', now)
   return { run: r, next: { kind: phase === 'help' ? 'wait' : 'end' } }
 }
 /** The next work turn — within the limits (fixing what failed, when something did). */
@@ -221,13 +223,18 @@ function onChecked(run: HarnessRun, ev: Extract<HarnessEvent, { kind: 'checked' 
     const guard = baseline ? body : retake && c.guard !== undefined && body !== undefined ? body : c.guard
     return { ...c, result, ranOn: body, guard, ...(baseline ? { baseline: result } : {}) }
   })
-  // (the values doubted — run anew by these checks)
-  const r = { ...run, criteria, bent: undefined, recheck: undefined }
+  // (the values doubted — run anew by these checks; a block that waited for the person's input ended with them)
+  const r = { ...run, criteria, bent: undefined, recheck: undefined, awaiting: undefined }
   // a check given (there before the work) changed by the agent: never bent to pass — the person decides
   const bent = retake ? [] : run.criteria.filter((c) => c.guard !== undefined && ev.bodies.has(c.id) && ev.bodies.get(c.id) !== c.guard)
-  // a check's block waits for a person (a terminal asks for a password): the person answers in the block, then «Продолжить»
-  const waits = [...ev.results.values()].flatMap((x) => (x.waiting ? [x.waiting] : []))
-  if (waits.length) return ended({ ...run, question: `${waits.join('; ')}: блок ждёт ввода. Введите ответ в поле под выводом блока, дождитесь конца его выполнения и нажмите «Продолжить».` }, 'help', now, `ждёт ввода — ${waits.join('; ')}`)
+  // a check's block had to ask the person (sudo's password) and had no terminal: never a fix around it — the person
+  // says go on, then the agent gives the block its terminal (what failed stays as the fix to do)
+  const blind = [...ev.results.values()].flatMap((x) => (x.noTerminal ? [x.noTerminal] : []))
+  if (blind.length) {
+    const failed = failedCriteria(criteria.filter((c) => ev.results.has(c.id)))
+    const question = `${blind.join('; ')}: команде нужен пароль (sudo) или другой ответ человека, а блок запущен без терминала — ввести его некуда. «Продолжить» — ИИ включит в блоке терминал (tty), и при следующей проверке вы введёте пароль в поле блока.`
+    return ended({ ...r, fix: failureText(failed), question }, 'help', now, `нужен ввод человека, а терминала нет — ${blind.join('; ')}`)
+  }
   if (bent.length) return ended({ ...r, bent: true, question: `Изменены проверки: ${bent.map((c) => c.check!.block).join(', ')}. «Продолжить» — принять изменения.` }, 'help', now, `ИИ изменил проверку ${bent.map((c) => `«${c.check!.block}»`).join(', ')}`)
   if (baseline) {
     const failed = failedCriteria(criteria)
@@ -289,6 +296,12 @@ export function advance(run: HarnessRun, ev: HarnessEvent, now: number): Harness
       if (run.phase === 'confirm') return { run: { ...r, phase: 'plan' }, next: { kind: 'turn', mode: 'plan' } }
       if (run.phase === 'help') return advance({ ...r, question: undefined }, { kind: 'resume' }, now)
       return { run: r, next: { kind: 'none' } }
+    }
+    case 'input': {
+      // (only while checks go on: the block's run is the check's — it goes on once the person has typed)
+      if (run.phase !== 'check' && run.phase !== 'baseline') return { run, next: { kind: 'none' } }
+      if (!ev.what) return { run: { ...run, awaiting: undefined }, next: { kind: 'none' } }
+      return { run: logged({ ...run, awaiting: ev.what }, `Ждёт ввода человека: ${ev.what}`, 'info', now), next: { kind: 'none' } }
     }
     case 'stop':
       return HARNESS_ENDED.includes(run.phase) ? { run, next: { kind: 'none' } } : ended(run, 'stopped', now)

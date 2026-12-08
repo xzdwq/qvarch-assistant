@@ -1,5 +1,6 @@
 import { inject, provide, ref, type InjectionKey } from 'vue'
 import { NoteEditors } from './noteEditors'
+import { curPane } from '@nb/workspace/paneLayout'
 import { useTreeEditing } from './useTreeEditing'
 import { useVaultActions } from './useVaultActions'
 import { useDocTransfer } from './useDocTransfer'
@@ -41,7 +42,7 @@ function createNotebookScreen() {
   const vars = useVarsPanel()
   const menu = useTreeMenu(editing.focus)
   const images = useImagePicker(toast.say, editors)
-  useNotebookKeys({ newNote: () => actions.newNote(), openSearch: () => search.toggleSearch(true) })
+  useNotebookKeys({ newNote: () => actions.newNote(), openSearch: () => search.toggleSearch(true), curEditor: () => editors.of(curPane()) })
   /** What a board says about itself (shown in its status line), by path. */
   const boardInfo = ref<Record<string, string>>({})
   /** «Инструкция» (the notebook's and the testing tools' help) open. */

@@ -13,6 +13,7 @@ import Icon from '@renderer/components/Icon.vue'
 import RunHead from '../../ui/RunHead.vue'
 import { useBlockRun } from '../../ui/useBlockRun'
 import { useFenceSource } from '../../ui/useFenceSource'
+import { valueBlockSettings } from '../../ui/blockSettings'
 import { batchToggle } from '../../ui/batchToggle'
 import MatrixEditor from './MatrixEditor.vue'
 import FuzzEditor from './FuzzEditor.vue'
@@ -32,6 +33,8 @@ const props = defineProps<{ src: string; path: string; line: number; onChange?: 
 /** Folded to its head (the host's fold, kept per block): the chevron at the head's start. */
 const fold = useBlockFold()
 const fence = useFenceSource(props)
+/** Its settings behind the gear (what it hides from the AI). */
+const settings = valueBlockSettings(fence, () => props.path)
 const { info, body: code } = fence
 const { key, run, start, stop, report, values } = useBlockRun(props, 'pw', fence)
 const ts = computed(() => isTsLang(info.value.lang))
@@ -248,7 +251,7 @@ const msText = (ms?: number) => (ms === undefined ? '' : ms < 1000 ? `${Math.rou
 
 <template>
   <div class="bp tw:contain-[inline-size] tw:flex tw:flex-col tw:gap-6 tw:pt-8 tw:pr-10 tw:pb-10 tw:pl-10 tw:border tw:border-border tw:[&&]:border-l-3 tw:[&&]:border-l-block-pw tw:rounded-[8px] tw:bg-panel tw:[.st.ok>&]:first:text-up-fg" @keydown.ctrl.enter.prevent="go">
-    <RunHead :fold="fold" :batch="batch" :report="report" send="pw" :src="src" icon="globe" kind="Playwright" :name="info.name" :run="run" can-run name-placeholder="сценарий" @rename="(name) => patch({ name })" @run="go" @stop="stop">
+    <RunHead :settings="settings" :fold="fold" :batch="batch" :report="report" send="pw" :src="src" icon="globe" kind="Playwright" :name="info.name" :run="run" can-run name-placeholder="сценарий" @rename="(name) => patch({ name })" @run="go" @stop="stop">
       <span class="seg tw:inline-flex tw:border tw:border-border-2 tw:rounded-[6px] tw:overflow-hidden">
         <button class="tw:h-22 tw:py-0 tw:px-7 tw:border-0 tw:rounded-none tw:bg-transparent tw:text-muted tw:font-data tw:text-[11px] tw:[&.on]:bg-accent/20 tw:[&.on]:text-accent-fg" :class="{ on: !ts }" @mousedown.prevent @click="patch({ lang: 'js' })">JS</button>
         <button class="tw:h-22 tw:py-0 tw:px-7 tw:border-0 tw:rounded-none tw:bg-transparent tw:text-muted tw:font-data tw:text-[11px] tw:[&.on]:bg-accent/20 tw:[&.on]:text-accent-fg" :class="{ on: ts }" title="TypeScript: типы просто убираются перед выполнением" @mousedown.prevent @click="patch({ lang: 'ts' })">TS</button>
@@ -378,7 +381,7 @@ const msText = (ms?: number) => (ms === undefined ? '' : ms < 1000 ? `${Math.rou
           <b>Результат</b><span class="muted tw:text-muted tw:text-[11.5px]">{{ summary(run.value) }}</span>
           <span v-if="info.name" class="muted tw:text-muted tw:text-[11.5px]">→ {{ '{' }}{{ '{' }}{{ info.name }}{{ '}' }}{{ '}' }}</span>
         </div>
-        <div v-if="showValue" class="bp-val"><ValueView :value="run.value" :name="info.name" /></div>
+        <div v-if="showValue" class="bp-val"><ValueView :value="run.value" :name="info.name" :hide="info.hide" /></div>
       </template>
     </div>
     </template>

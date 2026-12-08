@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { exitCodeText, goneReasonText, GONE_REASON_TEXT, restartOrigin } from '../../src/shared/browser/pageGone'
+import { exitCodeText, goneReasonText, GONE_REASON_TEXT, launchBlocked, restartOrigin } from '../../src/shared/browser/pageGone'
 
 describe("a page's process gone", () => {
+  it('a launch the system did not let run: by its reason or its exit code (signed or not); a crash — not', () => {
+    expect(launchBlocked('integrity-failure', 0)).toBe(true)
+    expect(launchBlocked('launch-failed', 0)).toBe(true)
+    expect(launchBlocked('crashed', -2147483645)).toBe(true)
+    expect(launchBlocked('crashed', 0x80000003)).toBe(true)
+    expect(launchBlocked('abnormal-exit', -1073741790)).toBe(true)
+    expect(launchBlocked('crashed', -1073741819)).toBe(false)
+    expect(launchBlocked('oom', 0)).toBe(false)
+    expect(launchBlocked('crashed', NaN)).toBe(false)
+  })
   it('each reason told; an unknown one in general', () => {
     expect(goneReasonText('oom')).toBe(GONE_REASON_TEXT.oom)
     expect(goneReasonText('integrity-failure')).toMatch(/антивирус/)

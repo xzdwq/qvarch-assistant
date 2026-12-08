@@ -32,7 +32,7 @@ export const tplRunner: BlockRunner = {
       saveRunsSoon(env.notePath)
       return false
     }
-    if (r.missing.length) return fail(missingValuesError(r.missing))
+    if (r.missing.length) return fail(missingValuesError(r.missing, r.broken))
     const unsent = item.info.chat ? sendToChat(r.text, noteText, values[TRIGGER_NAME] as RunTrigger | undefined) : undefined
     if (unsent) return fail(unsent)
     env.recordRun(item.key, { state: 'ok', at: Date.now(), ms: performance.now() - t0, value: r.text, hasValue: true })

@@ -1,6 +1,7 @@
 import { screen, WebContentsView, type BrowserWindow } from 'electron'
 import { linkStatusMaxWidth, linkStatusPlace, linkStatusText, type StatusBox } from '../../shared/browser/linkStatus'
 import { LINK_STATUS_MARK } from '../../shared/browser/pageMarks'
+import { pagesSandboxed } from './processOptions'
 
 /** How long the link stays shown after the pointer left it (onto the next link — no blink), ms. */
 const HIDE_AFTER_MS = 150
@@ -90,7 +91,7 @@ export class LinkStatus {
     if (!win || win.isDestroyed()) return undefined
     if (this.view && this.win === win && !this.view.webContents.isDestroyed()) return this.view
     if (this.view && !this.view.webContents.isDestroyed()) this.view.webContents.close()
-    const view = new WebContentsView({ webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false } })
+    const view = new WebContentsView({ webPreferences: { sandbox: pagesSandboxed(), contextIsolation: true, nodeIntegration: false, spellcheck: false } })
     view.setBackgroundColor('#00000000')
     view.setVisible(false)
     // the pointer came onto the bubble: it steps aside (the page under it keeps the pointer)

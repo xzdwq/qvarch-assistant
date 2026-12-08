@@ -10,6 +10,7 @@ import Icon from '@renderer/components/Icon.vue'
 import RunHead from '../../ui/RunHead.vue'
 import { useBlockRun } from '../../ui/useBlockRun'
 import { useFenceSource } from '../../ui/useFenceSource'
+import { valueBlockSettings } from '../../ui/blockSettings'
 import { batchToggle } from '../../ui/batchToggle'
 
 /**
@@ -21,6 +22,8 @@ const props = defineProps<{ src: string; path: string; line: number; onChange?: 
 /** Folded to its head (the host's fold, kept per block): the chevron at the head's start. */
 const fold = useBlockFold()
 const fence = useFenceSource(props)
+/** Its settings behind the gear (what it hides from the AI). */
+const settings = valueBlockSettings(fence, () => props.path)
 const { info, body: code } = fence
 const { key, run, start, stop, report, values } = useBlockRun(props, 'code', fence)
 const ts = computed(() => isTsLang(info.value.lang))
@@ -42,7 +45,7 @@ const showValue = useFold(() => `${props.path}#${key.value}#result`, true)
 
 <template>
   <div class="bc tw:contain-[inline-size] tw:flex tw:flex-col tw:gap-6 tw:pt-8 tw:pr-10 tw:pb-10 tw:pl-10 tw:border tw:border-border tw:[&&]:border-l-3 tw:[&&]:border-l-(--block-code) tw:rounded-[8px] tw:bg-panel tw:[&&]:[&.lib]:border-l-border-3" :class="{ lib: info.lib }" @keydown.ctrl.enter="(e: KeyboardEvent) => !(e.target as Element).closest('.cm-editor') && (e.preventDefault(), go())">
-    <RunHead :fold="fold" :batch="info.lib ? undefined : batch" :report="report" :send="info.lib ? undefined : 'code'" :src="src" :icon="info.lib ? 'book' : 'code'" :kind="info.lib ? 'Общие функции' : 'Код'" :name="info.name" :run="info.lib ? undefined : run" :can-run="!info.lib" name-placeholder="результат" @rename="rename" @run="go" @stop="stop">
+    <RunHead :settings="info.lib ? undefined : settings" :fold="fold" :batch="info.lib ? undefined : batch" :report="report" :send="info.lib ? undefined : 'code'" :src="src" :icon="info.lib ? 'book' : 'code'" :kind="info.lib ? 'Общие функции' : 'Код'" :name="info.name" :run="info.lib ? undefined : run" :can-run="!info.lib" name-placeholder="результат" @rename="rename" @run="go" @stop="stop">
       <span class="seg tw:inline-flex tw:border tw:border-border-2 tw:rounded-[6px] tw:overflow-hidden">
         <button class="tw:h-22 tw:py-0 tw:px-7 tw:border-0 tw:rounded-none tw:bg-transparent tw:text-muted tw:font-data tw:text-[11px] tw:[&.on]:bg-accent/20 tw:[&.on]:text-accent-fg" :class="{ on: !ts }" @mousedown.prevent @click="setLang('js')">JS</button>
         <button class="tw:h-22 tw:py-0 tw:px-7 tw:border-0 tw:rounded-none tw:bg-transparent tw:text-muted tw:font-data tw:text-[11px] tw:[&.on]:bg-accent/20 tw:[&.on]:text-accent-fg" :class="{ on: ts }" title="TypeScript: типы просто убираются перед выполнением" @mousedown.prevent @click="setLang('ts')">TS</button>
@@ -61,7 +64,7 @@ const showValue = useFold(() => `${props.path}#${key.value}#result`, true)
           <b>Результат</b><span class="muted tw:ml-6 tw:text-muted tw:text-[11.5px]">{{ summary(run.value) }}</span>
           <span v-if="info.name" class="muted tw:ml-6 tw:text-muted tw:text-[11.5px]">→ {{ '{' }}{{ '{' }}{{ info.name }}{{ '}' }}{{ '}' }}</span>
         </div>
-        <div v-if="showValue" class="bc-val"><ValueView :value="run.value" :name="info.name" /></div>
+        <div v-if="showValue" class="bc-val"><ValueView :value="run.value" :name="info.name" :hide="info.hide" /></div>
       </template>
       <p v-else-if="!run.logs?.length" class="muted tw:ml-6 tw:text-muted tw:text-[11.5px]">Выполнено. Ничего не вернул — добавьте return, чтобы опубликовать результат.</p>
     </div>

@@ -33,7 +33,18 @@ function readSettings(st: Partial<BrowserSettings>): BrowserSettings {
     sleepMin: typeof st.sleepMin === 'number' && st.sleepMin >= 0 ? Math.min(240, Math.round(st.sleepMin)) : DEFAULT_BROWSER_SETTINGS.sleepMin,
     sitePermissions: typeof st.sitePermissions === 'boolean' ? st.sitePermissions : DEFAULT_BROWSER_SETTINGS.sitePermissions,
     inspectFrame: typeof st.inspectFrame === 'boolean' ? st.inspectFrame : DEFAULT_BROWSER_SETTINGS.inspectFrame,
+    pageSandbox: typeof st.pageSandbox === 'boolean' ? st.pageSandbox : DEFAULT_BROWSER_SETTINGS.pageSandbox,
+    switches: typeof st.switches === 'string' ? st.switches.slice(0, SWITCHES_MAX) : DEFAULT_BROWSER_SETTINGS.switches,
   }
+}
+
+/** The switches' lines kept at most (a pasted page of text is not a command line). */
+export const SWITCHES_MAX = 4000
+
+/** The settings in the browser's file, read as written — before the app is ready (the switches go on then). */
+export function readBrowserSettingsFile(root: string): BrowserSettings {
+  const d = readJsonFile<{ settings?: Partial<BrowserSettings> }>(join(root, 'browser.json'))
+  return readSettings(d?.settings ?? {})
 }
 
 /**

@@ -22,7 +22,7 @@ describe('runnable notes', () => {
     expect(resolvePath(ctx, 'login.body.items.length').value).toBe(1)
     expect(resolvePath(ctx, 'login.headers["content-type"]').value).toBe('json')
     expect(resolvePath(ctx, 'nope.x').ok).toBe(false)
-    expect(interpolate('Bearer {{ login.body.token }} {{base_url}} {{n}}', ctx)).toEqual({ text: 'Bearer abc {{base_url}} 3', missing: ['base_url'] })
+    expect(interpolate('Bearer {{ login.body.token }} {{base_url}} {{n}}', ctx)).toEqual({ text: 'Bearer abc {{base_url}} 3', missing: ['base_url'], broken: [] })
     expect(interpolate('{{login.body.items}}', ctx).text).toBe('[{"id":7}]')
   })
   it('reads a .http request', () => {

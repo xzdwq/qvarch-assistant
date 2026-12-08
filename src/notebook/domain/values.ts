@@ -6,19 +6,22 @@
 /** Values by name (what templates, code and queries see). */
 export type Values = Record<string, unknown>
 
-/** An object's field; undefined for anything else. */
-const fieldOf = (v: unknown, k: string): unknown => (v && typeof v === 'object' ? (v as Values)[k] : undefined)
+/** What a path's step found: the value there (none — no such field / item: the path is wrong for this value). */
+type Took = { found: true; value: unknown } | { found: false }
+const NOT_THERE: Took = { found: false }
+/** An object's own field (an array's item by its index too), when it has one — null and undefined it holds are there. */
+const fieldOf = (v: unknown, k: string): Took => (v && typeof v === 'object' && Object.prototype.hasOwnProperty.call(v, k) ? { found: true, value: (v as Values)[k] } : NOT_THERE)
 /** The steps a path is made of, tried in order: how each one reads and what it takes from the value. */
-const PATH_STEPS: ReadonlyArray<{ re: RegExp; take: (v: unknown, m: RegExpExecArray) => unknown }> = [
+const PATH_STEPS: ReadonlyArray<{ re: RegExp; take: (v: unknown, m: RegExpExecArray) => Took }> = [
   // .key (.length of an array / a text too)
-  { re: /^\.([A-Za-z_$][\w$]*)/, take: (v, m) => (m[1] === 'length' && (Array.isArray(v) || typeof v === 'string') ? v.length : fieldOf(v, m[1])) },
+  { re: /^\.([A-Za-z_$][\w$]*)/, take: (v, m) => (m[1] === 'length' && (Array.isArray(v) || typeof v === 'string') ? { found: true, value: v.length } : fieldOf(v, m[1])) },
   // [0]
-  { re: /^\[\s*(\d+)\s*\]/, take: (v, m) => (Array.isArray(v) ? v[Number(m[1])] : fieldOf(v, m[1])) },
+  { re: /^\[\s*(\d+)\s*\]/, take: (v, m) => fieldOf(v, m[1]) },
   // ["key"] / ['key']
   { re: /^\[\s*(["'])(.*?)\1\s*\]/, take: (v, m) => fieldOf(v, m[2]) },
 ]
 /** The path step at the start of `rest` (the first kind that reads there). */
-function nextStep(rest: string): { hit: RegExpExecArray; take: (v: unknown, m: RegExpExecArray) => unknown } | undefined {
+function nextStep(rest: string): { hit: RegExpExecArray; take: (v: unknown, m: RegExpExecArray) => Took } | undefined {
   for (const s of PATH_STEPS) {
     const hit = s.re.exec(rest)
     if (hit) return { hit, take: s.take }
@@ -26,8 +29,12 @@ function nextStep(rest: string): { hit: RegExpExecArray; take: (v: unknown, m: R
   return undefined
 }
 
-/** Follows a path into the values: login.body.items[0].id, items.length, h["content-type"]. */
-export function resolvePath(ctx: Values, path: string): { ok: boolean; value?: unknown } {
+/**
+ * Follows a path into the values: login.body.items[0].id, items.length, h["content-type"]. A field or an item the
+ * value does not have is no value (not an empty one): `broken` — the value named is there, the path into it is wrong
+ * (where it stopped, what it has there).
+ */
+export function resolvePath(ctx: Values, path: string): { ok: boolean; value?: unknown; broken?: string } {
   const p = path.trim()
   const m = /^([A-Za-z_$][\w$]*)/.exec(p)
   if (!m || !(m[1] in ctx)) return { ok: false }
@@ -36,31 +43,60 @@ export function resolvePath(ctx: Values, path: string): { ok: boolean; value?: u
   while (rest) {
     const step = nextStep(rest)
     if (!step) return { ok: false }
-    v = step.take(v, step.hit)
+    const took = step.take(v, step.hit)
+    if (!took.found) return { ok: false, broken: brokenAt(p.slice(0, p.length - rest.length), step.hit[0], v) }
+    v = took.value
     rest = rest.slice(step.hit[0].length)
   }
   return { ok: true, value: v }
 }
 
+const KEYS_SHOWN = 12
+/** Where a path stopped: «в esbToken нет .access_token — есть: status, ok, body…». */
+function brokenAt(at: string, step: string, v: unknown): string {
+  const has = Array.isArray(v) ? `массив · ${v.length}` : v && typeof v === 'object' ? keysText(Object.keys(v)) : v === null || v === undefined ? String(v) : typeof v
+  return `в ${at} нет ${step} — там ${has}`
+}
+const keysText = (keys: string[]) => (keys.length ? `ключи: ${keys.slice(0, KEYS_SHOWN).join(', ')}${keys.length > KEYS_SHOWN ? ', …' : ''}` : 'пустой объект')
+
 /** A {{ path }} placeholder in a text (global: reset lastIndex before exec loops). */
 export const TEMPLATE = /\{\{\s*([^{}]+?)\s*\}\}/g
 
-/** Fills {{ path }} with the values (objects as JSON); unknown paths stay as they are and are listed. */
-export function interpolate(text: string, ctx: Values): { text: string; missing: string[] } {
+/** A {{ path }} whose value is in the note but the path into it is wrong: where it stopped, what is there. */
+export interface BrokenPath {
+  path: string
+  why: string
+}
+/** Broken paths in lines: «{{esbToken.access_token}}: в esbToken нет .access_token — там ключи: …». */
+export const brokenPathsText = (broken: readonly BrokenPath[]) => [...new Set(broken.map((b) => `{{${b.path}}}: ${b.why}`))].join('\n')
+
+/**
+ * Fills {{ path }} with the values (objects as JSON); paths without a value stay as they are and are listed (`missing`
+ * — all of them); `broken` — the ones of them whose value is in the note but the path into it is wrong.
+ */
+export function interpolate(text: string, ctx: Values): { text: string; missing: string[]; broken: BrokenPath[] } {
   const missing: string[] = []
+  const broken: BrokenPath[] = []
   const out = text.replace(TEMPLATE, (all, path: string) => {
     const r = resolvePath(ctx, path)
     if (!r.ok) {
       missing.push(path)
+      if (r.broken) broken.push({ path, why: r.broken })
       return all
     }
     return r.value === undefined || r.value === null ? '' : typeof r.value === 'object' ? JSON.stringify(r.value) : String(r.value)
   })
-  return { text: out, missing }
+  return { text: out, missing, broken }
 }
 
 /** The error text of placeholders without a value (a block that gives them has not run yet). */
-export const missingValuesError = (missing: string[]) => `Нет значения: ${[...new Set(missing)].map((m) => `{{${m}}}`).join(', ')} — выполните блок, который его даёт`
+export function missingValuesError(missing: string[], broken: readonly BrokenPath[] = []): string {
+  const wrong = new Set(broken.map((b) => b.path))
+  const absent = [...new Set(missing)].filter((m) => !wrong.has(m))
+  return [absent.length ? `Нет значения: ${absent.map((m) => `{{${m}}}`).join(', ')} — выполните блок, который его даёт` : '', broken.length ? `Неверный путь к значению:\n${brokenPathsText(broken)}` : '']
+    .filter(Boolean)
+    .join('\n')
+}
 
 /** A value in a few words: «массив · 120», «объект · 8 ключей», a short text. */
 export function summary(v: unknown): string {

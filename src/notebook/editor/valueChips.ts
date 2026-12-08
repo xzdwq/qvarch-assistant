@@ -2,7 +2,9 @@ import type { Range } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from '@codemirror/view'
 import { AUDIO_EMBED, IMAGE_EMBED } from '@shared/vault'
 import { inlineValue, resolvePath, TEMPLATE, type Values } from '@nb/domain/values'
-import { envResolver, type RunEnv } from '@nb/engine'
+import { envResolver, hiddenMask, type RunEnv } from '@nb/engine'
+import { fencedBlocksOf } from '@nb/domain/noteBlocks'
+import { HIDDEN_ON_SCREEN, maskValue } from '@shared/notebook/hiddenFields'
 import { codeFencesField } from './codeBlocks'
 import { componentRanges } from './components/componentField'
 import { editorHost, refreshDecorations } from './editorHost'
@@ -38,13 +40,23 @@ class ValueChip extends WidgetType {
 class LineValues {
   envOfLine?: (line: number) => RunEnv
   readonly byEnv = new Map<RunEnv, Values>()
+  /** The note's values hidden by their blocks (`hide`): by name, their patterns. */
+  hides?: Map<string, string[]>
   constructor(readonly view: EditorView) {}
   at(line: number): Values {
     this.envOfLine ??= envResolver(this.view.state.facet(editorHost).notePath(), this.view.state.doc.toString())
+    this.hides ??= new Map(fencedBlocksOf(this.view.state.doc.toString()).flatMap((b) => (b.info.name && b.info.hide ? [[b.info.name, b.info.hide] as const] : [])))
     const env = this.envOfLine(line)
     let vals = this.byEnv.get(env)
-    if (!vals) this.byEnv.set(env, (vals = env.values()))
+    if (!vals) this.byEnv.set(env, (vals = this.masked(env.values())))
     return vals
+  }
+  /** The values as the text shows them: a hiding block's hidden fields masked. */
+  private masked(vals: Values): Values {
+    if (!this.hides?.size) return vals
+    const out = { ...vals }
+    for (const [name, p] of this.hides) if (name in out) out[name] = maskValue(out[name], p, HIDDEN_ON_SCREEN)
+    return out
   }
 }
 
@@ -73,7 +85,9 @@ function buildValueChips(v: EditorView, values: LineValues): DecorationSet {
         const b = a + tm[0].length
         if (touched(a, b)) continue
         const r = resolvePath(vals, tm[1])
-        out.push(Decoration.replace({ widget: new ValueChip(tm[1], r.ok ? inlineValue(r.value) : tm[1], r.ok) }).range(a, b))
+        // (a hidden text of the notes, copied into another value — masked too)
+        const shown = r.ok ? inlineValue(r.value) : tm[1]
+        out.push(Decoration.replace({ widget: new ValueChip(tm[1], r.ok && hiddenMask().text(shown) !== shown ? HIDDEN_ON_SCREEN : shown, r.ok) }).range(a, b))
       }
     }
   }

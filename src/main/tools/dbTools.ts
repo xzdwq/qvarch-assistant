@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { McpTool } from '../mcp'
 import type { ToolCtx } from '../mcpTools'
 import { opt, str } from './toolArgs'
+import { HIDDEN_FOR_MODEL, isHiddenPath, parseHide } from '../../shared/notebook/hiddenFields'
 
 /** Rows of a trial query the AI sees (the rest — counted). */
 const ROWS_SHOWN = 30
@@ -55,14 +56,17 @@ export function dbTools(c: ToolCtx): McpTool[] {
     {
       name: 'db_query',
       access: 'run',
-      description: `Выполнить пробный запрос (только чтение) в подключении и посмотреть первые ${ROWS_SHOWN} строк — чтобы проверить запрос перед тем, как вставить его в блок SQL.`,
-      inputSchema: { type: 'object', properties: { conn: { type: 'string' }, sql: { type: 'string' } }, required: ['conn', 'sql'] },
+      description: `Выполнить пробный запрос (только чтение) в подключении и посмотреть первые ${ROWS_SHOWN} строк — чтобы проверить запрос перед тем, как вставить его в блок SQL. hide — столбцы, скрытые от тебя (как hide= блока: «email,id»; «*» — все значения): если пользователь просит скрыть поля, передай их и сюда, и в блок.`,
+      inputSchema: { type: 'object', properties: { conn: { type: 'string' }, sql: { type: 'string' }, hide: { type: 'string', description: 'Скрытые столбцы через запятую (как hide= блока SQL)' } }, required: ['conn', 'sql'] },
       run: async (a) => {
         const r = await c.db.query(str(a.conn, 'conn', 200), str(a.sql, 'sql', 20_000))
         if (!r.ok || !r.run?.result) return `Ошибка: ${r.error ?? 'нет результата'}`
         const res = r.run.result
         const head = res.columns.map((x) => x.name).join(' | ')
-        const rows = res.rows.slice(0, ROWS_SHOWN).map((row) => row.map(cell).join(' | '))
+        // (the columns asked hidden: their names kept, their values never shown)
+        const hide = typeof a.hide === 'string' && a.hide.trim() ? parseHide(a.hide) : undefined
+        const hidden = res.columns.map((x) => !!hide && isHiddenPath([x.name], hide))
+        const rows = res.rows.slice(0, ROWS_SHOWN).map((row) => row.map((v, i) => (hidden[i] && v !== null ? HIDDEN_FOR_MODEL : cell(v))).join(' | '))
         const more = res.rows.length > ROWS_SHOWN || res.more ? `\n… строк больше, показаны первые ${ROWS_SHOWN}` : ''
         return `${head}\n${rows.join('\n')}${more}\n(${res.rows.length} строк, ${res.ms} мс)`
       },

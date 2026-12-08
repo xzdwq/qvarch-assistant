@@ -38,6 +38,7 @@ import type { IslandNotice } from './islandNotice'
 import type { TransportState } from './transport/constants'
 import type { ResultsPage, ResultsPut, ResultsPutReply, TransportEvent } from './transport/protocol'
 import type { SharedFolderLink } from './transport/sharedFolder'
+import type { Converted, ConvertOptions, SheetInfo } from './pdfConvert/constants'
 import type { KeptState } from './transport/sharedText'
 import type { MediaReport } from './transport/space'
 import type { VaultEntryKind, VaultHit, VaultNode } from './vault'
@@ -100,6 +101,10 @@ export interface QaApi {
   sigDelete(id: string): Promise<void>
   /** Saves a signed PDF where the user picks (a save dialog); undefined when cancelled. */
   pdfSave(bytes: Uint8Array, name: string): Promise<string | undefined>
+  /** A spreadsheet's sheets as the print sees them (print areas, filled cells); not an editable book — none. */
+  pdfConvertInspect(name: string, bytes: Uint8Array): Promise<SheetInfo[]>
+  /** A document (Word, Excel, PowerPoint, text, picture) turned into PDF with the print settings chosen. */
+  pdfConvert(name: string, bytes: Uint8Array, options: ConvertOptions): Promise<Converted>
   /** Saves an exported picture where the user picks (a save dialog); undefined when cancelled. */
   imageSave(bytes: Uint8Array, name: string, ext: 'png' | 'svg'): Promise<string | undefined>
   /** Any bytes saved where the user picks (a «save as» dialog for that extension); the path, or undefined. */
@@ -498,6 +503,8 @@ export interface QaApi {
   /** An agent's turn (a chat called it): its answer when done. */
   agentRun(req: TurnRequest): Promise<TurnAnswer>
   agentStop(turn: string): void
+  /** The notes' hidden texts (blocks with `hide`) — masked in whatever the AI is given; kept in memory only. */
+  agentHidden(secrets: string[]): void
   /** A turn's full record — what went to the model and what it said (only the turns this computer ran). */
   agentTurnLog(turn: string): Promise<TurnLog | undefined>
   /** The harness: its settings (a new chat's), each room's own (set in its chat), each room's last run (kept after every step). */

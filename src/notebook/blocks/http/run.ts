@@ -1,6 +1,6 @@
 import { kv, newRequest, type HttpMethod } from '../../../shared/http'
 import { statusHint } from '../../../shared/httpStatusHints'
-import { interpolate } from '../../domain/values'
+import { brokenPathsText, interpolate, type BrokenPath } from '../../domain/values'
 import type { BlockRunner } from '../../engine/blockRunner'
 import { cutText, indentText, RUN_STATE_TEXT, tookText } from '../../engine/reportText'
 import { runApi } from '../../engine/runApi'
@@ -18,10 +18,14 @@ export const httpRunner: BlockRunner = {
   async run({ env, item }) {
     const ctx = env.values()
     const p = parseHttpText(item.body)
+    // (missing — the names the note has not: the HTTP variables may fill them; broken — a wrong path into a value it has)
     const missing: string[] = []
+    const broken: BrokenPath[] = []
     const fill = (s: string) => {
       const r = interpolate(s, ctx)
-      missing.push(...r.missing)
+      const wrong = new Set(r.broken.map((b) => b.path))
+      missing.push(...r.missing.filter((m) => !wrong.has(m)))
+      broken.push(...r.broken)
       return r.text
     }
     const url = fill(p.url)
@@ -34,6 +38,9 @@ export const httpRunner: BlockRunner = {
     const ctype = headers.find(([k]) => k.toLowerCase() === 'content-type')?.[1] ?? ''
     if (body) req.body = /json/i.test(ctype) || (!ctype && /^\s*[[{]/.test(body)) ? { mode: 'json', text: body, rawType: 'application/json', rows: [] } : { mode: 'raw', text: body, rawType: ctype || 'text/plain', rows: [] }
     return trackedRun(latest, env, item.key, { state: 'run', at: Date.now(), request: { method: req.method, url, headers, body, missing } }, async ({ runId }) => {
+      // a value of the note with a wrong path into it: never sent empty or as {{ }} (the HTTP variables fill only
+      // names the note has not)
+      if (broken.length) return { ok: false, run: { error: `Неверный путь к значению:\n${brokenPathsText(broken)}` } }
       const doc = await runApi().httpLoad()
       const out = await runApi().httpRun(req, doc, runId)
       const answer = out.response

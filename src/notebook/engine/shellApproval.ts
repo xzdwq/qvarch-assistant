@@ -21,9 +21,20 @@ export type ShellAnswer = (typeof SHELL_ANSWERS)[number]
 /** How long a run waits for the person (a schedule in a hidden window waits for them to come). */
 export const APPROVAL_WAIT_MS = 10 * 60_000
 
+/** A password typed for an SSH session (`save` — kept for next time). */
+export interface SshPassword {
+  password: string
+  save: boolean
+}
+/** How a run asks for an SSH password: `reason` — why (none kept, did not fit); none — not given; `signal` — taken back. */
+export type SshPasswordAsk = (reason: string, signal: AbortSignal) => Promise<SshPassword | undefined>
+export const SSH_SIGN_INS = ['connected', 'cancelled', 'timeout'] as const
+export type SshSignIn = (typeof SSH_SIGN_INS)[number]
+
 /** The window's way to ask: the question goes away when `signal` aborts (stopped, timed out). */
 let approver: ((ask: ShellApprovalAsk, signal: AbortSignal) => Promise<Exclude<ShellAnswer, 'timeout'>>) | undefined
-let connector: ((sessionId: string) => Promise<boolean>) | undefined
+/** The window's way to connect: a password asked by `ask` as long as one is needed; false — none given. */
+let connector: ((sessionId: string, ask: (reason: string) => Promise<SshPassword | undefined>) => Promise<boolean>) | undefined
 /** The questions waiting, by the run's slot (its «Стоп» takes the question back). */
 const waiting = new Map<string, () => void>()
 
@@ -54,7 +65,28 @@ export function askShellApproval(ask: ShellApprovalAsk, slot: string, waitMs = A
     void approver!(ask, ctl.signal).then(finish, () => finish('no'))
   })
 }
-/** A run stopped while its question waits: the answer is no, the question goes away. */
+/** A run stopped while its question waits (the script's approval, an SSH password): the answer is no, it goes away. */
 export const cancelShellApproval = (slot: string) => waiting.get(slot)?.()
-/** An SSH session's connection made, a password asked for when needed (false — cancelled, or no window). */
-export const connectSsh = (sessionId: string): Promise<boolean> => (connector ? connector(sessionId) : Promise.resolve(false))
+
+/**
+ * An SSH session's connection made for a run: a password asked by `ask` (in the run's block) as long as one is needed.
+ * The run's «Стоп» takes the question back (cancelled); no password in `waitMs` — timeout; no window — cancelled.
+ * Another failure (no network, the server's key refused) — thrown, as the connector tells it.
+ */
+export function connectSsh(sessionId: string, slot: string, ask: SshPasswordAsk, waitMs = APPROVAL_WAIT_MS): Promise<SshSignIn> {
+  if (!connector) return Promise.resolve('cancelled')
+  waiting.get(slot)?.()
+  const ctl = new AbortController()
+  let why: Exclude<SshSignIn, 'connected'> = 'cancelled'
+  const cancel = () => ctl.abort()
+  waiting.set(slot, cancel)
+  const timer = setTimeout(() => ((why = 'timeout'), ctl.abort()), waitMs)
+  // (a question taken back answers «none» at once: the connector stops asking)
+  const asked = (reason: string) => (ctl.signal.aborted ? Promise.resolve(undefined) : ask(reason, ctl.signal))
+  return connector(sessionId, asked)
+    .then((ok): SshSignIn => (ok && !ctl.signal.aborted ? 'connected' : why))
+    .finally(() => {
+      clearTimeout(timer)
+      if (waiting.get(slot) === cancel) waiting.delete(slot)
+    })
+}

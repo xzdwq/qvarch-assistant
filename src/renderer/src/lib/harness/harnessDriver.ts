@@ -1,6 +1,7 @@
 import { computed, ref, shallowRef } from 'vue'
-import { DEFAULT_HARNESS, HARNESS_ENDED, REVIEWER_SELF, type HarnessSettings } from '@shared/agent/harness/constants'
+import { DEFAULT_HARNESS, REVIEWER_SELF, type HarnessSettings } from '@shared/agent/harness/constants'
 import { advance, type HarnessEvent } from '@shared/agent/harness/machine'
+import { isHarnessGoing } from '@shared/agent/harness/docSignals'
 import { milestoneOf } from '@shared/agent/harness/milestones'
 import { newRun, type CheckResult, type HarnessNext, type HarnessRun, type TurnMode } from '@shared/agent/harness/model'
 import { HARNESS_ASK, harnessSystem } from '@shared/agent/harness/prompt'
@@ -24,7 +25,7 @@ export const harnessSettings = ref<HarnessSettings>(DEFAULT_HARNESS)
 export const harnessRunOf = (room: string): HarnessRun | undefined => runs.value.get(room)
 /** Every room's run (the app's signals read them). */
 export const harnessRuns = computed(() => [...runs.value.values()])
-export const isRunning = (run: HarnessRun | undefined): boolean => !!run && !HARNESS_ENDED.includes(run.phase) && run.phase !== 'confirm'
+export const isRunning = (run: HarnessRun | undefined): boolean => !!run && isHarnessGoing(run)
 /** The rooms whose turn or checks are going on now. */
 const busy = shallowRef(new Set<string>())
 export const isBusy = (room: string) => busy.value.has(room)
@@ -85,7 +86,8 @@ async function turn(roomId: string, mode: TurnMode): Promise<HarnessEvent> {
 async function checks(roomId: string, ask: Extract<HarnessNext, { kind: 'checks' }>): Promise<HarnessEvent> {
   const run = runs.value.get(roomId)!
   try {
-    return { kind: 'checked', ...(await runHarnessChecks(roomId, run.criteria, ask)) }
+    // (a block waiting for the person's input — sudo's password: the run is told, the check goes on once they typed)
+    return { kind: 'checked', ...(await runHarnessChecks(roomId, run.criteria, ask, (what) => apply(roomId, { kind: 'input', ...(what ? { what } : {}) }))) }
   } catch (e) {
     const error = e instanceof Error ? e.message : String(e)
     const results = new Map<number, CheckResult>(run.criteria.filter((c) => c.check && ask.ids.includes(c.id)).map((c) => [c.id, { ok: false, at: Date.now(), error }]))

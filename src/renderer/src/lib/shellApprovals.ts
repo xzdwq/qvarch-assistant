@@ -20,7 +20,7 @@ export function answerApproval(a: Exclude<ShellAnswer, 'timeout'>): void {
 let started = false
 /**
  * The notebook's shell runs get the window's help: a script not approved yet is asked about in the dialog (whatever
- * section is open — a schedule or the AI may run it); an SSH session that needs a password asks for it.
+ * section is open — a schedule or the AI may run it); an SSH session that needs a password is connected with it.
  */
 export function startShellApprovals(): void {
   if (started) return
@@ -34,5 +34,6 @@ export function startShellApprovals(): void {
         signal.addEventListener('abort', () => (pendingApprovals.value = pendingApprovals.value.filter((x) => x !== item)), { once: true })
       }),
   )
-  setSshConnector((id) => ensureConnected(id).catch(() => false))
+  // (the block's run asks for the password in the block itself; a failure other than a password — told to the run)
+  setSshConnector((id, ask) => ensureConnected(id, ask))
 }

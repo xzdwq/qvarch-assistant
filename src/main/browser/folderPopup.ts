@@ -1,12 +1,29 @@
 import { Menu, screen, type BrowserWindow, type MenuItemConstructorOptions } from 'electron'
 import type { Bookmark } from '../../shared/browser'
-import { folderItemMenu, folderPopupBounds, type FolderAnchor, type FolderMenuPick } from '../../shared/browser/bookmarkMenu'
+import { folderItemMenu, folderPopupBounds, nativeFolderMenu, type FolderAnchor, type FolderMenuPick, type NativeFolderEntry } from '../../shared/browser/bookmarkMenu'
 import { findBookmark, moveBookmark, type BookmarkPlace } from '../../shared/browser/bookmarkTree'
 import { emit } from '../ipc/router'
 import { createFolderPopupWindow } from '../windows'
 
-/** The folder shown and the one waiting for its pick. */
-type Showing = { id: string; anchor: FolderAnchor; seq: number; done: (pick?: FolderMenuPick) => void }
+/** How long the popup's page may take to draw a folder before the folder is shown as a native menu instead. */
+const POPUP_ANSWER_MS = 1500
+
+/**
+ * The folder shown and the one waiting for its pick: `at` — the chip's box in the main window, `anchor` — on the
+ * screen; `native` — shown as a native menu (the popup's page did not answer).
+ */
+type Showing = { id: string; at: FolderAnchor; anchor: FolderAnchor; seq: number; done: (pick?: FolderMenuPick) => void; native?: boolean; timer?: ReturnType<typeof setTimeout> }
+
+/** A native menu's entries made into Electron's, a click giving its pick (Ctrl / Shift — in a new tab). */
+function nativeItems(list: NativeFolderEntry[], pick: (p: FolderMenuPick) => void): MenuItemConstructorOptions[] {
+  return list.map((e): MenuItemConstructorOptions => {
+    if (e === '-') return { type: 'separator' }
+    const label = e.label.replace(/&/g, '&&')
+    if ('sub' in e) return { label, submenu: nativeItems(e.sub, pick) }
+    if ('disabled' in e) return { label, enabled: false }
+    return { label, click: (_i, _w, ev) => pick({ ...e.pick, ...(ev.ctrlKey || ev.shiftKey ? { newTab: true } : {}) }) }
+  })
+}
 
 /**
  * A bookmark folder's contents under its chip, as a browser shows them: a window of its own over the main one (over
@@ -14,6 +31,9 @@ type Showing = { id: string; anchor: FolderAnchor; seq: number; done: (pick?: Fo
  * click — a new tab; a right-click — the item's native menu; rows dragged — moved. One window, made ready when the
  * bar is shown and kept hidden: a folder opens at once. Shown only once its rows are drawn and it is placed (no old
  * rows, no jump). Closed by a pick, Esc, or a click anywhere else (it loses the focus); the pick goes to the window.
+ *
+ * Its page's process gone (the system's protection stopping it) — the window made anew for the next folder; the page
+ * not answering in time — the folder shown as a native menu (no page of its own: the bookmarks reachable always).
  */
 export class FolderPopup {
   private win?: BrowserWindow
@@ -44,14 +64,16 @@ export class FolderPopup {
     if (this.showing?.id === id) return Promise.resolve(void this.close())
     this.close()
     const parent = this.main()
+    if (!parent || parent.isDestroyed() || !this.folder(id)) return Promise.resolve(undefined)
     const win = this.ensure()
-    if (!parent || parent.isDestroyed() || !win || !this.folder(id)) return Promise.resolve(undefined)
     const c = parent.getContentBounds()
     const anchor = { x: c.x + at.x, top: c.y + at.top, bottom: c.y + at.bottom }
     return new Promise((done) => {
-      const s: Showing = { id, anchor, seq: ++this.seq, done }
+      const s: Showing = { id, at, anchor, seq: ++this.seq, done }
       this.showing = s
-      void this.loaded.then(() => this.showing === s && this.send(true))
+      if (!win) return this.showNative(s)
+      s.timer = setTimeout(() => this.showing === s && !s.native && this.showNative(s), POPUP_ANSWER_MS)
+      void this.loaded.then(() => this.showing === s && !s.native && this.send(true))
     })
   }
 
@@ -59,7 +81,9 @@ export class FolderPopup {
   sized(seq: number, w: number, h: number): void {
     const s = this.showing
     const win = this.win
-    if (!s || s.seq !== seq || !win || win.isDestroyed()) return
+    // (shown as a native menu meanwhile — the page's late answer is not taken)
+    if (!s || s.seq !== seq || s.native || !win || win.isDestroyed()) return
+    clearTimeout(s.timer)
     const work = screen.getDisplayNearestPoint({ x: Math.round(s.anchor.x), y: Math.round(s.anchor.bottom) }).workArea
     win.setBounds(folderPopupBounds(s.anchor, { w, h }, work))
     if (!win.isVisible()) win.show()
@@ -70,6 +94,7 @@ export class FolderPopup {
   close(pick?: FolderMenuPick): void {
     const s = this.showing
     this.showing = undefined
+    if (s) clearTimeout(s.timer)
     if (this.win && !this.win.isDestroyed() && this.win.isVisible()) this.win.hide()
     s?.done(pick)
   }
@@ -96,7 +121,7 @@ export class FolderPopup {
 
   /** A bookmark dragged in the popup to a place: moved, the popup shown anew (it stays open). */
   move(id: string, place: BookmarkPlace): void {
-    if (!this.showing) return
+    if (!this.showing || this.showing.native) return
     const list = this.tree.get()
     const next = moveBookmark(list, id, place)
     if (next === list) return
@@ -118,6 +143,35 @@ export class FolderPopup {
     emit(this.win.webContents, 'onFolderPopup', { folder, seq: s.seq, fresh })
   }
 
+  /** The folder as a native menu under its chip (the popup's page not there or not answering). */
+  private showNative(s: Showing): void {
+    const parent = this.main()
+    const folder = this.folder(s.id)
+    if (!parent || parent.isDestroyed() || !folder) return this.close()
+    s.native = true
+    clearTimeout(s.timer)
+    if (this.win && !this.win.isDestroyed() && this.win.isVisible()) this.win.hide()
+    let picked: FolderMenuPick | undefined
+    Menu.buildFromTemplate(nativeItems(nativeFolderMenu(folder), (p) => (picked = p))).popup({
+      window: parent,
+      x: Math.round(s.at.x),
+      y: Math.round(s.at.bottom),
+      // the click comes before the close
+      callback: () => setTimeout(() => this.showing === s && this.close(picked), 0),
+    })
+  }
+
+  /** The popup's page gone (its process stopped, its page not loaded): the window dropped, made anew next time. */
+  private dropWindow(win: BrowserWindow, why: string): void {
+    if (this.win !== win) return
+    console.warn(`[folderpop] page lost: ${why}`)
+    this.win = undefined
+    this.loaded = Promise.resolve()
+    const s = this.showing
+    if (s && !s.native) this.showNative(s)
+    if (!win.isDestroyed()) win.destroy()
+  }
+
   private ensure(): BrowserWindow | undefined {
     if (this.win && !this.win.isDestroyed()) return this.win
     const parent = this.main()
@@ -125,9 +179,12 @@ export class FolderPopup {
     const win = createFolderPopupWindow(this.mainDir, parent)
     this.loaded = new Promise((res) => win.webContents.once('did-finish-load', () => res()))
     // a click anywhere else (the main window, another app): closed
-    win.on('blur', () => !this.menuOpen && this.close())
+    win.on('blur', () => !this.menuOpen && this.showing && !this.showing.native && this.close())
+    win.webContents.on('render-process-gone', (_e, d) => this.dropWindow(win, `${d.reason} (${d.exitCode})`))
+    win.webContents.on('did-fail-load', (_e, code, desc, _url, isMainFrame) => isMainFrame && this.dropWindow(win, `${desc} (${code})`))
     win.on('closed', () => {
-      if (this.win === win) this.win = undefined
+      if (this.win !== win) return
+      this.win = undefined
       this.close()
     })
     this.win = win

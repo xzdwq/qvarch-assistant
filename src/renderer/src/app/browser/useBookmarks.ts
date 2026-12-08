@@ -83,6 +83,8 @@ export function useBookmarks(deps: { active: () => boolean; byId: (id?: string) 
     openAll: (p) => {
       for (const b of findBm((x) => x.id === p.id)?.children ?? []) if (b.url) deps.openUrl(b.url, true)
     },
+    copy: (p) => BM_MENU_ACTIONS.copy(findBm((b) => b.id === p.id)),
+    external: (p) => BM_MENU_ACTIONS.external(findBm((b) => b.id === p.id)),
     edit: (p) => BM_MENU_ACTIONS.edit(findBm((b) => b.id === p.id)),
     del: (p) => BM_MENU_ACTIONS.del(findBm((b) => b.id === p.id)),
     newFolder: (p) => newFolder(p.id),
@@ -99,7 +101,7 @@ export function useBookmarks(deps: { active: () => boolean; byId: (id?: string) 
   const newFolder = (into = '') => (bmEdit.value = { id: '', title: 'Новая папка', url: '', folder: into, isFolder: true })
   async function onBmMenu(b: Bookmark | undefined, e: MouseEvent): Promise<void> {
     const items = b
-      ? [...(b.url ? [{ id: 'new', label: 'Открыть в новой вкладке' }, { id: '-', label: '' }] : []), { id: 'edit', label: b.children ? 'Переименовать…' : 'Изменить…' }, { id: 'del', label: b.children ? 'Удалить папку' : 'Удалить' }, { id: '-', label: '' }, { id: 'folder', label: 'Новая папка…' }]
+      ? [...(b.url ? [{ id: 'new', label: 'Открыть в новой вкладке' }, { id: 'external', label: 'Открыть в системном браузере' }, { id: 'copy', label: 'Копировать адрес' }, { id: '-', label: '' }] : []), { id: 'edit', label: b.children ? 'Переименовать…' : 'Изменить…' }, { id: 'del', label: b.children ? 'Удалить папку' : 'Удалить' }, { id: '-', label: '' }, { id: 'folder', label: 'Новая папка…' }]
       : [{ id: 'folder', label: 'Новая папка…' }]
     const pick = await window.qa.browser('choose', items, e.clientX, e.clientY)
     if (pick && Object.hasOwn(BM_MENU_ACTIONS, pick)) BM_MENU_ACTIONS[pick](b)
@@ -108,6 +110,13 @@ export function useBookmarks(deps: { active: () => boolean; byId: (id?: string) 
   const BM_MENU_ACTIONS: Record<string, (b: Bookmark | undefined) => void> = {
     new: (b) => {
       if (b?.url) deps.openUrl(b.url, true)
+    },
+    // (the page's own browser not let run — the address still reachable)
+    external: (b) => {
+      if (b?.url) window.qa.openExternal(b.url)
+    },
+    copy: (b) => {
+      if (b?.url) void navigator.clipboard.writeText(b.url)
     },
     edit: (b) => {
       if (b) bmEdit.value = { id: b.id, title: b.title, url: b.url ?? '', folder: parentOf(b.id)?.id ?? '', isFolder: !!b.children, icon: b.icon }

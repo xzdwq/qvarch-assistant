@@ -4,6 +4,7 @@ import type { BrowserEmit } from '../../shared/browser'
 import type { PageRuler } from '../../shared/browser/pageChannels'
 import { toPage } from '../ipc/browserPageIpc'
 import { originOf, type BrowserHost, type Tab } from './tab'
+import { pagesSandboxed } from './processOptions'
 
 /** A page's own tools: saved to disk, its site's data dropped, its localStorage read, its rulers. */
 
@@ -52,7 +53,7 @@ export async function readLocalStorage(ses: Session, tabs: Map<string, Tab>, ori
       let items: Array<{ name: string; value: string }>
       if (tab) items = await read(tab.view.webContents)
       else {
-        const w = new Win({ show: false, webPreferences: { session: ses, sandbox: true } })
+        const w = new Win({ show: false, webPreferences: { session: ses, sandbox: pagesSandboxed() } })
         try {
           await Promise.race([w.loadURL(`${origin}/robots.txt`), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 10000))]).catch(() => undefined)
           items = await read(w.webContents)

@@ -24,6 +24,7 @@ import { tocView } from '../blocks/toc/view'
 import { cronView } from '../blocks/cron/view'
 import { saveView } from '../blocks/save/view'
 import { shellView } from '../blocks/shell/view'
+import { valuesView } from '../blocks/values/view'
 import { toggleView } from '../blocks/toggle/view'
 import { tplView } from '../blocks/tpl/view'
 import { workView } from '../blocks/work/view'
@@ -38,6 +39,7 @@ export const BLOCK_VIEWS: { readonly [K in BlockKind]: K extends RunnableKind ? 
   cron: cronView,
   save: saveView,
   shell: shellView,
+  values: valuesView,
   callout: calloutView,
   toggle: toggleView,
   work: workView,

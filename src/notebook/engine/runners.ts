@@ -6,6 +6,7 @@ import { sqlRunner } from '../blocks/sql/run'
 import { tplRunner } from '../blocks/tpl/run'
 import { saveRunner } from '../blocks/save/run'
 import { shellRunner } from '../blocks/shell/run'
+import { valuesRunner } from '../blocks/values/run'
 import type { BlockRunner } from './blockRunner'
 
 /** The runners of the runnable kinds (the compiler checks every runnable spec has one). */
@@ -17,4 +18,5 @@ export const BLOCK_RUNNERS: { readonly [K in RunnableKind]: BlockRunner } = {
   tpl: tplRunner,
   save: saveRunner,
   shell: shellRunner,
+  values: valuesRunner,
 }

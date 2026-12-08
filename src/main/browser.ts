@@ -5,6 +5,8 @@ import { cleanSession, type ApiMapHost, type Bookmark, type BrowserApi, type Bro
 import type { CheckProblem, CheckSettings, CheckState } from '../shared/check'
 import type { BrowserHook, HookHit, HookStatus } from '../shared/hooks'
 import { BrowserCore } from './browser/browserCore'
+import { SWITCHES_MAX } from './browser/browserStore'
+import { setPagesSandboxed, switchesAtStart } from './browser/processOptions'
 import { findOnPage, stopFindOnPage } from './browser/findOnPage'
 import { selectedText } from './browser/findMarks'
 import type { TabStats } from '../shared/browser/tabStats'
@@ -177,6 +179,10 @@ export class Browser extends BrowserCore implements BrowserApi {
     if (typeof patch.history === 'boolean') s.history = patch.history
     if (typeof patch.acceptBadCerts === 'boolean') s.acceptBadCerts = patch.acceptBadCerts
     if (typeof patch.sleepMin === 'number' && patch.sleepMin >= 0) s.sleepMin = Math.min(240, Math.round(patch.sleepMin))
+    // (pages opened from now on; the open ones — once restarted)
+    if (typeof patch.pageSandbox === 'boolean') setPagesSandboxed((s.pageSandbox = patch.pageSandbox))
+    // (put on at the next start)
+    if (typeof patch.switches === 'string') s.switches = patch.switches.slice(0, SWITCHES_MAX)
     if (typeof patch.inspectFrame === 'boolean' && patch.inspectFrame !== s.inspectFrame) {
       s.inspectFrame = patch.inspectFrame
       this.inspector.frameChanged()
@@ -195,6 +201,10 @@ export class Browser extends BrowserCore implements BrowserApi {
     this.store.save()
     this.emit('settings', this.settings())
     return this.settings()
+  }
+  /** Chromium's switches the app started with (the settings' ones differ — a restart puts them on). */
+  switchesAtStart(): string {
+    return switchesAtStart()
   }
   /** The built-in User-Agent (what '' means). */
   defaultUa(): string {

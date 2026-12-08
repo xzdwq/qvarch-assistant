@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FOLDER_POPUP, folderItemMenu, folderPopupBounds } from '../../src/shared/browser/bookmarkMenu'
+import { FOLDER_POPUP, folderItemMenu, folderPopupBounds, nativeFolderMenu } from '../../src/shared/browser/bookmarkMenu'
 import { moveBookmark } from '../../src/shared/browser/bookmarkTree'
 import type { Bookmark } from '../../src/shared/browser'
 
@@ -36,11 +36,13 @@ describe('folderPopupBounds', () => {
 })
 
 describe('folderItemMenu', () => {
-  it('a bookmark: a new tab, change, delete, a new folder here', () => {
+  it('a bookmark: a new tab, the system browser, its address copied, change, delete, a new folder here', () => {
     const m = folderItemMenu(link('a'), 'f')
-    expect(m.map((e) => (e === '-' ? '-' : e.label))).toEqual(['Открыть в новой вкладке', '-', 'Изменить…', 'Удалить', '-', 'Новая папка…'])
+    expect(m.map((e) => (e === '-' ? '-' : e.label))).toEqual(['Открыть в новой вкладке', 'Открыть в системном браузере', 'Копировать адрес', '-', 'Изменить…', 'Удалить', '-', 'Новая папка…'])
     expect(m[0]).toMatchObject({ pick: { action: 'open', id: 'a', newTab: true } })
-    expect(m[5]).toMatchObject({ pick: { action: 'newFolder', id: 'f' } })
+    expect(m[1]).toMatchObject({ pick: { action: 'external', id: 'a' } })
+    expect(m[2]).toMatchObject({ pick: { action: 'copy', id: 'a' } })
+    expect(m[7]).toMatchObject({ pick: { action: 'newFolder', id: 'f' } })
   })
   it('a folder: open all (only with bookmarks inside), rename, delete', () => {
     const m = folderItemMenu({ id: 'g', title: 'G', children: [link('a'), link('b'), { id: 'h', title: 'H', children: [] }] }, 'f')
@@ -49,6 +51,32 @@ describe('folderItemMenu', () => {
   })
   it('the empty place: a new folder only', () => {
     expect(folderItemMenu(undefined, 'f')).toEqual([{ label: 'Новая папка…', pick: { action: 'newFolder', id: 'f' } }])
+  })
+})
+
+describe('nativeFolderMenu', () => {
+  it('bookmarks open, deeper folders as submenus, «Открыть все» with more than one', () => {
+    const m = nativeFolderMenu({ id: 'f', title: 'F', children: [link('a'), { id: 'g', title: 'G', children: [link('b')] }, link('c')] })
+    expect(m).toEqual([
+      { label: 'a', pick: { action: 'open', id: 'a' } },
+      { label: 'G', sub: [{ label: 'b', pick: { action: 'open', id: 'b' } }] },
+      { label: 'c', pick: { action: 'open', id: 'c' } },
+      '-',
+      { label: 'Открыть все (2)', pick: { action: 'openAll', id: 'f' } },
+    ])
+  })
+  it('empty folders say so; a long or multi-line title — one line, cut', () => {
+    expect(nativeFolderMenu({ id: 'f', title: 'F', children: [] })).toEqual([{ label: 'Пусто', disabled: true }])
+    expect(nativeFolderMenu({ id: 'f', title: 'F', children: [{ id: 'g', title: '', children: [] }] })).toEqual([{ label: 'Папка', sub: [{ label: 'Пусто', disabled: true }] }])
+    const [e] = nativeFolderMenu({ id: 'f', title: 'F', children: [{ id: 'x', title: 'a\n' + 'b'.repeat(100), url: 'https://t.test/' }] })
+    expect(e).toMatchObject({ pick: { action: 'open', id: 'x' } })
+    const label = (e as { label: string }).label
+    expect(label.length).toBe(70)
+    expect(label.startsWith('a b')).toBe(true)
+    expect(label.endsWith('…')).toBe(true)
+  })
+  it('a bookmark without a title — its address', () => {
+    expect(nativeFolderMenu({ id: 'f', title: 'F', children: [{ id: 'x', title: '', url: 'https://t.test/' }] })).toEqual([{ label: 'https://t.test/', pick: { action: 'open', id: 'x' } }])
   })
 })
 

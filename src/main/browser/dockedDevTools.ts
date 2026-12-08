@@ -1,6 +1,7 @@
 import { WebContentsView } from 'electron'
 import { DEVTOOLS_ZOOM } from '../../shared/browser/zoom'
 import type { BrowserHost, Tab } from './tab'
+import { pagesSandboxed } from './processOptions'
 
 /** The tools' zoom keys (with Ctrl): the step each makes (0 — back to 100 %). */
 const ZOOM_KEYS: Record<string, number> = { '=': DEVTOOLS_ZOOM.step, '+': DEVTOOLS_ZOOM.step, '-': -DEVTOOLS_ZOOM.step, '0': 0 }
@@ -31,7 +32,8 @@ export class DockedDevTools {
       }
       return
     }
-    const dev = new WebContentsView()
+    // (the tools' page is a page process too: started as the pages are)
+    const dev = new WebContentsView({ webPreferences: { sandbox: pagesSandboxed() } })
     dev.setVisible(false)
     t.dev = dev
     this.host.window()?.contentView.addChildView(dev)

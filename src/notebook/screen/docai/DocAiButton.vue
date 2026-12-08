@@ -18,7 +18,7 @@ import { useTransport } from '@renderer/lib/transport'
 import { docAiNow, mayEditDocAi, MemoryChanged, setDocMemory } from '@nb/workspace/docAiStore'
 import { openNoteAt } from '@nb/workspace/noteGoto'
 import { sharedDocOfPath } from '@nb/workspace/sharedDocs'
-import { clearNoteMeta } from './clearNoteMeta'
+import { clearNoteMeta, noteMetaWhat } from './clearNoteMeta'
 import { noteName } from '@nb/domain/notePaths'
 import DocAiGraph from './DocAiGraph.vue'
 import DocAiRuns from './DocAiRuns.vue'
@@ -110,8 +110,7 @@ const whenSaved = (at: number) => new Date(at).toLocaleString('ru-RU', { day: 'n
 const shared = computed(() => !!sharedDocOfPath(props.path))
 const cleared = ref('')
 async function clearMeta(): Promise<void> {
-  const what = shared.value ? 'результаты блоков (значения, снимки, трассировки) и отметки строк агентов. Память и журнал ИИ общей заметки — общие, они останутся' : 'результаты блоков (значения, снимки, трассировки), память и журнал ИИ, отметки строк агентов'
-  if (!confirm(`Очистить метаданные «${noteName(props.path)}»?\n\nУдалятся ${what}. Текст заметки, её цвет и эмодзи останутся.`)) return
+  if (!confirm(`Очистить метаданные «${noteName(props.path)}»?\n\nУдалятся ${noteMetaWhat(shared.value)}. Текст заметки, её цвет и эмодзи останутся.`)) return
   // (an unsaved draft goes too: the panel shows the emptied memory)
   editing.value = false
   error.value = ''

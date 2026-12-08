@@ -1,6 +1,6 @@
 {
   "name": "qvarch-assistant",
-  "version": "0.350.0",
+  "version": "0.363.0",
   "description": "Desktop work-time tracker with an always-on-top timeline island",
   "main": "./out/main/index.js",
   "scripts": {
@@ -88,6 +88,7 @@
     "@codemirror/autocomplete": "^6.20.4",
     "@lydell/node-pty": "^1.2.0-beta.15",
     "exceljs": "^4.4.0",
+    "jszip": "^3.10.2",
     "mysql2": "^3.24.6",
     "perfect-freehand": "^1.2.3",
     "pg": "^8.23.1",

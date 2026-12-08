@@ -26,6 +26,7 @@ import { startBrowser } from '../lib/browser'
 import { watchPwRec } from '../lib/pwrec'
 import { startMcpBridge } from '../lib/mcpBridge'
 import { startShellApprovals } from '../lib/shellApprovals'
+import { startNoteSource } from '../lib/noteRunAccess'
 import ShellApprovalDialog from '../components/ShellApprovalDialog.vue'
 import { startChat } from '../lib/chat'
 import { startAgents } from '../lib/agentTurns'
@@ -49,6 +50,8 @@ startMcpBridge()
 startRunJournal()
 // the notebook's shell scripts: asked about here whatever section is open (a schedule, the AI may run them)
 startShellApprovals()
+// a note's «Значения заметки» block runs another note: the engine is given the notes
+startNoteSource()
 // the chats: their news from the start (a notification may open a chat's document any time)
 startChat()
 // this person's AI agents answer in the chats when called

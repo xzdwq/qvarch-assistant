@@ -45,7 +45,7 @@ describe('paths into the values', () => {
     expect(resolvePath(ctx, 'a["x-y"]')).toEqual({ ok: true, value: 'z' })
     expect(resolvePath(ctx, "a.s.length")).toEqual({ ok: true, value: 3 })
     expect(resolvePath(ctx, 'a.list.length')).toEqual({ ok: true, value: 1 })
-    expect(resolvePath(ctx, 'a.none.deeper')).toEqual({ ok: true, value: undefined })
+    expect(resolvePath(ctx, 'a.none.deeper')).toEqual({ ok: false, broken: 'в a нет .none — там ключи: list, x-y, s' })
     expect(resolvePath(ctx, 'a..b')).toEqual({ ok: false })
     expect(resolvePath(ctx, 'b')).toEqual({ ok: false })
   })

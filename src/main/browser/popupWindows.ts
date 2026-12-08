@@ -3,6 +3,7 @@ import { externalScheme } from '../../shared/browser/externalLinks'
 import { newWindowPlace } from '../../shared/browser/popupRule'
 import { makeIcon } from '../icon'
 import { tellIdentity, type ChromeOverride } from './pageIdentity'
+import { pagesSandboxed } from './processOptions'
 
 /** What a browser page's new windows reach: the window they stand over, the tabs, how pages are told they are Chrome. */
 export interface PopupHost {
@@ -43,7 +44,7 @@ export function wirePopups(wc: WebContents, host: PopupHost): void {
             autoHideMenuBar: true,
             show: true,
             // (the opener's profile comes with it — Chromium keeps a popup in its opener's)
-            webPreferences: { preload: host.preload, sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false },
+            webPreferences: { preload: host.preload, sandbox: pagesSandboxed(), contextIsolation: true, nodeIntegration: false, spellcheck: false },
           },
         }
       case 'tab':

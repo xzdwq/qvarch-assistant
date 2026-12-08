@@ -20,8 +20,8 @@ export function usePlacements(o: {
   geometry: PageGeometry
   /** A drawing's tint is to be made (it shows once ready). */
   makeTint: (url: string, c: string) => void
-  /** A PDF dropped: opened instead. */
-  openPdf: (f: File) => void
+  /** A document dropped (not a picture put on a page): opened instead — a PDF as it is, another one converted. */
+  openDoc: (f: File) => void
   /** The keys are someone else's now (a dialog open). */
   keysBusy: () => boolean
 }) {
@@ -51,7 +51,7 @@ export function usePlacements(o: {
     e.dataTransfer?.setData('text/x-sig', url)
     if (e.dataTransfer) e.dataTransfer.effectAllowed = 'copy'
   }
-  /** A drawing from the panel → there; a PDF file → open it; a picture file → put it there. */
+  /** A drawing from the panel → there; a picture file onto a page → put it there; any other file → opened as the document. */
   async function onDrop(e: DragEvent): Promise<void> {
     const at = geometry.pageAt(e.clientX, e.clientY)
     const pos = at && ([at.page, (e.clientX - at.r.left) / zoom.value, (e.clientY - at.r.top) / zoom.value] as const)
@@ -62,13 +62,13 @@ export function usePlacements(o: {
     }
     const f = e.dataTransfer?.files?.[0]
     if (!f) return
-    if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) return void o.openPdf(f)
     if (/^image\/(png|jpeg|webp)$/.test(f.type) && pos) {
       // pdf-lib takes PNG: a JPEG / WebP goes through a canvas
       const src = await readDataUrl(f)
       const png = f.type === 'image/png' ? src : await toPng(src)
-      void place(png, ...pos)
+      return void place(png, ...pos)
     }
+    o.openDoc(f)
   }
 
   /** Moving: follows the pointer from page to page. */

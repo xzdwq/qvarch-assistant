@@ -12,7 +12,7 @@ import { languageOf } from '../lib/codeLang'
  * `langExt` — the language set up by the caller (a SQL dialect with a database's tables for completion) instead of
  * `lang`'s; `run` — Ctrl+Enter runs (and only runs: no new line).
  */
-const props = withDefaults(defineProps<{ modelValue: string; lang?: string; langExt?: Extension; placeholder?: string; readonly?: boolean; minHeight?: number; fill?: boolean; run?: () => void }>(), { lang: 'text', minHeight: 120 })
+const props = withDefaults(defineProps<{ modelValue: string; lang?: string; langExt?: Extension; placeholder?: string; readonly?: boolean; minHeight?: number; fill?: boolean; run?: () => void; extensions?: Extension[] }>(), { lang: 'text', minHeight: 120 })
 /** `userEdit` — the text changed by the person (typed, deleted, pasted, undone) — never by a change from outside. */
 const emit = defineEmits<{ 'update:modelValue': [v: string]; userEdit: [v: string] }>()
 /** The transaction kinds that are the person's own editing. */
@@ -71,6 +71,7 @@ onMounted(() => {
         ...(props.placeholder ? [cmPlaceholder(props.placeholder)] : []),
         EditorState.readOnly.of(!!props.readonly),
         EditorView.lineWrapping,
+        ...(props.extensions ?? []),
         EditorView.updateListener.of((u) => {
           if (!u.docChanged) return
           const text = u.state.doc.toString()

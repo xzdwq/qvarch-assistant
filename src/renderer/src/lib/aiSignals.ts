@@ -3,7 +3,8 @@ import type { AiSignal } from '@shared/agent/harness/constants'
 import { noteOfRoom } from './agentContext'
 import { agentWork } from './agentTurns'
 import { roomOf } from './chat'
-import { harnessRuns, isRunning } from './harness/harnessDriver'
+import { harnessDocSignals } from '@shared/agent/harness/docSignals'
+import { harnessRuns } from './harness/harnessDriver'
 
 /**
  * What the AI is doing in the notes, by note: working (an agent's turn, a harness run going on) or waiting for the
@@ -24,14 +25,9 @@ watch(
   },
 )
 
-/** Each note's signal (the person's turn first: it outweighs the work). */
+/** Each note's signal: its newest harness run's (the person's turn outweighs the work), then the agents' turns. */
 const aiSignals = computed(() => {
-  const m = new Map<string, AiSignal>()
-  for (const run of harnessRuns.value) {
-    if (!run.doc) continue
-    if (run.phase === 'help' || run.phase === 'confirm') m.set(run.doc, 'human')
-    else if (isRunning(run) && !m.has(run.doc)) m.set(run.doc, 'work')
-  }
+  const m: Map<string, AiSignal> = harnessDocSignals(harnessRuns.value)
   for (const room of agentWork.value.keys()) {
     const doc = roomDocs.value.get(room)
     if (doc && !m.has(doc)) m.set(doc, 'work')

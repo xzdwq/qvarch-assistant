@@ -107,6 +107,7 @@ export const COMPONENT_GROUP_OF: Record<NoteCommandId, ComponentGroup> = {
   emoji: 'text',
   mermaid: 'text',
   table: 'data',
+  values: 'data',
   chart: 'data',
   data: 'data',
   ref: 'data',

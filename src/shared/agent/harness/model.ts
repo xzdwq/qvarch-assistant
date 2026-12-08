@@ -12,8 +12,8 @@ export interface CheckResult {
   error?: string
   missing?: boolean
   findings?: boolean
-  /** Its block stopped to wait for a person's input (which block, what it asked): the run needs the person. */
-  waiting?: string
+  /** Its block had to ask a person (sudo's password) with no terminal to ask on (which block): the person decides. */
+  noTerminal?: string
 }
 /** A criterion of the run: its check's result now and before the work started, the check's texts they came from. */
 export interface HarnessCriterion extends PlannedCriterion {
@@ -92,6 +92,11 @@ export interface HarnessRun {
   lastNote?: string
   /** The agent's question to the person. */
   question?: string
+  /**
+   * A check's block waits for the person's input (which block, what it asked — sudo's password): typed in the block,
+   * the check goes on by itself. None — nothing waits.
+   */
+  awaiting?: string
   stop?: StopReason
   log: HarnessLogLine[]
 }

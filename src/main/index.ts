@@ -10,6 +10,7 @@ import { registerIslandChatIpc } from './ipc/islandChatIpc'
 import { registerBrowserIpc } from './ipc/browserIpc'
 import { registerPopLayerIpc } from './ipc/popLayerIpc'
 import { registerFilesIpc } from './ipc/filesIpc'
+import { registerPdfIpc } from './ipc/pdfIpc'
 import { registerHistoryIpc } from './ipc/historyIpc'
 import { registerIntegrationsIpc } from './ipc/integrationsIpc'
 import { registerMcpIpc } from './ipc/mcpIpc'
@@ -38,6 +39,9 @@ import { Voice } from './voice'
 import { APP_ID, fixShortcut, Island } from './windows'
 import { sweepRunTemp } from './process/runTemp'
 import { flushLaterWrites } from './laterWrite'
+import { applyStartOptions } from './browser/processOptions'
+import { allowDevToolsPasting } from './browser/devtoolsPaste'
+import { join } from 'node:path'
 
 /**
  * The main process's composition root: the services made and wired, the window calls registered (src/main/ipc —
@@ -57,6 +61,9 @@ if (!app.requestSingleInstanceLock()) {
   process.exit(0)
 }
 app.setAppUserModelId(APP_ID)
+// the browser's Chromium switches and pages' sandbox — before the app is ready (the data folder is known by now)
+applyStartOptions(join(app.getPath('userData'), 'data'))
+allowDevToolsPasting()
 
 const ctx = new AppContext()
 ctx.mainDir = __dirname
@@ -167,6 +174,7 @@ function registerIpc(activity: Activity): void {
   registerReleaseIpc(ctx)
   registerTabletIpc(ctx)
   registerFilesIpc(ctx)
+  registerPdfIpc()
   registerVoiceIpc(ctx)
   registerIntegrationsIpc(ctx)
   registerToolsIpc(ctx)

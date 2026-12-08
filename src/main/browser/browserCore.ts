@@ -8,6 +8,7 @@ import { Hooks } from '../hooks'
 import { browserSession, guardPermissions, keepDownloads } from './profileSession'
 import { SOURCE_SCHEME, sourcePage } from '../viewSource'
 import { BrowserStore } from './browserStore'
+import { pagesSandboxed, setPagesSandboxed } from './processOptions'
 import { CheckTabs } from './checkTabs'
 import { DeviceEmulation } from './deviceEmulation'
 import { DockedDevTools } from './dockedDevTools'
@@ -74,6 +75,7 @@ export class BrowserCore implements TabEventsHost {
   ) {
     this.ses = browserSession()
     this.store = new BrowserStore(root, () => this.tabs.values(), this.emit)
+    setPagesSandboxed(this.store.settings.pageSandbox)
     this.cdp = new TabCdp((tab) => {
       tab.rec = false
       tab.dbg.clear()
@@ -241,7 +243,7 @@ export class BrowserCore implements TabEventsHost {
   }
   private makeView(): WebContentsView {
     // the preload only sees sign-in forms (to offer saving / filling a password) — the page cannot reach it
-    const view = new WebContentsView({ webPreferences: { session: this.ses, sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false, preload: this.files.preload } })
+    const view = new WebContentsView({ webPreferences: { session: this.ses, sandbox: pagesSandboxed(), contextIsolation: true, nodeIntegration: false, spellcheck: false, preload: this.files.preload } })
     // (the window's dark canvas while a page has nothing to draw yet; its document there — white under it, as browsers
     // give a page that sets no background of its own)
     const dark = this.win?.getBackgroundColor() ?? '#0a0d12'

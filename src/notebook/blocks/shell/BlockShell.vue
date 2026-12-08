@@ -7,6 +7,7 @@
 import { computed, ref, watch } from 'vue'
 import { isShellAsk, type ShellAsk } from '@shared/shell/trust'
 import { shellKindOf, type ShellKind } from '@shared/shell/shells'
+import { runsInTerminal } from '@shared/shell/terminalInput'
 import { newestLinesFirst, type ShellValue } from '@shared/shell/output'
 import { BLOCK_H, infoMd, matchOf, type BlockInfo } from '@nb/domain/blockInfo'
 import CodeArea from '@renderer/components/CodeArea.vue'
@@ -19,12 +20,17 @@ import ValueView from '../../ui/ValueView.vue'
 import { batchToggle } from '../../ui/batchToggle'
 import { useBlockRun } from '../../ui/useBlockRun'
 import { useFenceSource } from '../../ui/useFenceSource'
+import { valueBlockSettings } from '../../ui/blockSettings'
 import { liveText, sendLiveInput } from '@nb/engine/shellLive'
+import { blockPasswordAskOf } from '@nb/engine/sshPasswordAsks'
+import ShellPasswordAsk from './ShellPasswordAsk.vue'
 import { useBlockFold } from '../../ui/blockFold'
 import { noteRun, runWaitOf } from '@nb/engine'
 
 const props = defineProps<{ src: string; path: string; line: number; onChange?: (src: string) => void }>()
 const fence = useFenceSource(props)
+/** Its settings behind the gear (what it hides from the AI). */
+const settings = valueBlockSettings(fence, () => props.path)
 const { info } = fence
 const { key, run, start, stop, report } = useBlockRun(props, 'shell', fence)
 const batch = batchToggle(fence)
@@ -70,7 +76,8 @@ const session = computed(() => sessions.value.find((s) => s.id === info.value.ss
 const placeLabel = computed(() => (!info.value.ssh ? 'Этот ПК' : (session.value?.name ?? 'сессия удалена')))
 const placeItems = computed<MenuItem[]>(() => [
   { label: 'Этот ПК', icon: info.value.ssh ? undefined : 'check', run: () => patch({ ssh: undefined, tty: undefined }) },
-  ...sessions.value.map((s) => ({ label: s.name, icon: s.id === info.value.ssh ? 'check' : 'monitor', run: () => patch({ ssh: s.id, cwd: undefined }) })),
+  // (moved from this PC to a server — in a terminal by default: sudo's password is typed in the block)
+  ...sessions.value.map((s) => ({ label: s.name, icon: s.id === info.value.ssh ? 'check' : 'monitor', run: () => patch({ ssh: s.id, cwd: undefined, ...(info.value.ssh ? {} : { tty: true }) }) })),
 ])
 
 /** When its script is asked about: the menu's words, and what each means in full (the item's tooltip). */
@@ -147,11 +154,16 @@ const liveShown = computed(() => ordered(live.value))
 
 /** In a terminal (`tty`, a server's bash only): a program may ask — sudo's password — and the person answers below. */
 const ttyAllowed = computed(() => !!info.value.ssh && kind.value === 'bash')
-const tty = computed(() => ttyAllowed.value && !!info.value.tty)
+const tty = computed(() => runsInTerminal({ kind: kind.value, ssh: info.value.ssh, tty: info.value.tty, script: fence.body.value }))
+/** In a terminal by its script alone (it runs sudo): the flag cannot turn it off — `sudo -n` would. */
+const ttyBySudo = computed(() => tty.value && !info.value.tty)
+const ttyTitle = computed(() => `Терминал (tty, как ssh -t): ${ttyBySudo.value ? 'включён сам — скрипт вызывает sudo' : tty.value ? 'включён' : 'выключен'}. Программа может спросить — например, пароль sudo — ответ вводится под выводом. Вывод и ошибки идут одним потоком`)
 /** The answer being typed (hidden unless shown: mostly a password); sent with Enter, then cleared — kept nowhere. */
 const answer = ref('')
-/** What its run asks now and waits for (none — it does not wait). */
-const waiting = computed(() => runWaitOf(props.path, key.value))
+/** The SSH password its run asks for now (none — not asked): the field shows in the block itself. */
+const passwordAsk = computed(() => blockPasswordAskOf(props.path, key.value))
+/** What its run asks now and waits for (none — it does not wait; a password — asked by its own field). */
+const waiting = computed(() => (passwordAsk.value ? undefined : runWaitOf(props.path, key.value)))
 const answerShown = ref(false)
 function sendAnswer(): void {
   sendLiveInput(props.path, key.value, `${answer.value}\n`)
@@ -170,11 +182,13 @@ const showValue = useFold(() => `${props.path}#${key.value}#value`, false)
 
 <template>
   <div class="bsh tw:contain-[inline-size] tw:min-w-0 tw:flex tw:flex-col tw:gap-6 tw:pt-8 tw:pr-10 tw:pb-10 tw:pl-10 tw:border tw:border-border tw:[&&]:border-l-3 tw:[&&]:border-l-(--block-code) tw:rounded-[8px] tw:bg-panel">
-    <RunHead :batch="batch" :fold="fold" :report="report" icon="terminal" kind="Оболочка" :name="info.name" :run="run" name-placeholder="вывод" @rename="rename" @run="go" @stop="stop">
+    <RunHead :settings="settings" :batch="batch" :fold="fold" :report="report" icon="terminal" kind="Оболочка" :name="info.name" :run="run" name-placeholder="вывод" @rename="rename" @run="go" @stop="stop">
       <MenuButton :label="SHELLS[kind].label" :items="shellItems" title="Оболочка" :width="160" />
       <MenuButton :label="placeLabel" :icon="info.ssh ? 'monitor' : undefined" :items="placeItems" title="Где выполнить: на этом ПК или на сервере по сохранённой сессии SSH" :width="260" />
       <MenuButton icon="lock" :items="askItems" :title="`Разрешение на запуск: ${ASK[ask].label} — ${ASK[ask].hint}`" :width="260" />
     </RunHead>
+    <!-- its server asks for the SSH password: typed here, folded or not (the run waits; «Стоп» or «Отмена» end it) -->
+    <ShellPasswordAsk v-if="passwordAsk" :ask="passwordAsk" />
     <template v-if="open">
       <CodeArea v-model="code" :lang="SHELLS[kind].hl" @user-edit="onUserEdit" :run="go" :min-height="40" :placeholder="kind === 'powershell' ? 'Get-PSDrive C | Select-Object Used, Free' : kind === 'cmd' ? 'dir /b' : 'df -h /'" />
       <div class="tw:flex tw:items-center tw:gap-6 tw:min-w-0 tw:text-muted tw:text-[11.5px]">
@@ -186,7 +200,7 @@ const showValue = useFold(() => `${props.path}#${key.value}#value`, false)
         <!-- the output's order: newest lines on top (a log stream) or as they came -->
         <button class="tw:inline-flex tw:flex-none tw:p-3 tw:border-0 tw:rounded-[4px] tw:bg-transparent tw:text-muted tw:hover:bg-hover tw:hover:text-text" :title="newestFirst ? 'Вывод: новые строки сверху (ошибки — над выводом). Нажмите — по порядку' : 'Вывод: по порядку. Нажмите — новые строки сверху'" @mousedown.prevent @click="newestFirst = !newestFirst"><Icon :name="newestFirst ? 'sortDesc' : 'sortAsc'" :size="13" /></button>
         <!-- a terminal (as ssh -t): sudo may ask for the password, typed below while it runs -->
-        <button v-if="ttyAllowed" class="tw:inline-flex tw:flex-none tw:p-3 tw:border-0 tw:rounded-[4px] tw:bg-transparent tw:text-muted tw:hover:bg-hover tw:hover:text-text tw:[&.on]:text-accent-fg" :class="{ on: tty }" :title="`Терминал (tty, как ssh -t): ${tty ? 'включён' : 'выключен'}. Программа может спросить — например, пароль sudo — ответ вводится под выводом. Вывод и ошибки идут одним потоком`" @mousedown.prevent @click="patch({ tty: tty ? undefined : true })"><Icon name="keyboard" :size="13" /></button>
+        <button v-if="ttyAllowed" class="tw:inline-flex tw:flex-none tw:p-3 tw:border-0 tw:rounded-[4px] tw:bg-transparent tw:text-muted tw:hover:bg-hover tw:hover:text-text tw:[&.on]:text-accent-fg" :class="{ on: tty }" :disabled="ttyBySudo" :title="ttyTitle" @mousedown.prevent @click="patch({ tty: tty ? undefined : true })"><Icon name="keyboard" :size="13" /></button>
         <!-- the line filter: shown when one is set or asked for (rarely needed — it takes numbers out for conditions) -->
         <button class="tw:inline-flex tw:flex-none tw:p-3 tw:border-0 tw:rounded-[4px] tw:bg-transparent tw:text-muted tw:hover:bg-hover tw:hover:text-text tw:[&.on]:text-accent-fg" :class="{ on: filterShown }" title="Фильтр строк вывода: оставить только совпавшие строки, их группы — в matches (например, /(\d+)%/ из df -h — число для условия)" @mousedown.prevent @click="filterOpen = !filterOpen"><Icon name="regex" :size="12" /></button>
         <input v-if="filterShown" v-model="matchDraft" class="tw:flex-[0_1_45%] tw:min-w-60 tw:h-22 tw:font-data tw:text-[11.5px] tw:[&.bad]:border-down" :class="{ bad: matchBad }" spellcheck="false" placeholder="/(\d+)%/" title="Регулярное выражение /…/флаги: только совпавшие строки попадают в lines, их группы — в matches" @blur="commitMatch" @keydown.enter.prevent="commitMatch" />
@@ -216,7 +230,7 @@ const showValue = useFold(() => `${props.path}#${key.value}#value`, false)
         <span class="tw:min-w-0 tw:truncate tw:text-muted tw:text-[11.5px]" :title="shownValue.cwd ? `Папка: ${shownValue.cwd}` : undefined"><template v-if="shownValue.running"><span class="tw:text-accent-fg">● растёт</span></template><template v-else>код {{ shownValue.exitCode }}</template> · строк {{ shownValue.lines.length }}<template v-if="shownValue.matches"> · совпадений {{ shownValue.matches.length }}</template><template v-if="shownValue.truncated"> · вывод обрезан до последних 2 МБ</template><template v-if="shownValue.cwd"> · в {{ shownValue.cwd }}</template></span>
         <span v-if="info.name" class="tw:text-muted tw:text-[11.5px] tw:truncate">→ {{ '{' }}{{ '{' }}{{ info.name }}.lines{{ '}' }}{{ '}' }}</span>
       </div>
-      <ValueView v-if="showValue" :value="shownValue" :name="info.name" />
+      <ValueView v-if="showValue" :value="shownValue" :name="info.name" :hide="info.hide" />
     </template>
   </div>
 </template>

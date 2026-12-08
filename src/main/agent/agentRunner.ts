@@ -19,6 +19,7 @@ import { anthropicError, anthropicModels, AnthropicSession } from './sessions/an
 import { harnessTurn, type RemoteTool } from './sessions/harnessSession'
 import { openAiModels, OpenAiSession } from './sessions/openaiSession'
 import { turnTools } from './turnTools'
+import { modelMask } from './modelMask'
 import { HarnessTurn, harnessGuarded } from './harnessTools'
 import type { HarnessGuide } from '../../shared/agent/harness/guides'
 import { existingNote, notePathOf, plannedNote } from '../../shared/agent/notePaths'
@@ -48,6 +49,8 @@ interface ProtocolRunner {
   models(p: AgentProfile, key?: string): Promise<string[]>
   error(e: unknown): string | undefined
 }
+/** The pack as the model reads it: the notes' hidden values masked in the note, the discussion, the rules. */
+const masked = (p: Pack): Pack => ({ ...p, system: modelMask.text(p.system), prompt: modelMask.text(p.prompt) })
 const specs = (tools: McpTool[]): ToolSpec[] => tools.map((t) => ({ name: t.name, description: t.description, schema: t.inputSchema }))
 /** The loop's tool call: the tool by its name (an unknown one — said to the model). */
 const callerOf = (tools: McpTool[]) => async (c: { name: string; input: Record<string, unknown> }) => {
@@ -224,8 +227,9 @@ export class AgentRunner {
         mkdir: (dir, name) => vault.create(dir, 'folder', name),
         ui,
       })
-      const tools = touchedBy(touches, req.doc?.path ?? '', traj.timed([...(req.harness?.checks?.length ? harnessGuarded(own, req.harness.checks, runNote) : own), ...(harness?.tools() ?? [])]))
-      const pack = buildPack({ agentName: req.agentName, owner: req.owner, instructions: profile.instructions, doc: req.doc, links: req.links, folder: req.folder, messages: req.messages, question: req.question, budget: AGENT_PROVIDERS[profile.provider].budget, tools: !runner.ownTools, components: componentsBrief(), ...(req.memory ? { memory: req.memory } : {}), ...(req.harness ? { harness: req.harness.system } : {}) })
+      // (every answer the model reads masked — the turn's own tools too, not only the app's)
+      const tools = touchedBy(touches, req.doc?.path ?? '', traj.timed(modelMask.tools([...(req.harness?.checks?.length ? harnessGuarded(own, req.harness.checks, runNote) : own), ...(harness?.tools() ?? [])])))
+      const pack = masked(buildPack({ agentName: req.agentName, owner: req.owner, instructions: profile.instructions, doc: req.doc, links: req.links, folder: req.folder, messages: req.messages, question: req.question, budget: AGENT_PROVIDERS[profile.provider].budget, tools: !runner.ownTools, components: componentsBrief(), ...(req.memory ? { memory: req.memory } : {}), ...(req.harness ? { harness: req.harness.system } : {}) }))
       given = { system: pack.system, prompt: pack.prompt }
       traj.given(pack, Date.now() - t0, req.messages[req.question]?.text ?? '', { memory: !!req.memory?.memory, links: req.links.length, messages: req.messages.length })
       const out = await runner.turn({ profile, key: this.store.key(profile.id), pack, tools, signal: ac.signal, onTrace: (t) => void trace.push(t), onModel: (m) => traj.model(m), onRemoteTool: (t) => traj.remote(t), session: `qvarch-${req.room}-${profile.id}` }, this.host)

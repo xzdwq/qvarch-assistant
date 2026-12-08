@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { useBlockFold } from '../../ui/blockFold'
-import { computed } from 'vue'
-import { interpolate } from '@nb/domain/values'
+import { computed, ref } from 'vue'
+import { brokenPathsText, interpolate } from '@nb/domain/values'
 import { blockRunKey } from '@nb/domain/noteBlocks'
-import { envAtLine, noteRun } from '@nb/engine'
+import { envAtLine, hiddenMask, noteRun } from '@nb/engine'
+import { HIDDEN_ON_SCREEN } from '@shared/notebook/hiddenFields'
 import { doc } from '@nb/workspace/noteDocs'
 import { useFold } from '@renderer/lib/foldState'
 import { copyMd } from '@renderer/lib/copyMd'
@@ -13,6 +14,7 @@ import Icon from '@renderer/components/Icon.vue'
 import Markdown from '@renderer/components/Markdown.vue'
 import RunHead from '../../ui/RunHead.vue'
 import { useFenceSource } from '../../ui/useFenceSource'
+import { valueBlockSettings } from '../../ui/blockSettings'
 import { batchToggle } from '../../ui/batchToggle'
 
 /**
@@ -24,6 +26,8 @@ const props = defineProps<{ src: string; path: string; line: number; inLoop?: bo
 /** Folded to its head (the host's fold, kept per block): the chevron at the head's start. */
 const fold = useBlockFold()
 const fence = useFenceSource(props)
+/** Its settings behind the gear (what it hides from the AI). */
+const settings = valueBlockSettings(fence, () => props.path)
 const { parts, body } = fence
 const rename = (name: string | undefined) => fence.patchInfo({ name })
 const batch = batchToggle(fence)
@@ -35,10 +39,17 @@ const filled = computed(() => {
   // (the env's values are read through Vue: the text follows them)
   return interpolate(body.value, envAtLine(props.path, props.line, doc(props.path).text).values())
 })
-const missing = computed(() => [...new Set(filled.value?.missing ?? [])])
+/** The paths into the note's values that are wrong (the value is there): said apart from the values not there yet. */
+const broken = computed(() => filled.value?.broken ?? [])
+/** The text as shown: the notes' hidden values in it masked, until the eye shows them (in memory only). */
+const revealHidden = ref(false)
+const shownText = computed(() => (filled.value ? (revealHidden.value ? filled.value.text : hiddenMask().text(filled.value.text, HIDDEN_ON_SCREEN)) : ''))
+const hasHidden = computed(() => !!filled.value && hiddenMask().text(filled.value.text) !== filled.value.text)
+const missing = computed(() => [...new Set(filled.value?.missing ?? [])].filter((m) => !broken.value.some((b) => b.path === m)))
 /** Its last run — the text sent into the chat, or why not (`chat` only). */
 const sent = computed(() => noteRun(props.path).runs[key.value])
 const missingText = computed(() => missing.value.map((m) => `{{${m}}}`).join(', '))
+const brokenText = computed(() => [...new Set(broken.value.map((b) => `{{${b.path}}}`))].join(', '))
 // (published under its name by the note itself, when whole — syncTemplates: the ones off screen too)
 const open = useFold(() => `${props.path}#${key.value}#result`, true)
 const { shown: copied, flash } = useFlash(1500)
@@ -51,7 +62,7 @@ async function copy(): Promise<void> {
 
 <template>
   <div class="bt tw:contain-[inline-size] tw:flex tw:flex-col tw:gap-6 tw:pt-8 tw:pr-10 tw:pb-10 tw:pl-10 tw:border tw:border-border tw:[&&]:border-l-3 tw:[&&]:border-l-(--block-tpl) tw:rounded-[8px] tw:bg-panel">
-    <RunHead :fold="fold" :batch="batch" icon="note" kind="Шаблон" :name="parts.info.name" :can-run="false" name-placeholder="текст" @rename="rename">
+    <RunHead :settings="settings" :fold="fold" :batch="batch" icon="note" kind="Шаблон" :name="parts.info.name" :can-run="false" name-placeholder="текст" @rename="rename">
       <button
         class="tw:inline-flex tw:items-center tw:gap-4 tw:h-22 tw:py-0 tw:px-6 tw:border-0 tw:rounded-[5px] tw:bg-transparent tw:text-muted tw:text-[11.5px] tw:hover:bg-hover tw:hover:text-text tw:[&.on]:bg-accent/20 tw:[&.on]:text-accent-fg"
         :class="{ on: parts.info.chat }"
@@ -68,12 +79,14 @@ async function copy(): Promise<void> {
       <div class="bt-rh tw:flex tw:items-center tw:gap-6 tw:min-w-0 tw:py-2 tw:px-6 tw:border-b tw:border-b-border tw:text-[12.5px] tw:whitespace-nowrap">
         <button class="fold tw:inline-grid tw:flex-none tw:place-items-center tw:w-24 tw:h-24 tw:p-0 tw:border-0 tw:rounded-[5px] tw:bg-transparent tw:text-muted tw:hover:enabled:bg-hover tw:hover:enabled:border-border-3" :title="open ? 'Свернуть' : 'Показать'" @mousedown.prevent @click="open = !open"><Icon name="chevronRight" :size="12" :style="open ? 'transform: rotate(90deg)' : ''" /></button>
         <b>Текст</b>
-        <span v-if="missing.length" class="warn tw:overflow-hidden tw:text-warn-fg tw:text-[12px] tw:text-ellipsis" title="Выполните блоки, которые дают эти значения">нет значения: {{ missingText }}</span>
+        <span v-if="broken.length" class="warn tw:overflow-hidden tw:text-warn-fg tw:text-[12px] tw:text-ellipsis" :title="brokenPathsText(broken)">неверный путь: {{ brokenText }}</span>
+        <span v-else-if="missing.length" class="warn tw:overflow-hidden tw:text-warn-fg tw:text-[12px] tw:text-ellipsis" title="Выполните блоки, которые дают эти значения">нет значения: {{ missingText }}</span>
         <span v-else-if="parts.info.name" class="muted tw:text-muted">→ {{ '{' }}{{ '{' }}{{ parts.info.name }}{{ '}' }}{{ '}' }}</span>
         <span class="grow tw:flex-1"></span>
+        <button v-if="hasHidden" class="ib tw:inline-grid tw:flex-none tw:place-items-center tw:w-24 tw:h-24 tw:p-0 tw:border-0 tw:rounded-[5px] tw:bg-transparent tw:text-muted tw:hover:bg-hover tw:hover:text-text" :title="revealHidden ? 'Скрыть значения снова' : 'Показать скрытые значения (ИИ их не видит)'" @mousedown.prevent @click="revealHidden = !revealHidden"><Icon :name="revealHidden ? 'eyeOff' : 'eye'" :size="13" /></button>
         <button class="ib tw:inline-grid tw:flex-none tw:place-items-center tw:w-24 tw:h-24 tw:p-0 tw:border-0 tw:rounded-[5px] tw:bg-transparent tw:text-muted tw:hover:bg-hover tw:hover:text-text tw:hover:enabled:border-border-3" :title="copied ? 'Скопировано' : 'Копировать: с оформлением (чат, Jira, письмо) и как текст Markdown'" @mousedown.prevent @click="copy"><Icon :name="copied ? 'check' : 'copy'" :size="13" /></button>
       </div>
-      <Markdown v-if="open" class="bt-md tw:py-6 tw:px-12 tw:select-text" :text="filled.text" />
+      <Markdown v-if="open" class="bt-md tw:py-6 tw:px-12 tw:select-text" :text="shownText" />
     </div>
     <p v-if="parts.info.chat" class="tw:m-0 tw:min-w-0 tw:truncate tw:text-[11.5px]" :class="sent?.state === 'error' ? 'tw:text-down-fg' : 'tw:text-muted'" :title="sent?.error ?? ''">
       <template v-if="sent?.state === 'error'">Не отправлено: {{ sent.error }}</template>

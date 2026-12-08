@@ -9,6 +9,8 @@ import { useTransport } from './transport'
 import { isRecord, readStored, writeStored } from './storedRef'
 import { loadAgents, profileOfAgentId, tidyAgentsIn } from './agents'
 import { turnRequestFor } from './agentContext'
+import { refreshHidden } from '@nb/engine'
+import { noteRunsLoaded } from './noteRunAccess'
 import { takeTurnWrites } from './agentWrites'
 import { parseDocLink, withPlaces, type NoteLinkRef } from '@shared/notebook/links'
 import { resolveWiki } from '@shared/vault'
@@ -139,6 +141,9 @@ async function runTurn(agent: string, job: Job): Promise<void> {
   try {
     const req = await turnRequestFor({ turn, room, message: job.message, profile, caller: job.caller })
     docPath = req.doc?.path
+    // (the document's hidden values known to the main process before the model is given it)
+    if (docPath) await noteRunsLoaded(docPath)
+    await refreshHidden()
     answer = await window.qa.agentRun(job.harness ? { ...req, harness: { system: job.harness.system, ...(job.harness.checks?.length ? { checks: job.harness.checks } : {}) } } : req)
   } catch (e) {
     answer = { text: '', trace: [], error: e instanceof Error ? e.message : String(e) }

@@ -3,6 +3,7 @@ import type { BlockInfo } from '../domain/blockInfo'
 import { fencedBlocksOf } from '../domain/noteBlocks'
 import { cutText, indentText, momentText, tookText } from './reportText'
 import { BLOCK_RUNNERS } from './runners'
+import { hiddenMask, runForModel } from './hiddenValues'
 import { noteRun } from './runStore'
 import type { LoopRun, PassRun, RunState } from './runTypes'
 
@@ -12,9 +13,14 @@ import type { LoopRun, PassRun, RunState } from './runTypes'
 const STATE_MARK: Record<RunState, string> = { run: '⏳', ok: '✅', error: '❌' }
 const stateMark = (state: RunState, soft = false) => (state === 'error' && soft ? '⚠️' : STATE_MARK[state])
 
-/** One block's last run as text: what was checked, how it went, the error, the result. */
-export function blockReport(path: string, key: string, kind: RunnableKind, info: BlockInfo, body: string, opts: { brief?: boolean } = {}): string {
-  const r = noteRun(path).runs[key]
+/**
+ * One block's last run as text: what was checked, how it went, the error, the result — its hidden fields and the
+ * notes' hidden texts masked (a report goes to the AI, to a chat, to a comment).
+ */
+export function blockReport(path: string, key: string, kind: RunnableKind, info: BlockInfo, shownBody: string, opts: { brief?: boolean } = {}): string {
+  const saved = noteRun(path).runs[key]
+  const r = saved && runForModel(saved, info)
+  const body = hiddenMask().text(shownBody)
   const spec = blockSpec(kind)
   // (left out of the batch: never run — said so; run by itself (by hand, by name) — its run, marked)
   if (info.skip && !r) return `⏭ ${spec.reportTitle ?? spec.title} «${info.name ?? key}» — пропущен (не участвует в «Выполнить всё»)`
@@ -73,7 +79,7 @@ export function noteReport(path: string, noteText: string): string {
 export function loopReport(lr: LoopRun | undefined, title: string): string {
   if (!lr) return ''
   const bad = lr.passes.filter((p) => p.state === 'error').length
-  return [
+  const text = [
     `${stateMark(lr.state)} Цикл «${title}» — проходов ${lr.passes.length}${bad ? `, с ошибкой ${bad}` : ''}${tookText(lr.ms)}`,
     ...(lr.error ? [`Ошибка: ${lr.error}`] : []),
     ...lr.passes
@@ -81,13 +87,15 @@ export function loopReport(lr: LoopRun | undefined, title: string): string {
       .slice(0, 20)
       .map((p) => `  ❌ ${passTitle(p)}: ${p.error}`),
   ].join('\n')
+  return hiddenMask().text(text)
 }
 /** A pass in a few words: its number and its plain values (`№ 3 · i=2 · id=17`). */
 export function passTitle(p: PassRun): string {
   const vs = Object.entries(p.vars)
     .filter(([, v]) => isPlainValue(v))
     .slice(0, 4)
-    .map(([k, v]) => `${k}=${String(v).length > 24 ? `${String(v).slice(0, 24)}…` : String(v)}`)
+    .map(([k, v]) => [k, hiddenMask().text(String(v))])
+    .map(([k, v]) => `${k}=${v.length > 24 ? `${v.slice(0, 24)}…` : v}`)
   return [`№ ${p.n}`, ...vs].join(' · ')
 }
 /** A value a table cell shows as it is (a number, a text, true / false, null). */

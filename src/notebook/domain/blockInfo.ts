@@ -10,15 +10,17 @@
  *   ```json ref=login.body          a value of the note's context, shown live
  *   ```sql db=main name=rows        a read-only database query
  *   ```md template name=text        Markdown with {{ values }}, published filled
+ *   ```json name=keys hide=password  what it gives, its `password` fields hidden from the AI (`hide` — all of it)
  */
 import { keepOf } from './emits'
 import { isShellAsk, type ShellAsk } from '../../shared/shell/trust'
+import { hideMd, parseHide } from '../../shared/notebook/hiddenFields'
 
 /**
  * Where a value of the note's context came from (a block kind, set() of code, the browser component); `run` — what
  * started «Выполнить всё» (its `trigger`).
  */
-export type ValueSource = 'http' | 'code' | 'data' | 'ref' | 'pw' | 'sql' | 'tpl' | 'loop' | 'set' | 'browser' | 'table' | 'run' | 'save' | 'shell'
+export type ValueSource = 'http' | 'code' | 'data' | 'ref' | 'pw' | 'sql' | 'tpl' | 'loop' | 'set' | 'browser' | 'table' | 'run' | 'save' | 'shell' | 'values'
 /** The values the note's text itself gives (data, a table): nothing to clear — they come back from the text at once. */
 export const TEXT_VALUE_SOURCES: ReadonlySet<ValueSource> = new Set<ValueSource>(['data', 'table'])
 /** The value «Выполнить всё» gives of what started it (by hand, by the AI, by a schedule) — no block may take its name. */
@@ -98,6 +100,8 @@ export interface BlockInfo {
   tty?: boolean
   /** A «Значение» block: shows its value as it grows while its run goes on (else — once the run is over). */
   watch?: boolean
+  /** What it gives is hidden from the AI (and masked on screen): these fields (shared/notebook/hiddenFields), [] — all of it. */
+  hide?: string[]
 }
 
 /** A folder in the info line: its spaces as %20 (the line splits on them), a % as %25. */
@@ -186,7 +190,12 @@ const SETTINGS: Record<string, (out: BlockInfo, v: string) => void> = {
   ask: (out, v) => {
     if (isShellAsk(v)) out.ask = v
   },
+  hide: (out, v) => {
+    out.hide = parseHide(v)
+  },
 }
+/** Settings that may stand alone, as a word (`hide` — `hide=` with nothing: all of it). */
+const BARE_SETTINGS = new Set(['hide'])
 
 /** Parses an info line: `lang key=value flag …` (unknown words are ignored). */
 export function parseInfo(info: string): BlockInfo {
@@ -194,6 +203,7 @@ export function parseInfo(info: string): BlockInfo {
   const out: BlockInfo = { lang: (parts.shift() ?? '').toLowerCase(), run: false, lib: false }
   for (const p of parts) {
     const m = /^([\w-]+)=(.*)$/.exec(p)
+    if (!m && BARE_SETTINGS.has(p)) SETTINGS[p](out, '')
     if (!m) {
       const flag = FLAGS.get(p)
       if (flag) (out as unknown as Record<string, unknown>)[flag] = true
@@ -226,6 +236,7 @@ export function infoMd(i: BlockInfo): string {
     i.match ? `match=${i.match}` : '',
     i.ask && i.ask !== 'auto' ? `ask=${i.ask}` : '',
     i.tty ? 'tty' : '',
+    i.hide ? hideMd(i.hide) : '',
     i.ref !== undefined ? `ref=${i.ref}` : '',
     i.ref !== undefined && i.watch ? 'watch' : '',
     i.view ? `view=${i.view}` : '',

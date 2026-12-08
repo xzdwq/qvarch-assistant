@@ -48,6 +48,7 @@ export function endMessage(run: HarnessRun): string {
 /** The message a run's move deserves (none — the panel is enough). */
 export function milestoneOf(before: HarnessRun, after: HarnessRun, titleOf?: GuideTitle): string | undefined {
   if (before.phase === 'plan' && after.steps !== before.steps && after.steps.length) return planMessage(after, titleOf)
+  if (after.awaiting && after.awaiting !== before.awaiting) return `⌨️ Harness: ${after.awaiting} — введите ответ в поле блока, проверка продолжится сама.`
   if (HARNESS_ENDED.includes(after.phase) && (after.phase !== before.phase || after.stop !== before.stop)) return endMessage(after)
   return undefined
 }

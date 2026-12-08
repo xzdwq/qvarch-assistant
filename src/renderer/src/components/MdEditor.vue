@@ -300,6 +300,18 @@ function runTool(a: ToolAction): void {
 defineExpose({
   focus: () => view?.focus(),
   runTool,
+  /** The whole text chosen, the editor focused (Ctrl+A when the focus is outside the text: only this note). */
+  selectAll(): void {
+    if (!view) return
+    view.dispatch({ selection: { anchor: 0, head: view.state.doc.length }, scrollIntoView: false })
+    view.focus()
+  },
+  /** The whole text taken away as an edit of one's own (Ctrl+Z brings it back). */
+  clearText(): void {
+    if (!view || !view.state.doc.length) return
+    view.dispatch({ changes: { from: 0, to: view.state.doc.length }, selection: { anchor: 0 }, userEvent: 'delete', scrollIntoView: true })
+    view.focus()
+  },
   /**
    * A click on the note's empty places (under its last line, beside it in the margins): the cursor to the nearest
    * place of the text — under the text, its end; beside a line, that line's nearest end.
