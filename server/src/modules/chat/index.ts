@@ -4,7 +4,7 @@ import { int, RpcFail, text, uuid, type ModuleFactory, type Session } from '../.
 import { CHAT_FILES_MIGRATION, CHAT_FILES_SLIM_MIGRATION, ChatFiles } from './chatFiles'
 import { ChatPeople } from './chatPeople'
 import { Chat } from './chatRooms'
-import { CHAT_BRANCHES_MIGRATION, CHAT_CLIENT_ID_MIGRATION, CHAT_MIGRATIONS, CHAT_PLACE_MIGRATION, CHAT_REACTIONS_MIGRATION, CHAT_REPLY_MIGRATION, type AgentStamp } from './chatStore'
+import { CHAT_BRANCHES_MIGRATION, CHAT_CLIENT_ID_MIGRATION, CHAT_FORK_MIGRATION, CHAT_MIGRATIONS, CHAT_PLACE_MIGRATION, CHAT_REACTIONS_MIGRATION, CHAT_REPLY_MIGRATION, type AgentStamp } from './chatStore'
 import { AGENT_NAME_MAX, CHAT_AGENT_OPEN_MIGRATION, CHAT_AGENTS_MIGRATION } from './chatAgents'
 
 export const chatModule: ModuleFactory = (ctx) => {
@@ -79,6 +79,7 @@ export const chatModule: ModuleFactory = (ctx) => {
       'alter table chat_rooms drop column agents_open;',
       CHAT_FILES_SLIM_MIGRATION,
       CHAT_CLIENT_ID_MIGRATION,
+      CHAT_FORK_MIGRATION,
     ],
     http: (req, res) => files.http(req, res),
     methods: {
@@ -127,12 +128,19 @@ export const chatModule: ModuleFactory = (ctx) => {
       'chat.create': async (p, s) => {
         // made by the app's own id (offline at first): made again — the same chat, its maker's only
         const own = p.id === undefined ? undefined : uuid(p, 'id')
+        // a fork: of a chat one is in (not a shared note's, not a comment)
+        const forkOf = p.forkOf === undefined ? undefined : uuid(p, 'forkOf')
+        if (forkOf) {
+          const from = await chat.store.room(forkOf, s.device.id)
+          if (!from || from.space || from.doc) throw new RpcFail('denied', 'Форк делается из своего чата')
+        }
         let id = own
         if (own && (await people.makerOf(own)) !== undefined) {
           if (!(await chat.store.room(own, s.device.id))) throw new RpcFail('denied', 'Нет доступа к этому чату')
         } else {
           const title = typeof p.title === 'string' && p.title.trim() ? p.title.trim().slice(0, TITLE_MAX) : CHAT_TITLE
           id = await chat.port.open({ title, by: s.device, members: [s.device.id], place: { id: own } })
+          if (forkOf) await people.forkOf(id!, forkOf)
         }
         // a chat kept on the app brought here: its agents, then its messages (sent again — each kept once). Only a
         // chat of the app's own: a shared note's chat is written by the roles in it, never by its maker's history

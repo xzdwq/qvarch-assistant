@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import FoldHead from '../../ui/FoldHead.vue'
 import { useBlockFold } from '../../ui/blockFold'
-import { computed, onMounted, ref } from 'vue'
-import { columnTotal, coveredBy, mergeAt, tableValue } from './model'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { addToLane, checkCell, columnTotal, columnType, coveredBy, isChecked, mergeAt, moveToLane, selectOptions, setBoard, setColumnType, tableValue, type ColumnType } from './model'
+import TableCellView from './TableCellView.vue'
+import TableOptionPick from './TableOptionPick.vue'
+import TableBoard from './TableBoard.vue'
 import CodeArea from '@renderer/components/CodeArea.vue'
 import Icon from '@renderer/components/Icon.vue'
 import Markdown from '@renderer/components/Markdown.vue'
@@ -65,6 +68,52 @@ const openMenu = (kind: 'col' | 'row', i: number, e: MouseEvent) => menuRef.valu
 /** Seen as JSON: its value in the note — the rows as objects (the head — their keys). */
 const asJson = ref(false)
 const objects = computed(() => tableValue(t.value))
+// ---------- typed columns: a box ticked, a choice picked, the board ----------
+function toggleCheck(r: number, c: number): void {
+  setCell(r, c, checkCell(!isChecked(t.value.rows[r][c])))
+  save(true)
+}
+/** A value picked for a cell (a date in the calendar). */
+function setPicked(r: number, c: number, v: string): void {
+  setCell(r, c, v)
+  save(true)
+}
+function setType(c: number, type: ColumnType): void {
+  setColumnType(t.value, c, type)
+  save(true)
+}
+function showBoard(c: number | undefined): void {
+  setBoard(t.value, c)
+  save(true)
+}
+/** A choice column's cell typed in: its field (the values are offered under it). */
+const pickAt = ref<HTMLElement>()
+watch(edit, async (e) => {
+  pickAt.value = undefined
+  if (!e || e.r < 0 || columnType(t.value, e.c) !== 'select') return
+  await nextTick()
+  pickAt.value = root.value?.querySelector<HTMLElement>(`[data-rc="${e.r}:${e.c}"]`) ?? undefined
+})
+function pickOption(v: string): void {
+  const e = edit.value
+  if (!e) return
+  setCell(e.r, e.c, v)
+  leaveCell(e.r, e.c)
+}
+function boardMove(row: number, value: string): void {
+  moveToLane(t.value, row, t.value.board!, value)
+  save(true)
+}
+function boardAdd(value: string): void {
+  addToLane(t.value, t.value.board!, value)
+  save(true)
+}
+/** A card clicked: the table again, at that row. */
+function boardOpen(row: number): void {
+  const by = t.value.board!
+  showBoard(undefined)
+  void focusCell(row, by === 0 ? 1 : 0)
+}
 onMounted(() => {
   if (props.autofocus) void focusCell(-1, 0)
 })
@@ -73,11 +122,12 @@ defineExpose({ focusFirst: () => focusCell(-1, 0), focusLast: () => focusCell(t.
 
 <template>
   <div ref="root" class="bt tw:relative tw:flow-root tw:contain-[inline-size] tw:min-w-0">
-    <TableTools v-model:asJson="asJson" :table="t" :path="path" :line="line" :table-var="tv" @commit="save(true)" @import="imp.importFrom" />
+    <TableTools v-model:asJson="asJson" :table="t" :path="path" :line="line" :table-var="tv" @commit="save(true)" @import="imp.importFrom" @board="showBoard" />
     <template v-if="!fold || fold.open">
     <p v-if="imp.error.value" class="bt-err tw:my-4 tw:text-warn-fg tw:text-[12px]">{{ imp.error.value }}</p>
     <TableImportDialog v-if="imp.book.value" v-model:head-row="imp.headRow.value" :book="imp.book.value" :sheet="imp.sheet.value" :sheet-index="imp.sheetIndex.value" @pick="imp.pickSheet" @apply="imp.apply" @cancel="imp.cancel" />
     <div v-if="asJson" class="bt-json"><CodeArea :model-value="JSON.stringify(objects, null, 2)" lang="json" readonly :min-height="24" /></div>
+    <TableBoard v-else-if="t.board !== undefined" :table="t" :by="t.board" @move="boardMove" @add="boardAdd" @open="boardOpen" />
     <div v-else class="bt-scroll tw:relative tw:max-w-[calc(100%+24px)] tw:mt-0 tw:mr-0 tw:-mb-10 tw:-ml-24 tw:pt-10 tw:pr-12 tw:pb-10 tw:pl-24 tw:pointer-events-none tw:overflow-x-auto">
       <table class="tw:group/g33 tw:pointer-events-auto tw:border-separate tw:[border-spacing:0] tw:border tw:border-border-2 tw:rounded-[8px] tw:text-[0.92em] tw:[&.fixed-cols]:table-fixed tw:[&.fixed-cols]:w-max" ref="tableEl" :class="{ 'fixed-cols': fixed() }">
         <colgroup><col v-for="(_, c) in t.head" :key="c" :style="colStyle(c)" /></colgroup>
@@ -103,7 +153,7 @@ defineExpose({ focusFirst: () => focusCell(-1, 0), focusLast: () => focusCell(t.
                 <button class="bt-plus row tw:absolute tw:z-3 tw:inline-flex tw:items-center tw:justify-center tw:w-18 tw:h-18 tw:p-0 tw:border tw:border-border-2 tw:rounded-[50%] tw:bg-pop tw:text-text-2 tw:opacity-0 tw:[transition:opacity_0.1s] tw:-left-21 tw:-bottom-9 tw:group-hover/g34:opacity-100 tw:hover:border-accent tw:hover:bg-accent tw:hover:text-white" title="Вставить строку здесь" @mousedown.prevent @click="(addRow(r + 1), focusCell(r + 1, 0))"><Icon name="plus" :size="11" /></button>
               </template>
               <textarea class="tw:group-[.sel]/g32:select-none tw:block tw:w-full tw:min-h-0 tw:pt-7 tw:pr-26 tw:pb-7 tw:pl-10 tw:border-0 tw:rounded-none tw:bg-transparent tw:text-text tw:[font-style:inherit] tw:[font-variant:inherit] tw:[font-weight:inherit] tw:font-stretch-[inherit] tw:[font-size:inherit] tw:font-[inherit] tw:[&&]:leading-[1.45] tw:resize-none tw:field-sizing-content tw:outline-none tw:focus:[box-shadow:inset_0_0_0_2px_rgb(var(--accent-rgb)/0.7)]" v-if="isEdit(r, c)" :data-rc="`${r}:${c}`" :value="cell" rows="1" spellcheck="false" :style="{ textAlign: mergeAt(t, r, c) ? 'center' : (t.align[c] ?? 'left') }" @input="setCell(r, c, ($event.target as HTMLTextAreaElement).value)" @keydown="onKey($event, r, c)" @focus="onFocusCell(r, c)" @blur="leaveCell(r, c)"></textarea>
-              <div v-else class="cv tw:min-h-[calc(1.45em+14px)] tw:max-w-420 tw:pt-7 tw:pr-26 tw:pb-7 tw:pl-10 tw:overflow-hidden tw:leading-[1.45] tw:text-ellipsis tw:whitespace-nowrap tw:cursor-text tw:[&.wrap]:whitespace-pre-wrap tw:[&.wrap]:[word-break:break-word] tw:group-[.fixed-cols]/g33:max-w-none" :class="{ wrap: t.wrap }" :style="{ textAlign: mergeAt(t, r, c) ? 'center' : (t.align[c] ?? 'left') }" :title="!t.wrap && cell.length > 24 ? cell.slice(0, 2000) : undefined"><Markdown v-if="cell" inline :text="cell" /><template v-else>&nbsp;</template></div>
+              <div v-else class="cv tw:min-h-[calc(1.45em+14px)] tw:max-w-420 tw:pt-7 tw:pr-26 tw:pb-7 tw:pl-10 tw:overflow-hidden tw:leading-[1.45] tw:text-ellipsis tw:whitespace-nowrap tw:cursor-text tw:[&.wrap]:whitespace-pre-wrap tw:[&.wrap]:[word-break:break-word] tw:group-[.fixed-cols]/g33:max-w-none" :class="{ wrap: t.wrap }" :style="{ textAlign: mergeAt(t, r, c) ? 'center' : (t.align[c] ?? 'left') }" :title="!t.wrap && cell.length > 24 ? cell.slice(0, 2000) : undefined"><TableCellView :type="columnType(t, c)" :text="cell" @toggle="toggleCheck(r, c)" @set="(v) => setPicked(r, c, v)" /></div>
             </td>
             </template>
           </tr>
@@ -124,7 +174,8 @@ defineExpose({ focusFirst: () => focusCell(-1, 0), focusLast: () => focusCell(t.
     </div>
     </template>
     <ContextMenu v-if="cellMenu" :x="cellMenu.x" :y="cellMenu.y" :items="cellItems" @close="cellMenu = undefined" />
-    <TableMenu ref="menuRef" :table="t" @add-col="addCol" @del-col="delCol" @add-row="addRow" @del-row="delRow" @align="setAlign" @sort="sortBy" @total="setTotal" />
+    <TableMenu ref="menuRef" :table="t" @add-col="addCol" @del-col="delCol" @add-row="addRow" @del-row="delRow" @align="setAlign" @sort="sortBy" @total="setTotal" @type="setType" @board="showBoard" />
+    <TableOptionPick :anchor="pickAt" :options="edit && edit.r >= 0 ? selectOptions(t, edit.c) : []" :typed="edit && edit.r >= 0 ? (t.rows[edit.r]?.[edit.c] ?? '') : ''" @pick="pickOption" />
   </div>
 </template>
 

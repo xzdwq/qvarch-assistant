@@ -87,6 +87,9 @@ export function registerFilesIpc(app: AppContext): void {
     if (img.isEmpty()) throw new Error('это не картинка')
     await sysClipboard.write([new ClipboardItem({ 'image/png': new Blob([new Uint8Array(img.toPNG())], { type: 'image/png' }) })])
   })
+  handle('copyText', (_e, text) => {
+    if (typeof text === 'string') sysClipboard.writeText(text)
+  })
   listen('openExternal', (_e, url) => {
     // web pages only (Jira, links in notes) — never file:// or app protocols
     if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) return

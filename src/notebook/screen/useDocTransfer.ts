@@ -5,6 +5,7 @@ import { saveAll } from '@nb/workspace/noteDocs'
 import { layout, openFile } from '@nb/workspace/paneLayout'
 import { loadTree } from '@nb/workspace/vaultTreeStore'
 import { dirOf, noteName } from '@nb/domain/notePaths'
+import type { ExportFormat } from '@shared/notebook/noteExport'
 
 /** A document (or a folder) into one file (.qvdoc) and back: exported, imported by a dialog or dropped from Explorer. */
 export function useDocTransfer(say: (t: string) => void, folder: Ref<string | undefined>) {
@@ -18,6 +19,16 @@ export function useDocTransfer(say: (t: string) => void, folder: Ref<string | un
       say(`Экспортировано: ${r.file.split(/[\\/]/).pop()}${more}${r.files ? `, файлов: ${r.files}` : ''}${r.missing.length ? ` · не найдено: ${r.missing.length}` : ''}`)
     } catch (e) {
       say(`Не удалось экспортировать: ${remoteError(e)}`)
+    }
+  }
+  /** A note as a PDF / an HTML page (its last typing written first). */
+  async function exportAs(path: string, format: ExportFormat): Promise<void> {
+    try {
+      await saveAll()
+      const file = await window.qa.noteExport(path, format)
+      if (file) say(`Сохранено: ${file.split(/[\\/]/).pop()}`)
+    } catch (e) {
+      say(`Не удалось сохранить: ${remoteError(e)}`)
     }
   }
   /** What came in: a folder — opened in the tree; a document — opened. */
@@ -55,5 +66,5 @@ export function useDocTransfer(say: (t: string) => void, folder: Ref<string | un
       }
     }
   }
-  return { exportDoc, importDoc, importDropped }
+  return { exportDoc, exportAs, importDoc, importDropped }
 }

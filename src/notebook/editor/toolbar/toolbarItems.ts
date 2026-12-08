@@ -108,6 +108,8 @@ export const COMPONENT_GROUP_OF: Record<NoteCommandId, ComponentGroup> = {
   mermaid: 'text',
   table: 'data',
   values: 'data',
+  notes: 'data',
+  props: 'data',
   chart: 'data',
   data: 'data',
   ref: 'data',

@@ -2,7 +2,10 @@
 import FoldHead from '../../ui/FoldHead.vue'
 import { useBlockFold } from '../../ui/blockFold'
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
-import { parseWork, workMd, workRange, workReport, WORK_PERIODS, type WorkModel, type WorkPeriod, type WorkReport } from './model'
+import { parseWork, workMd, workRange, workReport, workRows, WORK_EXPORT_COLUMNS, WORK_PERIODS, type WorkModel, type WorkPeriod, type WorkReport } from './model'
+import type { TableFileFormat } from '@shared/tableData'
+import MenuButton, { type MenuItem } from '@renderer/components/MenuButton.vue'
+import { rowsExportItems } from '@renderer/lib/grid'
 import { isProductive } from '@shared/kinds'
 import { dayKey, shiftDay } from '@shared/timeline'
 import type { KindDef } from '@shared/types'
@@ -163,6 +166,16 @@ const periodText = computed(() => {
 const multi = computed(() => (report.value?.days.length ?? 0) > 1 || range.value.from !== range.value.to)
 const maxKind = computed(() => Math.max(1, ...(report.value?.byKind.map((k) => k.ms) ?? [1])))
 const open = (day: string, id: string) => window.qa.openMain(day, id)
+
+// ---------- export (as every table: copied, saved as Excel / CSV) ----------
+const rows = () => (report.value ? workRows(report.value, (k) => kindOf(k)?.label ?? k, hm) : [])
+const exported = ref('')
+async function exportAs(format: TableFileFormat): Promise<void> {
+  exported.value = ''
+  const file = await window.qa.tableFile('exportRows', { format, name: `Работа ${range.value.from}${range.value.to !== range.value.from ? ` – ${range.value.to}` : ''}`, columns: WORK_EXPORT_COLUMNS.map((name) => ({ name })), rows: rows() })
+  if (file) exported.value = `Сохранено: ${file}`
+}
+const exportItems = computed<MenuItem[]>(() => rowsExportItems(() => navigator.clipboard.writeText([WORK_EXPORT_COLUMNS, ...rows()].map((r) => r.join('\t')).join('\n')), exportAs))
 </script>
 
 <template>
@@ -182,7 +195,9 @@ const open = (day: string, id: string) => window.qa.openMain(day, id)
         <button :class="{ on: m.view === 'table' }" @mousedown.prevent @click="((m.view = 'table'), save())"><Icon name="table" :size="12" />Таблица</button>
         <button :class="{ on: m.view === 'list' }" @mousedown.prevent @click="((m.view = 'list'), save())"><Icon name="list" :size="12" />Список</button>
       </span>
+      <MenuButton v-if="report?.days.length" icon="download" title="Скопировать, сохранить в Excel / CSV" :width="250" :items="exportItems" />
     </div>
+    <div v-if="exported" class="tw:-mt-4 tw:text-muted tw:text-[11.5px] tw:truncate" :title="exported">{{ exported }}</div>
     <template v-if="!fold || fold.open">
     <div v-if="kindCounts.length > 1 || hidden.size" class="wk-kinds tw:flex tw:flex-wrap tw:gap-5 tw:mt-2 tw:mr-0 tw:mb-8 tw:ml-0">
       <button

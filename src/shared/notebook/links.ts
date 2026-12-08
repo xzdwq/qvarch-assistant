@@ -61,7 +61,7 @@ export function placeLine(text: string, place: string): number | undefined {
 
 /** How each kind of link is written (an AI agent is told so: a link written so opens as the app opens it). */
 export const LINK_GUIDE: Record<LinkKind, string> = {
-  note: '[[Имя заметки]] или [[папка/Имя]]; на место в ней — [[Имя#Раздел]]',
+  note: '[[Имя заметки]] или [[папка/Имя]]; на место в ней — [[Имя#Раздел]]; показать заметку или её раздел внутри другой — ![[Имя]] / ![[Имя#Раздел]] отдельной строкой',
   file: '![[.images/картинка.png]] — показать файл в заметке',
   jira: `[KEY-1 Название задачи](${noteLinkUrl({ kind: 'jira', key: 'KEY-1' })}) — задача Jira: у всех читателей раскрывается карточкой с описанием`,
   event: `[Название](${noteLinkUrl({ kind: 'event', day: 'YYYY-MM-DD', id: 'id' })}) — событие «Моей работы» (ссылку дают work_today / work_period)`,

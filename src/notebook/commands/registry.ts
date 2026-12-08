@@ -1,16 +1,16 @@
 import { ALL_BLOCK_SPECS } from '../blocks/specs'
 import type { NoteCommand } from './command'
-import { codeFenceCommand, dateCommand, dividerCommand, emojiCommand, todoCommand } from './generalCommands'
+import { codeFenceCommand, dateCommand, dividerCommand, emojiCommand, propsCommand, todoCommand } from './generalCommands'
 
 /**
  * The «@» menu: every command — the block kinds' own (from their specs) and the general ones — in the menu's
  * order. Each is found by its words, Russian or English, and synonyms («ауд», «aud», «запис» → «Аудио»; «curl» → HTTP);
  * some take what they are about right in the query («@get https://…» — a request to that address).
  */
-const BY_ID = new Map<string, NoteCommand>([...ALL_BLOCK_SPECS.flatMap((s) => s.commands ?? []), emojiCommand, todoCommand, codeFenceCommand, dividerCommand, dateCommand].map((c) => [c.id, c]))
+const BY_ID = new Map<string, NoteCommand>([...ALL_BLOCK_SPECS.flatMap((s) => s.commands ?? []), emojiCommand, todoCommand, codeFenceCommand, dividerCommand, dateCommand, propsCommand].map((c) => [c.id, c]))
 
 /** The menu's order (ids; every command once — checked by a test). */
-export const MENU_ORDER = ['audio', 'emoji', 'http', 'pw', 'sql', 'fuzz', 'files', 'regress', 'browser', 'loop', 'tpl', 'values', 'save', 'cron', 'js', 'shell', 'data', 'ref', 'work', 'board', 'chat', 'table', 'chart', 'mermaid', 'callout', 'toggle', 'toc', 'image', 'todo', 'code', 'divider', 'date'] as const
+export const MENU_ORDER = ['audio', 'emoji', 'http', 'pw', 'sql', 'fuzz', 'files', 'regress', 'browser', 'loop', 'tpl', 'values', 'save', 'cron', 'js', 'shell', 'data', 'ref', 'work', 'notes', 'props', 'board', 'chat', 'table', 'chart', 'mermaid', 'callout', 'toggle', 'toc', 'image', 'todo', 'code', 'divider', 'date'] as const
 
 export type NoteCommandId = (typeof MENU_ORDER)[number]
 

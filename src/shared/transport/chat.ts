@@ -217,6 +217,8 @@ export interface ChatRoom {
   createdBy?: string
   /** A branch: the main conversation of the same people it belongs to (the main one shows its branches' messages too). */
   parent?: string
+  /** A fork: the chat it was copied from (its history as it was then; it goes its own way). */
+  forkOf?: string
   /** The members' agents in it. */
   agents?: ChatAgent[]
 }
@@ -288,8 +290,17 @@ export function groupMessages(list: readonly ChatMessage[]): Array<{ first: bool
 export const mergeRooms = (lists: ReadonlyArray<readonly ChatMessage[]>): ChatMessage[] => lists.flat().sort((a, b) => a.at - b.at || a.seq - b.seq)
 
 /** The feed's parts: conversations (each with its branches), the shared notes' chats, the comments — newest first. */
+export const FEED_ROW_KINDS = ['main', 'branch', 'fork'] as const
+export type FeedRowKind = (typeof FEED_ROW_KINDS)[number]
+/** A chat's line in the feed: a conversation, its branch (its people's other chat) or a fork (a copy gone its own way), how deep. */
+export interface FeedRow {
+  room: ChatRoom
+  kind: FeedRowKind
+  depth: number
+}
 export interface FeedSections {
-  talks: Array<{ room: ChatRoom; branches: ChatRoom[] }>
+  /** Each conversation: its branches, and its rows — it, its forks, its branches with theirs. */
+  talks: Array<{ room: ChatRoom; branches: ChatRoom[]; rows: FeedRow[] }>
   shared: ChatRoom[]
   comments: ChatRoom[]
 }
@@ -298,13 +309,33 @@ const lastAt = (r: ChatRoom) => r.last?.at ?? 0
 export function feedSections(rooms: readonly ChatRoom[]): FeedSections {
   const ids = new Set(rooms.map((r) => r.id))
   const isTalk = (r: ChatRoom) => !r.space && !isComment(r)
+  const branch = (r: ChatRoom) => !!r.parent && ids.has(r.parent)
+  // (a fork that became a branch — its people's conversation holds it)
+  const fork = (r: ChatRoom) => !branch(r) && !!r.forkOf && ids.has(r.forkOf)
   const branches = (id: string) => sortRooms(rooms.filter((r) => isTalk(r) && r.parent === id))
+  const forksOf = (id: string) => sortRooms(rooms.filter((r) => isTalk(r) && fork(r) && r.forkOf === id))
+  /** A chat's row and, under it, its forks (theirs under them), each a step deeper. */
+  const rowsOf = (r: ChatRoom, kind: FeedRowKind, depth: number, seen: Set<string>): FeedRow[] => {
+    if (seen.has(r.id)) return []
+    seen.add(r.id)
+    return [{ room: r, kind, depth }, ...forksOf(r.id).flatMap((f) => rowsOf(f, 'fork', depth + 1, seen))]
+  }
   const talks = rooms
-    .filter((r) => isTalk(r) && (!r.parent || !ids.has(r.parent)))
-    .map((room) => ({ room, branches: branches(room.id) }))
-    .sort((a, b) => Math.max(lastAt(b.room), ...b.branches.map(lastAt)) - Math.max(lastAt(a.room), ...a.branches.map(lastAt)))
+    .filter((r) => isTalk(r) && !branch(r) && !fork(r))
+    .map((room) => {
+      const seen = new Set<string>()
+      const rows = [...rowsOf(room, 'main', 0, seen), ...branches(room.id).flatMap((b) => rowsOf(b, 'branch', 1, seen))]
+      return { room, branches: branches(room.id), rows }
+    })
+    .sort((a, b) => Math.max(...b.rows.map((x) => lastAt(x.room))) - Math.max(...a.rows.map((x) => lastAt(x.room))))
   return { talks, shared: sortRooms(rooms.filter((r) => !!r.space && !isComment(r))), comments: sortRooms(rooms.filter(isComment)) }
 }
+/** The feed's parts as rows to show, each with its heading. */
+export const feedParts = (s: FeedSections): Array<{ head: string; rows: FeedRow[] }> => [
+  { head: 'Разговоры', rows: s.talks.flatMap((t) => t.rows) },
+  { head: 'Общие заметки', rows: s.shared.map((room) => ({ room, kind: 'main' as const, depth: 0 })) },
+  { head: 'Комментарии', rows: s.comments.map((room) => ({ room, kind: 'main' as const, depth: 0 })) },
+]
 
 /** Rooms newest first (by their last message; a room without any — by nothing, at the end). */
 export const sortRooms = (rooms: readonly ChatRoom[]): ChatRoom[] => [...rooms].sort((a, b) => (b.last?.at ?? 0) - (a.last?.at ?? 0))

@@ -9,7 +9,7 @@ import { IMPORT_SOURCE_DEFS, IMPORT_SOURCES, type ImportSourceId } from './impor
 import SuggestInput from '@renderer/components/SuggestInput.vue'
 import Icon from '@renderer/components/Icon.vue'
 import { rowsExportItems } from '@renderer/lib/grid'
-import { tableText, type TableModel } from './model'
+import { selectColumns, tableText, type TableModel } from './model'
 import VarNameField from '@nb/ui/VarNameField.vue'
 import { useTableSource } from './useTableSource'
 import type { useTableVar } from './useTableVar'
@@ -24,7 +24,7 @@ type TableVarState = ReturnType<typeof useTableVar>
 const props = defineProps<{ table: TableModel; path?: string; line?: number; tableVar: TableVarState }>()
 /** Folded to its head (the host's fold, kept per block): the chevron at the head's start. */
 const fold = useBlockFold()
-const emit = defineEmits<{ commit: []; import: [source: ImportSourceId] }>()
+const emit = defineEmits<{ commit: []; import: [source: ImportSourceId]; board: [c: number | undefined] }>()
 const asJson = defineModel<boolean>('asJson', { required: true })
 const t = toRef(props, 'table')
 const commit = () => emit('commit')
@@ -71,7 +71,8 @@ const fileItems = computed<MenuItem[]>(() => [
       <button class="ib tw:inline-grid tw:flex-none tw:place-items-center tw:w-24 tw:h-24 tw:p-0 tw:border-0 tw:rounded-[5px] tw:bg-transparent tw:text-muted tw:hover:bg-hover tw:hover:text-text" title="Отделить от переменной: таблица остаётся со своими данными" @click="detach"><Icon name="scissors" :size="13" /></button>
     </template>
     <span class="seg tw:inline-flex tw:flex-none tw:border tw:border-border-2 tw:rounded-[6px] tw:overflow-hidden" title="Как показать">
-      <button class="tw:h-22 tw:py-0 tw:px-7 tw:border-0 tw:rounded-none tw:bg-transparent tw:text-muted tw:text-[11.5px] tw:[&.on]:bg-accent/20 tw:[&.on]:text-accent-fg" :class="{ on: !asJson }" @click="asJson = false">Таблица</button>
+      <button class="tw:h-22 tw:py-0 tw:px-7 tw:border-0 tw:rounded-none tw:bg-transparent tw:text-muted tw:text-[11.5px] tw:[&.on]:bg-accent/20 tw:[&.on]:text-accent-fg" :class="{ on: !asJson && table.board === undefined }" @click="((asJson = false), table.board !== undefined && emit('board', undefined))">Таблица</button>
+      <button v-if="selectColumns(table).length" class="tw:h-22 tw:py-0 tw:px-7 tw:border-0 tw:rounded-none tw:bg-transparent tw:text-muted tw:text-[11.5px] tw:[&.on]:bg-accent/20 tw:[&.on]:text-accent-fg" :class="{ on: !asJson && table.board !== undefined }" :title="`Доска: колонки — значения столбца «${table.head[table.board ?? selectColumns(table)[0]]}»; другой столбец — в его меню ▾`" @click="((asJson = false), table.board === undefined && emit('board', selectColumns(table)[0]))">Доска</button>
       <button class="tw:h-22 tw:py-0 tw:px-7 tw:border-0 tw:rounded-none tw:bg-transparent tw:text-muted tw:text-[11.5px] tw:[&.on]:bg-accent/20 tw:[&.on]:text-accent-fg" :class="{ on: asJson }" title="Строки как JSON: заголовки — ключи" @click="asJson = true">JSON</button>
     </span>
     <button class="ib tw:inline-grid tw:flex-none tw:place-items-center tw:w-24 tw:h-24 tw:p-0 tw:border-0 tw:rounded-[5px] tw:bg-transparent tw:text-muted tw:[&.on]:not-hover:bg-accent/20 tw:[&.on]:not-hover:text-accent-fg tw:hover:bg-hover tw:hover:text-text" :class="{ on: table.wrap }" :title="table.wrap ? 'Текст в ячейках переносится — нажмите: в одну строку с «…»' : 'Текст в ячейках в одну строку, длинный — с «…» (копируется целиком). Нажмите — переносить'" @click="setWrap(!table.wrap)"><Icon name="rows" :size="13" /></button>

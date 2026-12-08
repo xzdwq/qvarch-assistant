@@ -6,6 +6,7 @@ import { TEST_FILES_METHODS } from '../../shared/testFiles'
 import type { AppContext } from '../app/appContext'
 import { Browser } from '../browser'
 import { openExternalFrom } from '../browser/externalApps'
+import { linkPreviews } from '../browser/linkPreview'
 import { guestOf, netClear, netListen, setupNoteBrowser } from '../noteBrowser'
 import { registerBrowserPageIpc } from './browserPageIpc'
 import { registerFolderPopupIpc } from './folderPopupIpc'
@@ -28,6 +29,11 @@ export function registerBrowserIpc(app: AppContext): void {
   browser.onRecordFiles = (paths) => app.files().recorded(paths)
 
   handleDispatch('browser', BROWSER_METHODS, () => browser)
+  // the notes' link cards: pages read through the browser's profile
+  handle('linkPreview', async (_e, url) => {
+    if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) throw new Error('не адрес страницы')
+    return linkPreviews.get(url)
+  })
   handleDispatch('files', TEST_FILES_METHODS, () => app.files())
   // «Базы данных»: made on its first use (the notebook is there by then)
   handleDispatch('sql', SQL_METHODS, () => app.sql())

@@ -28,6 +28,7 @@ import { valuesView } from '../blocks/values/view'
 import { toggleView } from '../blocks/toggle/view'
 import { tplView } from '../blocks/tpl/view'
 import { workView } from '../blocks/work/view'
+import { notesView } from '../blocks/notes/view'
 import type { BlockView, RunnableBlockView } from './blockView'
 
 /** The registry of the block kinds' views (the compiler checks every kind has one; a runnable one — its pass result's shape). */
@@ -43,6 +44,7 @@ export const BLOCK_VIEWS: { readonly [K in BlockKind]: K extends RunnableKind ? 
   callout: calloutView,
   toggle: toggleView,
   work: workView,
+  notes: notesView,
   audio: audioView,
   image: imageView,
   board: boardView,

@@ -9,6 +9,8 @@ import { toVaultEntryKind } from '../../shared/vault'
 import { docAiOf } from '../../shared/agent/docAi'
 import type { AppContext } from '../app/appContext'
 import { TraceServer } from '../traceServer'
+import { isExportFormat } from '../../shared/notebook/noteExport'
+import { exportNote } from '../vault/noteExport'
 import { handle, listen } from './router'
 
 /**
@@ -121,6 +123,11 @@ export function registerNotebookIpc(app: AppContext): void {
     if (r.canceled || !r.filePath) return undefined
     writeFileSync(r.filePath, JSON.stringify(bundle))
     return { file: r.filePath, docs: bundle.docs.length, files: Object.keys(bundle.files).length, missing }
+  })
+  // a note as a PDF / an HTML page
+  handle('noteExport', (_e, p, format) => {
+    if (!isExportFormat(format)) throw new Error('Неизвестный формат')
+    return exportNote(vault, str(p), format, main())
   })
   handle('docImport', async (_e, dir) => {
     const opts = { properties: ['openFile' as const], filters: [{ name: 'Документ Qvarch', extensions: [BUNDLE_EXT] }, { name: 'Все файлы', extensions: ['*'] }] }

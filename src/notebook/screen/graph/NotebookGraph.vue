@@ -110,6 +110,7 @@ const CLICK: Record<ViewNodeKind, (n: GNode, e: MouseEvent) => void> = {
   host: (n) => void find(n.label),
   jira: (n) => void find(n.label),
   event: (n) => void find(n.label),
+  prop: (n) => void find(n.label),
 }
 async function find(text: string): Promise<void> {
   search.q.value = text

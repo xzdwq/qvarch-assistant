@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import type { VaultNode } from '@shared/vault'
-import { treeRows, type TreeRow } from '@shared/vaultTree'
+import { findNode, treeRows, type TreeRow } from '@shared/vaultTree'
+import { foldersOf, isTreeNavKey, treeNav, type NavRow } from '@shared/vaultTreeNav'
 import Icon from '@renderer/components/Icon.vue'
 import NodeMark from '@renderer/components/NodeMark.vue'
 import AiSignalMark from '@renderer/components/AiSignalMark.vue'
@@ -17,12 +18,15 @@ import { useTreeDrop } from './useTreeDrop'
 import { filterByTag, shownTree } from '@nb/workspace/tagFilter'
 
 /**
- * The vault's tree: folders (sections) and notes / boards, a linked pair as one plaque; a click opens (Ctrl — in a
- * pane alongside), a double click / F2 renames in place, drag & drop moves or links, right click — the menu.
+ * The vault's tree, as a file explorer: the root on top (chosen — new things go to the top), folders (sections) and
+ * notes / boards, a linked pair as one plaque. The chosen row is where new things go (a folder — into it, a file —
+ * beside it); it follows the note opened, unfolding its folders. A click opens (Ctrl — in a pane alongside), a double
+ * click / F2 renames in place, «+» on a folder makes a note right there, drag & drop moves or links, right click —
+ * the menu; the keys walk it (↑ ↓ ← → Home End Enter, F2, Delete, Esc — back to the root).
  */
 const { editing, actions, transfer, menu } = useNotebookScreen()
 const { focus, renaming, renameText, setRenameInput, startRename } = editing
-const { newNote, finishRename } = actions
+const { newNote, newFolder, finishRename } = actions
 const { openTreeMenu } = menu
 const { dragPath, dropDir, pairTarget, onDragStart, onDragOver, onDrop } = useTreeDrop({ moveTo: actions.moveTo, pair: actions.pair, importDropped: transfer.importDropped })
 
@@ -59,22 +63,82 @@ function guides(r: TreeRow): Array<{ x: number; full: boolean; w?: number }> {
   out.push({ x: own, full: !r.last, w: r.node.dir ? 6 : 20 })
   return out
 }
+/** A folder folded / unfolded. */
+function setOpen(path: string, on: boolean): void {
+  const i = layout.open.indexOf(path)
+  if (on && i < 0) layout.open.push(path)
+  if (!on && i >= 0) layout.open.splice(i, 1)
+}
 /** The node clicked is the tree's focus (new things go there); a folder: folded / unfolded; a note: opened. */
 function clickRow(n: VaultNode, e: MouseEvent): void {
   focus.value = n.path
-  if (n.dir) {
-    const i = layout.open.indexOf(n.path)
-    if (i >= 0) layout.open.splice(i, 1)
-    else layout.open.push(n.path)
-    return
-  }
+  if (n.dir) return setOpen(n.path, !layout.open.includes(n.path))
   openFile(n.path, { newPane: e.ctrlKey || e.metaKey })
+}
+
+// ---------- the focus: seen, followed, walked by the keys ----------
+const treeEl = ref<HTMLElement>()
+/** The chosen row brought into sight (after the folders it is in unfolded). */
+function showFocus(): void {
+  void nextTick(() => {
+    const p = focus.value
+    if (p) treeEl.value?.querySelector(`[data-path="${CSS.escape(p)}"]`)?.scrollIntoView({ block: 'nearest' })
+  })
+}
+// the note shown in the pane is the chosen row (its folders unfolded); every note closed — a chosen file let go
+watch(
+  () => curPane()?.active,
+  (p) => {
+    if (!p) {
+      const f = focus.value && findNode(tree.value, focus.value)
+      if (f && !f.dir) focus.value = undefined
+      return
+    }
+    if (p === focus.value || !findNode(tree.value, p)) return
+    focus.value = p
+    foldersOf(p).forEach((d) => setOpen(d, true))
+    showFocus()
+  },
+  { immediate: true },
+)
+/** The rows as the keys see them. */
+const navRows = computed<NavRow[]>(() => rows.value.map((r) => ({ path: r.node.path, dir: !!r.node.dir, depth: r.depth, open: !!r.node.dir && isOpen(r.node.path) })))
+/** The tree's own keys beside the walking ones: rename, delete, back to the root. */
+const TREE_KEYS: Partial<Record<string, () => void>> = {
+  F2: () => focus.value && void startRename(focus.value),
+  Delete: () => {
+    const n = focus.value && findNode(tree.value, focus.value)
+    if (n) void actions.remove(n)
+  },
+  Escape: () => (focus.value = undefined),
+}
+function onTreeKey(e: KeyboardEvent): void {
+  // (the rename field keeps its own keys)
+  if (renaming.value || e.ctrlKey || e.altKey || e.metaKey) return
+  const own = TREE_KEYS[e.key]
+  if (own) {
+    e.preventDefault()
+    return own()
+  }
+  if (!isTreeNavKey(e.key)) return
+  e.preventDefault()
+  const act = treeNav(navRows.value, focus.value, e.key)
+  if (!act) return
+  if (act.unfold) setOpen(act.unfold, true)
+  if (act.fold) setOpen(act.fold, false)
+  if (act.activate) openFile(act.activate)
+  if (act.focus) {
+    focus.value = act.focus
+    showFocus()
+  }
 }
 </script>
 
 <template>
   <div
-    class="ntree tw:flex-1 tw:min-h-0 tw:overflow-y-auto tw:pt-2 tw:pr-6 tw:pb-20 tw:pl-6 tw:[&.drop]:[box-shadow:inset_0_0_0_1px_rgb(var(--accent-rgb)/0.5)]"
+    ref="treeEl"
+    tabindex="0"
+    class="ntree tw:flex-1 tw:min-h-0 tw:overflow-y-auto tw:pt-0 tw:pr-6 tw:pb-20 tw:pl-6 tw:outline-none tw:[&.drop]:[box-shadow:inset_0_0_0_1px_rgb(var(--accent-rgb)/0.5)]"
     :class="{ drop: dropDir === '' }"
     @dragover.prevent="onDragOver(undefined, $event)"
     @dragleave.self="dragPath || (dropDir = undefined)"
@@ -82,9 +146,16 @@ function clickRow(n: VaultNode, e: MouseEvent): void {
     @dragend="(dragPath = undefined), (dropDir = undefined)"
     @contextmenu.prevent="openTreeMenu($event)"
     @click.self="focus = undefined"
+    @keydown="onTreeKey"
   >
+    <!-- the root: chosen — new things go to the top -->
+    <div class="nroot tw:group/root tw:sticky tw:top-0 tw:z-2 tw:flex tw:items-center tw:gap-6 tw:h-28 tw:mb-2 tw:px-6 tw:rounded-r2 tw:bg-bg tw:text-muted tw:text-[11px] tw:font-semibold tw:uppercase tw:tracking-[0.06em] tw:cursor-pointer tw:select-none tw:hover:text-text tw:[&.sel]:bg-accent/14 tw:[&.sel]:text-accent-fg" :class="{ sel: !focus }" title="Корень: новые заметки и разделы — сюда" @click="focus = undefined">
+      <Icon name="notebook" :size="13" class="tw:flex-none" /><span class="tw:flex-1 tw:min-w-0 tw:truncate">Заметки</span>
+      <button class="tw:inline-flex tw:items-center tw:justify-center tw:flex-none tw:w-20 tw:h-20 tw:p-0 tw:border-0 tw:rounded-r1 tw:bg-transparent tw:text-muted tw:hover:bg-white/10 tw:hover:text-text tw:invisible tw:group-hover/root:visible" title="Новая заметка в корне" @click.stop="newNote('')"><Icon name="filePlus" :size="13" /></button>
+      <button class="tw:inline-flex tw:items-center tw:justify-center tw:flex-none tw:w-20 tw:h-20 tw:p-0 tw:border-0 tw:rounded-r1 tw:bg-transparent tw:text-muted tw:hover:bg-white/10 tw:hover:text-text tw:invisible tw:group-hover/root:visible" title="Новый раздел в корне" @click.stop="newFolder('')"><Icon name="folderPlus" :size="13" /></button>
+    </div>
     <!-- the tree filtered by a tag: which, and off -->
-    <div v-if="layout.tag" class="tw:sticky tw:top-0 tw:z-1 tw:flex tw:items-center tw:gap-6 tw:mb-4 tw:py-3 tw:px-6 tw:rounded-r2 tw:bg-accent/16 tw:text-accent-fg tw:text-[12px] tw:whitespace-nowrap">
+    <div v-if="layout.tag" class="tw:sticky tw:top-30 tw:z-1 tw:flex tw:items-center tw:gap-6 tw:mb-4 tw:py-3 tw:px-6 tw:rounded-r2 tw:bg-accent/16 tw:text-accent-fg tw:text-[12px] tw:whitespace-nowrap">
       <Icon name="tag" :size="12" /><span class="tw:min-w-0 tw:truncate">#{{ layout.tag }}</span><span v-if="shownTree" class="tw:text-muted">· {{ rows.filter((r) => !r.node.dir).length }}</span>
       <span class="tw:flex-1"></span>
       <button class="tw:inline-flex tw:p-2 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-accent-fg tw:hover:bg-white/8" title="Снять фильтр по тегу" @click="filterByTag(undefined)"><Icon name="x" :size="12" /></button>
@@ -96,6 +167,7 @@ function clickRow(n: VaultNode, e: MouseEvent): void {
       :class="{ dir: r.node.dir, cur: !r.node.dir && curPane()?.active === r.node.path, sel: focus === r.node.path && (r.node.dir || curPane()?.active !== r.node.path), drop: r.node.dir && dropDir === r.node.path, pairdrop: pairTarget === r.node.path, [`grp-${r.grp}`]: !!r.grp }"
       :style="{ paddingLeft: `${6 + r.depth * 14}px` }"
       :title="r.node.path"
+      :data-path="r.node.path"
       draggable="true"
       @dragstart="onDragStart(r.node, $event)"
       @dragover.prevent.stop="onDragOver(r.node, $event)"
@@ -135,6 +207,8 @@ function clickRow(n: VaultNode, e: MouseEvent): void {
         <span v-if="runsOf(r.node).length || headTagsOf(r.node).length || hasChatOf(r.node)" class="tw:block tw:min-w-0 tw:my-2 tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap tw:leading-14 tw:text-dim tw:text-[10px]" :title="chipsTitle(r.node)"><b v-for="t in headTagsOf(r.node)" :key="`#${t}`" class="tw:inline-block tw:mr-3 tw:px-4 tw:rounded-r1 tw:bg-tag-chip tw:font-normal tw:text-tag-chip-fg">{{ chipWord(t) }}</b><b v-if="hasChatOf(r.node)" class="tw:inline-block tw:mr-3 tw:px-4 tw:rounded-r1 tw:bg-accent/18 tw:font-data tw:font-normal tw:text-accent-fg">chat</b><b v-for="c in runsOf(r.node)" :key="c" class="tw:inline-block tw:mr-3 tw:px-4 tw:rounded-r1 tw:bg-white/7 tw:font-data tw:font-normal tw:text-text-2">{{ c }}</b></span>
         <small class="vtree-date">{{ shortDate(r.node.ctime) }}</small>
       </span>
+      <!-- a folder: a new note right in it -->
+      <button v-if="r.node.dir && renaming !== r.node.path" class="tw:inline-flex tw:items-center tw:justify-center tw:flex-none tw:w-20 tw:h-20 tw:p-0 tw:border-0 tw:rounded-r1 tw:bg-transparent tw:text-muted tw:hover:bg-white/10 tw:hover:text-text tw:hidden tw:group-hover/nrow:inline-flex" :title="`Новая заметка в «${r.node.name}»`" @click.stop="newNote(r.node.path)"><Icon name="filePlus" :size="12" /></button>
       <!-- a folder: what is right in it (its folders and documents, not theirs) -->
       <span v-if="r.items !== undefined && renaming !== r.node.path" class="tw:flex-none tw:font-data tw:text-[10.5px] tw:text-dim" :title="`В папке: ${r.items} (папки и документы, без вложенных)`">{{ r.items }}</span>
       <span v-if="treeBadges.get(r.node.path)" class="tw:inline-flex tw:flex-none tw:items-center tw:gap-2 tw:h-16 tw:px-4 tw:rounded-[8px] tw:font-data tw:text-[10.5px] tw:[&.whole]:bg-accent/16 tw:[&.whole]:text-accent-fg tw:[&.part]:bg-warn/16 tw:[&.part]:text-warn-fg" :class="treeBadges.get(r.node.path)!.whole ? 'whole' : 'part'" :title="shareTitle(r.node)"><Icon name="users" :size="10" /><template v-if="treeBadges.get(r.node.path)!.people">{{ treeBadges.get(r.node.path)!.people }}</template></span>

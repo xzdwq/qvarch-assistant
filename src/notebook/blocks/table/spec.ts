@@ -19,7 +19,7 @@ export const tableSpec: BlockSpec<'table'> = {
   },
   estimateHeight: heightPerLine(24, 34),
   rawEditable: true,
-  guide: 'Обычная таблица Markdown (GFM): | Колонка | Колонка |, под ней | --- | --- |, дальше строки. В ячейках можно ссылки и **выделение**.',
+  guide: 'Обычная таблица Markdown (GFM): | Колонка | Колонка |, под ней | --- | --- |, дальше строки. В ячейках можно ссылки и **выделение**. Типы колонок (как в базе данных) — строкой над таблицей: <!-- qa:table types=,select,date,check,progress --> (по колонкам через запятую; пусто — текст; есть ещё number и note); select — выбор из значений колонки, check — [x] / [ ], progress — 0…100. Показать доской (канбан) по колонке select — board=N (номер колонки с 0) в той же строке.',
   commands: [
     {
       id: 'table',

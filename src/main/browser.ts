@@ -1,4 +1,4 @@
-import { shell, type WebContents } from 'electron'
+import { clipboard, shell, type WebContents } from 'electron'
 import { existsSync } from 'node:fs'
 import type { ApiEndpoint } from '../shared/apiMap'
 import { cleanSession, type ApiMapHost, type Bookmark, type BrowserApi, type BrowserSession, type BrowserSettings, type BrowserTab, type CertInfo, type DeviceMode, type PasswordInfo, type PwAnswer, type PwRecState, type RecFull, type RecItem, type RecState, type Visit } from '../shared/browser'
@@ -306,6 +306,9 @@ export class Browser extends BrowserCore implements BrowserApi {
   }
   pwReveal(id: string): string {
     return this.passwordVault.reveal(id)
+  }
+  pwCopy(id: string): void {
+    clipboard.writeText(this.passwordVault.reveal(id))
   }
   pwDelete(id: string): void {
     this.passwordVault.remove(id)

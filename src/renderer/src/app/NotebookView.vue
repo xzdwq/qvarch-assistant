@@ -16,6 +16,8 @@ import NoteSidebar from '@nb/screen/NoteSidebar.vue'
 import NotePane from '@nb/screen/NotePane.vue'
 import NoteVarsPanel from '@nb/screen/NoteVarsPanel.vue'
 import TreeMenu from '@nb/screen/TreeMenu.vue'
+import ChatPreview from '@nb/screen/ChatPreview.vue'
+import { chatPreview } from '@nb/screen/useChatRoomActions'
 
 /**
  * Блокнот — Markdown notes like in Obsidian: sections (folders) on the left, tabs, two notes side by side,
@@ -98,6 +100,8 @@ function onSplitResize(e: PointerEvent): void {
         <div v-if="pi" class="psplit tw:flex-none tw:w-5 tw:cursor-col-resize tw:bg-border tw:[&&]:bg-clip-content tw:py-0 tw:px-2 tw:my-0 tw:-mx-2 tw:z-2 tw:[transition:background-color_0.12s] tw:hover:[&:not(.locked)]:bg-accent/85 tw:[&.locked]:w-1 tw:[&.locked]:m-0 tw:[&.locked]:p-0 tw:[&.locked]:cursor-default tw:[&.locked]:pointer-events-none" :class="{ locked: penOnly }" :title="penOnly ? 'Планшет рисует на доске — ширина не меняется' : 'Потяните — ширина'" @pointerdown.prevent="!penOnly && onSplitResize($event)"></div>
         <NotePane :p="p" :pi="pi" />
       </template>
+      <ChatPreview v-if="chatPreview" />
+
       <Transition name="fade"><div v-if="msg" class="toast tw:absolute tw:left-[50%] tw:bottom-40 tw:[transform:translateX(-50%)] tw:py-8 tw:px-14 tw:rounded-[4px] tw:bg-border-2 tw:border tw:border-border tw:[box-shadow:var(--notebook-toast-shadow)] tw:text-[12.5px] tw:z-10">{{ msg }}</div></Transition>
       <input :ref="setImageInput" type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/bmp" multiple hidden @change="onImagesPicked" />
     </div>

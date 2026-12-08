@@ -6,6 +6,7 @@ import type { RunTrigger } from '@shared/cronJobs'
 import { docLinkPath, shareLinkOf } from '@nb/workspace/docLinks'
 import { docs, files, loadTree, openFile, save, setText } from './notebook'
 import { MemoryChanged, setDocMemory } from '@nb/workspace/docAiStore'
+import { saveAll } from '@nb/workspace/noteDocs'
 import { agentByOf, agentWrote, agentWroteMemory } from './agentWrites'
 import { isHeld, postMessage, roomOf } from './chat'
 import { itemReport, noteRunsLoaded as runsLoaded, noteTextOf as textOf } from './noteRunAccess'
@@ -38,6 +39,11 @@ const OPS: Record<string, (a: Record<string, unknown>) => Promise<unknown>> = {
   },
   async read(a) {
     return textOf(String(a.path))
+  },
+  /** What was typed written to disk (before a note is read from there: an export). */
+  async save() {
+    await saveAll()
+    return true
   },
   async write(a) {
     const path = String(a.path)

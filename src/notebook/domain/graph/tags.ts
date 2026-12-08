@@ -1,3 +1,5 @@
+import { frontRange } from '../../../shared/notebook/noteEmbed'
+
 /**
  * A note's tags, as Obsidian writes them: `#тег` in the text (`#работа/релиз` — nested; found by `#работа` too) and
  * `tags:` in the front matter; a number is a tag too (`#1`). Not a tag: a heading's `# `, a `#` after a word (`C#`),
@@ -27,11 +29,11 @@ const blanked = (text: string) =>
 
 /** The front matter's tags: `tags: [a, b]`, `tags: a, b`, or a list under `tags:`. */
 function frontTags(lines: readonly string[]): Array<{ raw: string; line: number }> {
-  if (lines[0]?.trim() !== '---') return []
-  const end = lines.findIndex((l, i) => i > 0 && /^(---|\.\.\.)\s*$/.test(l))
-  if (end < 0) return []
+  const front = frontRange(lines.join('\n'))
+  if (!front) return []
+  const end = front.to - 1
   const out: Array<{ raw: string; line: number }> = []
-  for (let i = 1; i < end; i++) {
+  for (let i = front.from + 1; i < end; i++) {
     const m = /^tags?\s*:\s*(.*)$/i.exec(lines[i])
     if (!m) continue
     const inline = m[1].replace(/^\[|\]$/g, '').trim()
@@ -41,8 +43,13 @@ function frontTags(lines: readonly string[]): Array<{ raw: string; line: number 
   return out
 }
 
-/** The tags written on a note's first line (the tree shows them under its name). */
-export const headTags = (text: string): string[] => tagsIn(text.slice(0, (text.indexOf('\n') + 1 || text.length + 1) - 1)).map((t) => t.label)
+/** The tags of a note's head (the tree shows them under its name): its properties' `tags:` and its first line's after them. */
+export function headTags(text: string): string[] {
+  const lines = text.split('\n')
+  const front = frontRange(text)
+  const head = front ? [...lines.slice(0, front.to), lines[front.to] ?? ''] : [lines[0] ?? '']
+  return tagsIn(head.join('\n')).map((t) => t.label)
+}
 
 /** Where a line's tags are (the editor draws each as a chip): the `#`'s place, the tag's length with it, its name. */
 export function tagSpans(line: string): Array<{ at: number; len: number; name: string }> {

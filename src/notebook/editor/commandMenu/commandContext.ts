@@ -4,6 +4,7 @@ import { noteRun } from '@nb/engine'
 import { noteVarNames } from '@nb/domain/tableVars'
 import { apiMapHosts, tabs as browserTabs } from '@renderer/lib/browser'
 import { dbConns, loadConns } from '@renderer/lib/sqlDb'
+import { dateFormat } from '@renderer/lib/dateFormats'
 
 /** What an «@» command may ask of the editor: the note, its values, the app's state (connections, the browser's site). */
 export function commandContext(view: EditorView, notePath: string, query: string): CommandContext {
@@ -33,6 +34,7 @@ export function commandContext(view: EditorView, notePath: string, query: string
       return tab?.url ?? (host ? `https://${host}/` : 'https://')
     },
     now: () => new Date(),
+    dateFormat: () => dateFormat.value,
     newId: () => Math.random().toString(36).slice(2, 10),
   }
 }

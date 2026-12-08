@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ATTACH_MAX, feedSections, groupMessages, mergeRooms, type ChatMessage, type ChatRoom } from '../../src/shared/transport/chat'
+import { ATTACH_MAX, feedParts, feedSections, groupMessages, mergeRooms, type ChatMessage, type ChatRoom } from '../../src/shared/transport/chat'
 import { attachOf, sendsUnrun, type HttpShot, type PwShot, type SqlShot } from '../../src/notebook/engine/chatAttach'
 import { HIDDEN } from '../../src/notebook/engine/sharedRuns'
 
@@ -39,6 +39,21 @@ describe('the feed', () => {
     ])
     expect(s.shared.map((r) => r.id)).toEqual(['space-chat'])
     expect(s.comments.map((r) => r.id)).toEqual(['comment'])
+  })
+  it('forks under the chat they were copied from (a fork of a fork — deeper), a fork\'s news lifts its conversation', () => {
+    const rooms = [
+      room('other', { last: msg(1, 'a', 20) }),
+      room('talk', { last: msg(1, 'a', 5) }),
+      room('fork', { forkOf: 'talk', last: msg(1, 'a', 30) }),
+      room('fork2', { forkOf: 'fork', last: msg(1, 'a', 1) }),
+      room('branch', { parent: 'talk', last: msg(1, 'a', 2) }),
+      room('branch-fork', { forkOf: 'branch' }),
+      room('lost-fork', { forkOf: 'gone' }),
+    ]
+    const s = feedSections(rooms)
+    expect(s.talks.map((t) => t.room.id)).toEqual(['talk', 'other', 'lost-fork'])
+    expect(s.talks[0].rows.map((r) => `${r.kind}:${r.room.id}:${r.depth}`)).toEqual(['main:talk:0', 'fork:fork:1', 'fork:fork2:2', 'branch:branch:1', 'fork:branch-fork:2'])
+    expect(feedParts(s)[0].rows).toHaveLength(7)
   })
 })
 

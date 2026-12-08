@@ -41,7 +41,7 @@ const placeQ = (q: Quick) => placeQuick(q, now.value, todayKey.value)
 async function onQuick(q: QuickDraft): Promise<void> {
   err.value = ''
   try {
-    const e = await window.qa.saveEntry(q.day, { start: q.start, end: q.end, kind: q.kind, label: q.label, task: q.task ? { key: q.task.key, summary: q.task.summary } : undefined, source: 'manual' }, { overlap: true })
+    const e = await window.qa.saveEntry(q.day, { start: q.start, end: q.end, kind: q.kind, label: q.label, ...(q.description ? { description: q.description } : {}), ...(q.attrs ? { attrs: q.attrs } : {}), task: q.task ? { key: q.task.key, summary: q.task.summary } : undefined, source: 'manual' }, { overlap: true })
     if (q.task) await addTaskToDay(q.day, q.task)
     day.value = q.day
     await reload()

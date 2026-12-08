@@ -1,6 +1,9 @@
 import type { GraphEdge, GraphEdgeType } from '../../../shared/notebook/graph'
 import { linksIn, parseDocLink, placeKey, type NoteLinkRef } from '../../../shared/notebook/links'
 import { parseNoteLink } from '../../../shared/noteEvents'
+import { noteEmbedOf } from '../../../shared/notebook/noteEmbed'
+import { parseQuery } from '../../../shared/notebook/noteQuery'
+import { propEdges } from './propEdges'
 import { CODE_LANGS } from '../blockInfo'
 import { FENCE_OPEN, findFenceClose } from '../fence'
 import { endpointOf, httpEndpoints, urlsIn, type Endpoint } from './endpoints'
@@ -17,13 +20,14 @@ import { tagsIn } from './tags'
 const EDGES_MAX = 2000
 
 /** The kinds of fenced text that say what they work with, and which languages are each. */
-const FENCE_FAMILIES = ['sql', 'http', 'code', 'browser'] as const
+const FENCE_FAMILIES = ['sql', 'http', 'code', 'browser', 'notes'] as const
 type FenceFamily = (typeof FENCE_FAMILIES)[number]
 const FAMILY_OF: Record<string, FenceFamily> = {
   sql: 'sql',
   http: 'http',
   rest: 'http',
   browser: 'browser',
+  notes: 'notes',
   ...Object.fromEntries(CODE_LANGS.map((l) => [l, 'code'])),
 }
 
@@ -41,6 +45,14 @@ const FENCE_EDGES: Record<FenceFamily, (body: string, line0: number) => GraphEdg
   http: (body, line0) => httpEndpoints(body).flatMap((e) => endpointEdges(e, 'calls', line0)),
   code: (body, line0) => urlsIn(body).flatMap((e) => endpointEdges(e, 'opens', line0)),
   browser: (body, line0) => urlsIn(body).flatMap((e) => endpointEdges(e, 'opens', line0)),
+  // a collection: the tags and the property values it gathers by
+  notes: (body, line0) => {
+    const q = parseQuery(body)
+    return [
+      ...q.tags.map((t): GraphEdge => ({ type: 'mentions', kind: 'tag', name: t.toLowerCase(), label: t, line: line0 })),
+      ...q.where.flatMap((r): GraphEdge[] => (r.op === '=' && r.value && !r.key.startsWith('file.') ? [{ type: 'mentions', kind: 'prop', name: `${r.key}=${r.value}`.toLowerCase(), label: `${r.key}: ${r.value}`, line: line0 }] : [])),
+    ]
+  },
 }
 
 /** A link's edge (a file shown — none). */
@@ -100,6 +112,12 @@ export function docGraph(text: string): GraphEdge[] {
     if (key) add({ type: 'has', kind: 'heading', name: key.toLowerCase(), label: key, line })
   })
   for (const l of linksIn(prose)) add(LINK_EDGES[l.kind](l, lineOf(l.raw)))
+  // another note shown in this one (`![[Заметка#Раздел]]`)
+  prose.split('\n').forEach((l, line) => {
+    const e = l.includes('![[') ? noteEmbedOf(l) : undefined
+    if (e) add({ type: 'embeds', kind: 'note', name: e.note.replace(/\.md$/i, '').toLowerCase(), label: e.note, line })
+  })
+  for (const e of propEdges(text)) add(e)
   for (const f of fences) {
     const family = Object.hasOwn(FAMILY_OF, f.lang) ? FAMILY_OF[f.lang] : undefined
     if (family) for (const e of FENCE_EDGES[family](f.body, f.line0)) add(e)

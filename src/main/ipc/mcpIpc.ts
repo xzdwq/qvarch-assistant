@@ -12,6 +12,8 @@ import { saveEntry } from '../tracker/dayEdits'
 import { emit, handle, listen } from './router'
 import { WindowAsk } from './windowAsk'
 import { trialRunId } from '../tools/dbTools'
+import { exportNote } from '../vault/noteExport'
+import { linkPreviews } from '../browser/linkPreview'
 
 /** The window's work that may take long (a note's run: its tests, its loops) — waited for up to half an hour. */
 // (`report` waits for a run of the note going on — a few minutes at most)
@@ -61,6 +63,8 @@ export function registerMcpIpc(app: AppContext, crons: CronSchedule): McpHost {
       // (every connection is read-only: a trial query changes nothing)
       query: (conn, sql) => app.sql().run(trialRunId(), conn, sql, [], 'run'),
     },
+    exportNote: async (rel, format, out) => (await exportNote(app.vault, rel, format, undefined, out))!,
+    linkPreview: (url) => linkPreviews.get(url),
   }
   const mcp: Mcp = new Mcp(app.store.root, (): McpTool[] => qvarchTools(toolCtx), electronApp.getVersion())
   void mcp.restart()

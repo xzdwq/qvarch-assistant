@@ -48,6 +48,8 @@ export const CHAT_REACTIONS_MIGRATION = `create table chat_reactions (
 /** Branches of a conversation and the blocks' results in messages. */
 export const CHAT_BRANCHES_MIGRATION = `alter table chat_rooms add column parent uuid references chat_rooms (id) on delete set null;
    alter table chat_messages add column attach jsonb;`
+/** A fork: the chat it was copied from (gone — none). */
+export const CHAT_FORK_MIGRATION = 'alter table chat_rooms add column fork_of uuid references chat_rooms (id) on delete set null;'
 /** A message answering another: the answered one kept with it. */
 export const CHAT_REPLY_MIGRATION = 'alter table chat_messages add column reply jsonb;'
 /**
@@ -133,13 +135,14 @@ interface RoomRow {
   resolved: boolean | null
   created_by: string
   parent: string | null
+  fork_of: string | null
   last_seq: number
   read_seq: number
   members: Array<{ id: string; name: string }>
   agents: ChatAgent[] | null
   last: MessageRow | null
 }
-const ROOM_SELECT = `select r.id, r.title, r.space, r.doc, r.anchor, r.resolved, r.created_by, r.parent, r.last_seq, me.read_seq,
+const ROOM_SELECT = `select r.id, r.title, r.space, r.doc, r.anchor, r.resolved, r.created_by, r.parent, r.fork_of, r.last_seq, me.read_seq,
     (select json_agg(json_build_object('id', d.id, 'name', d.name) order by d.name)
        from chat_members x join qa_devices d on d.id = x.device where x.room = r.id) as members,
     (select json_agg(json_build_object('id', a.id, 'name', a.name, 'owner', a.owner, 'open', a.open) order by a.added_at)
@@ -158,6 +161,7 @@ const roomOf = (r: RoomRow): ChatRoom => ({
   ...(r.doc && r.anchor ? { doc: r.doc, anchor: r.anchor, resolved: !!r.resolved } : {}),
   createdBy: r.created_by,
   ...(r.parent ? { parent: r.parent } : {}),
+  ...(r.fork_of ? { forkOf: r.fork_of } : {}),
   ...(r.agents?.length ? { agents: r.agents.map(({ open, ...a }) => (open ? { ...a, open } : a)) } : {}),
 })
 

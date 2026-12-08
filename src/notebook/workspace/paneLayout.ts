@@ -16,6 +16,9 @@ export interface Pane {
   tabs: Tab[]
   active?: string
 }
+/** What the notes side shows: the tree, the search, the chats. */
+export const SIDE_TABS = ['files', 'search', 'chats'] as const
+export type SideTab = (typeof SIDE_TABS)[number]
 interface Layout {
   panes: Pane[]
   cur: number
@@ -23,7 +26,7 @@ interface Layout {
   split: number
   side: number
   open: string[]
-  sideTab: 'files' | 'search'
+  sideTab: SideTab
   /** The text's scale, % (Ctrl + wheel). */
   zoom: number
   sort: SortMode
@@ -43,7 +46,7 @@ function readLayout(): Layout {
     const v = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<Layout> | null
     if (!v?.panes?.length) return def
     // (a layout kept from before: the notebook was shown — whatever version kept it)
-    return { ...def, ...v, cur: Math.min(v.cur ?? 0, v.panes.length - 1), shown: true }
+    return { ...def, ...v, sideTab: SIDE_TABS.includes(v.sideTab as SideTab) ? v.sideTab! : 'files', cur: Math.min(v.cur ?? 0, v.panes.length - 1), shown: true }
   } catch {
     return def
   }

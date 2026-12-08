@@ -5,6 +5,7 @@ import type { IslandLayout } from '../shared/api'
 import { emit } from './ipc/router'
 import { ISLAND_PILL, ISLAND_WINDOW, nextDock, type Dock } from '../shared/island'
 import { makeIcon } from './icon'
+import { attachEditMenu } from './editMenu'
 
 /** A window's page: the dev server's, else the built one next to the main process's folder (`mainDir` — ctx.mainDir). */
 function load(win: BrowserWindow, page: 'index' | 'island' | 'folderpop', mainDir: string): void {
@@ -103,6 +104,7 @@ export function createMainWindow(mainDir: string): BrowserWindow {
   win.webContents.on('will-navigate', (e) => e.preventDefault())
   load(win, 'index', mainDir)
   forwardConsole(win, 'main')
+  attachEditMenu(win)
   // pinned to the taskbar: it must start the portable exe itself (the copy it unpacks into %TEMP% is not the app)
   const exe = process.env.PORTABLE_EXECUTABLE_FILE
   if (process.platform === 'win32' && exe) win.setAppDetails({ appId: APP_ID, appIconPath: exe, appIconIndex: 0, relaunchCommand: `"${exe}"`, relaunchDisplayName: 'Qvarch Assistant' })

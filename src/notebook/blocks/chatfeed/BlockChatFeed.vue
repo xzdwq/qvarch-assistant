@@ -8,7 +8,7 @@ import FoldHead from '../../ui/FoldHead.vue'
 import { useBlockFold } from '../../ui/blockFold'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useDraft } from '@renderer/lib/drafts'
-import { attachWord, authorName, feedSections, isComment, unreadOf, type ChatRoom } from '@shared/transport/chat'
+import { attachWord, authorName, feedParts, feedSections, isComment, unreadOf, type ChatRoom } from '@shared/transport/chat'
 import { notifiesIn } from '@shared/transport/constants'
 import Icon from '@renderer/components/Icon.vue'
 import { branchesOf, chatMe, chatOnline, chatPrefs, chatRooms, feedRoom, showRoom, watchRoom } from '@renderer/lib/chat'
@@ -87,22 +87,23 @@ async function toNote(r: ChatRoom): Promise<void> {
         </div>
         <div class="tw:flex-1 tw:min-h-0 tw:overflow-y-auto tw:py-4">
           <p v-if="!chatOnline && !chatRooms.length" class="tw:m-12 tw:text-muted tw:text-[12.5px]">Сервер не подключён — Настройки → Сервер и чат</p>
-          <template v-for="(part, k) in [{ head: 'Разговоры', rows: sections.talks.flatMap((t) => [{ r: t.room, sub: false }, ...t.branches.map((b) => ({ r: b, sub: true }))]) }, { head: 'Общие заметки', rows: sections.shared.map((r) => ({ r, sub: false })) }, { head: 'Комментарии', rows: sections.comments.map((r) => ({ r, sub: false })) }]" :key="k">
+          <template v-for="(part, k) in feedParts(sections)" :key="k">
             <div v-if="part.rows.length" class="tw:px-12 tw:pt-8 tw:pb-2 tw:text-muted tw:text-[10.5px] tw:font-semibold tw:uppercase tw:tracking-[0.06em]">{{ part.head }}</div>
             <button
               v-for="row in part.rows"
-              :key="row.r.id"
+              :key="row.room.id"
               class="tw:flex tw:flex-col tw:items-stretch tw:gap-1 tw:w-full tw:h-auto tw:py-6 tw:pr-10 tw:border-0 tw:rounded-none tw:bg-transparent tw:text-left tw:hover:bg-hover tw:[&.on]:bg-accent/14"
-              :class="[{ on: row.r.id === feedRoom }, row.sub ? 'tw:pl-26' : 'tw:pl-12']"
-              @click="feedRoom = row.r.id"
+              :class="{ on: row.room.id === feedRoom }"
+              :style="{ paddingLeft: `${12 + row.depth * 14}px` }"
+              @click="feedRoom = row.room.id"
             >
               <span class="tw:flex tw:items-center tw:gap-6 tw:min-w-0">
-                <span v-if="row.sub" class="tw:text-muted">↳</span>
-                <b class="tw:flex-1 tw:min-w-0 tw:truncate tw:text-text tw:text-[13px] tw:font-medium" :class="{ 'tw:italic': isComment(row.r) }">{{ row.r.title }}</b>
-                <Icon v-if="muted(row.r)" name="bellOff" :size="11" class="tw:text-dim" />
-                <b v-if="unreadOf(row.r)" class="tw:min-w-18 tw:h-18 tw:px-5 tw:rounded-[9px] tw:bg-accent tw:text-white tw:text-[11px] tw:leading-18 tw:text-center">{{ unreadOf(row.r) }}</b>
+                <Icon v-if="row.kind !== 'main'" :name="row.kind" :size="11" class="tw:flex-none tw:text-muted" />
+                <b class="tw:flex-1 tw:min-w-0 tw:truncate tw:text-text tw:text-[13px] tw:font-medium" :class="{ 'tw:italic': isComment(row.room) }">{{ row.room.title }}</b>
+                <Icon v-if="muted(row.room)" name="bellOff" :size="11" class="tw:text-dim" />
+                <b v-if="unreadOf(row.room)" class="tw:min-w-18 tw:h-18 tw:px-5 tw:rounded-[9px] tw:bg-accent tw:text-white tw:text-[11px] tw:leading-18 tw:text-center">{{ unreadOf(row.room) }}</b>
               </span>
-              <span class="tw:truncate tw:text-muted tw:text-[12px]">{{ snippet(row.r) }}</span>
+              <span class="tw:truncate tw:text-muted tw:text-[12px]">{{ snippet(row.room) }}</span>
             </button>
           </template>
           <p v-if="chatOnline && !chatRooms.length" class="tw:m-12 tw:text-muted tw:text-[12.5px]">Чатов пока нет — наберите «@чат» в любой заметке</p>

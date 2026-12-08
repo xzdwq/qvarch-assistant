@@ -12,6 +12,11 @@ import { CodeBarWidget, codeFencesField } from './codeBlocks'
 import { componentRanges } from './components/componentField'
 import { chipStamp, EventChip } from './eventChips'
 import { ImageWidget } from './images'
+import { LinkCardWidget } from './linkCards'
+import { linkCardOf } from '@shared/notebook/linkCards'
+import { noteEmbedOf } from '@shared/notebook/noteEmbed'
+import { NoteEmbedWidget } from './noteEmbeds'
+import { frontField } from './frontMatter'
 import { tagSpans } from '@nb/domain/graph/tags'
 
 /**
@@ -124,6 +129,10 @@ function decorate(v: EditorView): DecorationSet {
   // the components draw themselves
   const comps = componentRanges(s)
   const inComp = (pos: number) => comps.some((c) => pos >= c.from && pos <= c.to)
+  // the properties (front matter): their panel, or their YAML as plain text
+  const front = s.field(frontField, false)
+  const inFront = (pos: number) => !!front && pos >= front.from && pos <= front.to
+  if (front) plainLines(front.from, front.to)
   for (const b of blocks) {
     if (inComp(b.from)) continue
     const last = b.close ?? s.doc.lineAt(b.to).number
@@ -149,6 +158,12 @@ function decorate(v: EditorView): DecorationSet {
     }
   }
 
+  /** A link alone on its line, drawn as a card (the cursor not on it): its line's card. */
+  const cardAt = (pos: number) => {
+    const l = lineOf(pos)
+    return touched(l.from, l.to) || inCode(l.from) || inComp(l.from) ? undefined : linkCardOf(l.text)
+  }
+
   for (const { from, to } of v.visibleRanges) {
     syntaxTree(s).iterate({
       from,
@@ -157,6 +172,7 @@ function decorate(v: EditorView): DecorationSet {
         // a node wholly inside a component (it draws itself); not one that only starts there — the document
         // itself starts at 0, and a component on the first line must not hide everything after it
         if (comps.some((c) => n.from >= c.from && n.to <= c.to)) return false
+        if (front && n.from >= front.from && n.to <= front.to) return false
         // the parser's code (it may run past our block — an indented closing fence): plain text outside our blocks
         if (n.name === 'FencedCode' || n.name === 'CodeBlock') {
           plainLines(n.from, n.to)
@@ -209,7 +225,7 @@ function decorate(v: EditorView): DecorationSet {
             if (!lineActive(n.from)) out.push(rule.range(n.from, n.to))
             break
           case 'Link': {
-            if (touched(n.from, n.to)) return false
+            if (touched(n.from, n.to) || cardAt(n.from)) return false
             const marks = n.node.getChildren('LinkMark')
             const url = n.node.getChild('URL')
             const ev = url ? parseNoteLink(s.sliceDoc(url.from, url.to)) : undefined
@@ -227,7 +243,7 @@ function decorate(v: EditorView): DecorationSet {
           }
           case 'URL': {
             // a bare link (not inside [text](url))
-            if (n.node.parent?.name === 'Link' || touched(n.from, n.to)) break
+            if (n.node.parent?.name === 'Link' || touched(n.from, n.to) || cardAt(n.from)) break
             out.push(Decoration.mark({ class: 'cm-lp-link', attributes: { 'data-url': s.sliceDoc(n.from, n.to) } }).range(n.from, n.to))
             break
           }
@@ -239,17 +255,22 @@ function decorate(v: EditorView): DecorationSet {
       const line = lineOf(pos)
       const m = line.text.match(AUDIO_EMBED)
       const im = line.text.match(IMAGE_EMBED)
-      if (inCode(line.from) || inComp(line.from)) {
+      if (inCode(line.from) || inComp(line.from) || inFront(line.from)) {
         // code — as it is
       } else if (line.number === 1 && sharedDocOf(line.text)) {
         // a shared note's mark: a small sign instead (its text with the cursor on it)
         if (!touched(line.from, line.to)) out.push(Decoration.replace({ widget: sharedSign }).range(line.from, line.to))
+      } else if (cardAt(line.from)) {
+        out.push(Decoration.replace({ widget: new LinkCardWidget(cardAt(line.from)!) }).range(line.from, line.to))
       } else if (im) {
         // the picture; with the cursor on its line — its text, and the picture under it
         if (touched(line.from, line.to)) out.push(Decoration.widget({ widget: new ImageWidget(im[1], true), side: 1 }).range(line.to))
         else out.push(Decoration.replace({ widget: new ImageWidget(im[1], false) }).range(line.from, line.to))
       } else if (m) {
         if (!touched(line.from, line.to) && line.length) out.push(Decoration.replace({ widget: new AudioWidget(m[1], transcribing.get(m[1]) ?? '') }).range(line.from, line.to))
+      } else if (!touched(line.from, line.to) && noteEmbedOf(line.text)) {
+        // another note (or its section) shown in place; the cursor on the line — its text
+        out.push(Decoration.replace({ widget: new NoteEmbedWidget(noteEmbedOf(line.text)!) }).range(line.from, line.to))
       } else {
         WIKI_LINK.lastIndex = 0
         let w: RegExpExecArray | null

@@ -27,6 +27,7 @@ import { valuesSpec } from './values/spec'
 import { toggleSpec } from './toggle/spec'
 import { tplSpec } from './tpl/spec'
 import { workSpec } from './work/spec'
+import { notesSpec } from './notes/spec'
 
 /**
  * The registry of note block kinds: one spec per kind (its folder holds the spec, the runner and the view). Pure —
@@ -41,6 +42,7 @@ export const BLOCK_SPECS = {
   callout: calloutSpec,
   toggle: toggleSpec,
   work: workSpec,
+  notes: notesSpec,
   audio: audioSpec,
   image: imageSpec,
   board: boardSpec,

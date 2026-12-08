@@ -42,8 +42,14 @@ export function usePasswords(deps: { byId: (id?: string) => BrowserTab | undefin
     if (pwShown[id] !== undefined) delete pwShown[id]
     else pwShown[id] = await window.qa.browser('pwReveal', id)
   }
-  async function pwCopy(id: string): Promise<void> {
-    await navigator.clipboard.writeText(await window.qa.browser('pwReveal', id))
+  /** Copied by main (the clipboard of a window without the focus — a page of the browser has it — refuses). */
+  const pwCopied = ref('')
+  async function pwCopy(id: string, what: 'pass' | 'user' | 'site' = 'pass'): Promise<void> {
+    const x = passwords.value.find((p) => p.id === id)
+    if (what === 'pass') await window.qa.browser('pwCopy', id)
+    else await window.qa.copyText(what === 'user' ? (x?.username ?? '') : (x?.origin ?? ''))
+    pwCopied.value = `${id}:${what}`
+    setTimeout(() => pwCopied.value === `${id}:${what}` && (pwCopied.value = ''), 1500)
   }
   function pwDel(x: PasswordInfo): void {
     if (confirm(`Удалить сохранённый пароль ${x.username || '(без логина)'} для ${hostOf(x.origin)}?`)) void window.qa.browser('pwDelete', x.id)
@@ -59,5 +65,5 @@ export function usePasswords(deps: { byId: (id?: string) => BrowserTab | undefin
     void window.qa.browser('neverRemove', origin)
     never.value = never.value.filter((x) => x !== origin)
   }
-  return { passwords, pwAsk, pwReply, sitePasswords, pwOpen, pwQ, pwShown, pwList, never, pwToggle, pwCopy, pwDel, pwFill, neverRemove }
+  return { passwords, pwAsk, pwReply, sitePasswords, pwOpen, pwQ, pwShown, pwList, never, pwToggle, pwCopy, pwCopied, pwDel, pwFill, neverRemove }
 }

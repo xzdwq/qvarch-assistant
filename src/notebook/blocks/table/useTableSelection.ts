@@ -24,6 +24,8 @@ export function useTableSelection(t: Ref<TableModel>, save: (now?: boolean) => v
 
   function cellDown(e: PointerEvent, r: number, c: number): void {
     if (e.button !== 0) return
+    // Ctrl+click on a link in the cell: the link's click opens it (the cell is not edited)
+    if ((e.ctrlKey || e.metaKey) && (e.target as HTMLElement).closest('a')) return
     if (e.shiftKey && lastCell && lastCell.r >= 0) {
       e.preventDefault()
       sel.value = { r0: lastCell.r, c0: lastCell.c, r1: r, c1: c }

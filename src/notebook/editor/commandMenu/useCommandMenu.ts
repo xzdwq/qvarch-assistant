@@ -19,6 +19,7 @@ import { COMPONENT_INPUT, editorHost } from '../editorHost'
 import { commandContext, loadDbConnections } from './commandContext'
 import { createBoard, createChat } from './menuCreate'
 import { useMenuRows } from './menuRows'
+import { addFrontMatter } from '../frontMatter'
 
 /**
  * The note's «@» menu (as Notion's «/»): opened by «@» in the text, it offers what to insert (the commands), emoji,
@@ -213,6 +214,12 @@ export function useCommandMenu(getView: () => EditorView | undefined) {
         replaceQuery(e.text, e.keepMenu)
         const v = getView()
         if (e.complete && v) startCompletion(v)
+        return
+      }
+      case 'props': {
+        replaceQuery('')
+        const v = getView()
+        if (v) addFrontMatter(v)
         return
       }
       case 'request': {

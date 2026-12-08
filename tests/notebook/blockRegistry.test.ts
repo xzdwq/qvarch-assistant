@@ -10,7 +10,7 @@ import type { CommandContext } from '../../src/notebook/commands/command'
 describe('block registry', () => {
   it('has one spec per kind, keyed by its kind', () => {
     for (const [k, s] of Object.entries(BLOCK_SPECS)) expect(s.kind).toBe(k)
-    expect(ALL_BLOCK_SPECS).toHaveLength(28)
+    expect(ALL_BLOCK_SPECS).toHaveLength(29)
     expect([...RUNNABLE_KINDS].sort()).toEqual(['code', 'http', 'pw', 'save', 'shell', 'sql', 'tpl', 'values'])
   })
   it('a fence is recognized by one spec at most', () => {
@@ -64,6 +64,7 @@ describe('«@» commands', () => {
     firstDbConnection: () => 'main',
     currentSiteUrl: () => 'https://site/',
     now: () => new Date(2026, 9, 23),
+    dateFormat: () => 'dd.MM.yyyy',
     newId: () => 'id1',
     ...o,
   })
@@ -71,7 +72,7 @@ describe('«@» commands', () => {
   it('every command is in the menu once, in its order', () => {
     expect(unorderedCommandIds()).toEqual([])
     expect(new Set(MENU_ORDER).size).toBe(MENU_ORDER.length)
-    expect(NOTE_COMMANDS.map((c) => c.title)).toEqual(['Аудио', 'Эмодзи', 'HTTP-запрос', 'Playwright', 'Запрос к БД', 'Перебор параметров запроса', 'Тестовые файлы', 'Регрессия', 'Браузер', 'Цикл', 'Текст по шаблону', 'Значения заметки', 'Сохранить в файл', 'Расписание (cron)', 'Код JS / TS', 'Оболочка — PowerShell / cmd / bash', 'Данные JSON', 'Значение переменной', 'Работа', 'Доска', 'Чат', 'Таблица', 'График', 'Схема', 'Выноска', 'Свёртка', 'Оглавление', 'Изображение', 'Чек-лист', 'Код', 'Разделитель', 'Дата'])
+    expect(NOTE_COMMANDS.map((c) => c.title)).toEqual(['Аудио', 'Эмодзи', 'HTTP-запрос', 'Playwright', 'Запрос к БД', 'Перебор параметров запроса', 'Тестовые файлы', 'Регрессия', 'Браузер', 'Цикл', 'Текст по шаблону', 'Значения заметки', 'Сохранить в файл', 'Расписание (cron)', 'Код JS / TS', 'Оболочка — PowerShell / cmd / bash', 'Данные JSON', 'Значение переменной', 'Работа', 'Подборка', 'Свойства', 'Доска', 'Чат', 'Таблица', 'График', 'Схема', 'Выноска', 'Свёртка', 'Оглавление', 'Изображение', 'Чек-лист', 'Код', 'Разделитель', 'Дата'])
   })
   it('finds commands by a word start, Russian or English', () => {
     expect(matchCommands('ауд').map((c) => c.id)).toEqual(['audio'])
@@ -107,7 +108,8 @@ describe('«@» commands', () => {
     expect(run('board')).toEqual({ kind: 'insertText', text: '@доска ', keepMenu: true })
     expect(run('todo')).toEqual({ kind: 'insertText', text: '- [ ] ' })
     expect(run('code')).toEqual({ kind: 'insertText', text: '```', complete: true })
-    expect(run('date')).toEqual({ kind: 'insertText', text: '23 октября 2026 ' })
+    expect(run('date')).toEqual({ kind: 'insertText', text: '23.10.2026 ' })
+    expect(run('date', { dateFormat: () => 'd MMMM yyyy' })).toEqual({ kind: 'insertText', text: '23 октября 2026 ' })
     const md = (id: string, o?: Partial<CommandContext>) => (run(id, o) as { markdown: string }).markdown
     expect(md('divider')).toBe('---')
     expect(md('toc')).toBe('```toc\n```')

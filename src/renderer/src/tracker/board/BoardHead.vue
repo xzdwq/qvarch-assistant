@@ -6,6 +6,7 @@ import DatePick from '../../components/DatePick.vue'
 import DateRangePicker from '../../components/DateRangePicker.vue'
 import { periodTotals } from '@shared/tracker/boardTime'
 import { useWorkBoard } from './useWorkBoard'
+import { openDailyNote } from '../../lib/dailyNote'
 
 /** The board's head: the period with its arrows and range picker, the day, timeline follow, the period's sums. */
 const { day, per, weekStart, weekEnd, weekTitle, shiftPeriod, onNavWheel, toWeek, days, now, top, isToday, following, tlRef } = useWorkBoard()
@@ -17,6 +18,9 @@ function applyRange(a: string, b: string): void {
   per.value = { mode: 'range', from: a, to: b }
 }
 const totals = computed(() => periodTotals(days.value, now.value))
+/** The chosen day's note (the notebook's «Дни»). */
+const dayText = computed(() => day.value.split('-').reverse().join('.'))
+const openDaily = () => void openDailyNote(day.value).catch((e: Error) => window.alert(e.message))
 </script>
 
 <template>
@@ -29,6 +33,7 @@ const totals = computed(() => periodTotals(days.value, now.value))
     <DateRangePicker v-if="rangeOpen" :from="weekStart" :to="weekEnd" :anchor="rangeEl" :max="62" @apply="applyRange" @close="rangeOpen = false" />
     <button v-if="per.mode === 'range'" class="toweek tw:h-28 tw:py-0 tw:px-10 tw:text-[12px] tw:[.seg_&]:not-[.quick_&]:h-22 tw:[.seg_&]:not-[.quick_&]:py-0 tw:[.seg_&]:not-[.quick_&]:px-10 tw:[.seg_&]:border-0 tw:[.seg_&]:rounded-none tw:[.seg_&]:bg-transparent tw:[.seg_&]:not-[.quick_&]:text-muted tw:[.seg_&]:not-[.quick_&]:font-data tw:[.seg_&]:not-[.quick_&]:text-[10.5px] tw:[.seg_&]:uppercase tw:[.quick_&]:h-22 tw:[.quick_&]:py-0 tw:[.quick_&]:px-6 tw:[.quick_&]:font-data tw:[.quick_&]:text-[10.5px] tw:[.quick_&]:text-text-2 tw:[.quick_&]:hover:border-accent tw:[.quick_&]:hover:text-accent-fg" title="Показывать неделю выбранного дня" @click="toWeek">Неделя</button>
     <DatePick v-model="day" />
+    <button class="tw:inline-flex tw:items-center tw:justify-center tw:w-30 tw:h-30 tw:p-0 tw:border tw:border-border-2 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:bg-hover tw:hover:text-text" :title="`Заметка дня ${dayText}: работа за день и свои записи (откроется в блокноте, первый раз — создастся)`" @click="openDaily"><Icon name="notebook" :size="13" /></button>
     <!-- always there (hidden when not for this day / the week): the bar never changes its size -->
     <button class="follow tw:inline-flex tw:items-center tw:justify-center tw:w-30 tw:h-30 tw:p-0 tw:border tw:border-border-2 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:[&.on]:border-accent/60 tw:[&.on]:bg-accent/16 tw:[&.on]:text-accent-fg tw:[.seg_&]:not-[.quick_&]:h-22 tw:[.seg_&]:not-[.quick_&]:py-0 tw:[.seg_&]:not-[.quick_&]:px-10 tw:[.seg_&]:not-[&.on]:border-0 tw:[.seg_&]:rounded-none tw:[.seg_&]:not-[&.on]:bg-transparent tw:[.seg_&]:not-[&.on]:not-[.quick_&]:text-muted tw:[.seg_&]:not-[.quick_&]:font-data tw:[.seg_&]:not-[.quick_&]:text-[10.5px] tw:[.seg_&]:uppercase tw:[.seg_&]:[&.on]:bg-accent-soft tw:[.seg_&]:[&.on]:text-accent-fg tw:[.quick_&]:h-22 tw:[.quick_&]:py-0 tw:[.quick_&]:px-6 tw:[.quick_&]:font-data tw:[.quick_&]:text-[10.5px] tw:[.quick_&]:not-[&.on]:text-text-2 tw:[&&]:[.quick_&]:hover:border-accent tw:[&&]:[.quick_&]:hover:text-accent-fg tw:hover:enabled:not-[&.on]:not-[.seg_&]:bg-hover tw:hover:enabled:not-[&.on]:not-[.seg_&]:not-[.quick_&]:border-border-3" :style="{ visibility: top === 'timeline' && isToday ? 'visible' : 'hidden' }" :class="{ on: following }" :title="following ? 'Автопрокрутка включена: таймлайн следует за текущим временем' : 'Автопрокрутка: таймлайн следует за текущим временем'" @click="tlRef?.toggleFollow()"><Icon name="follow" :size="13" /></button>
     <span class="tots tw:inline-flex tw:gap-16 tw:ml-auto tw:text-muted tw:font-data tw:text-[10.5px] tw:tracking-[0.05em]">

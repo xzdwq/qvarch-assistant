@@ -7,6 +7,7 @@ import { notesCount } from '@nb/domain/noteFacts'
 import SideTools from './SideTools.vue'
 import VaultTree from './VaultTree.vue'
 import VaultSearch from './VaultSearch.vue'
+import SideChats from './SideChats.vue'
 
 /** The notes side: its tool bar, the tree or the search, the count of notes with import and the vault's folder. */
 const { editing, transfer } = useNotebookScreen()
@@ -19,6 +20,7 @@ const reveal = (p: string) => window.qa.vaultReveal(p)
   <aside class="nside tw:flex-none tw:flex tw:flex-col tw:min-h-0 tw:bg-bg" :style="{ width: `${layout.side}px` }">
     <SideTools />
     <VaultTree v-if="layout.sideTab === 'files'" />
+    <SideChats v-else-if="layout.sideTab === 'chats'" />
     <VaultSearch v-else />
     <div class="nfoot tw:flex-none tw:flex tw:items-center tw:gap-6 tw:h-30 tw:px-12 tw:border-t tw:border-t-border tw:text-muted tw:text-[11.5px]">
       <span>{{ notesCount(files.length) }}</span>

@@ -146,3 +146,15 @@ export function workReport(days: Array<{ day: string; entries: Array<WorkItem & 
   out.total = unionOf(all)
   return out
 }
+
+/** The report's columns as exported (copied / saved as Excel, CSV). */
+export const WORK_EXPORT_COLUMNS = ['Дата', 'Тип', 'Название', 'Задача', 'Начало', 'Конец', 'Длительность'] as const
+/** The report as rows to export: a row per event (the date `dd.mm.yyyy`, the length `H:MM`). */
+export function workRows(r: WorkReport, kindLabel: (kind: string) => string, hm: (t: number) => string): string[][] {
+  const day = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`
+  const len = (ms: number) => {
+    const min = Math.round(ms / 60000)
+    return `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')}`
+  }
+  return r.days.flatMap((d) => d.items.map((it) => [day(d.day), kindLabel(it.kind), it.label, it.task ?? '', hm(it.start), hm(it.end), len(it.end - it.start)]))
+}

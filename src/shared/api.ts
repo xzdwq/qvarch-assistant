@@ -10,6 +10,8 @@ import type { ValueFileApi } from './valueFiles'
 import type { LocalChat } from './transport/localChat'
 import type { ChatCacheData } from './transport/chatOffline'
 import type { HarnessSettings } from './agent/harness/constants'
+import type { LinkCardData } from './notebook/linkCards'
+import type { ExportFormat } from './notebook/noteExport'
 import type { HarnessRun } from './agent/harness/model'
 import type { HarnessGuide } from './agent/harness/guides'
 import type { DayData, DayStateMessage, Entry, LiveStatus, LocalTask, Note, VoiceState, PublicSettings, Selection, SettingsPatch } from './types'
@@ -354,9 +356,13 @@ export interface QaApi {
   jiraVersionIssues(id: string): Promise<string[]>
   /** One Jira task in full (with its description). */
   jiraIssue(key: string): Promise<JiraIssue | undefined>
+  /** A link card of a note: the page's title, description, icon — read through the browser's profile (kept a while). */
+  linkPreview(url: string): Promise<LinkCardData>
   openExternal(url: string): void
   /** A picture (PNG / JPEG bytes) into the system clipboard. */
   copyImage(bytes: Uint8Array): Promise<void>
+  /** A text into the system clipboard by main (works with the focus in a page of the browser too). */
+  copyText(text: string): Promise<void>
   /** Live typing combo (sent on every batch of key presses). */
   onCombo(cb: (c: ComboState) => void): () => void
   getCombo(): Promise<ComboState>
@@ -520,6 +526,8 @@ export interface QaApi {
   harnessGuideReset(id: string): Promise<HarnessGuide[]>
   /** The document (with its pictures, boards, results if chosen) into one .qvdoc file; undefined — cancelled. */
   docExport(path: string): Promise<{ file: string; docs: number; files: number; missing: string[] } | undefined>
+  /** A note saved as a PDF / an HTML page (its pictures inside) where the dialog says; undefined — cancelled. */
+  noteExport(path: string, format: ExportFormat): Promise<string | undefined>
   /** A .qvdoc file unpacked into a folder of the vault; undefined — cancelled. */
   docImport(dir: string): Promise<{ main: string; paths: string[]; folder?: string } | undefined>
   /** A .qvdoc file (its path on disk — dropped) unpacked into a folder of the vault. */

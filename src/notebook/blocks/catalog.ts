@@ -22,6 +22,7 @@ const SAMPLE_CTX: CommandContext = {
   firstDbConnection: () => 'db',
   currentSiteUrl: () => 'https://example.com',
   now: () => new Date(),
+  dateFormat: () => 'dd.MM.yyyy',
   newId: () => 'id1',
 }
 

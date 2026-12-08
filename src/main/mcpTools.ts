@@ -10,6 +10,9 @@ import { workTools } from './tools/workTools'
 import { shellTools } from './tools/shellTools'
 import type { SshSession } from '../shared/ssh/sessions'
 import { dbTools } from './tools/dbTools'
+import { knowledgeTools } from './tools/knowledgeTools'
+import type { ExportFormat } from '../shared/notebook/noteExport'
+import type { LinkCardData } from '../shared/notebook/linkCards'
 import { modelMask } from './agent/modelMask'
 import type { DbConn } from '../shared/sql/connection'
 import type { DbSchema, SqlRunOut } from '../shared/sql/result'
@@ -44,7 +47,11 @@ export interface ToolCtx {
     schema: (conn: string) => Promise<DbSchema | { error: string }>
     query: (conn: string, sql: string) => Promise<SqlRunOut>
   }
+  /** A note saved as a PDF / an HTML page at a file; its path. */
+  exportNote: (rel: string, format: ExportFormat, out: string) => Promise<string>
+  /** A page's card (its title, description, site), read through the browser's profile. */
+  linkPreview: (url: string) => Promise<LinkCardData>
 }
 
 /** Every tool, by area (their answers masked: the notes' hidden values never reach the AI). */
-export const qvarchTools = (c: ToolCtx): McpTool[] => modelMask.tools([...notesTools(c), ...runTools(c), ...cronTools(c), ...workTools(c), ...shellTools(c), ...dbTools(c)])
+export const qvarchTools = (c: ToolCtx): McpTool[] => modelMask.tools([...notesTools(c), ...knowledgeTools(c), ...runTools(c), ...cronTools(c), ...workTools(c), ...shellTools(c), ...dbTools(c)])

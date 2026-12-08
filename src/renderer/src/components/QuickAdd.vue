@@ -6,6 +6,8 @@ import { parseQuick, withTime, type Quick } from '@shared/quickadd'
 import type { TaskRef } from '@shared/jira'
 import type { Ms } from '@shared/types'
 import { isOwnTask } from '@shared/work'
+import { withOption, type AttrPick, type EntryAttrs } from '@shared/tracker/attributes'
+import { attrDefs } from '../lib/attributes'
 import { kindColor, kindLabel, kinds } from '../lib/palette'
 import { useQuickSuggest } from '../tracker/quick/useQuickSuggest'
 import Icon from './Icon.vue'
@@ -14,9 +16,10 @@ import TaskSearch from './TaskSearch.vue'
 import TimeRange from './TimeRange.vue'
 
 /**
- * One line to add anything to the work: a past piece of time or a plan. The text is understood as it is typed
- * (time, duration, task key, #kind, day — see shared/quickadd) and shown under the line before Enter.
- * "@" — pick a task, "#" — pick a kind.
+ * One field to add anything to the work: a past piece of time or a plan. Its first line is understood as it is typed
+ * (time, duration, task key, #kind, day — see shared/quickadd) and shown under it before Enter; the lines after it
+ * (Shift+Enter) — the description. "@" — pick a task, "#" — a kind or a value of an attribute («Проект»…; a word not
+ * in its list yet — put there).
  */
 export interface QuickDraft {
   day: string
@@ -24,7 +27,9 @@ export interface QuickDraft {
   end: Ms
   kind: string
   label: string
+  description?: string
   task?: TaskRef
+  attrs?: EntryAttrs
 }
 const props = defineProps<{
   day: string
@@ -41,9 +46,11 @@ const emit = defineEmits<{
 
 // (the line not added yet — as left, back from another section)
 const text = useDraft('quickadd:line')
-const inp = ref<HTMLInputElement>()
+const inp = ref<HTMLTextAreaElement>()
 const focused = ref(false)
 const attached = ref<TaskRef>()
+/** The attributes' values picked by «#» (attribute id → option id). */
+const picked = ref<EntryAttrs>({})
 const KIND_KEY = 'qa.quickKind'
 const kindSel = ref(readKind())
 function readKind(): string {
@@ -68,13 +75,44 @@ const { summaryOf, sug, active, sugOpen, updateSug, pickSug, onSugKey } = useQui
   setText: (t) => (text.value = t),
   field: () => inp.value,
   kinds: () => shownKinds.value,
-  blanks: /\s{2,}/g,
-  onPick: (type, it) => (type === '#' ? (kindSel.value = it.id) : (attached.value = { key: it.id, summary: it.sub ?? '' })),
+  attrs: () => attrDefs.value,
+  // (the line breaks stay)
+  blanks: / {2,}/g,
+  onPick: (type, it) => {
+    if (it.attr) void pickAttr(it.attr)
+    else if (type === '#') kindSel.value = it.id
+    else attached.value = { key: it.id, summary: it.sub ?? '' }
+  },
 })
+/** An attribute's value picked; a new one put into its list first (the settings, every window). */
+async function pickAttr(a: AttrPick): Promise<void> {
+  let option = a.option
+  if (a.create) {
+    const r = withOption(attrDefs.value, a.attr, a.label, () => `o${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`)
+    option = r.option
+    if (option) await window.qa.updateSettings({ attributes: JSON.parse(JSON.stringify(r.defs)) as typeof r.defs })
+  }
+  if (option) picked.value = { ...picked.value, [a.attr]: option }
+}
+/** The picked values as chips: the value, the attribute's name and colour. */
+const attrChips = computed(() =>
+  Object.entries(picked.value).flatMap(([id, opt]) => {
+    const d = attrDefs.value.find((x) => x.id === id)
+    const label = d?.options.find((o) => o.id === opt)?.label
+    return d && label ? [{ id, label, name: d.name, color: d.color }] : []
+  }),
+)
+function dropAttr(id: string): void {
+  const { [id]: _gone, ...rest } = picked.value
+  picked.value = rest
+}
+/** The first line is read (time, task, kind…); the rest is the description. */
+const firstLine = computed(() => text.value.split('\n')[0])
+const description = computed(() => text.value.split('\n').slice(1).join('\n').trim())
 
 /** How the line is read: the shown day, its week, the kinds. */
 const parseCtx = () => ({ day: props.day, weekStart: props.weekStart, kinds: kinds.value })
-const q = computed(() => parseQuick(text.value, parseCtx()))
+const q = computed(() => parseQuick(firstLine.value, parseCtx()))
 const task = computed<TaskRef | undefined>(() => attached.value ?? (q.value.task ? { key: q.value.task, summary: summaryOf(q.value.task) } : undefined))
 const kind = computed(() => q.value.kind ?? (task.value && !attached.value ? 'task' : kindSel.value))
 // ---------- the day and the time under the line: the wheel / the keys change them ----------
@@ -96,7 +134,8 @@ const range = computed(() => {
 const timed = computed(() => q.value.start !== undefined)
 /** A time set from outside the text (the preview, the timeline): written into the line itself — one source of truth. */
 function putTime(start: Ms, end: Ms): void {
-  text.value = withTime(text.value, parseCtx(), formatHM(start), formatHM(end))
+  const [first, ...rest] = text.value.split('\n')
+  text.value = [withTime(first, parseCtx(), formatHM(start), formatHM(end)), ...rest].join('\n')
 }
 // the range the line names, told out (the timeline's band follows it); none — no time in the line
 watch(
@@ -119,8 +158,8 @@ function keyDay(e: KeyboardEvent): void {
 }
 /** The time set by hand in the preview (TimeRange keeps the start before the end): into the line. */
 const setRange = (r: { start: number; end: number }) => putTime(r.start, r.end)
-const label = computed(() => q.value.label || (task.value ? `${task.value.key} ${task.value.summary}`.trim() : kindLabel(kind.value)))
-const ready = computed(() => !!(q.value.label || task.value || q.value.kind || q.value.parts.length))
+const label = computed(() => q.value.label || (task.value ? `${task.value.key} ${task.value.summary}`.trim() : attrChips.value.map((a) => a.label).join(' · ') || kindLabel(kind.value)))
+const ready = computed(() => !!(q.value.label || task.value || q.value.kind || q.value.parts.length || attrChips.value.length || description.value))
 const otherDay = computed(() => finalDay.value !== props.day)
 const dayText = (d: string) => {
   const s = new Date(`${d}T12:00:00`).toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'short' })
@@ -130,36 +169,48 @@ const dayText = (d: string) => {
 function submit(): void {
   if (!ready.value) return
   const r = range.value
-  emit('add', { day: finalDay.value, start: r.start, end: r.end, kind: kind.value, label: label.value, task: task.value })
+  const attrs = Object.keys(picked.value).length ? { ...picked.value } : undefined
+  emit('add', { day: finalDay.value, start: r.start, end: r.end, kind: kind.value, label: label.value, description: description.value || undefined, task: task.value, attrs })
   dayOv.value = undefined
+  clear()
+  sug.value = undefined
+}
+/** The field emptied: the text, the task, the values. */
+function clear(): void {
   text.value = ''
   attached.value = undefined
-  sug.value = undefined
+  picked.value = {}
 }
 
 /** «Запись»: a new recorded event begun with the line's kind and text (the line cleared); stopped on the event itself. */
 function record(): void {
   emit('record', { kind: kind.value, label: label.value })
-  text.value = ''
-  attached.value = undefined
+  clear()
 }
 
 // ---------- the line's keys (the «@» / «#» list first, while it is open) ----------
 const fieldEl = ref<HTMLElement>()
-/** Enter adds; Esc clears the line, an empty one is left. */
+/** Enter adds (Shift+Enter — a new line: the description); Esc clears the field, an empty one is left. */
 const LINE_KEYS: Partial<Record<string, (e: KeyboardEvent) => void>> = {
   Enter: (e) => {
+    if (e.shiftKey) return
     e.preventDefault()
     submit()
   },
   Escape: (e) => {
     e.stopPropagation()
-    if (text.value || attached.value) {
-      text.value = ''
-      attached.value = undefined
-    } else inp.value?.blur()
+    if (text.value || attached.value || attrChips.value.length) clear()
+    else inp.value?.blur()
   },
 }
+// the field grows with its lines (up to a few)
+function fit(): void {
+  const t = inp.value
+  if (!t) return
+  t.style.height = 'auto'
+  t.style.height = `${Math.min(140, t.scrollHeight)}px`
+}
+watch(text, () => void nextTick(fit))
 function onKey(e: KeyboardEvent): void {
   if (!onSugKey(e)) LINE_KEYS[e.key]?.(e)
 }
@@ -189,24 +240,29 @@ defineExpose({ focus, setTime })
           <Icon :name="k.icon" :size="14" />
         </button>
       </span>
-      <div ref="fieldEl" class="qfield tw:flex-1 tw:min-w-0 tw:flex tw:items-center tw:gap-8 tw:h-34 tw:py-0 tw:px-10 tw:border tw:border-border-2 tw:rounded-r2 tw:bg-field tw:group-[.focused]/qa:border-accent">
-        <Icon name="plus" :size="14" class="qplus tw:[&&]:flex-none tw:text-accent-fg" />
-        <span v-if="attached" class="qchip tw:inline-flex tw:items-center tw:gap-4 tw:flex-none tw:h-22 tw:pt-0 tw:pr-2 tw:pb-0 tw:pl-7 tw:rounded-r2 tw:bg-info/16 tw:text-info-fg tw:font-data tw:text-[11.5px]" :title="attached.summary">
+      <div ref="fieldEl" class="qfield tw:flex-1 tw:min-w-0 tw:flex tw:items-start tw:gap-8 tw:min-h-34 tw:py-0 tw:px-10 tw:border tw:border-border-2 tw:rounded-r2 tw:bg-field tw:group-[.focused]/qa:border-accent">
+        <Icon name="plus" :size="14" class="qplus tw:[&&]:flex-none tw:mt-10 tw:text-accent-fg" />
+        <span v-for="a in attrChips" :key="a.id" class="tw:inline-flex tw:items-center tw:gap-4 tw:flex-none tw:h-22 tw:mt-6 tw:pt-0 tw:pr-2 tw:pb-0 tw:pl-7 tw:rounded-r2 tw:bg-(--c)/16 tw:text-(--c) tw:text-[11.5px]" :style="{ '--c': a.color }" :title="`${a.name}: ${a.label}`">
+          <Icon name="tag" :size="11" />{{ a.label }}
+          <button class="tw:inline-flex tw:p-3 tw:border-0 tw:bg-transparent tw:text-inherit" :title="`Убрать «${a.name}»`" @click="dropAttr(a.id)"><Icon name="x" :size="10" /></button>
+        </span>
+        <span v-if="attached" class="qchip tw:inline-flex tw:items-center tw:gap-4 tw:flex-none tw:h-22 tw:mt-6 tw:pt-0 tw:pr-2 tw:pb-0 tw:pl-7 tw:rounded-r2 tw:bg-info/16 tw:text-info-fg tw:font-data tw:text-[11.5px]" :title="attached.summary">
           <Icon :name="isOwnTask(attached.key) ? 'checkSquare' : 'jira'" :size="11" />{{ attached.key }}
           <button class="tw:inline-flex tw:p-3 tw:border-0 tw:bg-transparent tw:text-inherit" title="Убрать задачу" @click="attached = undefined"><Icon name="x" :size="10" /></button>
         </span>
-        <input class="tw:flex-1 tw:min-w-0 tw:h-full tw:p-0 tw:border-0 tw:bg-transparent tw:text-[13.5px]"
+        <textarea class="tw:flex-1 tw:min-w-0 tw:h-34 tw:py-8 tw:px-0 tw:border-0 tw:bg-transparent tw:text-[13.5px] tw:leading-[18px] tw:resize-none tw:overflow-auto tw:outline-none"
           ref="inp"
           v-model="text"
+          rows="1"
           spellcheck="false"
-          placeholder="Что сделано или в планах — время, ABC-123, #вид, завтра…"
+          placeholder="Что сделано или в планах — время, ABC-123, #вид или проект, завтра… (Shift+Enter — описание)"
           @keydown="onKey"
           @input="updateSug"
           @click="updateSug"
           @focus="focused = true"
           @blur="(focused = false), (sug = undefined)"
-        />
-        <kbd class="tw:flex-none tw:py-0 tw:px-5 tw:border tw:border-border-2 tw:rounded-r1 tw:text-dim tw:font-data tw:text-[10.5px]" v-if="!focused && !text">N</kbd>
+        ></textarea>
+        <kbd class="tw:flex-none tw:mt-9 tw:py-0 tw:px-5 tw:border tw:border-border-2 tw:rounded-r1 tw:text-dim tw:font-data tw:text-[10.5px]" v-if="!focused && !text">N</kbd>
       </div>
       <TaskSearch :marked="attached ? [attached.key] : []" placeholder="Задача для этой записи" @pick="(t) => (attached = t)">
         <button class="qb tw:inline-flex tw:items-center tw:justify-center tw:w-34 tw:h-34 tw:p-0 tw:text-text-2" title="Задача Jira или своя"><Icon name="jira" :size="14" /></button>
@@ -224,11 +280,13 @@ defineExpose({ focus, setTime })
         <span v-if="task" class="pv task tw:inline-flex tw:items-center tw:gap-5 tw:flex-none tw:h-20 tw:py-0 tw:px-7 tw:rounded-r2 tw:max-w-340 tw:bg-info/14 tw:text-info-fg tw:font-data tw:[&.unknown]:bg-warn/14 tw:[&.unknown]:text-warn-fg" :class="{ unknown: !task.summary }" :title="task.summary || 'Задача не найдена в списке'">
           <Icon :name="isOwnTask(task.key) ? 'checkSquare' : 'jira'" :size="11" />{{ task.key }}<span v-if="task.summary" class="ts tw:overflow-hidden tw:text-ellipsis tw:font-ui tw:text-text-2">{{ task.summary }}</span>
         </span>
+        <span v-for="a in attrChips" :key="a.id" class="pv tw:inline-flex tw:items-center tw:gap-5 tw:flex-none tw:h-20 tw:py-0 tw:px-7 tw:rounded-r2 tw:bg-(--c)/14 tw:text-(--c)" :style="{ '--c': a.color }" :title="a.name"><Icon name="tag" :size="11" />{{ a.label }}</span>
+        <span v-if="description" class="pv tw:inline-flex tw:items-center tw:gap-5 tw:flex-none tw:h-20 tw:py-0 tw:px-7 tw:rounded-r2 tw:bg-panel-3 tw:text-text-2" :title="description"><Icon name="note" :size="11" />описание</span>
         <span class="pv lbl tw:inline-flex tw:items-center tw:gap-5 tw:h-20 tw:py-0 tw:px-7 tw:rounded-r2 tw:flex-[0_1_auto] tw:min-w-0 tw:overflow-hidden tw:text-ellipsis tw:bg-transparent tw:text-text">«{{ label }}»</span>
         <span class="grow tw:flex-1"></span>
         <span class="enter tw:flex-none tw:text-dim tw:font-data tw:text-[10.5px]">Enter ⏎</span>
       </template>
-      <span v-else class="hint tw:text-dim tw:overflow-hidden tw:text-ellipsis">«ревью ABC-123 14:00-15:00» · «созвон 30м #созвон» · «завтра 10:00 демо» · <b class="tw:text-accent-fg tw:font-data">@</b> задача · <b class="tw:text-accent-fg tw:font-data">#</b> вид</span>
+      <span v-else class="hint tw:text-dim tw:overflow-hidden tw:text-ellipsis">«ревью ABC-123 14:00-15:00» · «созвон 30м #созвон» · «завтра 10:00 демо» · <b class="tw:text-accent-fg tw:font-data">@</b> задача · <b class="tw:text-accent-fg tw:font-data">#</b> вид, проект · Shift+Enter — описание</span>
     </div>
     <Popover v-model:open="sugOpen" :anchor="fieldEl" :width="420" align-left :chrome="0" max-height="none" :esc="false" class="qa-sug tw:flex tw:flex-col tw:p-4 tw:border tw:border-border-2 tw:rounded-r3 tw:bg-pop tw:shadow-pop" @mousedown.prevent>
         <button v-for="(it, i) in sug!.items" :key="it.id" class="qs tw:flex tw:items-center tw:gap-8 tw:py-6 tw:px-8 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text tw:text-[12.5px] tw:text-left tw:whitespace-nowrap tw:[&.on]:bg-accent-soft tw:hover:enabled:not-[&.on]:bg-hover tw:hover:enabled:border-border-3" :class="{ on: i === active }" @mouseenter="active = i" @click="pickSug(i)">

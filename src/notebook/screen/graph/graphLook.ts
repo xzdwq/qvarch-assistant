@@ -16,6 +16,7 @@ export const NODE_LOOK: Record<ViewNodeKind, { title: string; color: `--${string
   host: { title: 'сайт', color: '--graph-host', icon: 'globe' },
   jira: { title: 'задача', color: '--graph-jira', icon: 'jira' },
   event: { title: 'событие', color: '--graph-event', icon: 'calendar' },
+  prop: { title: 'свойство', color: '--graph-prop', icon: 'list' },
 }
 
 /** A node's radius: the base, growing with the root of its links, at most `MAX_GROW` times the base. */

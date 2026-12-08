@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { chatRoomsIn } from '../../notebook/blocks/chat/model'
 import { runChipsOf } from '../../notebook/domain/noteBlocks'
 import { headTags } from '../../notebook/domain/graph/tags'
+import { propMap, type PropValue } from '../../shared/notebook/noteProps'
 import { formatOf } from '../../shared/transport/sharedFormats'
 import { SPACE_LINK_FILE } from '../../shared/transport/space'
 import { BOARD_EXT } from '../../shared/whiteboard'
@@ -15,6 +16,8 @@ export interface FileFacts {
   chats?: string[]
   /** The tags of its first line. */
   tags?: string[]
+  /** Its properties (front matter). */
+  props?: Record<string, PropValue>
 }
 /** A board's mark is at its very start: only its head is read (a board may be big). */
 const HEAD_BYTES = 200
@@ -35,7 +38,8 @@ const READERS: Record<string, (file: string, rel: string) => FileFacts> = {
     const runs = runChipsOf(text)
     const chats = chatRoomsIn(text)
     const tags = headTags(text)
-    return { doc: formatOf(rel)?.docOf(text) || undefined, ...(runs.length ? { runs } : {}), ...(chats.length ? { chats } : {}), ...(tags.length ? { tags } : {}) }
+    const props = propMap(text)
+    return { doc: formatOf(rel)?.docOf(text) || undefined, ...(runs.length ? { runs } : {}), ...(chats.length ? { chats } : {}), ...(tags.length ? { tags } : {}), ...(Object.keys(props).length ? { props } : {}) }
   },
   [BOARD_EXT]: (file, rel) => ({ doc: formatOf(rel)?.docOf(readHead(file)) || undefined }),
 }

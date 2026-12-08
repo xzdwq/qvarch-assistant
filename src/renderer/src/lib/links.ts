@@ -6,6 +6,8 @@
 let inApp = false
 /** The app's own links (`qvarch://<kind>/…`): each kind opened by its context (a shared note — the notebook). */
 const appLinks = new Map<string, (url: string) => void>()
+/** The link being opened was asked for in the app's browser (the middle button's click, see setupLinks). */
+export const linkInApp = () => inApp
 export const onAppLink = (kind: string, open: (url: string) => void) => void appLinks.set(kind, open)
 export function openUrl(url: string, here = inApp): void {
   const app = /^qvarch:\/\/(\w+)\//i.exec(url)

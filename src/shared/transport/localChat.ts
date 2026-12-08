@@ -13,6 +13,8 @@ export interface LocalChat {
   agents: ChatAgent[]
   messages: ChatMessage[]
   readSeq: number
+  /** A fork: the chat it was copied from. */
+  forkOf?: string
 }
 export const isLocalChat = (x: unknown): x is LocalChat => {
   const c = x as LocalChat
@@ -21,7 +23,7 @@ export const isLocalChat = (x: unknown): x is LocalChat => {
 /** The room it is shown as (its owner its only member). */
 export function roomOfLocal(c: LocalChat, me: DeviceInfo): ChatRoom {
   const last = c.messages.at(-1)
-  return { id: c.id, title: c.title, members: [me], lastSeq: last?.seq ?? 0, readSeq: c.readSeq, createdBy: me.id, ...(last ? { last } : {}), ...(c.agents.length ? { agents: c.agents } : {}) }
+  return { id: c.id, title: c.title, members: [me], lastSeq: last?.seq ?? 0, readSeq: c.readSeq, createdBy: me.id, ...(last ? { last } : {}), ...(c.agents.length ? { agents: c.agents } : {}), ...(c.forkOf ? { forkOf: c.forkOf } : {}) }
 }
 /** What a message is written as here: the text, by whom (an agent of one's own — `agent`), with what. */
 export type LocalPost = Pick<ChatMessage, 'text'> & Partial<Pick<ChatMessage, 'agent' | 'chain' | 'mentions' | 'attach' | 'reply'>>

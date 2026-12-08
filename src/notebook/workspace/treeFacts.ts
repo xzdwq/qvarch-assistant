@@ -7,6 +7,7 @@ import { shareBadges, type ShareBadge } from '@shared/transport/treeSharing'
 import { useTransport } from '@renderer/lib/transport'
 import { runChipsOf } from '@nb/domain/noteBlocks'
 import { headTags } from '@nb/domain/graph/tags'
+import { propMap, type PropValue } from '@shared/notebook/noteProps'
 import { docs } from './noteDocs'
 import { sharedInfo, spaces } from './sharedDocs'
 import { tree } from './vaultTreeStore'
@@ -18,14 +19,21 @@ import { tree } from './vaultTreeStore'
  */
 
 /** The last open text read, and what it gave — read again only when the text changed. */
-const live = new Map<string, { text: string; runs: string[]; chats: string[]; tags: string[]; doc: string }>()
-function liveOf(path: string): { runs: string[]; chats: string[]; tags: string[]; doc: string } | undefined {
+interface LiveFacts {
+  runs: string[]
+  chats: string[]
+  tags: string[]
+  props: Record<string, PropValue>
+  doc: string
+}
+const live = new Map<string, LiveFacts & { text: string }>()
+function liveOf(path: string): LiveFacts | undefined {
   const d = docs.get(path)
   if (!d?.loaded) return undefined
   const hit = live.get(path)
   if (hit?.text === d.text) return hit
   const note = path.endsWith('.md')
-  const got = { text: d.text, runs: note ? runChipsOf(d.text) : [], chats: note ? chatRoomsIn(d.text) : [], tags: note ? headTags(d.text) : [], doc: sharedDocOfFile(path, d.text) }
+  const got = { text: d.text, runs: note ? runChipsOf(d.text) : [], chats: note ? chatRoomsIn(d.text) : [], tags: note ? headTags(d.text) : [], props: note ? propMap(d.text) : {}, doc: sharedDocOfFile(path, d.text) }
   live.set(path, got)
   return got
 }
@@ -47,6 +55,8 @@ export const runsOf = (n: VaultNode): string[] => liveOf(n.path)?.runs ?? n.runs
 export const hasChatOf = (n: VaultNode): boolean => (liveOf(n.path)?.chats ?? n.chats ?? []).length > 0
 /** The tags of a note's first line (shown before its components). */
 export const headTagsOf = (n: VaultNode): string[] => liveOf(n.path)?.tags ?? n.tags ?? []
+/** A note's properties (its front matter): an open note's as typed. */
+export const propsOfNode = (n: VaultNode): Record<string, PropValue> => liveOf(n.path)?.props ?? n.props ?? {}
 const docOf = (n: VaultNode): string | undefined => {
   const l = liveOf(n.path)
   return l ? l.doc || undefined : n.doc

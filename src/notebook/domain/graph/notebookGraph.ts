@@ -16,7 +16,7 @@ export interface EdgeRow {
   label: string
 }
 /** How many notes must share a thing of a kind for it to be drawn. */
-const SHARED_BY: Record<ViewKind, number> = { tag: 1, table: 2, endpoint: 2, host: 2, jira: 2, event: 2 }
+const SHARED_BY: Record<ViewKind, number> = { tag: 1, table: 2, endpoint: 2, host: 2, jira: 2, event: 2, prop: 2 }
 
 const isViewKind = (k: GraphNodeKind): k is ViewKind => (VIEW_KINDS as readonly string[]).includes(k)
 const nameOf = (path: string) => path.replace(/^.*\//, '').replace(/\.md$/i, '')
@@ -56,8 +56,8 @@ export function notebookGraph(files: readonly string[], rows: readonly EdgeRow[]
     if (!notes.has(r.path)) continue
     if (r.kind === 'note' || r.kind === 'doc') {
       const to = resolve(r)
-      if (to && notes.has(to)) link(note(r.path), note(to), 'links')
-      else if (r.kind === 'note') link(note(r.path), node(`g:${r.name}`, () => ({ kind: 'ghost', label: r.label })), 'links')
+      if (to && notes.has(to)) link(note(r.path), note(to), r.type)
+      else if (r.kind === 'note') link(note(r.path), node(`g:${r.name}`, () => ({ kind: 'ghost', label: r.label })), r.type)
       continue
     }
     if (!isViewKind(r.kind)) continue

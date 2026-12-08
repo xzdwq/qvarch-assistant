@@ -23,7 +23,9 @@ import { noteRun, syncNoteData, syncTemplates } from '@nb/engine'
 import { editorHost, refreshDecorations, COMPONENT_INPUT } from '@nb/editor/editorHost'
 import { editorHighlighting, editorLook } from '@nb/editor/theme'
 import { livePreview } from '@nb/editor/livePreview'
+import { frontMatter } from '@nb/editor/frontMatter'
 import { valueChips } from '@nb/editor/valueChips'
+import { dateChips } from '@nb/editor/dateChips'
 import { eventChipsClock } from '@nb/editor/eventChips'
 import { fenceLanguagePicker } from '@nb/editor/codeBlocks'
 import { linkClicks } from '@nb/editor/links'
@@ -123,8 +125,10 @@ onMounted(() => {
         highlightSelectionMatches(),
         search({ top: true }),
         editorLook,
+        frontMatter,
         livePreview,
         valueChips,
+        dateChips,
         eventChipsClock,
         linkClicks,
         imagePasteAndDrop,

@@ -20,6 +20,8 @@ export interface CommandContext {
   /** The site the built-in browser talked to last ('https://' — none). */
   currentSiteUrl(): string
   now(): Date
+  /** The date format the person chose last (shared/dateFormat tokens). */
+  dateFormat(): string
   /** A short random id (a new component's own id). */
   newId(): string
 }
@@ -32,6 +34,8 @@ export type CommandEffect =
   | { kind: 'insertText'; text: string; keepMenu?: boolean; complete?: boolean }
   /** «@…» removed and the app asked to do something (record a voice note, pick a picture). */
   | { kind: 'request'; action: 'record' | 'pickImage' }
+  /** «@…» removed and the note's properties' panel made (front matter) and shown. */
+  | { kind: 'props' }
 
 /** A command typed together with what it is about («@get https://…», «@select * from t»): inserted with it filled in. */
 export interface CommandWithArg {

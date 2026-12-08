@@ -97,7 +97,7 @@ export interface TransportMethods {
   /** Whether the room's others may call this device's agent (each agent's owner decides). */
   'chat.agentOpen': { p: { room: string; id: string; on: boolean }; r: ChatRoom }
   /** A chat of one's own (no one else yet — add people to it). */
-  'chat.create': { p: { title?: string; id?: string; /** A chat kept on this computer brought here: its agents, its messages in order. */ agents?: Array<{ id: string; name: string }>; history?: ChatHistoryItem[] }; r: ChatRoom }
+  'chat.create': { p: { title?: string; id?: string; /** A fork: the chat (one's own) it is copied from. */ forkOf?: string; /** A chat kept on this computer brought here: its agents, its messages in order. */ agents?: Array<{ id: string; name: string }>; history?: ChatHistoryItem[] }; r: ChatRoom }
   /** A chat renamed (by the one who made it). */
   'chat.rename': { p: { room: string; title: string }; r: ChatRoom }
   /** The people one may add to a chat: those one shares a chat or a shared note with. */

@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import Icon from '@renderer/components/Icon.vue'
 import Popover from '@renderer/components/Popover.vue'
 import { besidePlace, openWhile } from '@renderer/lib/usePopover'
-import { TOTAL_DEFS, TOTAL_KINDS, totalAt, type Align, type TableModel, type TotalKind } from './model'
+import { COLUMN_TYPE_INFO, COLUMN_TYPES, columnType, TOTAL_DEFS, TOTAL_KINDS, totalAt, type Align, type ColumnType, type TableModel, type TotalKind } from './model'
 
 /**
  * A column's ▾ menu (insert, align, sort, its total — a sum, an average…, delete) and a row's handle menu (insert, delete): over everything,
@@ -18,6 +18,8 @@ const emit = defineEmits<{
   align: [c: number, a: Align]
   sort: [c: number, dir: 1 | -1]
   total: [c: number, kind: TotalKind]
+  type: [c: number, type: ColumnType]
+  board: [c: number]
 }>()
 
 const menu = ref<{ kind: 'col' | 'row'; i: number }>()
@@ -47,6 +49,11 @@ defineExpose({ open })
         <button class="tw:flex tw:items-center tw:gap-8 tw:h-30 tw:py-0 tw:px-8 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text tw:text-[12.5px] tw:text-left tw:whitespace-nowrap tw:hover:enabled:bg-hover tw:disabled:opacity-40" @click="act(() => emit('addCol', menu!.i))"><Icon name="chevronLeft" :size="13" />Вставить слева</button>
         <button class="tw:flex tw:items-center tw:gap-8 tw:h-30 tw:py-0 tw:px-8 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text tw:text-[12.5px] tw:text-left tw:whitespace-nowrap tw:hover:enabled:bg-hover tw:disabled:opacity-40" @click="act(() => emit('addCol', menu!.i + 1))"><Icon name="chevronRight" :size="13" />Вставить справа</button>
         <hr class="tw:my-4 tw:mx-0 tw:border-0 tw:[&&]:border-t tw:[&&]:border-t-border" />
+        <div class="tw:flex tw:items-center tw:gap-2 tw:py-2 tw:px-8 tw:text-text-2 tw:text-[12px]" :title="`Тип: ${COLUMN_TYPE_INFO[columnType(table, menu.i)].title}`">
+          <span class="tw:flex-1">Тип</span>
+          <button v-for="k in COLUMN_TYPES" :key="k" class="tw:flex tw:items-center tw:justify-center tw:w-24 tw:h-26 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text-2 tw:hover:enabled:bg-hover tw:[&.on]:bg-accent/20 tw:[&.on]:text-accent-fg" :class="{ on: columnType(table, menu.i) === k }" :title="COLUMN_TYPE_INFO[k].title" @click="act(() => emit('type', menu!.i, k))"><Icon :name="COLUMN_TYPE_INFO[k].icon" :size="13" /></button>
+        </div>
+        <button v-if="columnType(table, menu.i) === 'select'" class="tw:flex tw:items-center tw:gap-8 tw:h-30 tw:py-0 tw:px-8 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text tw:text-[12.5px] tw:text-left tw:whitespace-nowrap tw:hover:enabled:bg-hover" @click="act(() => emit('board', menu!.i))"><Icon name="columns" :size="13" />Показать доской по столбцу</button>
         <div class="bt-al tw:flex tw:items-center tw:gap-2 tw:py-2 tw:px-8 tw:text-text-2 tw:text-[12px]">
           <span class="tw:flex-1">Выравнивание</span>
           <button class="tw:flex tw:items-center tw:gap-8 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text tw:text-[12.5px] tw:text-left tw:whitespace-nowrap tw:hover:enabled:bg-hover tw:disabled:opacity-40 tw:justify-center tw:w-28 tw:h-26 tw:p-0 tw:[&.on]:bg-accent/20 tw:[&.on]:text-accent-fg" :class="{ on: !table.align[menu.i] || table.align[menu.i] === 'left' }" title="По левому краю" @click="act(() => emit('align', menu!.i, undefined))">⇤</button>

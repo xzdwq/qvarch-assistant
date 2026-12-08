@@ -41,6 +41,10 @@ export class ChatPeople {
   async add(room: string, dev: string): Promise<void> {
     await this.db.rows('insert into chat_members (room, device) values ($1, $2) on conflict do nothing', [room, dev])
   }
+  /** A chat made as a fork of another. */
+  async forkOf(room: string, from: string): Promise<void> {
+    await this.db.rows('update chat_rooms set fork_of = $2 where id = $1', [room, from])
+  }
   async branchOf(room: string, parent: string): Promise<void> {
     await this.db.rows('update chat_rooms set parent = $2 where id = $1', [room, parent])
   }

@@ -9,10 +9,12 @@ import { valueGrid } from '../../../shared/valueGrid'
 import { isName } from '../../domain/blockInfo'
 import { cellAt, deleteColAt, hasBodyMerges, insertColAt, overlaps } from './modelMerges'
 import { parseTotals, totalsFitted, totalsMd, type ColumnTotal } from './modelTotals'
+import { parseTypes, typesDeleteCol, typesInsertCol, typesMd, type ColumnType } from './modelTypes'
 
 export * from './modelMerges'
 export * from './modelTotals'
 export * from './modelValue'
+export * from './modelTypes'
 
 /** The settings comment over a table. */
 export const TABLE_META = /^<!--\s*qa:table\s+([^>]*?)\s*-->\s*$/
@@ -60,6 +62,12 @@ export interface TableModel {
   wrap?: boolean
   /** The value it was filled from (its hash): changed while the table was not on screen — seen when it is. */
   srcHash?: string
+  /** The columns' types (modelTypes; none — text). */
+  types?: Array<ColumnType | undefined>
+  /** Shown as a board, by this (choice) column. */
+  board?: number
+  /** The board's lanes in their order (fixed once the board is changed: a lane does not jump when its first row leaves). */
+  lanes?: string[]
 }
 export interface Merge {
   r: number
@@ -111,6 +119,9 @@ export function parseTable(src: string): TableModel {
     if (kv.fill) t.filled = kv.fill
     if (kv.src) t.srcHash = kv.src
     if (kv.wrap === '1') t.wrap = true
+    if (kv.types) t.types = parseTypes(kv.types, n)
+    if (kv.board && /^\d+$/.test(kv.board) && t.types?.[Number(kv.board)] === 'select') t.board = Number(kv.board)
+    if (kv.lanes) t.lanes = kv.lanes.split('|').map(decodeURIComponent).filter(Boolean)
     if (kv.merge) {
       const ms = kv.merge
         .split(';')
@@ -145,6 +156,9 @@ export function tableMd(t: TableModel): string {
     ...(t.totals?.some((x) => x.c < n) ? [`sums=${totalsMd(t.totals, n)}`] : []),
     ...(t.merges?.length ? [`merge=${t.merges.map((m) => `${m.r}.${m.c}.${m.rs}.${m.cs}`).join(';')}`] : []),
     ...(t.wrap ? ['wrap=1'] : []),
+    ...(typesMd(t.types, n) ? [`types=${typesMd(t.types, n)}`] : []),
+    ...(t.board !== undefined && t.board < n ? [`board=${t.board}`] : []),
+    ...(t.lanes?.length ? [`lanes=${t.lanes.map(encodeURIComponent).join('|')}`] : []),
     ...(t.from ? [`var=${t.from}`, ...(t.filled ? [`fill=${t.filled}`] : []), ...(t.srcHash ? [`src=${t.srcHash}`] : [])] : []),
   ]
   const head = meta.length ? [`<!-- qa:table ${meta.join(' ')} -->`] : []
@@ -181,6 +195,7 @@ export function addColumn(t: TableModel, at: number): void {
   t.head.splice(at, 0, `Столбец ${t.head.length + 1}`)
   t.align.splice(at, 0, undefined)
   t.widths?.splice(at, 0, 0)
+  typesInsertCol(t, at)
   insertColAt(t, at)
 }
 /** The column `at` deleted (the last one stays); false — nothing done. */
@@ -191,6 +206,7 @@ export function removeColumn(t: TableModel, at: number): boolean {
   t.head.splice(at, 1)
   t.align.splice(at, 1)
   t.widths?.splice(at, 1)
+  typesDeleteCol(t, at)
   return true
 }
 /** The rows sorted by a column: numbers as numbers, the rest as text; merged cells hold rows together — false, not sorted. */
@@ -237,7 +253,7 @@ export function fillFromValue(t: TableModel, value: unknown, sourceKey: string |
   t.head = vt.head
   t.rows = vt.rows.length ? vt.rows : [vt.head.map(() => '')]
   t.align = same ? t.align : vt.head.map(() => undefined)
-  if (!same) t.widths = undefined
+  if (!same) ((t.widths = undefined), (t.types = undefined), (t.board = undefined))
   totalsFitted(t, vt.head.length)
   t.merges = undefined
   t.filled = tableHash(t)

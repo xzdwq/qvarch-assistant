@@ -4,6 +4,7 @@ import { newWindowPlace } from '../../shared/browser/popupRule'
 import { makeIcon } from '../icon'
 import { tellIdentity, type ChromeOverride } from './pageIdentity'
 import { pagesSandboxed } from './processOptions'
+import { editMenuItems } from '../editMenu'
 
 /** What a browser page's new windows reach: the window they stand over, the tabs, how pages are told they are Chrome. */
 export interface PopupHost {
@@ -96,9 +97,8 @@ async function chromeLike(wc: WebContents, host: PopupHost, url = wc.getURL()): 
 
 /** A popup's context menu: editing (a sign-in form's fields), the page's code. */
 function popupMenu(wc: WebContents, p: Electron.ContextMenuParams): MenuItemConstructorOptions[] {
-  const items: MenuItemConstructorOptions[] = []
-  if (p.isEditable) items.push({ label: 'Вырезать', role: 'cut', enabled: p.editFlags.canCut }, { label: 'Копировать', role: 'copy', enabled: p.editFlags.canCopy }, { label: 'Вставить', role: 'paste', enabled: p.editFlags.canPaste }, { type: 'separator' })
-  else if (p.selectionText) items.push({ label: 'Копировать', role: 'copy' }, { type: 'separator' })
+  const edit = editMenuItems(p)
+  const items: MenuItemConstructorOptions[] = edit.length ? [...edit, { type: 'separator' }] : []
   items.push({ label: 'Обновить', click: () => wc.reload() }, { label: 'Посмотреть код', click: () => wc.inspectElement(p.x, p.y) })
   return items
 }

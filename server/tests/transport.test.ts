@@ -73,6 +73,23 @@ describe('the transport server', () => {
     again.client.stop()
   }, 20_000)
 
+  it('a chat forked: a new chat of one\'s own with the history, knowing where it came from; a stranger\'s chat — not', async () => {
+    const a = app('Форк')
+    const s = app('Чужой')
+    await Promise.all([a.online(), s.online()])
+    const src = await a.client.request('chat.create', { title: 'Исходный' })
+    await a.client.request('chat.send', { room: src.id, text: 'вопрос', clientId: 'f1' })
+    const fork = await a.client.request('chat.create', { title: 'Исходный · форк', forkOf: src.id, history: [{ clientId: 'fork-1', text: 'вопрос', at: Date.now() - 1000 }] })
+    expect(fork).toMatchObject({ title: 'Исходный · форк', forkOf: src.id })
+    expect((await a.client.request('chat.history', { room: fork.id })).map((m) => m.text)).toEqual(['вопрос'])
+    expect((await a.client.request('chat.rooms', {})).find((r) => r.id === fork.id)?.forkOf).toBe(src.id)
+    await expect(s.client.request('chat.create', { forkOf: src.id })).rejects.toMatchObject({ code: 'denied' })
+    // the source gone — the fork stays, on its own
+    await a.client.request('chat.leave', { room: src.id })
+    expect((await a.client.request('chat.rooms', {})).find((r) => r.id === fork.id)?.forkOf).toBeUndefined()
+    for (const x of [a, s]) x.client.stop()
+  }, 20_000)
+
   it('people added to one\'s chat: the first chat of two is their main one, a later one — its branch, or the main one goes on', async () => {
     const a = app('Бета')
     const b = app('Гамма')

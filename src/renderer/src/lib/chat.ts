@@ -74,6 +74,8 @@ function showLocal(c: LocalChat): void {
   setMessages(c.id, c.messages)
   complete.value = new Set(complete.value).add(c.id)
 }
+/** A local chat made whole elsewhere (a fork) shown. */
+export const showKept = (c: LocalChat) => showLocal(c)
 /** A chat of one's own kept here (made with no server; its block keeps its title): shown, made here when new. */
 export function holdRoom(id: string, title: string): void {
   if (roomOf(id)) return

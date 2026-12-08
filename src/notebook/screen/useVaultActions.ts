@@ -37,6 +37,7 @@ export function useVaultActions(say: (t: string) => void, editing: TreeEditing, 
     attempt(async () => {
       const path = await window.qa.vaultCreate(dir, 'note')
       await loadTree()
+      ensureOpen(dir)
       openFile(path, { pane })
       await nextTick()
       editors.selectTitle(curPane())

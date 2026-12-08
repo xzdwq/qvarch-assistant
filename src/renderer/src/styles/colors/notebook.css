@@ -1,5 +1,14 @@
 /* Colours of the notebook: the editor's syntax, callouts, charts. */
 :root {
+  /* a table's choice values (a value keeps its slot): the charts' categorical slots */
+  --option-1: var(--viz-1);
+  --option-2: var(--viz-2);
+  --option-3: var(--viz-3);
+  --option-4: var(--viz-4);
+  --option-5: var(--viz-5);
+  --option-6: var(--viz-6);
+  --option-7: var(--viz-7);
+  --option-8: var(--viz-8);
   /* Markdown in the editor */
   --syntax-strong: #f4f4f8;
   --syntax-quote: #b8c0d6;
@@ -79,6 +88,7 @@
   --graph-host: #38bdf8;
   --graph-jira: #f59e0b;
   --graph-event: #f472b6;
+  --graph-prop: #a3e635;
   /* a chat: the wall under its messages, one's own bubbles — one gradient over the whole view (as messengers do) */
   --chat-wall:
     radial-gradient(120% 70% at 0% 0%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 65%),

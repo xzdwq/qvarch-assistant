@@ -64,6 +64,44 @@ export function attrChips(defs: readonly AttrDef[], attrs?: EntryAttrs): AttrChi
 /** The chips' tooltip: «Проект: Альфа» a line each. */
 export const chipsTitle = (chips: readonly AttrChip[]) => chips.map((c) => `${c.name}: ${c.value}`).join('\n')
 
+// ---------- «#» in the quick line: a value picked (or a new one put into its list) ----------
+/** A value «#» offers: an option of an active attribute, or `create` — the typed word as a new option of it. */
+export interface AttrPick {
+  attr: string
+  /** The option's id (none — a new one, `create`). */
+  option?: string
+  label: string
+  /** The attribute's name and colour (shown beside the value). */
+  name: string
+  color: string
+  create?: boolean
+}
+/** The values offered at most. */
+const PICKS_MAX = 8
+/**
+ * What «#…» offers of the attributes: the active ones' values with the typed text in them; the text not a value of
+ * an attribute yet — it offered as a new value of each active one (the most a list can be added from the line).
+ */
+export function attrPicks(defs: readonly AttrDef[], query: string): AttrPick[] {
+  const q = query.trim().toLowerCase()
+  const active = defs.filter((d) => d.active)
+  const found = active.flatMap((d) => d.options.filter((o) => o.label.toLowerCase().includes(q)).map((o): AttrPick => ({ attr: d.id, option: o.id, label: o.label, name: d.name, color: d.color })))
+  const shown = found.slice(0, PICKS_MAX)
+  if (!q) return shown
+  const fresh = active.filter((d) => !d.options.some((o) => o.label.toLowerCase() === q)).map((d): AttrPick => ({ attr: d.id, label: query.trim(), name: d.name, color: d.color, create: true }))
+  return [...shown, ...fresh]
+}
+/** A value put into an attribute's list (the same label there already — that one, the list as it was). */
+export function withOption(defs: readonly AttrDef[], attrId: string, label: string, newId: () => string): { defs: AttrDef[]; option?: string } {
+  const clean = label.trim()
+  const def = defs.find((d) => d.id === attrId)
+  if (!def || !clean) return { defs: [...defs] }
+  const had = def.options.find((o) => o.label.toLowerCase() === clean.toLowerCase())
+  if (had) return { defs: [...defs], option: had.id }
+  const option = newId()
+  return { defs: defs.map((d) => (d.id === attrId ? { ...d, options: [...d.options, { id: option, label: clean }] } : d)), option }
+}
+
 // ---------- the settings changed: what goes off the events ----------
 /** What a change of the attributes takes off the events: a deleted attribute — all of it; a value out of the list — that value. */
 export function attrRemovals(prev: readonly AttrDef[], next: readonly AttrDef[]): Map<string, 'all' | Set<string>> {

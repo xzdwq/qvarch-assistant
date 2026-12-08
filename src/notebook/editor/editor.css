@@ -93,6 +93,28 @@
   outline: 1px dashed rgba(251, 191, 36, 0.5);
   color: var(--muted);
 }
+/* a date's calendar (dateChips) */
+.mde .cm-date-pick {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin: 0 2px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r2);
+  background: transparent;
+  color: var(--muted);
+  vertical-align: -3px;
+  cursor: pointer;
+  opacity: 0.55;
+}
+.mde .cm-date-pick:hover {
+  opacity: 1;
+  color: var(--accent-fg);
+  background: var(--hover);
+}
 .mde .cm-emoji {
   font-family: var(--font-emoji);
   font-size: 1.3em;

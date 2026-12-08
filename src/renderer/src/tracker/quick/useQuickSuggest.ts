@@ -1,10 +1,11 @@
 import { computed, nextTick, ref } from 'vue'
 import { pickableTasks, type TaskRef } from '@shared/jira'
 import type { KindDef } from '@shared/types'
+import { attrPicks, type AttrDef, type AttrPick } from '@shared/tracker/attributes'
 import { useJira } from '../../lib/jira'
 import { useLocalTasks } from '../../lib/tasks'
 
-/** What the quick line suggests: «@» — a task, «#» — a kind. */
+/** What the quick line suggests: «@» — a task, «#» — a kind or an attribute's value. */
 export type SuggestTrigger = '@' | '#'
 export interface SuggestItem {
   id: string
@@ -12,6 +13,8 @@ export interface SuggestItem {
   sub?: string
   color?: string
   icon: string
+  /** An attribute's value (or a new one for its list) — not a kind. */
+  attr?: AttrPick
 }
 interface Suggest {
   type: SuggestTrigger
@@ -33,6 +36,8 @@ export function useQuickSuggest(o: {
   field: () => HTMLInputElement | HTMLTextAreaElement | undefined
   /** The kinds offered after «#». */
   kinds: () => KindDef[]
+  /** The attributes whose values «#» offers too (none — the kinds only). */
+  attrs?: () => readonly AttrDef[]
   /** Blanks the pick leaves behind that collapse into one (a textarea keeps its line breaks). */
   blanks: RegExp
   onPick: (type: SuggestTrigger, item: SuggestItem) => void
@@ -50,7 +55,10 @@ export function useQuickSuggest(o: {
 
   /** The items of each trigger for the typed query `s`. */
   const ITEMS: Record<SuggestTrigger, (s: string) => SuggestItem[]> = {
-    '#': (s) => o.kinds().filter((k) => k.label.toLowerCase().includes(s)).map((k) => ({ id: k.id, title: k.label, color: k.color, icon: k.icon })),
+    '#': (s) => [
+      ...o.kinds().filter((k) => k.label.toLowerCase().includes(s)).map((k) => ({ id: k.id, title: k.label, color: k.color, icon: k.icon })),
+      ...attrPicks(o.attrs?.() ?? [], s).map((a) => ({ id: `attr:${a.attr}:${a.option ?? '+'}`, title: a.create ? `+ ${a.label}` : a.label, sub: a.create ? `новое в «${a.name}»` : a.name, color: a.color, icon: 'tag', attr: a })),
+    ],
     '@': (s) =>
       allTasks.value
         .filter((t) => t.key.toLowerCase().includes(s) || t.summary.toLowerCase().includes(s))

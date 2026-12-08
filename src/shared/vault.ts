@@ -1,6 +1,7 @@
 /** The notebook (Markdown files): a node of the tree, a search hit, and the helpers both sides use. */
 import type { GraphReason } from './notebook/graph'
 import type { MetaHit } from './agent/docAiSearch'
+import type { PropValue } from './notebook/noteProps'
 
 /** What can be made in the vault's tree. */
 export const VAULT_ENTRY_KINDS = ['note', 'folder', 'board'] as const
@@ -35,6 +36,8 @@ export interface VaultNode {
   chats?: string[]
   /** The tags of a note's first line (shown under its name). */
   tags?: string[]
+  /** A note's properties (its front matter, shared/notebook/noteProps). */
+  props?: Record<string, PropValue>
   children?: VaultNode[]
 }
 
