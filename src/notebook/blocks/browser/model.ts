@@ -1,5 +1,8 @@
 /** A note's browser renamed: the name its Playwright blocks pick it by (`in=…`) follows it. */
 
+/** A new browser block's Markdown: its name, the page its tab opens, its height. */
+export const browserBlockMd = (name: string, url = 'about:blank', height = 560) => `\`\`\`browser name=${name}\nurl: ${url}\nheight: ${height}\n\`\`\``
+
 const FENCE_HEAD = /^\s*(`{3,}|~{3,})/
 const BROWSER_HEAD = /^\s*(`{3,}|~{3,})\s*browser\b/
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')

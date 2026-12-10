@@ -42,6 +42,7 @@ export class Store {
   readonly root = join(app.getPath('userData'), 'data')
   private days = new Map<string, DayData>()
   private dirty = new Set<string>()
+  private readonly dirtyListeners: ((day: string) => void)[] = []
   private settings: Settings
   /** Days, own tasks and the search index live in SQLite (data/qvarch.db). */
   readonly db: Db
@@ -170,6 +171,11 @@ export class Store {
 
   markDirty(day: string): void {
     this.dirty.add(day)
+    for (const cb of this.dirtyListeners) cb(day)
+  }
+  /** Told of every changed day (each edit goes through markDirty). */
+  onDirty(cb: (day: string) => void): void {
+    this.dirtyListeners.push(cb)
   }
 
   /** Writes changed days to SQLite (and re-indexes them for search); cheap to call often. */

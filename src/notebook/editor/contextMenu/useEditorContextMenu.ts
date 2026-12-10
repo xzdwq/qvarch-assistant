@@ -1,20 +1,42 @@
 import { onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import { EditorView } from '@codemirror/view'
+import { EditorView, ViewPlugin } from '@codemirror/view'
 import { canComment, newComment } from '@nb/workspace/noteComments'
 import { editorHost } from '../editorHost'
 import { runEdit, selectionToCode } from '../formatting'
 import { setHeading, toggleLines, toggleMark } from '../toolbar/formatEdits'
+import { copyLink, editLink, linkTargetAt, openLinkHere, type LinkTarget } from './linkMenu'
 
 /**
  * The editor's right-click menu: cut / copy / paste / select all, and for a selection — «В событие» and Markdown
- * styles (code, bold, heading, list). Its state for EditorContextMenu (a popover at the click: closed by a press
- * elsewhere, Esc, scrolling), its opening as an editor extension.
+ * styles (code, bold, heading, list); on a link drawn in place (a chip, a card) — copy, edit, open here. Its state
+ * for EditorContextMenu (a popover at the click: closed by a press elsewhere, Esc, scrolling), its opening as an
+ * editor extension.
  */
-export type ContextAction = 'cut' | 'copy' | 'paste' | 'all' | 'event' | 'comment' | 'code' | 'bold' | 'heading' | 'list'
+export type ContextAction = 'cut' | 'copy' | 'paste' | 'all' | 'event' | 'comment' | 'code' | 'bold' | 'heading' | 'list' | 'linkCopy' | 'linkEdit' | 'linkHere'
+
+/** Open: where it was asked for, whether there is a selection, whether it may be commented (a shared note); on a link — it, and whether the note may be typed in. */
+export interface ContextMenuOpen {
+  x: number
+  y: number
+  sel: boolean
+  comment: boolean
+  link?: LinkTarget & { readonly: boolean }
+}
 
 export function useEditorContextMenu(getView: () => EditorView | undefined, toEvent: (text: string, at: { from: number; to: number }) => void) {
-  /** Open: where it was asked for, whether there is a selection, whether it may be commented (a shared note). */
-  const open = ref<{ x: number; y: number; sel: boolean; comment: boolean }>()
+  const open = ref<ContextMenuOpen>()
+
+  // a link drawn in place lets no event through to the editor (its widget's own): its menu caught on the text's element
+  const linkOpening = ViewPlugin.define((v) => {
+    const onMenu = (e: MouseEvent) => {
+      const link = linkTargetAt(v, e.target)
+      if (!link) return
+      e.preventDefault()
+      open.value = { x: e.clientX, y: e.clientY, sel: false, comment: false, link: { ...link, readonly: v.state.readOnly } }
+    }
+    v.contentDOM.addEventListener('contextmenu', onMenu)
+    return { destroy: () => v.contentDOM.removeEventListener('contextmenu', onMenu) }
+  })
 
   const opening = EditorView.domEventHandlers({
     contextmenu(e, v) {
@@ -38,6 +60,7 @@ export function useEditorContextMenu(getView: () => EditorView | undefined, toEv
   /** An action carried out; the menu closes, the focus goes back to the text. */
   function act(what: ContextAction): void {
     const v = getView()
+    const link = open.value?.link
     close()
     if (!v) return
     const r = v.state.selection.main
@@ -79,6 +102,15 @@ export function useEditorContextMenu(getView: () => EditorView | undefined, toEv
       case 'list':
         runEdit(v, toggleLines('bullet'))
         break
+      case 'linkCopy':
+        if (link) copyLink(link)
+        break
+      case 'linkEdit':
+        if (link && !link.readonly) editLink(v, link)
+        break
+      case 'linkHere':
+        if (link && !link.readonly) openLinkHere(v, link)
+        break
     }
     v.focus()
   }
@@ -87,7 +119,7 @@ export function useEditorContextMenu(getView: () => EditorView | undefined, toEv
     /** The menu's state and action for the EditorContextMenu component. */
     menu: reactive({ open, close, act }),
     /** Its opening on a right click — for the editor's extensions. */
-    extension: opening,
+    extension: [opening, linkOpening],
   }
 }
 export type EditorContextMenuState = ReturnType<typeof useEditorContextMenu>['menu']

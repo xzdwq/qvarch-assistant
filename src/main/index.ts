@@ -42,6 +42,7 @@ import { flushLaterWrites } from './laterWrite'
 import { applyStartOptions } from './browser/processOptions'
 import { allowDevToolsPasting } from './browser/devtoolsPaste'
 import { join } from 'node:path'
+import { DayEventsWatch } from './tracker/dayEventsWatch'
 
 /**
  * The main process's composition root: the services made and wired, the window calls registered (src/main/ipc —
@@ -129,6 +130,7 @@ app.whenReady().then(() => {
 function makeServices(): Activity {
   const store = (ctx.store = new Store())
   ctx.tracker = new Tracker(store, () => ctx.broadcast())
+  new DayEventsWatch(store, (msg) => ctx.emitToMain('onDayEvents', msg))
   ctx.recording = new Recording(ctx)
   const activity = new Activity(ctx)
   ctx.probe = new Probe(

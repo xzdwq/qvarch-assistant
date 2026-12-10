@@ -3,8 +3,12 @@ import { EditorView, WidgetType } from '@codemirror/view'
 import type { LinkCard } from '@shared/notebook/linkCards'
 import LinkCardView from '../ui/LinkCardView.vue'
 import { editorHost } from './editorHost'
+import { LINK_ATTR } from '@shared/notebook/linkActions'
 
-/** A link alone on its line drawn as its card (shared/notebook/linkCards); the cursor on the line — its text. */
+/**
+ * A link alone on its line drawn as its card (shared/notebook/linkCards); the cursor on the line — its text; the
+ * right click — its menu (contextMenu/linkMenu).
+ */
 
 const apps = new WeakMap<HTMLElement, { app: App; seen: ResizeObserver }>()
 
@@ -18,6 +22,7 @@ export class LinkCardWidget extends WidgetType {
   toDOM(view: EditorView): HTMLElement {
     const dom = document.createElement('span')
     dom.className = 'cm-linkcard'
+    dom.setAttribute(LINK_ATTR, this.card.url)
     const app = createApp({ render: () => h(LinkCardView, { card: this.card, notePath: view.state.facet(editorHost).notePath() }) })
     app.mount(dom)
     // (its height known once the page is read: the editor measures again)

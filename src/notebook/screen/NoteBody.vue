@@ -65,6 +65,7 @@ const statusBar = ref<HTMLElement>()
       <DocAiButton v-if="!isBoard(path)" :path="path" :bar="statusBar" />
       <span class="grow tw:flex-1"></span>
       <span>{{ isBoard(path) ? (boardInfo[path] ?? '') : textStats(docs.get(path)?.text ?? '') }}</span>
+      <button v-if="!isBoard(path)" class="tw:inline-flex tw:items-center tw:justify-center tw:h-20 tw:w-22 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:bg-white/8 tw:hover:text-text tw:[&.on]:text-accent-fg" :class="{ on: layout.minimap }" :title="layout.minimap ? 'Скрыть миникарту' : 'Показать миникарту'" @click="layout.minimap = !layout.minimap"><Icon name="map" :size="13" /></button>
       <ZoomChip class="tw:[.zoom_&]:inline-flex tw:[.zoom_&]:items-center tw:[.zoom_&]:justify-center tw:[.zoom_&]:h-20 tw:[.zoom_&]:min-w-20 tw:[.zoom_&]:py-0 tw:[.zoom_&]:px-4 tw:[.zoom_&]:not-hover:border-0 tw:[.zoom_&]:rounded-none tw:[.zoom_&]:bg-transparent tw:[.zoom_&]:not-hover:text-muted tw:[.zoom_&]:text-[11px] tw:[.zoom_&]:hover:bg-white/8 tw:[.zoom_&]:hover:text-text" v-if="!isBoard(path)" :model-value="layout.zoom || 100" title="Масштаб текста · колесо — изменить, клик — 100%" @update:model-value="setZoom" />
     </div>
   </div>

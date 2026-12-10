@@ -4,6 +4,7 @@
  * done / going on / ahead). `@` in a note opens the list of events to pick from.
  */
 import type { EntryAttrs } from './tracker/attributes'
+import type { Entry } from './types'
 
 export interface EventRef {
   day: string
@@ -21,6 +22,16 @@ export interface EventRef {
   /** Its attributes' values (shared/tracker/attributes). */
   attrs?: EntryAttrs
 }
+
+/** A day's events, light (what the notebook's chips and «@» list show). */
+export const dayEventRefs = (day: string, entries: readonly Entry[]): EventRef[] =>
+  entries.map((e) => ({ day, id: e.id, label: e.label, kind: e.kind, start: e.start, end: e.end, outlook: !!e.outlook, ...(e.task ? { task: e.task.key } : {}), ...(e.created ? { created: e.created } : {}), ...(e.attrs ? { attrs: e.attrs } : {}) }))
+/** A day's events changed: its events in the list replaced by the new ones (the other days kept as they are). */
+export interface DayEventsMessage {
+  day: string
+  events: EventRef[]
+}
+export const withDayEvents = (all: readonly EventRef[], msg: DayEventsMessage): EventRef[] => [...all.filter((e) => e.day !== msg.day), ...msg.events]
 
 export const EVENT_SCHEME = 'qvarch://'
 /** `[Label](qvarch://event/2026-10-18/<id>)` */

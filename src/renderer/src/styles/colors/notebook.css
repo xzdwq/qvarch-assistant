@@ -119,8 +119,30 @@
   --editor-inline-code-bg: rgba(255, 255, 255, 0.06);
   --editor-copy-hover: #e5e7eb;
   --editor-copy-error: #f87171;
+  /* the plain text's quiet accents (textAccents): mixed into the text's colour, so every contrast keeps them soft */
+  --editor-tx-date: color-mix(in srgb, var(--peer-2) 62%, var(--text));
+  --editor-tx-number: color-mix(in srgb, var(--peer-7) 45%, var(--text));
+  --editor-tx-code: color-mix(in srgb, var(--peer-5) 58%, var(--text));
+  --editor-tx-quote: color-mix(in srgb, var(--peer-3) 40%, var(--text));
+  --editor-tx-aside: var(--text-2);
+  --editor-tx-sep: var(--muted);
+  --editor-tx-label: var(--text-hi);
+  --editor-tx-caps: var(--text-hi);
+  /* ==a marker==: a highlighter's stripe */
+  --editor-highlight: rgba(250, 204, 21, 0.2);
+  /* a link's chip inside text */
+  --editor-link-chip: rgba(255, 255, 255, 0.05);
+  --editor-link-chip-border: rgba(255, 255, 255, 0.1);
   /* a Jira task's chip and its icon in the «@» menu */
   --editor-jira-chip: #2684ff;
+  /* the note's minimap (painted on a canvas: plain colours, no var()) */
+  --editor-minimap-text: rgba(214, 218, 230, 0.36);
+  --editor-minimap-heading: rgba(255, 162, 92, 0.85);
+  --editor-minimap-code: rgba(251, 207, 232, 0.5);
+  --editor-minimap-code-bg: rgba(255, 255, 255, 0.04);
+  --editor-minimap-block: rgba(255, 255, 255, 0.07);
+  --editor-minimap-slider: rgba(255, 255, 255, 0.07);
+  --editor-minimap-slider-hot: rgba(255, 255, 255, 0.14);
 
   /* a block's edge on the left, by its kind */
   --block-code: #a78bfa;

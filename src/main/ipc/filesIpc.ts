@@ -91,8 +91,8 @@ export function registerFilesIpc(app: AppContext): void {
     if (typeof text === 'string') sysClipboard.writeText(text)
   })
   listen('openExternal', (_e, url) => {
-    // web pages only (Jira, links in notes) — never file:// or app protocols
-    if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) return
+    // web pages (Jira, links in notes) and e-mails only — never file:// or app protocols
+    if (typeof url !== 'string' || !/^(?:https?:\/\/|mailto:[^\s]+$)/i.test(url)) return
     // (development pictures never open the system browser — it would take the focus: the wish is logged)
     if (process.env.QA_SNAP) return void console.log('[snap] openExternal', url)
     void shell.openExternal(url)

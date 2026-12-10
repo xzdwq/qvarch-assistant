@@ -21,6 +21,46 @@ export function linkCardOf(line: string): LinkCard | undefined {
   return key ? { kind: 'jira', url, key } : { kind: 'web', url }
 }
 
+/**
+ * A link inside text, as its chip: a page, a Jira task, an e-mail. Its target (an e-mail — `mailto:`) and what it
+ * says: the link's own text, else the site and the address's last part («site.com › #2000529088»).
+ */
+export type LinkChip = { kind: 'jira'; url: string; key: string; label?: string } | { kind: 'web' | 'mail'; url: string; label: string }
+const LABEL_TAIL_MAX = 28
+export function linkChipOf(href: string, text?: string): LinkChip | undefined {
+  const own = text?.trim() || undefined
+  if (/^mailto:/i.test(href) || /^[\w.+-]+@[\w-]+(?:\.[\w-]+)+$/.test(href)) {
+    const addr = href.replace(/^mailto:/i, '')
+    return { kind: 'mail', url: `mailto:${addr}`, label: own ?? addr }
+  }
+  const url = /^www\./i.test(href) ? `https://${href}` : href
+  if (!/^https?:\/\/[^\s/]+/i.test(url)) return undefined
+  const key = JIRA_BROWSE.exec(url)?.[1]
+  if (key) return { kind: 'jira', url, key, ...(own ? { label: own } : {}) }
+  return { kind: 'web', url, label: own ?? addressLabel(url) }
+}
+/** «site.com › tail»: the host without «www.», then the hash, else the path's last part (shortened). */
+function addressLabel(url: string): string {
+  let u: URL
+  try {
+    u = new URL(url)
+  } catch {
+    return url.replace(/^https?:\/\//i, '')
+  }
+  const host = u.hostname.replace(/^www\./i, '')
+  const seg = u.pathname.split('/').filter(Boolean).pop()
+  let tail = u.hash.length > 1 ? u.hash : seg ? safeDecode(seg) : ''
+  if (tail.length > LABEL_TAIL_MAX) tail = `${tail.slice(0, LABEL_TAIL_MAX - 1)}…`
+  return tail ? `${host} › ${tail}` : host
+}
+const safeDecode = (s: string) => {
+  try {
+    return decodeURIComponent(s)
+  } catch {
+    return s
+  }
+}
+
 /** A page as its card shows it. */
 export interface LinkPreview {
   url: string

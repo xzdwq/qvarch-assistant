@@ -83,6 +83,7 @@ export const QA_ROUTES = {
   openMain: send('qa:openMain'),
   command: send('qa:command'),
   onDayState: event('qa:dayState'),
+  onDayEvents: event('qa:dayEvents'),
   onNavigate: event('qa:navigate'),
   onIslandHotkey: event('qa:islandHotkey'),
   onIslandHover: event('qa:islandHover'),

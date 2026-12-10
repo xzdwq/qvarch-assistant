@@ -79,6 +79,90 @@
   color: var(--down-fg);
 }
 
+/* a link inside text (linkChips): the site's icon and a short name; never wider than the line */
+.mde .cm-lchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: min(360px, 100%);
+  padding: 0 6px 0 4px;
+  border: 1px solid var(--editor-link-chip-border);
+  border-radius: 6px;
+  background: var(--editor-link-chip);
+  color: var(--accent-fg);
+  line-height: 1.45;
+  vertical-align: baseline;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+.mde .cm-lchip:hover {
+  border-color: var(--accent-line);
+}
+.mde .cm-lchip-ic {
+  display: inline-flex;
+  flex: none;
+  color: var(--muted);
+}
+.mde .cm-lchip-ic img {
+  width: 13px;
+  height: 13px;
+  object-fit: contain;
+}
+.mde .cm-lchip-t {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mde .cm-lchip.jira .cm-lchip-ic {
+  color: var(--editor-jira-chip);
+}
+.mde .cm-lchip .cm-ev-st {
+  flex: none;
+  padding: 0 6px;
+  font-size: 10.5px;
+}
+
+/* the plain text's accents (textAccents): colour only — the text keeps its size and place */
+.mde .cm-tx-date {
+  color: var(--editor-tx-date);
+}
+.mde .cm-tx-number {
+  color: var(--editor-tx-number);
+  font-variant-numeric: tabular-nums;
+}
+.mde .cm-tx-code {
+  color: var(--editor-tx-code);
+}
+.mde .cm-tx-caps {
+  color: var(--editor-tx-caps);
+  letter-spacing: 0.02em;
+}
+.mde .cm-tx-quote {
+  color: var(--editor-tx-quote);
+}
+.mde .cm-tx-aside {
+  color: var(--editor-tx-aside);
+}
+.mde .cm-tx-sep {
+  color: var(--editor-tx-sep);
+}
+.mde .cm-tx-label {
+  color: var(--editor-tx-label);
+  font-weight: 600;
+}
+/* a done task reads as done: its accents fade with it */
+.mde .cm-lp-done [class*='cm-tx-'] {
+  color: inherit;
+  font-weight: inherit;
+}
+/* ==a marker== */
+.mde .cm-hl {
+  border-radius: 3px;
+  background: var(--editor-highlight);
+  box-decoration-break: clone;
+}
+
 /* {{ value }} chips */
 .mde .cm-val {
   padding: 0 6px;

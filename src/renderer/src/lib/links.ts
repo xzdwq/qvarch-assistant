@@ -12,6 +12,8 @@ export const onAppLink = (kind: string, open: (url: string) => void) => void app
 export function openUrl(url: string, here = inApp): void {
   const app = /^qvarch:\/\/(\w+)\//i.exec(url)
   if (app) return void appLinks.get(app[1].toLowerCase())?.(url)
+  // an e-mail: the system's mail program
+  if (/^mailto:/i.test(url)) return void window.qa.openExternal(url)
   if (!/^https?:\/\//i.test(url)) return
   if (here) window.qa.browserOpen(url)
   else window.qa.openExternal(url)

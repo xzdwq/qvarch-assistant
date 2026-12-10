@@ -170,6 +170,8 @@ export interface QaApi {
   command(cmd: AppCommand): void
 
   onDayState(cb: (msg: DayStateMessage) => void): () => void
+  /** A day's events changed (made, renamed, moved, deleted): its new events — the notebook's chips follow. */
+  onDayEvents(cb: (msg: import('./noteEvents').DayEventsMessage) => void): () => void
   /**
    * A place to show; `run` — a scenario run in the Браузер's tab: `start` — shown for it, `end` — back to where the
    * window was (if the person stayed there meanwhile).

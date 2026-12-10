@@ -1,5 +1,5 @@
 import { keyTotals } from '../../shared/board'
-import type { EventRef } from '../../shared/noteEvents'
+import { dayEventRefs, type EventRef } from '../../shared/noteEvents'
 import { clipEntries, dayKey } from '../../shared/timeline'
 import type { AppContext } from '../app/appContext'
 import type { Activity } from '../tracker/activity'
@@ -13,8 +13,7 @@ export function registerHistoryIpc(app: AppContext, activity: Activity): void {
     const out: EventRef[] = []
     for (const day of store.listDays()) {
       const d = store.peek(day)
-      if (!d) continue
-      for (const e of d.entries) out.push({ day, id: e.id, label: e.label, kind: e.kind, start: e.start, end: e.end, outlook: !!e.outlook, ...(e.task ? { task: e.task.key } : {}), ...(e.created ? { created: e.created } : {}), ...(e.attrs ? { attrs: e.attrs } : {}) })
+      if (d) out.push(...dayEventRefs(day, d.entries))
     }
     return out
   })

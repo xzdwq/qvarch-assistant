@@ -1,4 +1,5 @@
 import type { BlockSpec } from '../../domain/blockSpec'
+import { browserBlockMd } from './model'
 
 /** The height a browser block asks for (`height:` in its body; default 560). */
 const browserHeightOf = (src: string) => Number(/height:\s*(\d+)/.exec(src)?.[1]) || 560
@@ -18,7 +19,7 @@ export const browserSpec: BlockSpec<'browser'> = {
       hint: 'Живые страницы во вкладках прямо в заметке; запросы и время загрузки',
       icon: 'browser',
       keys: ['браузер', 'browser', 'сайт', 'страница', 'web', 'вкладка', 'запросы', 'network', 'iframe'],
-      run: (c) => ({ kind: 'insertBlock', markdown: `\`\`\`browser name=${c.freeName('browser', true)}\nurl: about:blank\nheight: 560\n\`\`\`` }),
+      run: (c) => ({ kind: 'insertBlock', markdown: browserBlockMd(c.freeName('browser', true)) }),
     },
   ],
 }

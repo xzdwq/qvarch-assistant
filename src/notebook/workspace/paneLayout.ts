@@ -36,6 +36,8 @@ interface Layout {
   sideHidden?: boolean
   /** The note's text over the whole width (margins at its sides), else a column of 820 px. */
   wide?: boolean
+  /** The note's minimap shown beside its text. */
+  minimap?: boolean
   /** The notebook was shown before: a note is opened by itself only the first time (all tabs closed — kept so). */
   shown?: boolean
 }

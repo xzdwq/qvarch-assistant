@@ -26,6 +26,7 @@ import { livePreview } from '@nb/editor/livePreview'
 import { frontMatter } from '@nb/editor/frontMatter'
 import { valueChips } from '@nb/editor/valueChips'
 import { dateChips } from '@nb/editor/dateChips'
+import { textAccentMarks } from '@nb/editor/textAccents'
 import { eventChipsClock } from '@nb/editor/eventChips'
 import { fenceLanguagePicker } from '@nb/editor/codeBlocks'
 import { linkClicks } from '@nb/editor/links'
@@ -33,6 +34,7 @@ import { imagePasteAndDrop, insertImages } from '@nb/editor/images'
 import { noteComponents } from '@nb/editor/components/componentWidget'
 import { componentGuard, componentTail } from '@nb/editor/components/componentOps'
 import { loopBands } from '@nb/editor/loopBands'
+import { minimapFeed } from '@nb/editor/minimap/minimapFeed'
 import { recordingMarker, showRecordingPlace, takeRecordingPlace } from '@nb/editor/recording'
 import { markKey, runEdit } from '@nb/editor/formatting'
 import type { ToolAction } from '@nb/editor/toolbar/toolbarItems'
@@ -56,7 +58,7 @@ import { eventsNow, eventsTick } from '../lib/noteEvents'
 defineOptions({ inheritAttrs: false })
 /** `rec`: a recording into this note is going on (its place is shown in the text). */
 const props = defineProps<{ text: string; rec?: { sec: number; level: number }; path?: string; readonly?: boolean }>()
-const emit = defineEmits<{ change: [text: string]; wiki: [target: string]; transcribe: [audio: string]; dropAudio: [audio: string]; toEvent: [text: string, at: { from: number; to: number }]; exitUp: []; warn: [text: string]; record: []; pickImage: []; stopRec: [] }>()
+const emit = defineEmits<{ change: [text: string]; wiki: [target: string]; transcribe: [audio: string]; dropAudio: [audio: string]; toEvent: [text: string, at: { from: number; to: number }]; exitUp: []; warn: [text: string]; record: []; pickImage: []; stopRec: []; ready: [view: EditorView]; gone: [view: EditorView] }>()
 
 const host = ref<HTMLElement>()
 let view: EditorView | undefined
@@ -127,6 +129,7 @@ onMounted(() => {
         editorLook,
         frontMatter,
         livePreview,
+        textAccentMarks,
         valueChips,
         dateChips,
         eventChipsClock,
@@ -155,13 +158,16 @@ onMounted(() => {
         }),
         componentOrigins,
         blockIdentity,
+        minimapFeed,
       ],
     }),
   })
+  emit('ready', view)
   if (props.text.includes('qvarch://')) void eventsNow()
 })
 onBeforeUnmount(() => {
   clearTimeout(syncTimer)
+  if (view) emit('gone', view)
   view?.destroy()
 })
 

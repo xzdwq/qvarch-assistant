@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import Icon from '@renderer/components/Icon.vue'
 import { usePopover } from '@renderer/lib/usePopover'
+import { opensInPage } from '@shared/notebook/linkActions'
 import type { EditorContextMenuState } from './useEditorContextMenu'
 
 /** The editor's right-click menu, drawn over everything where it was asked for (its state — useEditorContextMenu). */
@@ -12,7 +13,12 @@ const { panelRef, style } = usePopover(() => props.menu.open, {}, open)
 
 <template>
   <Teleport to="body">
-    <div v-if="menu.open" :ref="panelRef" class="mde-menu" :style="style" @contextmenu.prevent>
+    <div v-if="menu.open?.link" :ref="panelRef" class="mde-menu" :style="style" @contextmenu.prevent>
+      <button @click="menu.act('linkCopy')"><Icon name="copy" :size="14" />Копировать адрес</button>
+      <button :disabled="menu.open.link.readonly" @click="menu.act('linkEdit')"><Icon name="pencil" :size="14" />Изменить</button>
+      <button v-if="opensInPage(menu.open.link.url)" :disabled="menu.open.link.readonly" title="Блок «Браузер» с этой страницей — строкой ниже" @click="menu.act('linkHere')"><Icon name="browser" :size="14" />Открыть тут</button>
+    </div>
+    <div v-else-if="menu.open" :ref="panelRef" class="mde-menu" :style="style" @contextmenu.prevent>
       <button :disabled="!menu.open.sel" @click="menu.act('cut')"><Icon name="scissors" :size="14" />Вырезать<kbd>Ctrl+X</kbd></button>
       <button :disabled="!menu.open.sel" @click="menu.act('copy')"><Icon name="copy" :size="14" />Копировать<kbd>Ctrl+C</kbd></button>
       <button @click="menu.act('paste')"><Icon name="clipboard" :size="14" />Вставить<kbd>Ctrl+V</kbd></button>

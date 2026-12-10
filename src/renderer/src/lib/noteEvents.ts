@@ -1,29 +1,33 @@
 import { ref, shallowRef } from 'vue'
-import type { EventRef } from '@shared/noteEvents'
+import { withDayEvents, type EventRef } from '@shared/noteEvents'
 import type { JiraIssue } from '@shared/jira'
 import type { KindDef } from '@shared/types'
 
 /**
- * The events the notebook mentions: every event of every day (one light list from main, kept a little while,
- * read again after the days change), the kinds (their icon and colour) and the Jira tasks named in notes.
+ * The events the notebook mentions: every event of every day (one light list from main, read once), kept in step
+ * by main's word of each changed day (an event made, renamed, moved or deleted anywhere) — the chips redraw at once.
+ * Also the kinds (their icon and colour) and the Jira tasks named in notes.
  */
 export const events = shallowRef<EventRef[]>([])
 /** Bumped when anything shown on the chips may have changed (they redraw). */
 export const eventsTick = ref(0)
-let loadedAt = 0
-let stale = true
+let loaded = false
 let loading: Promise<EventRef[]> | undefined
-window.qa.onDayState(() => (stale = true))
-/** The list, fresh enough (read again when days changed and it is older than a few seconds). */
-export function eventsNow(maxAge = 5000): Promise<EventRef[]> {
-  if (!stale && events.value.length) return Promise.resolve(events.value)
-  if (Date.now() - loadedAt < maxAge && events.value.length) return Promise.resolve(events.value)
+// a changed day: its events replaced. Before the list is read (or while it is being read) there is nothing to
+// replace — the reading, answered after this word was sent, has the change already.
+window.qa.onDayEvents((msg) => {
+  if (!loaded || loading) return
+  events.value = withDayEvents(events.value, msg)
+  eventsTick.value++
+})
+/** The list (read from main once; it follows the changes from then on). */
+export function eventsNow(): Promise<EventRef[]> {
+  if (loaded) return Promise.resolve(events.value)
   loading ??= window.qa
     .eventsIndex()
     .then((l) => {
       events.value = l
-      loadedAt = Date.now()
-      stale = false
+      loaded = true
       eventsTick.value++
       return l
     })

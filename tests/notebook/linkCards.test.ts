@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { absoluteUrl, decodeEntities, linkCardOf, previewOfHtml } from '../../src/shared/notebook/linkCards'
+import { absoluteUrl, decodeEntities, linkCardOf, linkChipOf, previewOfHtml } from '../../src/shared/notebook/linkCards'
 
 describe('a link alone on its line is a card', () => {
   it('a bare address, in <…>, as [text](address); spaces around it do not matter', () => {
@@ -44,5 +44,24 @@ describe('a page’s card from its HTML', () => {
     expect(decodeEntities('&lt;a&gt; &#1055; &#x41; &unknown;')).toBe('<a> П A &unknown;')
     expect(absoluteUrl('//cdn.test/i.ico', 'https://a.test/')).toBe('https://cdn.test/i.ico')
     expect(absoluteUrl('data:image/png;base64,AA', 'https://a.test/')).toBeUndefined()
+  })
+})
+
+describe('a link inside text is a chip', () => {
+  it('a page: the site and the address tail; its own text, when it has one', () => {
+    expect(linkChipOf('https://procurement.site.test/irj/portal#2000529088')).toEqual({ kind: 'web', url: 'https://procurement.site.test/irj/portal#2000529088', label: 'procurement.site.test › #2000529088' })
+    expect(linkChipOf('https://www.site.test/')?.label).toBe('site.test')
+    expect(linkChipOf('https://site.test/docs/%D0%BF%D0%BB%D0%B0%D0%BD?x=1')?.label).toBe('site.test › план')
+    expect(linkChipOf('https://site.test/a', 'Отчёт')?.label).toBe('Отчёт')
+    expect(linkChipOf('www.site.test/a')?.url).toBe('https://www.site.test/a')
+  })
+  it('a long tail is shortened', () => {
+    expect(linkChipOf(`https://site.test/${'a'.repeat(60)}`)?.label).toMatch(/^site\.test › a{27}…$/)
+  })
+  it('a Jira task, an e-mail; other addresses are no chips', () => {
+    expect(linkChipOf('https://jira.test/browse/ABC-12')).toEqual({ kind: 'jira', url: 'https://jira.test/browse/ABC-12', key: 'ABC-12' })
+    expect(linkChipOf('someone@mail.test')).toEqual({ kind: 'mail', url: 'mailto:someone@mail.test', label: 'someone@mail.test' })
+    expect(linkChipOf('note.md')).toBeUndefined()
+    expect(linkChipOf('qvarch://event/2026-12-10/a')).toBeUndefined()
   })
 })

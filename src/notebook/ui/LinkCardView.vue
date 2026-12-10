@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
  * A link alone on its line, as a card (shared/notebook/linkCards): a Jira task — its key, summary, status, who has
- * it, its type and priority (this person's Jira; a click — its card); a page — its icon, title, description and site
- * (read through the browser's profile; a click — the page, the wheel's click — in the app's browser).
+ * it, its type and priority (this person's Jira; a click — its card); a page — its icon, title, whole address and
+ * description (read through the browser's profile; a click — the page, the wheel's click — in the app's browser).
  */
 import { computed, onMounted, ref } from 'vue'
 import { noteLinkUrl } from '@shared/noteEvents'
@@ -24,8 +24,17 @@ onMounted(() => {
     .then((p) => (page.value = p))
     .catch(() => (failed.value = true))
 })
-/** The address without its scheme (what the card names when nothing else is known). */
-const bare = computed(() => props.card.url.replace(/^https?:\/\//i, '').replace(/\/$/, ''))
+/** The whole address without its scheme (the card's second line; cut at its end when long). */
+const bare = computed(() => {
+  const url = props.card.url.replace(/^https?:\/\//i, '').replace(/\/$/, '')
+  try {
+    return decodeURI(url)
+  } catch {
+    return url
+  }
+})
+/** The site's host (the title when the page could not be read). */
+const host = computed(() => bare.value.split(/[/?#]/)[0])
 
 /**
  * A click: a known task — its card; else the page. The wheel — in the app's browser: setupLinks catches it first and
@@ -70,9 +79,9 @@ function go(e: MouseEvent): void {
       <img v-if="page?.icon" :src="page.icon" alt="" class="tw:flex-none tw:w-18 tw:h-18 tw:object-contain" />
       <Icon v-else name="globe" :size="18" class="tw:flex-none tw:text-muted" />
       <span class="tw:flex tw:flex-col tw:flex-1 tw:min-w-0 tw:gap-2">
-        <span class="tw:min-w-0 tw:truncate tw:text-text tw:text-[13px]">{{ page?.title ?? (failed ? bare : 'Загрузка…') }}</span>
+        <span class="tw:min-w-0 tw:truncate tw:text-text tw:text-[13px]">{{ page?.title ?? (failed ? host : 'Загрузка…') }}</span>
+        <span class="tw:min-w-0 tw:truncate tw:text-muted tw:text-[11px]">{{ bare }}</span>
         <span v-if="page?.description" class="tw:min-w-0 tw:truncate tw:text-text-2 tw:text-[12px]">{{ page.description }}</span>
-        <span class="tw:min-w-0 tw:truncate tw:text-muted tw:text-[11px]">{{ page?.site ?? bare }}</span>
       </span>
     </template>
   </span>

@@ -13,7 +13,8 @@ import { componentRanges } from './components/componentField'
 import { chipStamp, EventChip } from './eventChips'
 import { ImageWidget } from './images'
 import { LinkCardWidget } from './linkCards'
-import { linkCardOf } from '@shared/notebook/linkCards'
+import { LinkChipWidget } from './linkChips'
+import { linkCardOf, linkChipOf } from '@shared/notebook/linkCards'
 import { noteEmbedOf } from '@shared/notebook/noteEmbed'
 import { NoteEmbedWidget } from './noteEmbeds'
 import { frontField } from './frontMatter'
@@ -93,6 +94,8 @@ const rule = Decoration.replace({ widget: new RuleWidget() })
 
 /** A [[link]] to another note ([[name|label]] — the label shown). Global: reset lastIndex before exec loops. */
 export const WIKI_LINK = /\[\[([^\]\n]+)\]\]/g
+/** ==highlighted== text (not «a == b»: no space inside its signs). */
+const HIGHLIGHT = /==(?=[^\s=])[^=\n]*?[^\s=]==|==[^\s=]==/g
 
 function decorate(v: EditorView): DecorationSet {
   const s = v.state
@@ -216,8 +219,9 @@ function decorate(v: EditorView): DecorationSet {
             const checked = /x/i.test(s.sliceDoc(n.from, n.to))
             out.push(Decoration.replace({ widget: new CheckWidget(checked) }).range(n.from, n.to))
             if (checked) {
-              const task = n.node.parent
-              if (task && spaceAfter(n.to) < task.to) out.push(Decoration.mark({ class: 'cm-lp-done' }).range(spaceAfter(n.to), task.to))
+              // the task's own line (a line typed right under it is Markdown's continuation, not a done thing)
+              const end = Math.min(n.node.parent?.to ?? n.to, lineOf(n.from).to)
+              if (spaceAfter(n.to) < end) out.push(Decoration.mark({ class: 'cm-lp-done' }).range(spaceAfter(n.to), end))
             }
             break
           }
@@ -235,6 +239,12 @@ function decorate(v: EditorView): DecorationSet {
             }
             if (marks.length >= 2 && url && marks[1].from > marks[0].to) {
               const href = s.sliceDoc(url.from, url.to)
+              // a page / a task / an e-mail: its chip; else (a file, a relative address) — its text as a link
+              const chip = linkChipOf(href, s.sliceDoc(marks[0].to, marks[1].from))
+              if (chip) {
+                out.push(Decoration.replace({ widget: new LinkChipWidget(chip, chip.kind === 'jira' ? chipStamp() : '') }).range(n.from, n.to))
+                return false
+              }
               out.push(hide.range(n.from, marks[0].to))
               out.push(Decoration.mark({ class: 'cm-lp-link', attributes: { 'data-url': href, title: href } }).range(marks[0].to, marks[1].from))
               out.push(hide.range(marks[1].from, n.to))
@@ -242,11 +252,20 @@ function decorate(v: EditorView): DecorationSet {
             return false
           }
           case 'URL': {
-            // a bare link (not inside [text](url))
-            if (n.node.parent?.name === 'Link' || touched(n.from, n.to) || cardAt(n.from)) break
-            out.push(Decoration.mark({ class: 'cm-lp-link', attributes: { 'data-url': s.sliceDoc(n.from, n.to) } }).range(n.from, n.to))
+            // a bare link (not inside [text](url)); in <…> — the brackets go with it
+            const p = n.node.parent
+            if (p?.name === 'Link' || touched(p?.name === 'Autolink' ? p.from : n.from, p?.name === 'Autolink' ? p.to : n.to) || cardAt(n.from)) break
+            const href = s.sliceDoc(n.from, n.to)
+            const chip = linkChipOf(href)
+            const [a, b] = p?.name === 'Autolink' ? [p.from, p.to] : [n.from, n.to]
+            if (chip) out.push(Decoration.replace({ widget: new LinkChipWidget(chip, chip.kind === 'jira' ? chipStamp() : '') }).range(a, b))
+            else out.push(Decoration.mark({ class: 'cm-lp-link', attributes: { 'data-url': href } }).range(n.from, n.to))
             break
           }
+          case 'Escape':
+            // «\*» reads as «*»
+            if (!touched(n.from, n.to)) out.push(hide.range(n.from, n.from + 1))
+            break
         }
       },
     })
@@ -287,6 +306,17 @@ function decorate(v: EditorView): DecorationSet {
         }
         // #tags: a chip each (its text stays — typed into as any text)
         for (const t of tagSpans(line.text)) out.push(Decoration.mark({ class: 'cm-tag', attributes: { 'data-tag': t.name, title: `#${t.name} · Ctrl+клик — заметки с тегом` } }).range(line.from + t.at, line.from + t.at + t.len))
+        // ==a marker==: the text on a highlighter's stripe, its signs hidden (with the cursor on it — shown)
+        if (line.text.includes('==')) {
+          HIGHLIGHT.lastIndex = 0
+          let hl: RegExpExecArray | null
+          while ((hl = HIGHLIGHT.exec(line.text))) {
+            const a = line.from + hl.index
+            const b = a + hl[0].length
+            out.push(Decoration.mark({ class: 'cm-hl' }).range(a, b))
+            if (!touched(a, b)) out.push(hide.range(a, a + 2), hide.range(b - 2, b))
+          }
+        }
         // emoji: a bit bigger than the text; up to three alone on a line — big
         if (mayHaveEmoji(line.text)) {
           const big = EMOJI_ONLY.test(line.text)
