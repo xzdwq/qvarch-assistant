@@ -17,6 +17,9 @@ import { useChatPort } from './chatPort'
 import { useChatDrafts } from './useChatDrafts'
 import { useMentionInput } from './useMentionInput'
 import { useVoiceRecord } from './useVoiceRecord'
+import ChatAddressees from './ChatAddressees.vue'
+import { pickedIn } from './pickedAddressees'
+import { addresseeIn, withAddressee } from '@shared/transport/chatAddressees'
 
 const props = defineProps<{ room: string }>()
 const reply = defineModel<ChatReply | undefined>('reply')
@@ -33,6 +36,12 @@ const members = computed(() => {
   return r ? callable(r, me.value) : []
 })
 const mention = useMentionInput(text, input, () => members.value, () => me.value)
+// (the AI picked at the input: every message goes to it — its `@Имя` put in front when sent; an agent called in the text wins)
+const roomAgents = computed(() => chat.roomOf(props.room)?.agents ?? [])
+/** The agents one may call here: one's own, the others' ones open to all. */
+const agents = computed(() => roomAgents.value.filter((a) => a.owner === me.value || a.open))
+/** What is sent, addressed to the AI picked (nothing typed — as is: a mention alone is no message; files and voices take it). */
+const addressed = (t: string, alone = false) => (t.trim() || alone ? withAddressee(t, addresseeIn(pickedIn(props.room), agents.value), roomAgents.value) : t)
 
 /** Each send key's: the key combination that sends. */
 const SENDS: Record<ChatSendKey, (e: KeyboardEvent) => boolean> = {
@@ -71,11 +80,14 @@ async function withSending(fn: () => Promise<void>): Promise<void> {
 }
 /** The files go one by one (each a message, the words and the answer with the first); one failed — it and the rest stay to retry. */
 function sendDrafts(): Promise<void> {
-  const words = cleanChatText(text.value) ?? ''
+  const words = cleanChatText(addressed(text.value, true)) ?? ''
   if (text.value.trim() && !words) return Promise.resolve(void (sendError.value = 'Сообщение слишком длинное'))
+  let first = true
   return withSending(async () => {
     for (const d of [...drafts.value]) {
-      await chat.sendFile(props.room, d.file, text.value.trim() ? words : '', reply.value)
+      // (the words and the addressees go with the first file only)
+      await chat.sendFile(props.room, d.file, first ? words : '', reply.value)
+      first = false
       text.value = ''
       reply.value = undefined
       removeDraft(d)
@@ -84,7 +96,7 @@ function sendDrafts(): Promise<void> {
 }
 /** A note / a folder of the notebook sent at once (one file; the words typed go with it). */
 function sendNotesNow(rel: string, withRuns: boolean): Promise<void> {
-  const words = cleanChatText(text.value) ?? ''
+  const words = cleanChatText(addressed(text.value, true)) ?? ''
   return withSending(async () => {
     await chat.sendNotes(props.room, rel, withRuns, words)
     text.value = ''
@@ -111,7 +123,7 @@ function submit(): void {
   if (sending.value) return
   if (harnessOn.value && canHarness.value) return startHarness()
   if (drafts.value.length) return void sendDrafts()
-  if (chat.send(props.room, text.value, reply.value)) {
+  if (chat.send(props.room, addressed(text.value), reply.value)) {
     text.value = ''
     done()
   }
@@ -120,7 +132,7 @@ function submit(): void {
 // (the mentions typed go with it as its words: those mentioned are told)
 const voice = useVoiceRecord((blob, sec) =>
   withSending(async () => {
-    await chat.sendVoice(props.room, blob, sec, reply.value, text.value.trim())
+    await chat.sendVoice(props.room, blob, sec, reply.value, addressed(text.value.trim(), true))
     text.value = ''
   }),
 )
@@ -181,6 +193,8 @@ const placeholder = computed(() => (harnessOn.value ? 'Цель работы · 
       </button>
       <!-- the work about to start: this chat's settings for it -->
       <HarnessRoomSettings v-if="harnessOn && canHarness && !voice.recording.value" :room="room" :size="15" />
+      <!-- the AI every message goes to (not in the harness: its goal goes to one's own agent anyway) -->
+      <ChatAddressees v-if="agents.length && !harnessOn" :room="room" :agents="agents" :me="me" :disabled="voice.recording.value" />
 
       <!-- recording: its time and level instead of the input -->
       <div v-if="voice.recording.value" class="tw:flex tw:flex-1 tw:items-center tw:gap-10 tw:min-w-0 tw:h-36 tw:px-14 tw:rounded-[18px] tw:bg-panel-3">

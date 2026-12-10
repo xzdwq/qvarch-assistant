@@ -187,3 +187,10 @@
     box-shadow: 0 0 0 2px transparent;
   }
 }
+
+@keyframes ChatPreview-slide {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}

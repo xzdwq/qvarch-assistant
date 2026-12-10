@@ -1,7 +1,7 @@
 import { shallowRef } from 'vue'
 import { agentIdOf, type AgentProfile, type AgentProfileView } from '@shared/agent/profiles'
-import { agentFixes } from '@shared/agent/roomAgents'
-import type { ChatRoom } from '@shared/transport/chat'
+import { agentFixes, agentsMissing } from '@shared/agent/roomAgents'
+import { isComment, type ChatRoom } from '@shared/transport/chat'
 import { chatMe, chatOnline, chatRooms, isHeld, setLocalAgents, upsertRoom } from './chat'
 import { serverCall } from './transport'
 
@@ -55,9 +55,12 @@ async function renameAgentInChat(room: string, id: string, name: string): Promis
   upsertRoom(await serverCall('chat.addAgent', { room, id, name }))
 }
 /**
- * One's agents in the chats brought in line with the profiles (the profiles read first): a deleted profile's agent
- * taken out, a renamed one's renamed. A failed step (no server now) is tried again the next time the chats change.
+ * One's agents in the chats brought in line with the profiles (the profiles read first): each profile's agent is in
+ * every chat (a comment's discussion aside) — put in where it is not; a deleted profile's agent taken out, a renamed
+ * one's renamed. A failed step (no server now) is tried again the next time the chats change; a chat that refused an
+ * agent put in (an older server, no rights there) is not asked again until the app starts anew.
  */
+const refusedIn = new Set<string>()
 let tidying = false
 /** Asked again while at it: once more after (with the chats as they are then). */
 let again = false
@@ -68,7 +71,18 @@ export async function tidyAgentsIn(rooms: readonly ChatRoom[]): Promise<void> {
   try {
     await loadAgents()
     for (const r of rooms) {
-      if (!r.agents?.length || (!isHeld(r.id) && !chatOnline.value)) continue
+      if (!isHeld(r.id) && !chatOnline.value) continue
+      if (!isComment(r) && !refusedIn.has(r.id)) {
+        for (const p of agentsMissing(r.agents ?? [], agentProfiles.value.map((p) => ({ id: agentIdOfProfile(p), name: p.name })))) {
+          const profile = profileOfAgentId(p.id)
+          // (the connection lost meanwhile — not a refusal: tried again when it is back)
+          const failed = profile && (await addAgentToChat(r.id, profile).then(() => false, () => true))
+          if (!failed) continue
+          if (isHeld(r.id) || chatOnline.value) refusedIn.add(r.id)
+          break
+        }
+      }
+      if (!r.agents?.length) continue
       const fix = agentFixes(r.agents, chatMe.value, (id) => profileOfAgentId(id)?.name)
       for (const id of fix.remove) await removeAgentFromChat(r.id, id).catch(() => undefined)
       for (const a of fix.rename) await renameAgentInChat(r.id, a.id, a.name).catch(() => undefined)

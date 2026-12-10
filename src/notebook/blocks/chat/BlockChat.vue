@@ -16,7 +16,8 @@ import { useTransport } from '@renderer/lib/transport'
 import ChatHeader from './ChatHeader.vue'
 import ChatThread from './ChatThread.vue'
 
-const props = defineProps<{ src: string; onChange?: (src: string) => void }>()
+/** `fill` — as tall as the place it is in (a panel of its own: no height of its block, no edge to drag). */
+const props = defineProps<{ src: string; onChange?: (src: string) => void; fill?: boolean }>()
 const roomId = computed(() => chatRoomOf(props.src))
 const room = computed(() => chatRooms.value.find((r) => r.id === roomId.value))
 /** A main conversation shows its branches' messages too (the whole feed of its people). */
@@ -93,15 +94,15 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="el" class="tw:flex tw:flex-col tw:gap-6 tw:pt-8 tw:px-10 tw:pb-8 tw:border tw:border-border tw:rounded-[18px] tw:bg-panel">
+  <div ref="el" class="tw:flex tw:flex-col tw:gap-6 tw:pt-8 tw:px-10 tw:pb-8 tw:border tw:border-border tw:rounded-[18px] tw:bg-panel" :class="{ 'tw:h-full tw:min-h-0': fill }">
     <ChatHeader v-if="room" :room="room" :folded="folded" :unread="unread" @fold="(on) => setFolded(room!.id, on)" @switched="(id) => onChange?.(withChatRoom(src, id))" />
     <span v-else class="tw:inline-flex tw:items-center tw:gap-6 tw:text-muted tw:text-[12.5px]"><Icon name="chat" :size="14" />Чат</span>
     <template v-if="!folded">
       <span v-if="offline" class="tw:text-muted tw:text-[11.5px]">{{ offline }}</span>
       <p v-if="notice" class="tw:my-6 tw:text-muted tw:text-[13px]">{{ notice }}</p>
-      <ChatThread v-if="room" :room="room.id" :also="branches" :height="rows * ROW_PX" :readonly="!mayWriteIn(room)" />
+      <ChatThread v-if="room" :room="room.id" :also="branches" :height="fill ? undefined : rows * ROW_PX" :readonly="!mayWriteIn(room)" />
       <span v-if="error" class="tw:text-down-fg tw:text-[12px]">{{ error }}</span>
-      <RowsGrip v-if="room" :rows="rows" @drag="(n) => (rows = n)" @done="(n) => onChange?.(withRows(src, n))" />
+      <RowsGrip v-if="room && !fill" :rows="rows" @drag="(n) => (rows = n)" @done="(n) => onChange?.(withRows(src, n))" />
     </template>
   </div>
 </template>

@@ -23,7 +23,7 @@ const notifies = computed(() => notifiesIn(chatPrefs.value, props.room.id))
 const mine = computed(() => (props.room.agents ?? []).filter((a) => a.owner === chatMe.value))
 const agentsOpen = computed(() => mine.value.some((a) => a.open))
 /** Why the AI switch is off-limits (none — it may be switched). */
-const agentsWhy = computed(() => (props.local ? 'В чате без сервера других участников нет' : !mine.value.length ? 'Сначала добавьте свой ИИ в чат (кнопка «ИИ»)' : !props.live ? 'Нужен сервер' : ''))
+const agentsWhy = computed(() => (props.local ? 'В чате без сервера других участников нет' : !mine.value.length ? 'Нет своих ИИ — Настройки → ИИ-агенты' : !props.live ? 'Нужен сервер' : ''))
 
 /** A change done (failed — said; the switch shows the state as it is, not as clicked). */
 async function act(fn: () => Promise<unknown>, box: EventTarget | null, now: () => boolean): Promise<void> {

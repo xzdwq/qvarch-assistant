@@ -20,6 +20,11 @@ export function agentFixes(agents: readonly ChatAgent[], me: string, profileName
   }
   return out
 }
+/** One's agents a chat does not have yet (each of one's agents is in every chat — called there by its name). */
+export function agentsMissing(agents: readonly ChatAgent[], mine: ReadonlyArray<{ id: string; name: string }>): Array<{ id: string; name: string }> {
+  const there = new Set(agents.map((a) => a.id))
+  return mine.filter((a) => !there.has(a.id))
+}
 /** A chat's name of an agent is its profile's (or that made unique by the server: «Имя 2»). */
 function sameName(inChat: string, profile: string): boolean {
   if (inChat === profile) return true

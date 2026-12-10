@@ -39,6 +39,7 @@ export function useChatRoomActions() {
       if (isComment(r)) {
         const path = pathOfShared(r.doc)
         if (!path) return toast.say('Документ этого комментария не найден среди заметок')
+        chatPreview.value = ''
         await openNote(path)
         return openComment(path, r.id)
       }
@@ -53,6 +54,8 @@ export function useChatRoomActions() {
     }
   }
   const preview = (r: ChatRoom) => void ((feedRoom.value = r.id), (chatPreview.value = r.id))
+  /** A chat shown over the notes; the same one again — put away. */
+  const togglePreview = (r: ChatRoom) => (chatPreview.value === r.id ? void (chatPreview.value = '') : preview(r))
   /** A note made for a chat in none (where new notes go in the tree), the chat going on there. */
   async function makeNote(r: ChatRoom): Promise<void> {
     try {
@@ -88,5 +91,5 @@ export function useChatRoomActions() {
       fail(e)
     }
   }
-  return { open, preview, makeNote, fork, remove, where, homeOf }
+  return { open, preview, togglePreview, makeNote, fork, remove, where, homeOf }
 }

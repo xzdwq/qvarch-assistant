@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /**
  * The notes side as the chats: every conversation (its branches and forks under it), the shared notes' chats, the
- * comments — newest first, the unread counted. A click opens the chat where it lives (its note at its block; a
- * comment — its note at its place); a chat in no note — looked at whole first (a note made for it there, or not).
- * The right click / the row's icons — look at it, fork it, delete it.
+ * comments — newest first, the unread counted. A click shows the chat over the notes (slid out from this side; the
+ * same click again — put away); a double click opens it where it lives (its note at its block; a comment — its note
+ * at its place). The right click / the row's icons — show it, open it, fork it, delete it.
  */
 import { computed, ref } from 'vue'
 import { authorName, attachWord, feedParts, feedSections, isComment, unreadOf, type ChatRoom, type FeedRowKind } from '@shared/transport/chat'
@@ -29,7 +29,7 @@ const MARKS: Record<FeedRowKind, { icon?: string; title: string }> = {
   branch: { icon: 'branch', title: 'Ветка разговора' },
   fork: { icon: 'fork', title: 'Форк — копия чата, пошедшая своим путём' },
 }
-const tip = (r: ChatRoom) => (isComment(r) ? 'Открыть комментарий' : homeless(r) ? 'Не вставлен ни в одну заметку — щелчок покажет его целиком' : 'Открыть заметку с этим чатом')
+const tip = (r: ChatRoom) => (homeless(r) ? 'Не вставлен ни в одну заметку · щелчок — показать поверх заметок' : `Щелчок — показать поверх заметок · двойной — ${isComment(r) ? 'открыть комментарий' : 'открыть заметку с этим чатом'}`)
 
 // ---------- the right click ----------
 const menu = ref<{ x: number; y: number; r: ChatRoom }>()
@@ -62,7 +62,8 @@ const item = 'tw:flex tw:items-center tw:gap-8 tw:py-6 tw:px-10 tw:border-0 tw:r
           :class="{ on: row.room.id === feedRoom || row.room.id === chatPreview }"
           :style="{ paddingLeft: `${6 + row.depth * 14}px` }"
           :title="tip(row.room)"
-          @click="acts.open(row.room)"
+          @click="$event.detail < 2 && acts.togglePreview(row.room)"
+          @dblclick="acts.open(row.room)"
           @contextmenu.prevent="openMenu($event, row.room)"
         >
           <span class="tw:flex tw:items-center tw:gap-5 tw:min-w-0">
@@ -79,8 +80,8 @@ const item = 'tw:flex tw:items-center tw:gap-8 tw:py-6 tw:px-10 tw:border-0 tw:r
     </div>
     <Popover v-model:open="menuOpen" :anchor="menu" :place="atPoint" class="tw:fixed tw:z-5000 tw:min-w-200 tw:p-5 tw:rounded-[4px] tw:border tw:border-white/10 tw:bg-panel-2 tw:[box-shadow:var(--shadow-menu)] tw:flex tw:flex-col" @pointerdown.stop>
       <template v-if="menu">
-        <button :class="item" @click="run(acts.preview)"><Icon name="eye" :size="13" />Просмотреть</button>
-        <button v-if="!homeless(menu.r)" :class="item" @click="run(acts.open)"><Icon name="note" :size="13" />Открыть в заметке</button>
+        <button :class="item" @click="run(acts.togglePreview)"><Icon name="eye" :size="13" />{{ menu.r.id === chatPreview ? 'Скрыть' : 'Показать поверх' }}</button>
+        <button v-if="isComment(menu.r) || !homeless(menu.r)" :class="item" @click="run(acts.open)"><Icon name="note" :size="13" />{{ isComment(menu.r) ? 'Открыть комментарий' : 'Открыть в заметке' }}</button>
         <button v-else :class="item" :title="`Новая заметка ${acts.where()} с этим чатом`" @click="run(acts.makeNote)"><Icon name="filePlus" :size="13" />Создать заметку</button>
         <template v-if="!isComment(menu.r) && !menu.r.space">
           <button :class="item" title="Новый чат с этой историей — пойдёт своим путём" @click="run(acts.fork)"><Icon name="fork" :size="13" />Создать форк</button>

@@ -13,7 +13,6 @@ import Icon from '@renderer/components/Icon.vue'
 import Popover from '@renderer/components/Popover.vue'
 import { chatMe, chatOnline, isHeld, roomOf } from '@renderer/lib/chat'
 import { addPerson, chatPeople, mainWith, renameChat } from '@renderer/lib/chatActions'
-import ChatAgentsMenu from './ChatAgentsMenu.vue'
 import ChatSettingsMenu from './ChatSettingsMenu.vue'
 
 /** `folded` — only this head is shown (its `unread` count beside the title); not given — it does not fold (the feed). */
@@ -96,7 +95,6 @@ const parentTitle = computed(() => (props.room.parent ? roomOf(props.room.parent
     <span class="tw:min-w-0 tw:overflow-hidden tw:text-ellipsis tw:text-muted">{{ room.members.map((m) => m.name).join(', ') }}</span>
     <span class="tw:flex-1"></span>
     <ChatSettingsMenu :room="room" :live="live" :local="local" />
-    <ChatAgentsMenu v-if="!room.anchor" :room="room" :live="live" />
     <span v-if="addable" ref="addBtn" class="tw:inline-flex tw:flex-none">
       <button class="tw:inline-flex tw:items-center tw:gap-4 tw:h-26 tw:py-0 tw:px-10 tw:rounded-full" :disabled="!canAdd" :title="canAdd ? (local ? 'Добавить человека — чат перейдёт на сервер со всей историей' : 'Добавить человека в чат') : offlineWhy" @click="openAdding"><Icon name="userPlus" :size="13" />Добавить</button>
     </span>

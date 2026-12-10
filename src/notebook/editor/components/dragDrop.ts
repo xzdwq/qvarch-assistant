@@ -23,6 +23,7 @@ export function dragComponent(view: EditorView, dom: HTMLElement, e0: PointerEve
   document.body.append(ghost)
   dom.classList.add('cm-comp-moving')
   let target: number | undefined
+  let pushDown = false
   const content = view.contentDOM.getBoundingClientRect()
   /** The drop line put at the place under the pointer (the ghost follows the pointer). */
   const place = (x: number, y: number) => {
@@ -41,12 +42,15 @@ export function dragComponent(view: EditorView, dom: HTMLElement, e0: PointerEve
       at = a && b && y > (a.top + b.bottom) / 2 ? Math.min(view.state.doc.length, inside.to + 1) : inside.from
     }
     target = at === r.from || at === r.to + 1 || (at > r.from && at <= r.to) ? undefined : at
-    const c = view.coordsAtPos(at, 1)
-    line.style.display = target === undefined || !c ? 'none' : 'block'
+    // below itself with nothing after it (the note's end): it goes down a line — a new one is made above it
+    const bottom = view.documentTop + view.lineBlockAt(r.to).bottom
+    pushDown = target === undefined && !view.state.sliceDoc(r.to).trim() && y > bottom
+    const c = pushDown ? { top: bottom, bottom } : view.coordsAtPos(at, 1)
+    line.style.display = (target === undefined && !pushDown) || !c ? 'none' : 'block'
     if (c) {
       line.style.left = `${content.left}px`
       line.style.width = `${content.width}px`
-      line.style.top = `${(at >= view.state.doc.length && at > view.state.doc.lineAt(at).from ? c.bottom : c.top) - 1}px`
+      line.style.top = `${(pushDown || (at >= view.state.doc.length && at > view.state.doc.lineAt(at).from) ? c.bottom : c.top) - 1}px`
     }
   }
   place(e0.clientX, e0.clientY)
@@ -58,6 +62,11 @@ export function dragComponent(view: EditorView, dom: HTMLElement, e0: PointerEve
     line.remove()
     ghost.remove()
     dom.classList.remove('cm-comp-moving')
+    // (the line made above it is where one writes next; the component's own text is not touched — its origin stays)
+    if (pushDown) {
+      view.dispatch({ changes: { from: r.from, insert: '\n' }, selection: { anchor: r.from }, annotations: Transaction.userEvent.of(COMPONENT_MOVE), scrollIntoView: true })
+      return view.focus()
+    }
     if (target === undefined) return
     const len = view.state.doc.length
     const cut = cutRangeOf(view, r)
@@ -81,6 +90,7 @@ export function dragComponent(view: EditorView, dom: HTMLElement, e0: PointerEve
   const esc = (ev: KeyboardEvent) => {
     if (ev.key !== 'Escape') return
     target = undefined
+    pushDown = false
     up()
   }
   window.addEventListener('pointermove', move)
