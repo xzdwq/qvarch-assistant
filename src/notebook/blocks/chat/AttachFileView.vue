@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * A file a message carries: a picture shown right here (a click — full size; Esc / a click closes), any other file —
- * its name, size, «save»; a note / a folder of someone's notebook — «В блокнот» puts it into this one.
+ * its name, size, «save»; a note / a folder of a notebook — its button opens it in this one (never copied twice).
  */
 import { ref, watch } from 'vue'
 import type { ChatFile } from '@shared/transport/chat'
@@ -11,7 +11,8 @@ import { chatFileUrl, isNotesFile, saveChatFile, sizeText } from '@renderer/lib/
 import { useEscLayer } from '@renderer/lib/usePopover'
 import { useChatPort } from './chatPort'
 
-const props = defineProps<{ file: ChatFile; picture: boolean; room: string }>()
+/** `own` — sent by this person (a note / a folder from here: its original is opened, not copied). */
+const props = defineProps<{ file: ChatFile; picture: boolean; room: string; own?: boolean }>()
 const chat = useChatPort()
 const chatOnline = chat.online
 const url = ref('')
@@ -33,13 +34,13 @@ async function save(): Promise<void> {
   said.value = ''
   await saveChatFile(props.room, props.file).catch((e) => (said.value = remoteError(e)))
 }
-/** A note / a folder put into this notebook (at its top), then opened. */
+/** A note / a folder opened in this notebook: the original (one's own), the copy taken before, else put in at its top. */
 const adding = ref(false)
 async function toNotebook(): Promise<void> {
   adding.value = true
   said.value = ''
   try {
-    said.value = await chat.takeNotes(props.room, props.file)
+    said.value = await chat.takeNotes(props.room, props.file, !!props.own)
   } catch (e) {
     said.value = remoteError(e)
   } finally {
@@ -63,7 +64,7 @@ async function toNotebook(): Promise<void> {
       <span class="tw:truncate tw:text-[12.5px] tw:text-text" :title="file.name">{{ file.name }}</span>
       <span class="tw:text-muted tw:text-[11px]">{{ said || (isNotesFile(file) ? `Из Блокнота · ${sizeText(file.size)}` : sizeText(file.size)) }}</span>
     </span>
-    <button v-if="isNotesFile(file)" class="tw:inline-flex tw:flex-none tw:items-center tw:gap-4 tw:h-28 tw:py-0 tw:px-8 tw:text-[12px]" title="Добавить в свой Блокнот (документ или папку целиком) и открыть" :disabled="adding" @click="toNotebook"><Icon name="notebook" :size="12" />{{ adding ? 'Добавляю…' : 'В блокнот' }}</button>
+    <button v-if="isNotesFile(file)" class="tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:p-0" :title="adding ? 'Открываю…' : own ? 'Открыть в Блокноте (оригинал)' : 'Открыть в своём Блокноте (взятое раньше — не копируется снова)'" :disabled="adding" @click="toNotebook"><Icon name="notebook" :size="13" /></button>
     <button class="tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:p-0" title="Сохранить" @click="save"><Icon name="download" :size="13" /></button>
   </div>
 </template>

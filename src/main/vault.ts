@@ -4,7 +4,7 @@ import { basename, extname, join, sep } from 'node:path'
 import { audiosOf, filesOf, imagesOf, type VaultEntryKind, type VaultHit, type VaultNode } from '../shared/vault'
 import { findNode } from '../shared/vaultTree'
 import { BOARD_EXT } from '../shared/whiteboard'
-import type { DocBundle } from '../shared/docBundle'
+import type { DocBundle, PlacedDoc } from '../shared/docBundle'
 import type { AgentLines } from '../shared/notebook/agentLines'
 import { NO_DOC_AI, type DocAi } from '../shared/agent/docAi'
 import { metaHits } from '../shared/agent/docAiSearch'
@@ -344,8 +344,12 @@ export class Vault {
   exportDoc(rel: string, withRuns: boolean, app?: string): { bundle: DocBundle; missing: string[] } {
     return this.bundles.exportDoc(rel, withRuns, app)
   }
-  importDoc(b: DocBundle, dir: string): { main: string; paths: string[]; folder?: string } {
+  importDoc(b: DocBundle, dir: string): PlacedDoc {
     return this.bundles.importDoc(b, dir)
+  }
+  /** A bundle's original, where it was exported from in this vault (none — not here). */
+  originalOf(b: DocBundle): PlacedDoc | undefined {
+    return this.bundles.originalOf(b)
   }
 
   // ---------- changes made outside (another editor, Explorer) ----------

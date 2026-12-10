@@ -39,7 +39,7 @@ export interface ChatPort {
   sendFile(room: string, f: File, text: string, reply?: ChatReply): Promise<void>
   sendVoice(room: string, blob: Blob, sec: number, reply: ChatReply | undefined, text: string): Promise<void>
   /** A note / a folder of the notebook sent as one file. */
-  sendNotes(room: string, rel: string, withRuns: boolean, text: string): Promise<void>
+  sendNotes(room: string, rel: string, withRuns: boolean, text: string, reply?: ChatReply): Promise<void>
   retry(o: Outgoing): void
   discard(o: Outgoing): void
   tellTyping(room: string): void
@@ -48,8 +48,8 @@ export interface ChatPort {
   stopAgent(room: string): void
   /** A link of a message followed (a note — opened in the app; anything else — as links open). */
   follow(link: NoteLinkRef): Promise<void>
-  /** A received note / folder put into the notebook and opened: what was done, in words. */
-  takeNotes(room: string, f: ChatFile): Promise<string>
+  /** A received note / folder put into the notebook and opened (`own` — sent by this person: its original, when here): what was done, in words. */
+  takeNotes(room: string, f: ChatFile, own: boolean): Promise<string>
   /** The harness (the main window only: it leads the runs). */
   readonly harness?: HarnessPort
 }

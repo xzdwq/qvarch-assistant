@@ -77,6 +77,25 @@ describe('a document packed and unpacked', () => {
     expect(b.read('ABC-1 2/Описание.md')).toContain('path: ABC-1 2/Общая.qboard')
   })
 
+  it('one’s own sent back: its original found where it lies — no copy; gone or another vault — none', () => {
+    const a = vault()
+    a.create('', 'folder', 'Папка')
+    a.create('Папка', 'folder', 'Внутри')
+    a.write('Папка/Внутри/Заметка.md', '# Заметка\n')
+    const doc = parseBundle(JSON.stringify(a.exportDoc('Папка/Внутри/Заметка.md', false).bundle))
+    expect(doc.source).toBe('Папка/Внутри/Заметка.md')
+    expect(a.originalOf(doc)).toEqual({ main: 'Папка/Внутри/Заметка.md', paths: [], found: 'original' })
+    const folder = parseBundle(JSON.stringify(a.exportDoc('Папка', false).bundle))
+    expect(a.originalOf(folder)).toEqual({ main: 'Папка/Внутри/Заметка.md', paths: [], folder: 'Папка', found: 'original' })
+    // an older bundle (no source): the folder found by a document of it
+    const { source: _s, ...older } = folder
+    expect(a.originalOf(older)?.folder).toBe('Папка')
+    // a document where the folder was is no folder; in another vault — nothing there
+    expect(a.originalOf({ ...doc, root: 'Папка', source: 'Папка/Внутри/Заметка.md' })).toBeUndefined()
+    expect(vault().originalOf(doc)).toBeUndefined()
+    expect(a.originalOf({ ...doc, source: '../вне' })).toBeUndefined()
+  })
+
   it('rejects paths out of the folder', () => {
     const b = parseBundle(JSON.stringify({ format: 'qvarch-doc', version: 1, main: '', root: 'X', dirs: ['../evil', 'ok/sub', 'C:/x'], docs: [{ key: 'a.md', kind: 'note', text: '', dir: '../../up' }] }))
     expect(b.dirs).toEqual(['ok/sub'])

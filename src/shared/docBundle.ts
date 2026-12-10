@@ -32,6 +32,8 @@ export interface DocBundle {
   app?: string
   /** The key of the document that was exported (the others came with it); a folder's bundle — its first one or ''. */
   main: string
+  /** What was exported — its path in the vault it came from (a document's, a folder's); older bundles have none. */
+  source?: string
   /** A whole folder: its name and its subfolders (relative, empty ones too). */
   root?: string
   dirs?: string[]
@@ -64,6 +66,35 @@ export function rebind(text: string, boards: Map<string, string>, files: Map<str
   return out
 }
 
+/** How a bundle's documents were found in the notebook (nothing made): the original it was sent from, a copy taken before. */
+export const PLACE_FOUND = ['original', 'taken'] as const
+export type PlaceFound = (typeof PLACE_FOUND)[number]
+/** Where a bundle's documents are in the notebook: put in anew, or found there already. */
+export interface PlacedDoc {
+  /** The main document ('' — a folder with none). */
+  main: string
+  /** The documents made (none when found). */
+  paths: string[]
+  folder?: string
+  found?: PlaceFound
+}
+
+/** A path inside a vault (no way out of it, not absolute). */
+const safeRel = (p: unknown): p is string => typeof p === 'string' && !/(^|\/)\.\.?(\/|$)/.test(p) && !/^[\\/]|:/.test(p)
+
+/**
+ * Where what a bundle holds lay in the vault it came from: the document's path, the folder's ('' — not known: an
+ * empty folder of an older bundle). An older bundle's folder is found by a document of it (its path less its place).
+ */
+export function bundleSource(b: DocBundle): string {
+  if (b.source) return safeRel(b.source) ? b.source : ''
+  if (!b.root) return safeRel(b.main) ? b.main : ''
+  const d = b.docs.find((x) => x.dir !== undefined)
+  if (!d || !safeRel(d.key)) return ''
+  const tail = `/${d.dir ? `${d.dir}/` : ''}${d.key.split('/').pop()}`
+  return d.key.endsWith(tail) ? d.key.slice(0, -tail.length) : ''
+}
+
 /** The file read back: a bundle, or what is wrong with it. */
 export function parseBundle(json: string): DocBundle {
   let b: Partial<DocBundle>
@@ -80,13 +111,13 @@ export function parseBundle(json: string): DocBundle {
     if (!d || typeof d.key !== 'string' || typeof d.text !== 'string' || !(BUNDLE_DOC_KINDS as readonly unknown[]).includes(d.kind)) throw new Error('Файл повреждён: неверный документ')
   }
   if (typeof b.main !== 'string' || (!folder && !b.docs.some((d) => d.key === b.main))) throw new Error('Файл повреждён: нет основного документа')
-  const safeRel = (p: unknown) => typeof p === 'string' && !/(^|\/)\.\.?(\/|$)/.test(p) && !/^[\\/]|:/.test(p)
   return {
     format: BUNDLE_FORMAT,
     version: 1,
     exportedAt: String(b.exportedAt ?? ''),
     app: b.app,
     main: b.main,
+    ...(safeRel(b.source) && b.source ? { source: b.source } : {}),
     ...(folder ? { root: b.root!.trim(), dirs: Array.isArray(b.dirs) ? b.dirs.filter(safeRel) : [] } : {}),
     docs: b.docs.map((d) => (d.dir !== undefined && !safeRel(d.dir) && d.dir !== '' ? { ...d, dir: '' } : d)),
     pairs: Array.isArray(b.pairs) ? b.pairs.filter((p) => Array.isArray(p) && p.length === 2 && p.every((x) => typeof x === 'string')) : [],

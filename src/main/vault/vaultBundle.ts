@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import { basename, dirname, join, relative, sep } from 'node:path'
 import { IMAGE_REL, type VaultEntryKind } from '../../shared/vault'
 import { BOARD_EXT } from '../../shared/whiteboard'
-import { assetsOf, boardsOf, BUNDLE_FORMAT, rebind, type BundleDoc, type DocBundle } from '../../shared/docBundle'
+import { assetsOf, boardsOf, bundleSource, BUNDLE_FORMAT, rebind, type BundleDoc, type DocBundle, type PlacedDoc } from '../../shared/docBundle'
 import type { VaultFiles } from './vaultFiles'
 import type { VaultMeta } from './vaultMeta'
 import type { VaultRuns } from './vaultRuns'
@@ -109,7 +109,21 @@ export class VaultBundles {
       if (o && paths.includes(o) && !pairs.some(([a, b]) => b === p && a === o)) pairs.push([p, o])
     }
     const main = folder ? (paths[0] ?? '') : rel
-    return { bundle: { format: BUNDLE_FORMAT, version: 1, exportedAt: new Date().toISOString(), app, main, ...(folder ? { root: folder.root, dirs: folder.dirs } : {}), docs, pairs, files }, missing }
+    return { bundle: { format: BUNDLE_FORMAT, version: 1, exportedAt: new Date().toISOString(), app, main, source: base, ...(folder ? { root: folder.root, dirs: folder.dirs } : {}), docs, pairs, files }, missing }
+  }
+  /**
+   * A bundle's original in this vault, where it was exported from (a document still there; a folder still there,
+   * with the main document if it is) — none: it is not here (or came from another vault and its place is free).
+   */
+  originalOf(b: DocBundle): PlacedDoc | undefined {
+    const src = bundleSource(b)
+    if (!src) return undefined
+    const abs = this.files.abs(src)
+    if (!existsSync(abs) || statSync(abs).isDirectory() !== !!b.root) return undefined
+    if (!b.root) return { main: src, paths: [], found: 'original' }
+    // (the main document only from inside the folder found)
+    const main = b.main.startsWith(`${src}/`) && !b.main.includes('..') && existsSync(this.files.abs(b.main)) ? b.main : ''
+    return { main, paths: [], folder: src, found: 'original' }
   }
   /** The bundle's files into .images / .audio: the same name when free or the same bytes, else a new one (old → new). */
   private unpackFiles(b: DocBundle): Map<string, string> {
@@ -134,7 +148,7 @@ export class VaultBundles {
    * name when free or the same bytes, else a new one), the board paths and file names in the texts follow.
    * Returns the main document's new path and all the new paths.
    */
-  importDoc(b: DocBundle, dir: string): { main: string; paths: string[]; folder?: string } {
+  importDoc(b: DocBundle, dir: string): PlacedDoc {
     this.files.abs(dir)
     // a folder's bundle: the folder (a free name) and its subfolders first
     const top = b.root ? this.create(dir, 'folder', b.root) : undefined

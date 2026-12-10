@@ -1,5 +1,24 @@
 import { describe, expect, it } from 'vitest'
-import { assetsOf, boardsOf, parseBundle, rebind } from '../src/shared/docBundle'
+import { assetsOf, boardsOf, bundleSource, parseBundle, rebind, type DocBundle } from '../src/shared/docBundle'
+
+describe('where a bundle came from', () => {
+  const base: DocBundle = { format: 'qvarch-doc', version: 1, exportedAt: '', main: 'A/b.md', docs: [{ key: 'A/b.md', kind: 'note', text: '' }], pairs: [], files: {} }
+  it('its source as written; an older one — its main document', () => {
+    expect(bundleSource({ ...base, source: 'A/b.md' })).toBe('A/b.md')
+    expect(bundleSource(base)).toBe('A/b.md')
+  })
+  it('an older folder — found by a document of it, less its place inside', () => {
+    const folder = { ...base, root: 'Корень', main: 'X/Корень/sub/b.md', docs: [{ key: 'Общая.qboard', kind: 'board' as const, text: '' }, { key: 'X/Корень/sub/b.md', kind: 'note' as const, text: '', dir: 'sub' }] }
+    expect(bundleSource(folder)).toBe('X/Корень')
+    expect(bundleSource({ ...folder, docs: [{ key: 'Корень/b.md', kind: 'note', text: '', dir: '' }] })).toBe('Корень')
+    expect(bundleSource({ ...folder, docs: [] })).toBe('')
+  })
+  it('never a path out of the vault', () => {
+    expect(bundleSource({ ...base, source: '../x' })).toBe('')
+    expect(bundleSource({ ...base, source: 'C:/x' })).toBe('')
+    expect(bundleSource({ ...base, main: '/etc/x' })).toBe('')
+  })
+})
 
 const NOTE = [
   '# Схема',

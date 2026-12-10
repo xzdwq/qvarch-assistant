@@ -35,13 +35,13 @@ export function islandChatPort(state: Readonly<Ref<IslandChatState>>): ChatPort 
     },
     sendFile: async (room, f, text, reply) => void (await askChats('sendFile', { room, name: f.name, type: f.type, bytes: await bytesOf(f), text, ...(reply ? { reply } : {}) })),
     sendVoice: async (room, blob, sec, reply, text) => void (await askChats('sendVoice', { room, bytes: await bytesOf(blob), sec, text, ...(reply ? { reply } : {}) })),
-    sendNotes: async (room, rel, withRuns, text) => void (await askChats('sendNotes', { room, rel, withRuns, text })),
+    sendNotes: async (room, rel, withRuns, text, reply) => void (await askChats('sendNotes', { room, rel, withRuns, text, ...(reply ? { reply } : {}) })),
     retry: (o) => quiet(askChats('retry', { clientId: o.clientId })),
     discard: (o) => quiet(askChats('discard', { clientId: o.clientId })),
     tellTyping: (room) => quiet(askChats('typing', { room })),
     react: async (m, emoji) => void (await askChats('react', { room: m.room, seq: m.seq, emoji })),
     stopAgent: (room) => quiet(askChats('stopAgent', { room })),
     follow: async (link) => void (await askChats('follow', { link })),
-    takeNotes: (room, file) => askChats('takeNotes', { room, file }),
+    takeNotes: (room, file, own) => askChats('takeNotes', { room, file, own }),
   }
 }

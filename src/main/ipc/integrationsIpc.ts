@@ -61,10 +61,12 @@ export function registerIntegrationsIpc(app: AppContext): void {
     const name = (path.replace(/\/+$/, '').split('/').pop() || 'Блокнот').replace(/\.(md|qboard)$/i, '')
     return transport.files.put(String(room), `${name}.${BUNDLE_EXT}`, 'application/json', new TextEncoder().encode(JSON.stringify(bundle)))
   })
-  handle('chatFileToNotes', async (_e, room, id, dir) => {
+  // (one's own sent from this notebook: its original opened — never a copy of it)
+  handle('chatFileToNotes', async (_e, room, id, dir, own) => {
     const bytes = await transport.files.get(String(room), String(id))
     if (bytes.byteLength > MAX_BUNDLE) throw new Error(`Файл больше ${MAX_BUNDLE / 1024 / 1024} МБ`)
-    return app.vault.importDoc(parseBundle(new TextDecoder().decode(bytes)), String(dir ?? ''))
+    const bundle = parseBundle(new TextDecoder().decode(bytes))
+    return (own === true ? app.vault.originalOf(bundle) : undefined) ?? app.vault.importDoc(bundle, String(dir ?? ''))
   })
   handle('sharedResultsGet', (_e, space, doc, since) => transport.results.get(String(space), String(doc), Number(since) || 0))
 

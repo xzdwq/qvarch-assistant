@@ -39,8 +39,8 @@ const OPS: { [K in keyof IslandChatOps]: (a: Parameters<IslandChatOps[K]>[0]) =>
     await port.sendVoice(room, new Blob([bytes as BlobPart], { type: 'audio/webm' }), sec, reply, text)
     return true
   },
-  async sendNotes({ room, rel, withRuns, text }) {
-    await port.sendNotes(room, rel, withRuns, text)
+  async sendNotes({ room, rel, withRuns, text, reply }) {
+    await port.sendNotes(room, rel, withRuns, text, reply)
     return true
   },
   async retry({ clientId }) {
@@ -74,7 +74,7 @@ const OPS: { [K in keyof IslandChatOps]: (a: Parameters<IslandChatOps[K]>[0]) =>
     await port.follow(link)
     return true
   },
-  takeNotes: ({ room, file }) => port.takeNotes(room, file),
+  takeNotes: ({ room, file, own }) => port.takeNotes(room, file, own === true),
   async open({ room }) {
     await openChat(room)
     return true

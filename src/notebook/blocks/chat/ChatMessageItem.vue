@@ -50,7 +50,7 @@ const picking = ref(false)
         <span class="tw:max-w-full tw:truncate tw:text-muted tw:text-[12px] tw:font-normal">{{ m.reply.text || 'сообщение' }}</span>
       </button>
       <ChatText v-if="m.text" :text="m.text" :members="members" :me="me" @follow="follow" />
-      <AttachView v-if="m.attach" :a="m.attach" :room="m.room" />
+      <AttachView v-if="m.attach" :a="m.attach" :room="m.room" :own="mine" />
       <div v-if="reactions.length" class="tw:flex tw:flex-wrap tw:gap-4 tw:mt-4">
         <button
           v-for="[e, who] in reactions"

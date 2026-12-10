@@ -53,7 +53,7 @@ export interface IslandChatOps {
   send: (a: { room: string; text: string; reply?: ChatReply }) => boolean
   sendFile: (a: { room: string; name: string; type: string; bytes: Uint8Array; text: string; reply?: ChatReply }) => true
   sendVoice: (a: { room: string; bytes: Uint8Array; sec: number; text: string; reply?: ChatReply }) => true
-  sendNotes: (a: { room: string; rel: string; withRuns: boolean; text: string }) => true
+  sendNotes: (a: { room: string; rel: string; withRuns: boolean; text: string; reply?: ChatReply }) => true
   retry: (a: { clientId: string }) => true
   discard: (a: { clientId: string }) => true
   typing: (a: { room: string }) => true
@@ -63,7 +63,7 @@ export interface IslandChatOps {
   /** A link followed in the app (a note opened there). */
   follow: (a: { link: NoteLinkRef }) => true
   /** A received note / folder put into the notebook: what was done, in words. */
-  takeNotes: (a: { room: string; file: ChatFile }) => string
+  takeNotes: (a: { room: string; file: ChatFile; own: boolean }) => string
   /** The room opened in the app (its note, else the feed; neither — refused, with why). */
   open: (a: { room: string }) => true
   /** A chat in none of one's notes taken away (left; nobody left — gone whole). */

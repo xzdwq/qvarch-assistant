@@ -14,7 +14,7 @@ import { useDraft } from '@renderer/lib/drafts'
 import ChatAttachMenu from './ChatAttachMenu.vue'
 import HarnessRoomSettings from './HarnessRoomSettings.vue'
 import { useChatPort } from './chatPort'
-import { useChatDrafts } from './useChatDrafts'
+import { draftIcon, draftName, draftPicture, useChatDrafts, type ChatDraft } from './useChatDrafts'
 import { useMentionInput } from './useMentionInput'
 import { useVoiceRecord } from './useVoiceRecord'
 import ChatAddressees from './ChatAddressees.vue'
@@ -55,8 +55,8 @@ function onKey(e: KeyboardEvent): void {
   e.preventDefault()
   submit()
 }
-// ---------- files going with the message ----------
-const { drafts, refused, add: addDrafts, remove: removeDraft, onPaste, onDragOver, onDrop } = useChatDrafts()
+// ---------- what goes with the message: files, notes / folders of the notebook ----------
+const { drafts, refused, add: addDrafts, addNotes, remove: removeDraft, onPaste, onDragOver, onDrop } = useChatDrafts()
 defineExpose({ onDragOver, onDrop, focus: () => input.value?.focus() })
 const sending = ref(false)
 const sendError = ref('')
@@ -78,28 +78,29 @@ async function withSending(fn: () => Promise<void>): Promise<void> {
     sending.value = false
   }
 }
-/** The files go one by one (each a message, the words and the answer with the first); one failed — it and the rest stay to retry. */
+/** Each draft's way into the room (a note / a folder — packed into one file as it goes). */
+function sendDraft(d: ChatDraft, words: string, answer?: ChatReply): Promise<void> {
+  switch (d.kind) {
+    case 'file':
+      return chat.sendFile(props.room, d.file, words, answer)
+    case 'notes':
+      return chat.sendNotes(props.room, d.rel, d.withRuns, words, answer)
+  }
+}
+/** The attachments go one by one (each a message, the words and the answer with the first); one failed — it and the rest stay to retry. */
 function sendDrafts(): Promise<void> {
   const words = cleanChatText(addressed(text.value, true)) ?? ''
   if (text.value.trim() && !words) return Promise.resolve(void (sendError.value = 'Сообщение слишком длинное'))
   let first = true
   return withSending(async () => {
     for (const d of [...drafts.value]) {
-      // (the words and the addressees go with the first file only)
-      await chat.sendFile(props.room, d.file, first ? words : '', reply.value)
+      // (the words and the addressees go with the first one only)
+      await sendDraft(d, first ? words : '', reply.value)
       first = false
       text.value = ''
       reply.value = undefined
       removeDraft(d)
     }
-  })
-}
-/** A note / a folder of the notebook sent at once (one file; the words typed go with it). */
-function sendNotesNow(rel: string, withRuns: boolean): Promise<void> {
-  const words = cleanChatText(addressed(text.value, true)) ?? ''
-  return withSending(async () => {
-    await chat.sendNotes(props.room, rel, withRuns, words)
-    text.value = ''
   })
 }
 // ---------- harness: the message is the goal of a run (the agent plans, works and checks until it is done) ----------
@@ -171,17 +172,17 @@ const placeholder = computed(() => (harnessOn.value ? 'Цель работы · 
         @{{ d.name }}
       </button>
     </div>
-    <!-- the files going with the message: pictures as pictures -->
+    <!-- what goes with the message: pictures as pictures, files and notes / folders by name -->
     <div v-if="drafts.length" class="tw:flex tw:flex-wrap tw:gap-6">
-      <span v-for="(d, k) in drafts" :key="k" class="tw:relative tw:inline-flex tw:items-center tw:gap-6 tw:h-56 tw:max-w-220 tw:border tw:border-border-2 tw:rounded-[12px] tw:bg-bg/60 tw:overflow-hidden" :class="d.url ? 'tw:p-0' : 'tw:px-10'">
-        <img v-if="d.url" :src="d.url" alt="" class="tw:block tw:h-full tw:w-auto tw:max-w-220 tw:object-cover" />
-        <template v-else><Icon name="file" :size="16" class="tw:flex-none tw:text-muted" /><span class="tw:min-w-0 tw:truncate tw:text-[12px]">{{ d.file.name }}</span></template>
+      <span v-for="(d, k) in drafts" :key="k" class="tw:relative tw:inline-flex tw:items-center tw:gap-6 tw:h-56 tw:max-w-220 tw:border tw:border-border-2 tw:rounded-[12px] tw:bg-bg/60 tw:overflow-hidden" :class="draftPicture(d) ? 'tw:p-0' : 'tw:pl-10 tw:pr-24'" :title="d.kind === 'notes' ? `${d.rel}${d.withRuns ? ' · с результатами запусков' : ''}` : undefined">
+        <img v-if="draftPicture(d)" :src="draftPicture(d)" alt="" class="tw:block tw:h-full tw:w-auto tw:max-w-220 tw:object-cover" />
+        <template v-else><Icon :name="draftIcon(d)" :size="16" class="tw:flex-none tw:text-muted" /><span class="tw:min-w-0 tw:truncate tw:text-[12px]">{{ draftName(d) }}</span></template>
         <button class="tw:absolute tw:top-2 tw:right-2 tw:inline-flex tw:items-center tw:justify-center tw:w-18 tw:h-18 tw:p-0 tw:border-0 tw:rounded-full tw:bg-pop tw:text-muted tw:hover:text-text" title="Убрать" :disabled="sending" @click="removeDraft(d)"><Icon name="x" :size="11" /></button>
       </span>
     </div>
     <span v-if="sendError || refused || voice.error.value" class="tw:text-down-fg tw:text-[12px]">{{ sendError || refused || voice.error.value }}</span>
     <div class="tw:flex tw:items-end tw:gap-6">
-      <ChatAttachMenu :disabled="sending || voice.recording.value" @files="addDrafts" @notes="sendNotesNow" />
+      <ChatAttachMenu :disabled="sending || voice.recording.value" @files="addDrafts" @notes="addNotes" />
       <button
         v-if="canHarness && !voice.recording.value"
         class="tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-36 tw:h-36 tw:p-0 tw:border-0 tw:rounded-full tw:bg-transparent tw:text-muted tw:hover:bg-hover tw:hover:text-text tw:[&.on]:bg-accent/20 tw:[&.on]:text-accent-fg"

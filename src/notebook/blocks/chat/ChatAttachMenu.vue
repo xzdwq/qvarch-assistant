@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * The chat's paperclip: files from this computer (pictures shown right in the chat), or a note / a folder of the
- * notebook — sent as one file (its export; the one who gets it puts it into their notebook in a click).
+ * notebook — attached as one file (its export, made when the message goes; the one who gets it opens it in their notebook in a click).
  */
 import { computed, nextTick, ref } from 'vue'
 import type { VaultNode } from '@shared/vault'
@@ -10,7 +10,7 @@ import Popover from '@renderer/components/Popover.vue'
 import { loadTree, tree } from '@nb/workspace/vaultTreeStore'
 
 defineProps<{ disabled?: boolean }>()
-const emit = defineEmits<{ files: [files: FileList]; notes: [rel: string, withRuns: boolean] }>()
+const emit = defineEmits<{ files: [files: FileList]; notes: [rel: string, withRuns: boolean, dir: boolean] }>()
 const btn = ref<HTMLElement>()
 const open = ref(false)
 /** What the menu shows: the two ways, or the notebook's notes and folders to pick. */
@@ -50,7 +50,7 @@ const items = computed(() => {
 })
 function pick(n: VaultNode): void {
   open.value = false
-  emit('notes', n.path, withRuns.value)
+  emit('notes', n.path, withRuns.value, !!n.dir)
 }
 </script>
 

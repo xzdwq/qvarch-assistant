@@ -8,6 +8,7 @@ import type { DocAi } from './agent/docAi'
 import type { CronJob, CronRun } from './cronJobs'
 import type { ValueFileApi } from './valueFiles'
 import type { LocalChat } from './transport/localChat'
+import type { PlacedDoc } from './docBundle'
 import type { ChatCacheData } from './transport/chatOffline'
 import type { HarnessSettings } from './agent/harness/constants'
 import type { LinkCardData } from './notebook/linkCards'
@@ -231,8 +232,8 @@ export interface QaApi {
   chatFileSave(room: string, id: string, name: string): Promise<boolean>
   /** A note / a folder of the notebook sent into a chat as one file (its export, .qvdoc; run results with it — or not). */
   chatFileFromNotes(room: string, rel: string, withRuns: boolean): Promise<ChatFile>
-  /** A note / a folder received in a chat (a .qvdoc) put into the notebook (in `dir`): what was made. */
-  chatFileToNotes(room: string, id: string, dir: string): Promise<{ main: string; paths: string[]; folder?: string }>
+  /** A note / a folder received in a chat (a .qvdoc) put into the notebook (in `dir`): what was made; `own` — one's own sent from here: its original, when it is still here. */
+  chatFileToNotes(room: string, id: string, dir: string, own?: boolean): Promise<PlacedDoc>
   /** The note / board of the notebook that is this shared document, by its mark (never by name); '' — none. */
   sharedFind(doc: string): Promise<string>
   /** The shared folders of the notebook (their links: the space, where each document was last time). */

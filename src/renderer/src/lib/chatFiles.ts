@@ -1,6 +1,8 @@
 import { clockSec, fileKindOf, VOICE_MAX_SEC, type ChatFile, type ChatReply } from '@shared/transport/chat'
 import { sendAttach } from './chatActions'
 import { isHeld } from './chat'
+import type { PlacedDoc } from '@shared/docBundle'
+import { isRecord, readStored, writeStored } from './storedRef'
 
 /**
  * The chats' files sent from the main window (each its own message, the words with the first): a file, a voice
@@ -23,9 +25,22 @@ export async function sendVoice(room: string, blob: Blob, sec: number, reply?: C
   await sendAttach(room, { kind: 'voice', title: `Голосовое ${clockSec(length)}`, data: { ...file, sec: length } }, text, reply)
 }
 /** A note / a folder of the notebook sent into a room as one file (its export: the one who gets it puts it into their notebook). */
-export async function sendNotes(room: string, rel: string, withRuns: boolean, text: string): Promise<void> {
+export async function sendNotes(room: string, rel: string, withRuns: boolean, text: string, reply?: ChatReply): Promise<void> {
   const file = await window.qa.chatFileFromNotes(room, rel, withRuns)
-  await sendAttach(room, { kind: 'file', title: file.name, data: file }, text)
+  await sendAttach(room, { kind: 'file', title: file.name, data: file }, text, reply)
 }
-/** A received note / folder put into the notebook (its top): what was made. */
-export const notesToNotebook = (room: string, f: ChatFile) => window.qa.chatFileToNotes(room, f.id, '')
+/** The notes taken from the chats (the file's id → where they went in the notebook): kept on this computer. */
+const TAKEN_KEY = 'qa.chat.notesTaken'
+const isTaken = (v: unknown): v is Record<string, PlacedDoc> => isRecord(v) && Object.values(v).every((p) => isRecord(p) && typeof p.main === 'string')
+/**
+ * A received note / folder in the notebook, never a copy made twice: taken before and still there (`there`) — that;
+ * one's own sent from here — its original (main finds it); else put in anew at the notebook's top.
+ */
+export async function notesToNotebook(room: string, f: ChatFile, own: boolean, there: (p: PlacedDoc) => boolean): Promise<PlacedDoc> {
+  const taken = readStored(TAKEN_KEY, {}, isTaken)
+  const before = taken[f.id]
+  if (before && there(before)) return { ...before, paths: [], found: 'taken' }
+  const r = await window.qa.chatFileToNotes(room, f.id, '', own)
+  if (!r.found) writeStored(TAKEN_KEY, { ...taken, [f.id]: { main: r.main, paths: [], ...(r.folder ? { folder: r.folder } : {}) } })
+  return r
+}
