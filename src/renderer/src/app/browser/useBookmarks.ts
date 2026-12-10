@@ -72,8 +72,10 @@ export function useBookmarks(deps: { active: () => boolean; byId: (id?: string) 
     const pick = await window.qa.browser('folderMenu', b.id, { x: r.left, top: r.top - 2, bottom: r.bottom + 2 })
     folderOpen.value = undefined
     folderShut = { id: b.id, at: performance.now() }
-    if (pick) FOLDER_PICKS[pick.action](pick)
+    if (pick) runFolderPick(pick)
   }
+  /** A folder menu's pick done (also one made with the popup left open — the wheel's click). */
+  const runFolderPick = (pick: FolderMenuPick) => FOLDER_PICKS[pick.action](pick)
   /** A folder menu's picks: what each does (shared/browser/bookmarkMenu). */
   const FOLDER_PICKS: Record<FolderMenuAction, (p: FolderMenuPick) => void> = {
     open: (p) => {
@@ -136,5 +138,5 @@ export function useBookmarks(deps: { active: () => boolean; byId: (id?: string) 
     { immediate: true },
   )
   const flatBms = computed(() => flatBookmarks(bookmarks.value, 24))
-  return { findBm, parentOf, starred, saveBms, badIcon, hasFolders, bmEdit, toggleStar, saveBmEdit, folderOpen, bmDrag, openBm, onBmMenu, popular, flatBms }
+  return { findBm, parentOf, starred, saveBms, badIcon, hasFolders, bmEdit, toggleStar, saveBmEdit, folderOpen, bmDrag, openBm, runFolderPick, onBmMenu, popular, flatBms }
 }

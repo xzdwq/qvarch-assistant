@@ -1,5 +1,5 @@
 import { ref, type Ref } from 'vue'
-import type { Bookmark } from '@shared/browser'
+import type { Bookmark, BrowserEvents } from '@shared/browser'
 import { findBookmark, moveBookmark } from '@shared/browser/bookmarkTree'
 import { bookmarks } from '../../lib/browser'
 
@@ -8,7 +8,7 @@ type BmDrop = { into: string } | { at: number; mark: string; side: 'before' | 'a
 
 /**
  * Bookmarks dragged with the pointer along the bar: their place; onto a folder (its middle) — into it (at its end).
- * A click — opened (a folder — its menu).
+ * A click — opened (a folder — its menu). A folder popup's bookmark dragged out over the bar — taken the same way.
  */
 export function useBookmarkDrag(deps: { bmDrag: Ref<string | undefined>; openBm: (b: Bookmark, e: MouseEvent) => void; saveBms: (list: Bookmark[]) => void }) {
   const { bmDrag } = deps
@@ -64,6 +64,22 @@ export function useBookmarkDrag(deps: { bmDrag: Ref<string | undefined>; openBm:
     const next = moveBookmark(list, b.id, 'into' in d ? { into: d.into } : { at: d.at })
     if (next !== list) deps.saveBms(next)
   }
+  /**
+   * A bookmark dragged out of a folder's popup (main/browser/folderPopup) over the window: the bar marks its place as
+   * for its own; let go — it goes there (none under the pointer — it stays where it was).
+   */
+  function onFolderDrag(p: BrowserEvents['folderDrag']): void {
+    const b = findBookmark(bookmarks.value, (x) => x.id === p.id)
+    const d = b && p.at ? dropAt(p.at.x, p.at.y, b) : undefined
+    if (p.drop) {
+      bmGhost.value = undefined
+      bmDrop.value = undefined
+      if (b && d) moveBm(b, d)
+      return
+    }
+    bmDrop.value = d
+    bmGhost.value = b && p.at ? { x: p.at.x, y: p.at.y, title: b.title } : undefined
+  }
   /** A bookmark's mark while one is dragged: «into» it, or the drop's place before / after it. */
   const dropCls = (id: string) => {
     const d = bmDrop.value
@@ -71,5 +87,5 @@ export function useBookmarkDrag(deps: { bmDrag: Ref<string | undefined>; openBm:
     if ('into' in d) return d.into === id ? 'dropin' : ''
     return d.mark === id ? `drop-${d.side}` : ''
   }
-  return { bmGhost, onBmDown, dropCls }
+  return { bmGhost, onBmDown, onFolderDrag, dropCls }
 }

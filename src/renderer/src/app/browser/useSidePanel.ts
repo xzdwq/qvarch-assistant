@@ -2,8 +2,8 @@ import { computed, ref, watch } from 'vue'
 import { checkProblems } from '../../lib/browser'
 
 const REC = 'qa.browser.rec'
-/** What the side panel shows: «Проверка», the recording, «Карта API», the hooks, the inspector. */
-export const PANEL_MODES = ['rec', 'hooks', 'check', 'map', 'inspect'] as const
+/** What the side panel shows: «Проверка», the recording, «Карта API», the hooks, the inspector, the history, the passwords. */
+export const PANEL_MODES = ['rec', 'hooks', 'check', 'map', 'inspect', 'history', 'passwords'] as const
 export type PanelMode = (typeof PANEL_MODES)[number]
 
 /** The side panel at the right: open or not and its width (remembered, dragged), its mode, «Проверка»'s news. */
@@ -39,8 +39,20 @@ export function useSidePanel() {
     window.addEventListener('pointerup', up)
   }
   const panelMode = ref<PanelMode>('check')
+  /** The panel open on this mode. */
+  const panelShows = (mode: PanelMode) => recOpen.value && panelMode.value === mode
+  /** The panel opened on a mode. */
+  function showPanel(mode: PanelMode): void {
+    panelMode.value = mode
+    recOpen.value = true
+  }
+  /** A mode's own button (the history, the passwords): the panel opened on it; on it already — hidden. */
+  function togglePanel(mode: PanelMode): void {
+    if (panelShows(mode)) recOpen.value = false
+    else showPanel(mode)
+  }
   /** «Проверка»: the findings not taken into a bug yet — the button's number. */
   const checkNew = computed(() => checkProblems.value.filter((p) => !p.note).length)
   const checkHigh = computed(() => checkProblems.value.some((p) => !p.note && p.sev === 'high'))
-  return { recOpen, recW, dragRec, panelMode, checkNew, checkHigh }
+  return { recOpen, recW, dragRec, panelMode, panelShows, showPanel, togglePanel, checkNew, checkHigh }
 }

@@ -6,13 +6,13 @@ import { dayBounds, dayOf, findVisits, historyDays, plural } from '@shared/brows
 const PAGE = 300
 
 /**
- * The history dialog: every page opening by days, searched by words, opened (Ctrl / the middle button — in a new
- * tab), forgotten one by one, by day or by period; the history on / off (the browser's settings).
+ * The history in the side panel: every page opening by days, searched by words, opened by a click in a new tab at the
+ * end (the panel and the entry stay), forgotten one by one, by day or by period; the history on / off
+ * (the browser's settings). Read again each time the panel shows it.
  */
-export function useBrowserHistory(deps: { openUrl: (url: string, inNew?: boolean) => void; reopenTab: (closedId?: string) => Promise<void> }) {
+export function useBrowserHistory(deps: { openUrl: (url: string, inNew?: boolean) => void; shown: () => boolean; toggle: () => void }) {
   const bSettings = ref<BrowserSettings>({ ...DEFAULT_BROWSER_SETTINGS })
   void window.qa.browser('settings').then((v) => (bSettings.value = v))
-  const histOpen = ref(false)
   const visits = shallowRef<Visit[]>([])
   /** The tabs the person closed, newest first (main's list — told again on each change). */
   const closed = shallowRef<ClosedTab[]>([])
@@ -24,25 +24,25 @@ export function useBrowserHistory(deps: { openUrl: (url: string, inNew?: boolean
   }
   /** «Недавно закрытые» as the search finds them. */
   const closedFound = computed(() => findVisits(closed.value, histQ.value))
-  /** A closed tab opened again where it stood; the history closed. */
-  function reopenClosed(c: ClosedTab): void {
-    void deps.reopenTab(c.id)
-    histOpen.value = false
+  /** A closed tab opened again: a new tab at the end, taken out of «Недавно закрытые» (Ctrl+Shift+T — where it stood). */
+  async function reopenClosed(c: ClosedTab): Promise<void> {
+    const taken = await window.qa.browser('takeClosed', c.id)
+    if (taken) deps.openUrl(taken.url, true)
   }
-  function openHistory(): void {
+  /** The bar's button, Ctrl+H: the panel on the history; on it already — hidden. */
+  const openHistory = () => deps.toggle()
+  // shown (by its button, its key or the panel's own tab): a fresh list from the top
+  watch(deps.shown, (on) => {
+    if (!on) return
     histQ.value = ''
     histLimit.value = PAGE
-    histOpen.value = true
     void loadHistory()
-  }
+  })
   watch(histQ, () => (histLimit.value = PAGE))
   const histFound = computed(() => findVisits(visits.value, histQ.value))
   const histDays = computed(() => historyDays(histFound.value, histLimit.value))
-  function histGo(v: Visit, e: MouseEvent): void {
-    const inNew = e.ctrlKey || e.metaKey || e.button === 1
-    deps.openUrl(v.url, inNew)
-    if (!inNew) histOpen.value = false
-  }
+  /** A page of the history opened: always a new tab, at the end of the list. */
+  const histGo = (v: Visit) => deps.openUrl(v.url, true)
   function histDel(ids: string[]): void {
     visits.value = visits.value.filter((v) => !ids.includes(v.id))
     void window.qa.browser('visitsDelete', ids)
@@ -75,5 +75,5 @@ export function useBrowserHistory(deps: { openUrl: (url: string, inNew?: boolean
   async function setHistoryOn(on: boolean): Promise<void> {
     bSettings.value = await window.qa.browser('setSettings', { history: on })
   }
-  return { bSettings, histOpen, visits, closed, closedFound, reopenClosed, histQ, histLimit, loadHistory, openHistory, histFound, histDays, histGo, histDel, histDelDay, histClear, setHistoryOn }
+  return { bSettings, visits, closed, closedFound, reopenClosed, histQ, histLimit, loadHistory, openHistory, histFound, histDays, histGo, histDel, histDelDay, histClear, setHistoryOn }
 }

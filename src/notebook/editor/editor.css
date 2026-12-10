@@ -106,7 +106,8 @@
   border-radius: var(--r2);
   background: transparent;
   color: var(--muted);
-  vertical-align: -3px;
+  /* its baseline is its 12px icon's bottom: the icon's middle at the digits' middle (half the cap height) */
+  vertical-align: calc(0.36em - 6px);
   cursor: pointer;
   opacity: 0.55;
 }

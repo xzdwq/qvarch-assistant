@@ -24,6 +24,8 @@ export class PopLayer {
   /** The frames and the window's styles, to the layer's page in order (shared/popFeed). */
   private feed = new PopFeed()
   private shown = false
+  /** The view was shown once (from then on its page paints while hidden, and keeps what it last drew). */
+  private seen = false
   /** The box the view stands at now. */
   private at?: PopBox
   /** The window's size the layer's page lays out in now. */
@@ -55,10 +57,14 @@ export class PopLayer {
     if (views[views.length - 1] !== view) owner.contentView.addChildView(view)
     const b = frame.box
     if (!this.shown) {
-      // (its page is see-through till the frame is drawn: shown at once at its place)
       this.place(b)
-      view.setVisible(true)
       this.shown = true
+      // never seen yet — its page is see-through: shown at once. Seen before — its page holds the last popovers:
+      // shown once this frame is drawn (a view seen once paints while hidden; one never seen does not paint)
+      if (!this.seen) {
+        view.setVisible(true)
+        this.seen = true
+      }
     } else if (this.at && this.at.x === b.x && this.at.y === b.y) this.place({ ...b, w: Math.max(b.w, this.at.w), h: Math.max(b.h, this.at.h) })
     this.send(this.feed.next(frame))
     // a field of the popovers has the window's typing (focused on opening, reached by Tab): the keyboard to the
@@ -108,11 +114,12 @@ export class PopLayer {
     const view = this.view
     if (css && view && !view.webContents.isDestroyed()) emit(view.webContents, 'onPopLayerStyles', css)
   }
-  /** The frame is drawn: the view at its box exactly. */
+  /** The frame is drawn: the view at its box exactly — and seen, if it was not yet (no old popover flashes). */
   private painted(seq: number): void {
     const frame = this.feed.current()
     if (!this.shown || frame?.seq !== seq) return
     this.place(frame.box)
+    if (this.view && !this.view.getVisible()) this.view.setVisible(true)
   }
   private place(b: PopBox): void {
     if (!this.view || (this.at && this.at.x === b.x && this.at.y === b.y && this.at.w === b.w && this.at.h === b.h)) return
@@ -124,6 +131,7 @@ export class PopLayer {
     this.owner = owner
     this.feed.reset()
     this.shown = false
+    this.seen = false
     this.at = undefined
     this.laidOut = ''
     const view = (this.view = createPopLayerView(this.mainDir))

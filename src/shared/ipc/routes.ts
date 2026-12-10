@@ -186,6 +186,7 @@ export const QA_ROUTES = {
   folderPopupPick: send('qa:folderPopupPick'),
   folderPopupItemMenu: send('qa:folderPopupItemMenu'),
   folderPopupMove: send('qa:folderPopupMove'),
+  folderPopupDragOut: send('qa:folderPopupDragOut'),
   jiraVersionIssues: invoke('qa:jiraVersionIssues'),
   calendarRange: invoke('qa:calendarRange'),
   openExternal: send('qa:openExternal'),

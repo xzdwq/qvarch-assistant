@@ -18,7 +18,7 @@ import { useSiteTools } from './useSiteTools'
 import { useSwaggerSearch } from './useSwaggerSearch'
 
 /** The browser's news the section itself handles (each one has its handler below — the compiler checks). */
-type SectionEvent = 'opened' | 'pageFocus' | 'key' | 'login' | 'download' | 'recError' | 'deviceError' | 'pwAsk' | 'passwords' | 'history' | 'settings' | 'closed' | 'found'
+type SectionEvent = 'opened' | 'pageFocus' | 'key' | 'login' | 'download' | 'recError' | 'deviceError' | 'pwAsk' | 'passwords' | 'history' | 'settings' | 'closed' | 'found' | 'folderDrag' | 'folderPick'
 
 /**
  * Everything the Браузер section's parts share — its tabs and panes, the address lines, where the pages go, the
@@ -38,8 +38,8 @@ function createBrowserView(active: () => boolean, openHttp: (requestId: string) 
   const site = useSiteTools(tabs)
   const recording = useRecordingPanel({ recOpen: side.recOpen, openHttp })
   const swagger = useSwaggerSearch({ ...tabs, openHttp })
-  const history = useBrowserHistory(tabs)
-  const passwords = usePasswords(tabs)
+  const history = useBrowserHistory({ ...tabs, shown: () => side.panelShows('history'), toggle: () => side.togglePanel('history') })
+  const passwords = usePasswords({ ...tabs, shown: () => side.panelShows('passwords'), show: () => side.showPanel('passwords'), hide: () => (side.recOpen.value = false) })
   const find = useFindInPage({ ...tabs, active })
 
   /** A key pressed in a page that is the section's (by its name): what it does there. */
@@ -75,10 +75,12 @@ function createBrowserView(active: () => boolean, openHttp: (requestId: string) 
     deviceError: (p) => (recording.recError.value = p),
     pwAsk: (p) => (passwords.pwAsk.value = p),
     passwords: (p) => (passwords.passwords.value = p),
-    history: () => history.histOpen.value && void history.loadHistory(),
+    history: () => side.panelShows('history') && void history.loadHistory(),
     settings: (p) => (history.bSettings.value = p),
     closed: (p) => (history.closed.value = p),
     found: (p) => find.onFound(p),
+    folderDrag: (p) => bookmarkDrag.onFolderDrag(p),
+    folderPick: (p) => bookmarks.runFolderPick(p),
   }
   onBrowserEvent((...e) => dispatchBrowserEvent(EVENTS, ...e))
   return { tabs, address, paneDrag, side, layout, device, bookmarks, bookmarkDrag, site, recording, swagger, history, passwords, find }

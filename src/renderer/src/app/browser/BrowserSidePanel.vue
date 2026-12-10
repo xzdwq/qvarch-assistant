@@ -6,14 +6,21 @@ import HooksPanel from '../../components/HooksPanel.vue'
 import Icon from '../../components/Icon.vue'
 import { checkState, recItems, recState } from '../../lib/browser'
 import { useBrowserView } from './browserViewContext'
+import HistoryPanel from './HistoryPanel.vue'
 import InspectPanel from './inspect/InspectPanel.vue'
+import PasswordsPanel from './PasswordsPanel.vue'
 import RecordingPanel from './RecordingPanel.vue'
 
-/** The side panel at the right (its width dragged): «Проверка», the recording of requests, «Карта API», the hooks, the inspector. */
+/**
+ * The side panel at the right (its width dragged): «Проверка», the recording of requests, «Карта API», the hooks, the
+ * inspector, the history, the saved passwords.
+ */
 const view = useBrowserView()
 const { byId, curId, pageShown } = view.tabs
 const { recOpen, dragRec, panelMode, checkNew } = view.side
 const { api, apiBusy, apiError, apiTried, mapSpec, findSwagger, clearApi, askToHttp } = view.swagger
+/** A mode's tab (its label hidden when the panel is narrow and it is not the one shown). */
+const tabBtn = 'tw:inline-flex tw:flex-none tw:items-center tw:gap-6 tw:h-28 tw:py-0 tw:px-10 tw:whitespace-nowrap tw:border-0 tw:rounded-r2 tw:not-[&.on]:bg-transparent tw:not-[&.on]:text-muted tw:text-[12.5px] tw:[&.on]:bg-accent/18 tw:[&.on]:text-text-hi'
 </script>
 
 <template>
@@ -25,12 +32,16 @@ const { api, apiBusy, apiError, apiTried, mapSpec, findSwagger, clearApi, askToH
       <button class="tw:group/g21 tw:[&:not(.ib)]:inline-flex tw:[&:not(.ib)]:flex-none tw:[&:not(.ib)]:items-center tw:[&:not(.ib)]:gap-6 tw:[&:not(.ib)]:h-28 tw:[&:not(.ib)]:py-0 tw:[&:not(.ib)]:px-10 tw:[&:not(.ib)]:whitespace-nowrap tw:[&:not(.ib)]:border-0 tw:[&:not(.ib)]:rounded-r2 tw:[&:not(.ib)]:not-[&.on]:bg-transparent tw:[&:not(.ib)]:not-[&.on]:text-muted tw:[&:not(.ib)]:text-[12.5px] tw:[&.on]:bg-accent/18 tw:[&.on]:text-text-hi" :class="{ on: panelMode === 'map' }" title="Карта API: какие запросы делают страницы сайта — по трафику, со Swagger, если он есть" @click="panelMode = 'map'"><Icon name="map" :size="12" /><span class="pl tw:@max-[600px]:group-[:not(.on)]/g21:hidden">Карта API</span></button>
       <button class="tw:group/g22 tw:[&:not(.ib)]:inline-flex tw:[&:not(.ib)]:flex-none tw:[&:not(.ib)]:items-center tw:[&:not(.ib)]:gap-6 tw:[&:not(.ib)]:h-28 tw:[&:not(.ib)]:py-0 tw:[&:not(.ib)]:px-10 tw:[&:not(.ib)]:whitespace-nowrap tw:[&:not(.ib)]:border-0 tw:[&:not(.ib)]:rounded-r2 tw:[&:not(.ib)]:not-[&.on]:bg-transparent tw:[&:not(.ib)]:not-[&.on]:text-muted tw:[&:not(.ib)]:text-[12.5px] tw:[&.on]:bg-accent/18 tw:[&.on]:text-text-hi" :class="{ on: panelMode === 'hooks' }" title="Хуки сайта: свой CSS / JS, поиск в ответах" @click="panelMode = 'hooks'"><Icon name="zap" :size="12" /><span class="pl tw:@max-[600px]:group-[:not(.on)]/g22:hidden">Хуки</span></button>
       <button class="tw:group/g23 tw:inline-flex tw:flex-none tw:items-center tw:gap-6 tw:h-28 tw:py-0 tw:px-10 tw:whitespace-nowrap tw:border-0 tw:rounded-r2 tw:not-[&.on]:bg-transparent tw:not-[&.on]:text-muted tw:text-[12.5px] tw:[&.on]:bg-accent/18 tw:[&.on]:text-text-hi" :class="{ on: panelMode === 'inspect' }" title="Инспектор: журнал действий, запросы, ошибки, разбор сайта" @click="panelMode = 'inspect'"><Icon class="tw:[&.live]:text-accent-fg" name="pointer" :size="12" :class="{ live: byId(curId)?.inspect }" /><span class="pl tw:@max-[600px]:group-[:not(.on)]/g23:hidden">Инспектор</span></button>
+      <button :class="[tabBtn, 'tw:group/g24', { on: panelMode === 'history' }]" title="История: страницы по дням (Ctrl+H)" @click="panelMode = 'history'"><Icon name="history" :size="12" /><span class="pl tw:@max-[600px]:group-[:not(.on)]/g24:hidden">История</span></button>
+      <button :class="[tabBtn, 'tw:group/g25', { on: panelMode === 'passwords' }]" title="Сохранённые пароли" @click="panelMode = 'passwords'"><Icon name="lock" :size="12" /><span class="pl tw:@max-[600px]:group-[:not(.on)]/g25:hidden">Пароли</span></button>
       <span class="grow tw:flex-1"></span>
       <button class="ib tw:[&:not(.ib)]:inline-flex tw:[&:not(.ib)]:flex-none tw:[&:not(.ib)]:items-center tw:[&:not(.ib)]:gap-6 tw:[&:not(.ib)]:h-28 tw:[&:not(.ib)]:py-0 tw:[&:not(.ib)]:px-10 tw:[&:not(.ib)]:whitespace-nowrap tw:[&:not(.ib)]:border-0 tw:[&:not(.ib)]:rounded-r2 tw:[&:not(.ib)]:bg-transparent tw:[&:not(.ib)]:text-muted tw:[&:not(.ib)]:text-[12.5px] tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:enabled:bg-white/7 tw:hover:enabled:text-text tw:disabled:opacity-35 tw:hover:enabled:not-[&:not(.ib)]:border-border-3" title="Скрыть" @click="recOpen = false"><Icon name="x" :size="13" /></button>
     </div>
     <HooksPanel v-if="panelMode === 'hooks'" class="hpanel tw:flex-1 tw:[&&]:min-h-0" :url="byId(curId)?.url" :tab-id="curId" />
     <CheckPanel v-else-if="panelMode === 'check'" class="hpanel tw:flex-1 tw:[&&]:min-h-0" :tab-id="curId" />
     <InspectPanel v-else-if="panelMode === 'inspect'" class="hpanel tw:flex-1 tw:[&&]:min-h-0" :tab-id="curId" />
+    <HistoryPanel v-else-if="panelMode === 'history'" class="tw:flex-1" />
+    <PasswordsPanel v-else-if="panelMode === 'passwords'" class="tw:flex-1" />
     <ApiMapPanel v-else-if="panelMode === 'map'" class="hpanel tw:flex-1 tw:[&&]:min-h-0" :url="byId(curId)?.url" :swagger="mapSpec" :api="api" :api-busy="apiBusy" :api-error="apiError" :api-tried="apiTried" :can-find="pageShown(curId)" @find-swagger="findSwagger" @clear-swagger="clearApi" @swagger-to-http="askToHttp" @to-http="(eps) => view.recording.transferOf(apiMapRecs(eps))" />
     <RecordingPanel v-else />
   </aside>

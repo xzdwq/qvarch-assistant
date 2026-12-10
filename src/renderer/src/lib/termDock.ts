@@ -3,24 +3,23 @@ import { DOCK_H, dockShown, termPlaceOf, type TermDockState, type TermPlace } fr
 
 /**
  * The bottom panel of the terminal and where the one terminal is (shared/terminalDock): the panel's state, its height
- * and pinning kept; the places register their boxes — the terminal is moved into the one it is shown in.
+ * kept; the places register their boxes — the terminal is moved into the one it is shown in.
  */
 const KEEP = 'qa.termDock'
-function kept(): { h: number; pinned: boolean } {
+function keptHeight(): number {
   try {
-    const v = JSON.parse(localStorage.getItem(KEEP) ?? '{}') as { h?: unknown; pinned?: unknown }
-    return { h: typeof v.h === 'number' ? v.h : DOCK_H.start, pinned: v.pinned === true }
+    const v = JSON.parse(localStorage.getItem(KEEP) ?? '{}') as { h?: unknown }
+    return typeof v.h === 'number' ? v.h : DOCK_H.start
   } catch {
-    return { h: DOCK_H.start, pinned: false }
+    return DOCK_H.start
   }
 }
-const was = kept()
-export const termDock = reactive<TermDockState & { pinned: boolean; h: number }>({ open: false, asked: 'section', sectionShown: false, pinned: was.pinned, h: was.h })
+export const termDock = reactive<TermDockState & { h: number }>({ open: false, asked: 'section', sectionShown: false, h: keptHeight() })
 watch(
-  () => [termDock.h, termDock.pinned],
+  () => termDock.h,
   () => {
     try {
-      localStorage.setItem(KEEP, JSON.stringify({ h: Math.round(termDock.h), pinned: termDock.pinned }))
+      localStorage.setItem(KEEP, JSON.stringify({ h: Math.round(termDock.h) }))
     } catch {
       // kept for this run only
     }
@@ -74,8 +73,8 @@ export function listenTermKey(): () => void {
 }
 /** The section shows the terminal again (it was in the panel). */
 export const showInSection = (): void => void (termDock.asked = 'section')
-/** Its section came on screen (it is asked there: a popped panel closes, a pinned one makes way) or went. */
+/** Its section came on screen (it is asked there: the panel closes) or went. */
 export function setSectionShown(on: boolean): void {
-  if (on && !termDock.sectionShown) Object.assign(termDock, { asked: 'section', open: termDock.open && termDock.pinned })
+  if (on && !termDock.sectionShown) Object.assign(termDock, { asked: 'section', open: false })
   termDock.sectionShown = on
 }

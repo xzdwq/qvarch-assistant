@@ -87,7 +87,7 @@ export const TOOLBAR: readonly ToolGroup[] = [
   {
     id: 'blocks',
     hideBelow: 560,
-    entries: [button(command('code', 'squareCode', 'Блок кода')), button(command('divider', 'minus', 'Разделитель')), button(command('emoji', 'smilePlus', 'Эмодзи'))],
+    entries: [button(command('code', 'squareCode', 'Блок кода')), button(command('divider', 'minus', 'Разделитель')), button(command('emoji', 'smilePlus', 'Эмодзи')), button(command('date', 'calendar', 'Дата'))],
   },
   { id: 'components', entries: [{ kind: 'components' }] },
 ]

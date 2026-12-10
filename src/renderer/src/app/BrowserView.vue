@@ -6,9 +6,7 @@ import { provideBrowserView } from './browser/browserViewContext'
 import BrowserPane from './browser/BrowserPane.vue'
 import BrowserSidePanel from './browser/BrowserSidePanel.vue'
 import CertPopover from './browser/CertPopover.vue'
-import HistoryDialog from './browser/HistoryDialog.vue'
 import LoginDialog from './browser/LoginDialog.vue'
-import PasswordsDialog from './browser/PasswordsDialog.vue'
 import PwRecBar from './browser/PwRecBar.vue'
 import SwaggerToHttpDialog from './browser/SwaggerToHttpDialog.vue'
 import TransferDialog from './browser/TransferDialog.vue'
@@ -59,8 +57,6 @@ const { bmGhost } = view.bookmarkDrag
       <div v-if="tabDrag" class="bghost bv-ignore tw:fixed tw:z-3000 tw:py-4 tw:px-10 tw:border tw:border-accent tw:rounded-r2 tw:bg-panel tw:shadow-pop tw:text-text-hi tw:text-[12px] tw:pointer-events-none" :style="{ left: tabDrag.x + 12 + 'px', top: tabDrag.y + 10 + 'px' }">{{ byId(tabDrag.id)?.title }}</div>
       <!-- the chain into the HTTP section -->
       <TransferDialog />
-      <HistoryDialog />
-      <PasswordsDialog />
       <!-- Swagger → HTTP: what to fill in -->
       <SwaggerToHttpDialog />
       <!-- a site asks to sign in -->

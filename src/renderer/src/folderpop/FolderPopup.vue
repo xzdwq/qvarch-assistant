@@ -2,7 +2,7 @@
 /**
  * A bookmark folder's popup window, its page (main/browser/folderPopup): the folder's bookmarks with their sites'
  * icons and its folders (opened here, back with the head); scrolled when long (the window is as tall as its rows,
- * up to a cap). A click opens (Ctrl / Shift — a new tab), the wheel's click — in a new tab (a folder — all inside),
+ * up to a cap). A click opens (Ctrl / Shift — a new tab), the wheel's click — in a new tab (a folder — all inside), the popup kept open,
  * a right-click — the item's menu, a row dragged — moved; the keys as in a menu. Its size told once drawn: the
  * window is placed by it, then shown.
  */
@@ -35,7 +35,7 @@ const rows = computed(() => here.value?.children ?? [])
 /** The folder above the one shown (none — the folder from the bar is shown). */
 const parentId = () => (trail.value.length > 1 ? trail.value[trail.value.length - 2] : trail.value.length ? root.value?.id : undefined)
 
-const drag = useFolderDrag({ list, here: () => here.value, parentId, moved: (id, place) => window.qa.folderPopupMove(id, place) })
+const drag = useFolderDrag({ list, here: () => here.value, parentId, moved: (id, place) => window.qa.folderPopupMove(id, place), out: (id, at, drop) => window.qa.folderPopupDragOut(id, at, drop) })
 const { onRowDown, rowCls, wasDrag } = drag
 
 const off = window.qa.onFolderPopup((d) => {
@@ -105,11 +105,11 @@ function act(b: Bookmark, newTab: boolean, keys = false): void {
 function onClick(e: MouseEvent, b: Bookmark): void {
   if (!wasDrag()) act(b, e.ctrlKey || e.shiftKey || e.metaKey)
 }
-/** The wheel's click: a bookmark — in a new tab; a folder — all the bookmarks inside. */
+/** The wheel's click: a bookmark — in a new tab; a folder — all the bookmarks inside; the popup stays open. */
 function onAux(e: MouseEvent, b: Bookmark): void {
   if (e.button !== 1) return
-  if (b.url) pick({ action: 'open', id: b.id, newTab: true })
-  else if (b.children?.some((c) => c.url)) pick({ action: 'openAll', id: b.id })
+  if (b.url) pick({ action: 'open', id: b.id, newTab: true, keep: true })
+  else if (b.children?.some((c) => c.url)) pick({ action: 'openAll', id: b.id, keep: true })
 }
 const itemMenu = (b?: Bookmark) => here.value && window.qa.folderPopupItemMenu(b?.id ?? '', here.value.id)
 
@@ -172,7 +172,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
         @auxclick.prevent="onAux($event, b)"
         @contextmenu.prevent.stop="itemMenu(b)"
       >
-        <Icon v-if="b.children" name="folder" :size="13" class="tw:flex-none tw:text-warn" /><img v-else-if="b.icon && !badIcon.has(b.id)" class="tw:flex-none tw:w-14 tw:h-14" :src="b.icon" alt="" @error="badIcon.add(b.id)" /><Icon v-else name="globe" :size="13" class="tw:flex-none tw:text-muted" />
+        <Icon v-if="b.children" name="folder" :size="13" class="tw:flex-none tw:text-warn" /><img v-else-if="b.icon && !badIcon.has(b.id)" class="tw:flex-none tw:w-14 tw:h-14" :src="b.icon" alt="" draggable="false" @error="badIcon.add(b.id)" /><Icon v-else name="globe" :size="13" class="tw:flex-none tw:text-muted" />
         <!-- (the title as wide as it is — the size is told by it — cut when the window is narrower) -->
         <span class="t tw:min-w-0 tw:truncate">{{ b.title || b.url }}</span>
         <Icon v-if="b.children" name="chevronRight" :size="11" class="tw:flex-none tw:ml-auto tw:text-muted" />

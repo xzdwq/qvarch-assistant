@@ -350,6 +350,11 @@ export interface QaApi {
   folderPopupItemMenu(id: string, here: string): void
   /** The popup's page: a bookmark dragged to a place (the popup stays, shown anew). */
   folderPopupMove(id: string, place: BookmarkPlace): void
+  /**
+   * The popup's page: a bookmark dragged out of it — the pointer's point on the screen (none — back inside), `drop` —
+   * let go there (the bar under it takes the bookmark).
+   */
+  folderPopupDragOut(id: string, screen?: { x: number; y: number }, drop?: boolean): void
   /** A page of the Jira releases of the projects (unreleased first). */
   jiraVersions(q: string, offset: number, limit: number): Promise<{ items: JiraVersion[]; total: number; unreleased: number }>
   /** The task keys of a Jira release. */

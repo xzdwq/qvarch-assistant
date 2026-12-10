@@ -12,10 +12,12 @@ const view = useBrowserView()
 const { openUrl } = view.tabs
 const { badIcon, bmDrag, folderOpen, onBmMenu } = view.bookmarks
 const { onBmDown, dropCls } = view.bookmarkDrag
-const { pwAsk, pwReply, pwOpen } = view.passwords
+const { pwAsk, pwReply, pwSite, openPasswords } = view.passwords
 const { download, reveal } = view.site
-const { recOpen, checkNew, checkHigh } = view.side
+const { recOpen, panelShows, checkNew, checkHigh } = view.side
 const { openHistory } = view.history
+/** The history's and the passwords' buttons: lit while the side panel shows theirs. */
+const panelBtn = 'ib tw:[&:not(.bms)]:shrink-0 tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:enabled:bg-white/7 tw:hover:enabled:text-text tw:[&.on]:bg-accent/22 tw:[&.on]:text-accent-fg tw:disabled:opacity-35 tw:hover:enabled:border-border-3'
 // the folders' popup window made ready with the bar: the first folder opens at once
 onMounted(() => void window.qa.browser('folderMenuPrepare'))
 </script>
@@ -59,8 +61,8 @@ onMounted(() => void window.qa.browser('folderMenuPrepare'))
       <i v-if="recState.on" class="pdot tw:absolute tw:top-3 tw:right-3 tw:w-7 tw:h-7 tw:rounded-[50%] tw:bg-down tw:[.hsw_input:checked+&]:bg-accent tw:[.hsw_input:checked+&]:after:[transform:translateX(12px)] tw:[.hsw_input:checked+&]:after:bg-white"></i>
       <b v-if="checkNew" class="pcnt tw:absolute tw:-right-6 tw:-bottom-2 tw:min-w-16 tw:py-0 tw:px-4 tw:rounded-[8px] tw:bg-accent tw:text-white tw:text-[10px] tw:font-bold tw:leading-[15px] tw:text-center tw:[&.hot]:bg-down" :class="{ hot: checkHigh }">{{ checkNew > 99 ? '99+' : checkNew }}</b>
     </button>
-    <button class="ib tw:[&:not(.bms)]:shrink-0 tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:enabled:bg-white/7 tw:hover:enabled:text-text tw:disabled:opacity-35 tw:hover:enabled:border-border-3" title="История (Ctrl+H)" @click="openHistory"><Icon name="history" :size="15" /></button>
-    <button class="ib tw:[&:not(.bms)]:shrink-0 tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:enabled:bg-white/7 tw:hover:enabled:text-text tw:disabled:opacity-35 tw:hover:enabled:border-border-3" title="Сохранённые пароли" @click="pwOpen = ''"><Icon name="lock" :size="14" /></button>
+    <button :class="[panelBtn, { on: panelShows('history') }]" title="История (Ctrl+H)" @click="openHistory"><Icon name="history" :size="15" /></button>
+    <button :class="[panelBtn, { on: panelShows('passwords') && !pwSite }]" title="Сохранённые пароли" @click="openPasswords('')"><Icon name="lock" :size="14" /></button>
   </div>
 </template>
 

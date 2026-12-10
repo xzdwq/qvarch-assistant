@@ -15,7 +15,7 @@ describe('terminal dock', () => {
   it('the panel asked while its section is on screen — the panel', () => {
     expect(termPlaceOf(s(true, 'dock', true))).toBe('dock')
   })
-  it('the section left: a pinned (still open) panel comes back', () => {
+  it('the section left: a panel still open comes back', () => {
     expect(dockShown(s(true, 'section', false))).toBe(true)
   })
   it('nowhere on screen — kept in the hidden panel', () => {

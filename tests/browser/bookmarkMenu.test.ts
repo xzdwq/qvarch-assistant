@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FOLDER_POPUP, folderItemMenu, folderPopupBounds, nativeFolderMenu } from '../../src/shared/browser/bookmarkMenu'
+import { FOLDER_POPUP, folderItemMenu, folderPopupBounds, nativeFolderMenu, screenToPage } from '../../src/shared/browser/bookmarkMenu'
 import { moveBookmark } from '../../src/shared/browser/bookmarkTree'
 import type { Bookmark } from '../../src/shared/browser'
 
@@ -106,5 +106,23 @@ describe('moveBookmark', () => {
   it('a bookmark not there: the tree as it was', () => {
     const t = tree()
     expect(moveBookmark(t, 'zz', { at: 0 })).toBe(t)
+  })
+  it('a bookmark dragged out of a folder onto the bar: at its place there', () => {
+    const t = tree()
+    expect(ids(moveBookmark(t, 'e', { at: 1 }))).toEqual(['a', 'e', { f: ['b', 'c', 'd', { g: [] }] }])
+  })
+})
+
+describe('screenToPage', () => {
+  const content = { x: 100, y: 50, width: 800, height: 600 }
+  it('a point over the window: in its page', () => {
+    expect(screenToPage({ x: 150, y: 70 }, content)).toEqual({ x: 50, y: 20 })
+  })
+  it('the page zoomed: in its own units', () => {
+    expect(screenToPage({ x: 300, y: 250 }, content, 2)).toEqual({ x: 100, y: 100 })
+  })
+  it('a point beside the window: none', () => {
+    expect(screenToPage({ x: 99, y: 70 }, content)).toBeUndefined()
+    expect(screenToPage({ x: 150, y: 650 }, content)).toBeUndefined()
   })
 })

@@ -13,9 +13,9 @@ export interface ClosedTab extends Visit, Partial<ClosedPlace> {
   favicon?: string
 }
 
-/** The list with a tab closed now: newest first, the oldest beyond the limit dropped. */
+/** The list with a tab closed now: newest first, one per address (an older one of the same page dropped), the oldest beyond the limit dropped. */
 export function withClosed(list: readonly ClosedTab[], tab: ClosedTab): ClosedTab[] {
-  return [tab, ...list].slice(0, CLOSED_KEEP)
+  return [tab, ...list.filter((c) => c.url !== tab.url)].slice(0, CLOSED_KEEP)
 }
 
 /** One taken to open again: that one (none named — the last closed) and the list without it. */
@@ -26,12 +26,13 @@ export function takeClosed(list: readonly ClosedTab[], id?: string): { tab?: Clo
 }
 
 const isPlace = (n: unknown) => typeof n === 'number' && Number.isInteger(n) && n >= 0
-/** The list as written (anything broken dropped, the limit kept). */
+/** The list as written (anything broken dropped, one per address — the newest, the limit kept). */
 export function cleanClosed(raw: unknown): ClosedTab[] {
   if (!Array.isArray(raw)) return []
   const out: ClosedTab[] = []
   for (const c of raw as Array<Partial<ClosedTab> | null>) {
     if (!c || typeof c.id !== 'string' || typeof c.url !== 'string' || typeof c.at !== 'number') continue
+    if (out.some((x) => x.url === c.url)) continue
     out.push({
       id: c.id,
       url: c.url,

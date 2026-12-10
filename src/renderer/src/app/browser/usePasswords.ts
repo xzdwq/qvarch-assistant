@@ -12,9 +12,10 @@ export const originOf = (url?: string) => {
 
 /**
  * Saved passwords: the bar's offer to keep a login a page sent, the key in the address line (this site's logins),
- * the dialog of them all — shown one by one, copied, filled into the page's form, deleted; the sites never offered.
+ * the side panel of them all (or of one site) — shown one by one, copied, filled into the page's form, deleted; the
+ * sites never offered.
  */
-export function usePasswords(deps: { byId: (id?: string) => BrowserTab | undefined; curId: ComputedRef<string | undefined> }) {
+export function usePasswords(deps: { byId: (id?: string) => BrowserTab | undefined; curId: ComputedRef<string | undefined>; shown: () => boolean; show: () => void; hide: () => void }) {
   const passwords = ref<PasswordInfo[]>([])
   void window.qa.browser('passwords').then((l) => (passwords.value = l))
   /** A page's login sent: keep it? */
@@ -28,16 +29,22 @@ export function usePasswords(deps: { byId: (id?: string) => BrowserTab | undefin
     const o = originOf(deps.byId(id)?.url)
     return o ? passwords.value.filter((x) => x.origin === o) : []
   }
-  /** The passwords list: '' — all, an origin — that site's. */
-  const pwOpen = ref<string>()
+  /** Whose passwords the panel lists: '' — all, an origin — that site's. */
+  const pwSite = ref('')
+  /** The panel on the passwords of a site ('' — all); on these already — hidden (the same button again). */
+  function openPasswords(site = ''): void {
+    if (deps.shown() && pwSite.value === site) return deps.hide()
+    pwSite.value = site
+    deps.show()
+  }
   const pwQ = ref('')
   const pwShown = reactive<Record<string, string>>({})
   const pwList = computed(() => {
     const q = pwQ.value.trim().toLowerCase()
-    return passwords.value.filter((x) => (!pwOpen.value || x.origin === pwOpen.value) && (!q || `${x.origin} ${x.username}`.toLowerCase().includes(q))).sort((a, b) => a.origin.localeCompare(b.origin))
+    return passwords.value.filter((x) => (!pwSite.value || x.origin === pwSite.value) && (!q || `${x.origin} ${x.username}`.toLowerCase().includes(q))).sort((a, b) => a.origin.localeCompare(b.origin))
   })
   const never = ref<string[]>([])
-  watch(pwOpen, async (o) => o !== undefined && (never.value = await window.qa.browser('neverList')))
+  watch(deps.shown, async (on) => on && (never.value = await window.qa.browser('neverList')))
   async function pwToggle(id: string): Promise<void> {
     if (pwShown[id] !== undefined) delete pwShown[id]
     else pwShown[id] = await window.qa.browser('pwReveal', id)
@@ -56,14 +63,12 @@ export function usePasswords(deps: { byId: (id?: string) => BrowserTab | undefin
   }
   function pwFill(x: PasswordInfo): void {
     const id = deps.curId.value
-    if (!id) return
-    pwOpen.value = undefined
-    void window.qa.browser('pwFill', id, x.id)
+    if (id) void window.qa.browser('pwFill', id, x.id)
   }
   /** A site offered again (out of «never»). */
   function neverRemove(origin: string): void {
     void window.qa.browser('neverRemove', origin)
     never.value = never.value.filter((x) => x !== origin)
   }
-  return { passwords, pwAsk, pwReply, sitePasswords, pwOpen, pwQ, pwShown, pwList, never, pwToggle, pwCopy, pwCopied, pwDel, pwFill, neverRemove }
+  return { passwords, pwAsk, pwReply, sitePasswords, pwSite, openPasswords, pwQ, pwShown, pwList, never, pwToggle, pwCopy, pwCopied, pwDel, pwFill, neverRemove }
 }

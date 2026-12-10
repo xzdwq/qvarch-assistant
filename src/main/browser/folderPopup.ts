@@ -1,6 +1,6 @@
 import { Menu, screen, type BrowserWindow, type MenuItemConstructorOptions } from 'electron'
-import type { Bookmark } from '../../shared/browser'
-import { folderItemMenu, folderPopupBounds, nativeFolderMenu, type FolderAnchor, type FolderMenuPick, type NativeFolderEntry } from '../../shared/browser/bookmarkMenu'
+import type { Bookmark, BrowserEmit } from '../../shared/browser'
+import { folderItemMenu, folderPopupBounds, nativeFolderMenu, screenToPage, type FolderAnchor, type FolderMenuPick, type NativeFolderEntry } from '../../shared/browser/bookmarkMenu'
 import { findBookmark, moveBookmark, type BookmarkPlace } from '../../shared/browser/bookmarkTree'
 import { emit } from '../ipc/router'
 import { createFolderPopupWindow } from '../windows'
@@ -47,6 +47,7 @@ export class FolderPopup {
     private readonly mainDir: string,
     private readonly main: () => BrowserWindow | undefined,
     private readonly tree: { get: () => Bookmark[]; set: (list: Bookmark[]) => void },
+    private readonly emit: BrowserEmit,
   ) {}
 
   /** The window made and its page loaded, ahead of the first folder. */
@@ -99,6 +100,11 @@ export class FolderPopup {
     s?.done(pick)
   }
 
+  /** A pick done with the popup left open (the wheel's click): the window does it now. */
+  pickKept(pick: FolderMenuPick): void {
+    if (this.showing && !this.showing.native) this.emit('folderPick', pick)
+  }
+
   /** An item's right-click menu (none — the empty place) inside the folder `here`: its pick closes the popup. */
   itemMenu(id: string, here: string): void {
     const win = this.win
@@ -127,6 +133,19 @@ export class FolderPopup {
     if (next === list) return
     this.tree.set(next)
     this.send(false)
+  }
+
+  /**
+   * A bookmark dragged out of the popup (its point on the screen; none — back inside): told to the window as its own
+   * point, where the bar marks the place and, let go, takes it. Let go over the window — the popup closes (as a
+   * browser's menu does once a bookmark leaves it).
+   */
+  dragOut(id: string, at: { x: number; y: number } | undefined, drop: boolean): void {
+    const main = this.main()
+    if (!this.showing || this.showing.native || !main || main.isDestroyed() || !findBookmark(this.tree.get(), (b) => b.id === id)) return
+    const point = at && screenToPage(at, main.getContentBounds(), main.webContents.getZoomFactor())
+    this.emit('folderDrag', { id, at: point, drop })
+    if (drop && point) this.close()
   }
 
   private folder(id: string): Bookmark | undefined {

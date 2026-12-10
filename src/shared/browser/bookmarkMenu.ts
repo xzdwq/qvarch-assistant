@@ -4,11 +4,15 @@ import type { Bookmark } from './tabs'
 export const FOLDER_MENU_ACTIONS = ['open', 'openAll', 'copy', 'external', 'edit', 'del', 'newFolder'] as const
 export type FolderMenuAction = (typeof FOLDER_MENU_ACTIONS)[number]
 
-/** A pick in a folder's popup; `newTab` — in a new tab (the wheel's click, Ctrl / Shift held). */
+/**
+ * A pick in a folder's popup; `newTab` — in a new tab (the wheel's click, Ctrl / Shift held); `keep` — done with the
+ * popup left open (the wheel's click: one more bookmark may be opened from it).
+ */
 export interface FolderMenuPick {
   action: FolderMenuAction
   id: string
   newTab?: boolean
+  keep?: boolean
 }
 
 /** A folder chip's box on the screen (where its popup opens: under it, or over it when there is no room below). */
@@ -46,6 +50,17 @@ export function folderPopupBounds(anchor: FolderAnchor, size: { w: number; h: nu
   const height = Math.max(1, Math.min(want, up ? above : below))
   const x = Math.round(Math.min(Math.max(anchor.x, work.x + edge), work.x + work.width - edge - width))
   return { x, y: Math.round(up ? anchor.top - height : anchor.bottom), width, height }
+}
+
+/**
+ * A screen point (a popup's row dragged out of it) as a point of the main window's page: its content box on the screen,
+ * the page's zoom; none — the point is not over the window.
+ */
+export function screenToPage(p: { x: number; y: number }, content: Rect, zoom = 1): { x: number; y: number } | undefined {
+  const x = p.x - content.x
+  const y = p.y - content.y
+  if (x < 0 || y < 0 || x >= content.width || y >= content.height) return undefined
+  return { x: x / zoom, y: y / zoom }
 }
 
 /** A right-click menu's item: its label and the pick it makes; '-' — a line. */

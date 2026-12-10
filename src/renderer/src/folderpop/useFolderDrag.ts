@@ -10,7 +10,8 @@ const EDGE_STEP = 10
 
 /**
  * Rows of a folder's popup dragged with the pointer: before / after another row — their place in the folder shown;
- * onto a folder's middle — into it; onto the head (back) — into the folder above. A press without moving — a click.
+ * onto a folder's middle — into it; onto the head (back) — into the folder above; out of the window — told on (the
+ * bookmarks bar takes it). A press without moving — a click.
  */
 export function useFolderDrag(deps: {
   list: Ref<HTMLElement | undefined>
@@ -18,6 +19,8 @@ export function useFolderDrag(deps: {
   here: () => Bookmark | undefined
   parentId: () => string | undefined
   moved: (id: string, place: BookmarkPlace) => void
+  /** A row dragged out of the window: the pointer's screen point (none — back inside), `drop` — let go there. */
+  out: (id: string, screen?: { x: number; y: number }, drop?: boolean) => void
 }) {
   const dragging = ref<string>()
   const mark = ref<DropMark>()
@@ -29,14 +32,24 @@ export function useFolderDrag(deps: {
     const x0 = e.clientX
     const y0 = e.clientY
     let moved = false
+    /** The pointer is outside the window (the press holds it: its moves still come here). */
+    let outside = false
     const move = (ev: PointerEvent) => {
       if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5) return
       moved = true
       dragging.value = b.id
-      scrollNearEdge(ev.clientY)
-      mark.value = markAt(ev.clientX, ev.clientY, b)
+      const nowOut = isOutside(ev)
+      if (nowOut) {
+        mark.value = undefined
+        deps.out(b.id, { x: ev.screenX, y: ev.screenY })
+      } else {
+        if (outside) deps.out(b.id)
+        scrollNearEdge(ev.clientY)
+        mark.value = markAt(ev.clientX, ev.clientY, b)
+      }
+      outside = nowOut
     }
-    const up = () => {
+    const up = (ev: PointerEvent) => {
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
       const m = mark.value
@@ -45,12 +58,15 @@ export function useFolderDrag(deps: {
       if (!moved) return
       justDragged = true
       setTimeout(() => (justDragged = false), 0)
+      // (let go outside: wherever it lands takes it — the bar, or nothing)
+      if (isOutside(ev)) return deps.out(b.id, { x: ev.screenX, y: ev.screenY }, true)
       const place = m && placeOf(m)
       if (place) deps.moved(b.id, place)
     }
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
   }
+  const isOutside = (e: PointerEvent) => e.clientX < 0 || e.clientY < 0 || e.clientX >= window.innerWidth || e.clientY >= window.innerHeight
   function scrollNearEdge(y: number): void {
     const l = deps.list.value
     if (!l) return

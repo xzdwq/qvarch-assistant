@@ -1,5 +1,5 @@
 /**
- * The one terminal and its places: the bottom panel (popped over the window or pinned into its grid) and its section
+ * The one terminal and its places: the bottom panel (floating over the window) and its section
  * on the bar. Its shells are one, so it is shown in one place at a time — where it was asked
  * last; nowhere on screen — kept in the hidden panel (its shells keep running).
  */

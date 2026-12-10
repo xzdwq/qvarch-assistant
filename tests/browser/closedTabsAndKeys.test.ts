@@ -25,6 +25,13 @@ describe('closed tabs', () => {
     expect(cleanClosed(raw)).toEqual([{ ...tab('a'), pane: 1, index: 2, favicon: 'data:image/png;base64,AA' }, tab('b'), tab('d')])
     expect(cleanClosed('x')).toEqual([])
   })
+  it('one per address: the page closed again takes its older entry away', () => {
+    const a1 = tab('a1', 1)
+    const b = tab('b', 2)
+    const a2 = { ...tab('a2', 3), url: a1.url }
+    expect(withClosed([b, a1], a2)).toEqual([a2, b])
+    expect(cleanClosed([a2, b, a1])).toEqual([a2, b])
+  })
 })
 
 describe("an application's links", () => {

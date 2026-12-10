@@ -38,6 +38,13 @@ export interface BrowserEvents {
   download: { name: string; path: string; state: DownloadState }
   settings: BrowserSettings
   bookmarks: Bookmark[]
+  /**
+   * A bookmark dragged out of a folder's popup: the pointer's point in the window (none — not over it), `drop` — let
+   * go there.
+   */
+  folderDrag: { id: string; at?: { x: number; y: number }; drop: boolean }
+  /** A pick in a folder's popup done with the popup left open (the wheel's click). */
+  folderPick: FolderMenuPick
   /** The history changed (the window reads it again if shown). */
   history: null
   /** The tabs the person closed, newest first (a tab closed or opened again). */
