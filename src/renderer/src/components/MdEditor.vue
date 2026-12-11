@@ -5,6 +5,7 @@ import { peerCursors, setPeerCursors, setPeerSlots } from '@nb/editor/peerCursor
 import { componentOrigins } from '@nb/editor/components/componentOrigins'
 import { lineAuthors, setLineAuthors } from '@nb/editor/lineAuthors'
 import { lineAuthorsOf } from '@nb/workspace/noteAuthors'
+import { presetPlaces } from '@nb/editor/presets/presetInsert'
 import { NOTE_GOTO_EVENT, NOTE_PLACE_EVENT, placeShown, placeWanted } from '@nb/workspace/noteGoto'
 import { placeLine } from '@shared/notebook/links'
 import { blockIdentity } from '@nb/editor/components/blockIdentity'
@@ -128,6 +129,7 @@ onMounted(() => {
         search({ top: true }),
         editorLook,
         frontMatter,
+        presetPlaces,
         livePreview,
         textAccentMarks,
         valueChips,

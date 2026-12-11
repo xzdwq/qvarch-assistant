@@ -1,4 +1,4 @@
-import { parseTable, type TableModel } from '../blocks/table/model'
+import { parseTable, TABLE_VAR_BASE, type TableModel } from '../blocks/table/model'
 import { splitFence } from './fence'
 import { findBlocks } from './findBlocks'
 import { findLoops } from './loop'
@@ -9,8 +9,7 @@ import { findLoops } from './loop'
  * name another block holds (or a table above) is the other's: the table is not published, it says so.
  */
 
-/** The word a table's variable is named from. */
-export const TABLE_VAR_BASE = 'table'
+export { TABLE_VAR_BASE }
 
 export interface TableVar {
   /** The table's first line in the note (its settings comment when it has one). */

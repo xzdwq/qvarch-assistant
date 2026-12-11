@@ -19,6 +19,7 @@ export const imageSpec: BlockSpec<'image'> = {
       icon: 'image',
       keys: ['изображение', 'картинка', 'фото', 'image', 'picture', 'img', 'photo'],
       run: () => ({ kind: 'request', action: 'pickImage' }),
+      preset: false,
     },
   ],
 }

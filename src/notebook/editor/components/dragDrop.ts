@@ -7,6 +7,30 @@ import { componentRanges } from './componentField'
 import { componentAt, cutRangeOf, wholeComponent } from './componentOps'
 
 /**
+ * The gap between lines nearest to the window's `y`: a line's start (or the note's end) — never inside a
+ * component: before or after it, whichever is nearer.
+ */
+export function lineGapAt(view: EditorView, y: number): number {
+  const content = view.contentDOM.getBoundingClientRect()
+  const pos = view.posAtCoords({ x: content.left + 40, y }, false)
+  const l = view.state.doc.lineAt(pos)
+  const box = view.coordsAtPos(l.from)
+  const below = box ? y > (box.top + box.bottom) / 2 : false
+  const at = below ? Math.min(view.state.doc.length, l.to + 1) : l.from
+  const inside = componentRanges(view.state).find((c) => at > c.from && at <= c.to)
+  if (!inside) return at
+  const a = view.coordsAtPos(inside.from)
+  const b = view.coordsAtPos(inside.to)
+  return a && b && y > (a.top + b.bottom) / 2 ? Math.min(view.state.doc.length, inside.to + 1) : inside.from
+}
+/** Where a gap is drawn in the window (its line's top; the note's end — under its last line); undefined — not drawn now. */
+export function lineGapTop(view: EditorView, at: number): number | undefined {
+  const c = view.coordsAtPos(at, 1)
+  if (!c) return undefined
+  return at >= view.state.doc.length && at > view.state.doc.lineAt(at).from ? c.bottom : c.top
+}
+
+/**
  * A component dragged by its handle: a line shows where it goes (between lines, never inside another component);
  * dropped — it moves there (one undo step); Esc — it stays. A loop's start carries the whole loop.
  */
@@ -29,28 +53,17 @@ export function dragComponent(view: EditorView, dom: HTMLElement, e0: PointerEve
   const place = (x: number, y: number) => {
     ghost.style.left = `${x + 14}px`
     ghost.style.top = `${y + 10}px`
-    const pos = view.posAtCoords({ x: content.left + 40, y }, false)
-    const l = view.state.doc.lineAt(pos)
-    const box = view.coordsAtPos(l.from)
-    const below = box ? y > (box.top + box.bottom) / 2 : false
-    let at = below ? Math.min(view.state.doc.length, l.to + 1) : l.from
-    // never inside a component: before or after it, whichever is nearer
-    const inside = componentRanges(view.state).find((c) => at > c.from && at <= c.to)
-    if (inside) {
-      const a = view.coordsAtPos(inside.from)
-      const b = view.coordsAtPos(inside.to)
-      at = a && b && y > (a.top + b.bottom) / 2 ? Math.min(view.state.doc.length, inside.to + 1) : inside.from
-    }
+    const at = lineGapAt(view, y)
     target = at === r.from || at === r.to + 1 || (at > r.from && at <= r.to) ? undefined : at
     // below itself with nothing after it (the note's end): it goes down a line — a new one is made above it
     const bottom = view.documentTop + view.lineBlockAt(r.to).bottom
     pushDown = target === undefined && !view.state.sliceDoc(r.to).trim() && y > bottom
-    const c = pushDown ? { top: bottom, bottom } : view.coordsAtPos(at, 1)
-    line.style.display = (target === undefined && !pushDown) || !c ? 'none' : 'block'
-    if (c) {
+    const top = pushDown ? bottom : lineGapTop(view, at)
+    line.style.display = (target === undefined && !pushDown) || top === undefined ? 'none' : 'block'
+    if (top !== undefined) {
       line.style.left = `${content.left}px`
       line.style.width = `${content.width}px`
-      line.style.top = `${(pushDown || (at >= view.state.doc.length && at > view.state.doc.lineAt(at).from) ? c.bottom : c.top) - 1}px`
+      line.style.top = `${top - 1}px`
     }
   }
   place(e0.clientX, e0.clientY)

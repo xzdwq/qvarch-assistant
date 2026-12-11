@@ -21,6 +21,16 @@
   box-shadow: 0 0 0 2px rgb(var(--accent-rgb) / 0.25);
   pointer-events: none;
 }
+/* a template's words dropped into a line: where they go */
+.cm-preset-caret {
+  position: fixed;
+  z-index: 4000;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px rgb(var(--accent-rgb) / 0.25);
+  pointer-events: none;
+}
 .cm-comp-ghost {
   position: fixed;
   z-index: 4001;

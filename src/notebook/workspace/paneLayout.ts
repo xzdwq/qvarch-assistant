@@ -38,6 +38,8 @@ interface Layout {
   wide?: boolean
   /** The note's minimap shown beside its text. */
   minimap?: boolean
+  /** The note templates' panel at the note's left is hidden. */
+  presetsHidden?: boolean
   /** The notebook was shown before: a note is opened by itself only the first time (all tabs closed — kept so). */
   shown?: boolean
 }

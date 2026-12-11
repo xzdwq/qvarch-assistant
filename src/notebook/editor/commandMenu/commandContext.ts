@@ -6,14 +6,17 @@ import { apiMapHosts, tabs as browserTabs } from '@renderer/lib/browser'
 import { dbConns, loadConns } from '@renderer/lib/sqlDb'
 import { dateFormat } from '@renderer/lib/dateFormats'
 
-/** What an «@» command may ask of the editor: the note, its values, the app's state (connections, the browser's site). */
-export function commandContext(view: EditorView, notePath: string, query: string): CommandContext {
+/**
+ * What an «@» command may ask of the editor: the note, its values, the app's state (connections, the browser's site).
+ * `written` — text about to go in with it (a template's pieces before it): its names are taken too.
+ */
+export function commandContext(view: EditorView, notePath: string, query: string, written = ''): CommandContext {
   const ctx = () => (notePath ? noteRun(notePath).ctx : {})
   return {
     latin: /^[a-z]/i.test(query.trim()),
     notePath,
     freeName(base, numbered) {
-      const text = view.state.doc.toString()
+      const text = written ? `${view.state.doc.toString()}\n${written}` : view.state.doc.toString()
       // (the blocks' and tables' names — the ones given to tables not named yet too; any `name=` in the text)
       const taken = noteVarNames(text)
       for (let n = 1; ; n++) {

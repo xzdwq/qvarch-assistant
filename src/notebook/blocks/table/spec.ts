@@ -1,6 +1,6 @@
 import type { BlockSpec } from '../../domain/blockSpec'
 import { heightPerLine } from '../detectors'
-import { isSepRow, isTableRow, TABLE_META } from './model'
+import { isSepRow, isTableRow, NEW_TABLE_SIZE, newTable, TABLE_META, TABLE_VAR_BASE, tableMd } from './model'
 
 /** A GFM table (its settings comment over it belongs to it); «@таблица» opens the size picker. */
 export const tableSpec: BlockSpec<'table'> = {
@@ -28,6 +28,8 @@ export const tableSpec: BlockSpec<'table'> = {
       icon: 'table',
       keys: ['таблица', 'table', 'grid', 'сетка'],
       run: (c) => ({ kind: 'insertText', text: c.latin ? '@table ' : '@таблица ', keepMenu: true }),
+      // (from a template: the picker's start size, named at once)
+      preset: (c) => ({ kind: 'insertBlock', markdown: tableMd({ ...newTable(NEW_TABLE_SIZE.c, NEW_TABLE_SIZE.r), name: c.freeName(TABLE_VAR_BASE) }) }),
     },
   ],
 }

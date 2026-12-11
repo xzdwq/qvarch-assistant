@@ -16,6 +16,8 @@ export const boardSpec: BlockSpec<'board'> = {
       icon: 'presentation',
       keys: ['доска', 'board', 'whiteboard', 'рисунок', 'холст', 'canvas'],
       run: (c) => ({ kind: 'insertText', text: c.latin ? '@board ' : '@доска ', keepMenu: true }),
+      // (from a template: a new board of its own)
+      preset: () => ({ kind: 'make', what: 'board' }),
     },
   ],
 }

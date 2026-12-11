@@ -1,3 +1,4 @@
+import type { MadeThing } from '@nb/commands/command'
 import { chatTitleOf } from '@shared/transport/chat'
 import { remoteError } from '@shared/remoteError'
 import { serializeBoard } from '@shared/whiteboard'
@@ -36,4 +37,19 @@ export async function createChat(title: string, notePath: string, insert: (md: s
   } catch (e) {
     warn(remoteError(e))
   }
+}
+
+/** A new thing of a command's (a board, a chat) made with no name asked: its component's Markdown (undefined — not made, said to `warn`). */
+export async function makeThing(what: MadeThing, notePath: string, warn: (msg: string) => void): Promise<string | undefined> {
+  let md: string | undefined
+  const keep = (m: string) => void (md = m)
+  switch (what) {
+    case 'board':
+      await createBoard('', notePath, keep).catch((e: unknown) => warn(remoteError(e)))
+      break
+    case 'chat':
+      await createChat('', notePath, keep, warn)
+      break
+  }
+  return md
 }

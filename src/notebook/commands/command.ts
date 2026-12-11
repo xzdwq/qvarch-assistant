@@ -36,6 +36,12 @@ export type CommandEffect =
   | { kind: 'request'; action: 'record' | 'pickImage' }
   /** «@…» removed and the note's properties' panel made (front matter) and shown. */
   | { kind: 'props' }
+  /** A new thing of its own made (a board, a chat) and its component put in where «@» was. */
+  | { kind: 'make'; what: MadeThing }
+
+/** What a command can make anew before its component goes in. */
+export const MADE_THINGS = ['board', 'chat'] as const
+export type MadeThing = (typeof MADE_THINGS)[number]
 
 /** A command typed together with what it is about («@get https://…», «@select * from t»): inserted with it filled in. */
 export interface CommandWithArg {
@@ -62,4 +68,9 @@ export interface NoteCommand {
   edit?: FormatEdit
   /** Typed with its argument — offered first, filled in. */
   withArg?: CommandWithArg
+  /**
+   * Put in from a note template (nothing to ask in: no sub-menu, no dialog): what it inserts then. None — `run` as
+   * is; false — not offered in templates (what it needs is picked each time: an emoji, a picture, a recording).
+   */
+  preset?: false | ((ctx: CommandContext) => CommandEffect)
 }

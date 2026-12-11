@@ -11,6 +11,8 @@ export const emojiCommand: NoteCommand = {
   icon: 'sparkles',
   keys: ['эмодзи', 'эмоджи', 'emoji', 'смайл', 'smile', 'smiley'],
   run: (c) => ({ kind: 'insertText', text: c.latin ? '@emoji ' : '@эмодзи ', keepMenu: true }),
+  // (in a template the emoji itself goes as a word)
+  preset: false,
 }
 export const todoCommand: NoteCommand = {
   id: 'todo',
@@ -27,6 +29,8 @@ export const codeFenceCommand: NoteCommand = {
   icon: 'code',
   keys: ['код', 'code', 'snippet', 'sql', 'json'],
   run: () => ({ kind: 'insertText', text: '```', complete: true }),
+  // (from a template: an empty fence, closed)
+  preset: () => ({ kind: 'insertBlock', markdown: '```\n\n```' }),
   edit: toggleCodeBlock,
 }
 export const dividerCommand: NoteCommand = {

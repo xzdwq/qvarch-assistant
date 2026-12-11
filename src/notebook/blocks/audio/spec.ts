@@ -19,6 +19,7 @@ export const audioSpec: BlockSpec<'audio'> = {
       icon: 'mic',
       keys: ['аудио', 'audio', 'голос', 'voice', 'запись', 'record', 'диктовка'],
       run: () => ({ kind: 'request', action: 'record' }),
+      preset: false,
     },
   ],
 }

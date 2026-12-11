@@ -181,6 +181,10 @@ export function textHash(s: string): string {
   for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0
   return (h >>> 0).toString(36)
 }
+/** The word a table's variable is named from. */
+export const TABLE_VAR_BASE = 'table'
+/** A new table's size, the picker's start (columns, rows the head included). */
+export const NEW_TABLE_SIZE = { c: 3, r: 3 } as const
 /** An empty table: `cols` columns, `rows` rows the head included. */
 export const newTable = (cols: number, rows: number): TableModel => ({
   head: Array.from({ length: cols }, (_, i) => `Столбец ${i + 1}`),

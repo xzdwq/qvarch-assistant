@@ -14,6 +14,7 @@ import { useNotebookScreen } from './notebookScreen'
 import { NoteEditors } from './noteEditors'
 import { BASE_PX, colorOf, createdOf, emojiOf, setZoom } from './nodeInfo'
 import NoteMinimap from './NoteMinimap.vue'
+import NotePresets from './presets/NotePresets.vue'
 
 /**
  * A note's text in its pane: the formatting toolbar (kept on top), the folders over it, its title (the file's name), when it was made, the editor; the
@@ -78,6 +79,7 @@ async function onTitleKey(e: KeyboardEvent): Promise<void> {
 
 <template>
   <div class="tw:flex-1 tw:min-h-0 tw:flex tw:group-[.paired]/pbody:[&:not(.pairsw)]:mr-26">
+    <NotePresets v-if="!layout.presetsHidden && docs.get(path)?.loaded && !readonlyPath(path)" :view="noteView" />
     <div ref="scroller" class="pscroll tw:flex-1 tw:min-w-0 tw:min-h-0 tw:overflow-y-auto tw:flex tw:flex-col" :style="{ fontSize: `${(BASE_PX * (layout.zoom || 100)) / 100}px` }" @wheel="onPaneWheel" @mousedown="onPaneDown($event)">
       <NoteToolbar v-if="docs.get(path)?.loaded && !readonlyPath(path)" @act="(a) => editors.get(editorKey())?.runTool(a)" />
       <div class="crumbs tw:flex-none tw:flex tw:items-center tw:justify-center tw:gap-4 tw:pt-8 tw:pr-12 tw:pb-0 tw:pl-12 tw:text-muted tw:text-[12px] tw:last:flex-1">

@@ -7,7 +7,7 @@ import { eventLink, jiraLink } from '@shared/noteEvents'
 import { boardMd } from '@nb/blocks/board/model'
 import { chatFeedMd, chatMd } from '@nb/blocks/chat/model'
 import { spaceOfPath } from '@nb/workspace/sharedDocs'
-import { newTable, tableMd } from '@nb/blocks/table/model'
+import { NEW_TABLE_SIZE, newTable, tableMd } from '@nb/blocks/table/model'
 import { TABLE_VAR_BASE } from '@nb/domain/tableVars'
 import type { CommandEffect, NoteCommand } from '@nb/commands/command'
 import { pickerMode } from '@nb/commands/registry'
@@ -17,7 +17,7 @@ import { focusNewBlock } from '../components/componentWidget'
 import { runEdit } from '../formatting'
 import { COMPONENT_INPUT, editorHost } from '../editorHost'
 import { commandContext, loadDbConnections } from './commandContext'
-import { createBoard, createChat } from './menuCreate'
+import { createBoard, createChat, makeThing } from './menuCreate'
 import { useMenuRows } from './menuRows'
 import { addFrontMatter } from '../frontMatter'
 
@@ -92,7 +92,7 @@ export function useCommandMenu(getView: () => EditorView | undefined) {
   /** The emoji picked in the emoji grid. */
   const emojiIdx = ref(0)
   /** A new table's size (the grid). */
-  const size = ref({ c: 3, r: 3 })
+  const size = ref<{ c: number; r: number }>({ ...NEW_TABLE_SIZE })
   /** The list's element (it scrolls to the row picked). */
   const listEl = shallowRef<HTMLElement>()
   /** «@» closed with Esc: not opened again for it. */
@@ -220,6 +220,11 @@ export function useCommandMenu(getView: () => EditorView | undefined) {
         replaceQuery('')
         const v = getView()
         if (v) addFrontMatter(v)
+        return
+      }
+      case 'make': {
+        const v = getView()
+        if (v) void makeThing(e.what, v.state.facet(editorHost).notePath(), warn).then((md) => md && insertBlock(md))
         return
       }
       case 'request': {
