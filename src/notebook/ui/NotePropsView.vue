@@ -2,9 +2,12 @@
 /**
  * A note's properties as a panel (editor/frontMatter draws it in place of the YAML), a component like the others:
  * its head folds it (remembered per note); a row each — its type (a click — another type), its name (renamed in
- * place), its value; «Свойство» — a new one (the names the other notes use offered); «YAML» — the text itself.
+ * place), its value; a row dragged by its grip — the property moved; «Свойство» — a new one (the names the other notes
+ * use offered); «YAML» — the text itself.
  */
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import { moveItem } from '@shared/terminalEdit'
+import { startListDrag } from '@renderer/lib/listDrag'
 import { PROP_TYPE_INFO, PROP_TYPES, propAs, type NoteProp, type PropType, type PropValue } from '@shared/notebook/noteProps'
 import Icon from '@renderer/components/Icon.vue'
 import Popover from '@renderer/components/Popover.vue'
@@ -15,7 +18,7 @@ import PropValueInput from './PropValueInput.vue'
 import { propKeys } from '../workspace/notePropsIndex'
 
 const props = defineProps<{ props: NoteProp[]; notePath: string }>()
-const emit = defineEmits<{ set: [key: string, value: PropValue | undefined]; rename: [from: string, to: string]; raw: [] }>()
+const emit = defineEmits<{ set: [key: string, value: PropValue | undefined]; rename: [from: string, to: string]; move: [key: string, to: number]; raw: [] }>()
 const open = useFold(() => `props:${props.notePath}`, true)
 const fold = { get open() { return open.value }, set: (on: boolean) => void (open.value = on) }
 
@@ -42,6 +45,29 @@ function rename(p: NoteProp, e: Event): void {
   else (e.target as HTMLInputElement).value = p.key
 }
 
+// ---------- the order: a row dragged by its grip (moved among the rows as it goes, written once dropped) ----------
+const rowsEl = ref<HTMLElement>()
+/** The keys in the order shown while a row is dragged (none — as the note has them). */
+const order = ref<string[]>()
+const dragKey = ref('')
+const rows = computed(() => (order.value ? order.value.map((k) => props.props.find((p) => p.key === k)!).filter(Boolean) : props.props))
+function startDrag(e: PointerEvent, key: string): void {
+  if (!rowsEl.value) return
+  order.value = props.props.map((p) => p.key)
+  dragKey.value = key
+  startListDrag(e, {
+    list: rowsEl.value,
+    index: order.value.indexOf(key),
+    move: (from, to) => order.value && (order.value = moveItem(order.value, from, to)),
+    done: () => {
+      const to = order.value?.indexOf(key) ?? -1
+      order.value = undefined
+      dragKey.value = ''
+      if (to >= 0 && to !== props.props.findIndex((p) => p.key === key)) emit('move', key, to)
+    },
+  })
+}
+
 // ---------- a new property ----------
 const adding = ref(false)
 const newKey = ref('')
@@ -66,7 +92,9 @@ const ROW = 'tw:grid tw:grid-cols-[22px_minmax(80px,180px)_minmax(0,1fr)_22px] t
       <button type="button" class="tw:inline-flex tw:items-center tw:h-22 tw:px-6 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:font-data tw:text-muted tw:text-[11px] tw:hover:bg-hover tw:hover:text-text" title="Показать свойства текстом (YAML)" @click="emit('raw')">YAML</button>
     </div>
     <template v-if="open">
-      <div v-for="p in props.props" :key="p.key" class="tw:group" :class="ROW">
+      <div ref="rowsEl" class="tw:flex tw:flex-col tw:gap-2 tw:min-w-0">
+      <div v-for="p in rows" :key="p.key" class="tw:group tw:relative tw:rounded-r2 tw:[&.drag]:bg-panel-2 tw:[&.drag]:[outline:1px_solid_var(--accent)]" :class="[ROW, { drag: dragKey === p.key }]">
+        <span v-if="props.props.length > 1" class="tw:absolute tw:-left-10 tw:inset-y-0 tw:inline-flex tw:items-center tw:w-10 tw:text-dim tw:cursor-grab tw:touch-none tw:opacity-0 tw:group-hover:opacity-100 tw:group-[.drag]:opacity-100" title="Перетащить — изменить порядок" @pointerdown="startDrag($event, p.key)"><Icon name="grip" :size="10" /></span>
         <button type="button" :class="iconBtn" :title="`Тип: ${PROP_TYPE_INFO[p.type].title}`" @click="pickType(p, $event)">
           <Icon :name="PROP_TYPE_INFO[p.type].icon" :size="13" />
         </button>
@@ -75,6 +103,7 @@ const ROW = 'tw:grid tw:grid-cols-[22px_minmax(80px,180px)_minmax(0,1fr)_22px] t
         <button type="button" class="tw:opacity-0 tw:group-hover:opacity-100 tw:hover:text-down-fg" :class="iconBtn" title="Убрать свойство" @click="emit('set', p.key, undefined)">
           <Icon name="x" :size="12" />
         </button>
+      </div>
       </div>
       <div :class="ROW">
         <span class="tw:inline-flex tw:items-center tw:justify-center tw:w-22 tw:text-muted"><Icon name="plus" :size="12" /></span>

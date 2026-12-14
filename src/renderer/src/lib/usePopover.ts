@@ -1,5 +1,6 @@
 import { computed, inject, onBeforeUnmount, provide, ref, toValue, watch, type InjectionKey, type MaybeRefOrGetter, type Ref, type WritableComputedRef } from 'vue'
 import { PopoverLayer, PopoverStack } from '@shared/popoverLayers'
+import { fitInView } from '@shared/popoverFit'
 import { beside, placeFloat, visibleRect } from './floating'
 
 /** A point of the window a popover opens at (a right click). */
@@ -62,17 +63,21 @@ export function besidePlace(width: number, height: number, alignRight = false): 
   }
 }
 
-/** At its point, kept inside the window (or `bounds`) once its size is known. */
+/**
+ * At its point, kept inside the window (or `bounds`) once its size is known — as popoverFit keeps it: under the point,
+ * over it when there is no room under, scrolled when even the bounds are too low.
+ */
 export function pointPlace(margin = 4, size = { w: 200, h: 120 }, bounds?: () => { left: number; top: number; right: number; bottom: number } | undefined): Placement {
   return ({ rect }, panel) => {
     const b = bounds?.() ?? { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight }
-    const w = panel?.offsetWidth ?? size.w
-    const h = panel?.offsetHeight ?? size.h
-    return { style: { left: `${Math.max(b.left + margin, Math.min(rect.left, b.right - w - margin))}px`, top: `${Math.max(b.top + margin, Math.min(rect.top, b.bottom - h - margin))}px` } }
+    const at = { x: rect.left - b.left, y: rect.top - b.top }
+    const box = { left: at.x, top: at.y, width: panel?.offsetWidth ?? size.w, height: panel ? panel.scrollHeight + panel.offsetHeight - panel.clientHeight : size.h }
+    const f = fitInView(box, { width: b.right - b.left, height: b.bottom - b.top }, at, margin) ?? box
+    return { style: { left: `${f.left + b.left}px`, top: `${f.top + b.top}px`, ...('maxHeight' in f && f.maxHeight ? { maxHeight: `${f.maxHeight}px`, overflowY: 'auto' } : {}) } }
   }
 }
 
-/** Exactly at its point (the point was already fitted into the window). */
+/** Its corner at its point (once shown it is kept inside the window: turned over the point when there is no room). */
 export const atPoint: Placement = ({ rect }) => ({ style: { left: `${rect.left}px`, top: `${rect.top}px` } })
 
 /** A popover whose state is what it shows (a menu's target…): open while there is one; closed — cleared. */
@@ -148,6 +153,36 @@ export function usePopover(anchor: MaybeRefOrGetter<PopoverAnchor>, options: Pop
     room.value = p.room ?? 0
   }
 
+  /**
+   * Shown where its placement put it: kept inside the window (popoverFit) — whatever the placement, at a point or
+   * beside an element. Layout boxes, not the screen's: an opening animation's scale does not count.
+   */
+  function keepInWindow(): void {
+    const el = panel.value
+    if (!open.value || !el?.isConnected || style.value.display === 'none' || !el.offsetHeight) return
+    const a = anchorNow()
+    const box = { left: el.offsetLeft, top: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight }
+    const fit = fitInView(box, { width: window.innerWidth, height: window.innerHeight }, a && !isElement(a) ? a : undefined)
+    if (!fit) return
+    style.value = { ...style.value, left: `${fit.left}px`, top: `${fit.top}px`, right: 'auto', bottom: 'auto', ...(fit.maxHeight ? { maxHeight: `${fit.maxHeight}px`, overflowY: 'auto' } : {}) }
+  }
+  watch(style, keepInWindow, { flush: 'post' })
+  // its content grown or shrunk after it was shown (a list loaded, a section opened): placed anew. Only the content's
+  // size — the height cut by keepInWindow is not a change of it
+  let content = ''
+  const contentRo = new ResizeObserver(() => {
+    const el = panel.value
+    const size = el ? `${el.scrollWidth}x${el.scrollHeight}` : ''
+    if (size === content) return
+    content = size
+    if (open.value) place()
+  })
+  watch(panel, (p, was) => {
+    if (was) contentRo.unobserve(was)
+    content = ''
+    if (p) contentRo.observe(p)
+  })
+
   // kept with its element: every frame its place is looked at — moved, the popover placed again; gone — closed
   let raf = 0
   let last = ''
@@ -218,6 +253,7 @@ export function usePopover(anchor: MaybeRefOrGetter<PopoverAnchor>, options: Pop
   )
   onBeforeUnmount(() => {
     setOpen(false)
+    contentRo.disconnect()
     layer.detach()
   })
 

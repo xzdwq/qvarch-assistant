@@ -24,23 +24,43 @@ export const compactCount = (n: number): string =>
 /** A branch is a task's when its name holds the key as a whole word: feature/ABC-12, ABC-12-fix — not ABC-123. */
 export const taskKeyPattern = (key: string): RegExp => new RegExp(`(^|[^A-Za-z0-9])${key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![0-9])`, 'i')
 
-/** Adds the branches of the tasks to the selection; `found` — how many keys got a branch. */
-export function tickTaskBranches(branches: Array<{ name: string; ref: string }>, keys: string[], selected: Set<string>): { selected: Set<string>; found: number } {
+/** A branch the session found for a task: its ref and short name (the chip shows it even outside the shown slice). */
+export interface TaskBranch {
+  ref: string
+  name: string
+}
+
+/** The branches of the tasks among all branches; `found` — how many keys got a branch. */
+export function findTaskBranches(branches: TaskBranch[], keys: string[]): { branches: TaskBranch[]; found: number } {
   const patterns = keys.map(taskKeyPattern)
-  const next = new Set(selected)
+  const matched: TaskBranch[] = []
   const found = new Set<string>()
-  for (const b of branches)
+  for (const b of branches) {
+    let hit = false
     keys.forEach((k, i) => {
-      if (patterns[i].test(b.name)) {
-        next.add(b.ref)
-        found.add(k)
-      }
+      if (!patterns[i].test(b.name)) return
+      hit = true
+      found.add(k)
     })
-  return { selected: next, found: found.size }
+    if (hit) matched.push({ ref: b.ref, name: b.name })
+  }
+  return { branches: matched, found: found.size }
+}
+
+/** The list limits offered in the section; a bigger saved limit is cut to the last — thousands of rows only freeze the list. */
+export const BRANCH_LIST_LIMITS = [25, 50, 100, 200, 500] as const
+export const MAX_BRANCH_LIST_LIMIT = BRANCH_LIST_LIMITS[BRANCH_LIST_LIMITS.length - 1]
+
+/** A limit as the session uses it: a positive integer up to MAX_BRANCH_LIST_LIMIT, `fallback` for nonsense. */
+export function clampBranchListLimit(limit: unknown, fallback: number): number {
+  const n = Number(limit)
+  if (!Number.isFinite(n) || n <= 0) return Math.min(fallback, MAX_BRANCH_LIST_LIMIT)
+  return Math.min(Math.floor(n), MAX_BRANCH_LIST_LIMIT)
 }
 
 /** The text under the Jira release picker after ticking. */
-export const taskTickInfo = (keys: number, found: number): string => `задач ${keys} · веток отмечено ${found}${keys - found ? ` · без ветки ${keys - found}` : ''}`
+export const taskTickInfo = (keys: number, found: number): string =>
+  found === 0 ? `задач ${keys} · ветки задач релиза в этом репозитории не найдены` : `задач ${keys} · веток отмечено ${found}${keys - found ? ` · без ветки ${keys - found}` : ''}`
 
 /** An IPC error without Electron's "Error invoking remote method" prefix. */
 export { remoteError as ipcErrorText } from './remoteError'

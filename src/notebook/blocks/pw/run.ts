@@ -1,5 +1,6 @@
 import type { PwResult, PwTarget } from '../../../shared/api'
 import type { RunTrigger } from '../../../shared/cronJobs'
+import { formatNetwork } from '../../../shared/browser/networkThrottle'
 import { parseBrowserBody } from '../../../shared/noteBrowser'
 import { isTsLang, PW_OWN_BROWSER, TRIGGER_NAME } from '../../domain/blockInfo'
 import { fencedBlocksOf } from '../../domain/noteBlocks'
@@ -40,7 +41,7 @@ function ownTarget(note: string, noteText: string, name?: string): PwTarget {
   if (!block) throw new Error(`В заметке нет браузера «${name}» (in=${name} в строке блока)`)
   const b = parseBrowserBody(block.body)
   const wc = noteBrowserPage(note, name)
-  return { kind: 'note', note, name, url: b.tabs[b.active], ...(wc !== undefined ? { wc } : {}) }
+  return { kind: 'note', note, name, url: b.tabs[b.active], ...(wc !== undefined ? { wc } : {}), ...(b.network ? { network: formatNetwork(b.network) } : {}) }
 }
 /** The run was not started by hand (the AI, the harness, a schedule): the screen is left as it is. */
 const quietRun = (env: RunEnv) => ((env.values()[TRIGGER_NAME] as RunTrigger | undefined)?.by ?? 'hand') !== 'hand'

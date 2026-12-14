@@ -3,6 +3,7 @@ import { readJsonFile, writeJsonAtomic } from '../fsAtomic'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
+import { clampBranchListLimit } from '../../shared/releaseView'
 import { ProjectProfile, ReleaseConfig } from './core/types'
 
 /**
@@ -35,7 +36,14 @@ export const DEFAULT_CONFIG: ReleaseConfig = {
 
 export function readProjects(): ProjectProfile[] {
   const list = readJsonFile<{ projects?: ProjectProfile[] }>(projectsFile())?.projects ?? []
-  return list.map((p) => ({ ...DEFAULT_CONFIG, ...p, hideDuplicateRemoteBranches: p.hideDuplicateRemoteBranches ?? true, staleBranchesLookbackReleases: p.staleBranchesLookbackReleases ?? 4 }))
+  return list.map((p) => ({
+    ...DEFAULT_CONFIG,
+    ...p,
+    // an old "all branches" limit (1000000) is cut — it froze the list and its status checks
+    branchListLimit: clampBranchListLimit(p.branchListLimit, DEFAULT_CONFIG.branchListLimit),
+    hideDuplicateRemoteBranches: p.hideDuplicateRemoteBranches ?? true,
+    staleBranchesLookbackReleases: p.staleBranchesLookbackReleases ?? 4,
+  }))
 }
 
 export async function saveProjects(projects: ProjectProfile[]): Promise<void> {
@@ -57,7 +65,7 @@ export function saveProject(p: Partial<ProjectProfile>): ProjectProfile {
     devBranch: p.devBranch?.trim() || 'dev',
     remoteName: p.remoteName?.trim() || 'origin',
     releaseBranchPattern: p.releaseBranchPattern?.trim() || 'release/release-{date}',
-    branchListLimit: num(p.branchListLimit, 100),
+    branchListLimit: clampBranchListLimit(p.branchListLimit, DEFAULT_CONFIG.branchListLimit),
     staleBranchesLookbackReleases: num(p.staleBranchesLookbackReleases, 4),
     nonTaskBranchPrefixes: Array.isArray(p.nonTaskBranchPrefixes) ? p.nonTaskBranchPrefixes : parseNonTaskBranchPrefixes(String(p.nonTaskBranchPrefixes ?? '')),
     hideDuplicateRemoteBranches: p.hideDuplicateRemoteBranches ?? true,

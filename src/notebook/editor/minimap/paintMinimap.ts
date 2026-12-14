@@ -6,13 +6,25 @@ import { codeFencesField } from '../codeBlocks'
 /**
  * The note's minimap painted from the editor's own heights: each line's words as small bars (wrapped as the editor
  * wraps them), headings and code in their colours, components and what is drawn inside a line (a card, a picture)
- * as boxes; the visible part — the slider over it. Only what falls into the map is painted.
+ * as boxes — a component's box with its name in it; the visible part — the slider over it. Only what falls into the
+ * map is painted.
  */
+
+/** A block widget that names itself in the map (a component: its kind and name). */
+export interface MinimapLabeled {
+  readonly minimapLabel: string
+}
+const labelOf = (w: unknown): string => (w && typeof w === 'object' && 'minimapLabel' in w ? String((w as MinimapLabeled).minimapLabel) : '')
 
 /** The theme's colours of the map (styles/colors/notebook.css). */
 const LINE_COLOR: Record<MinimapLineKind, `--${string}`> = { text: '--editor-minimap-text', heading: '--editor-minimap-heading', code: '--editor-minimap-code' }
 const CODE_BG = '--editor-minimap-code-bg'
 const BOX = '--editor-minimap-block'
+const BOX_LABEL = '--editor-minimap-block-label'
+/** A box's name: its font size (px) — at most, and the least worth reading (a lower box is left unnamed). */
+const LABEL_PX = { max: 10, min: 7 }
+/** The name's inset in its box (px). */
+const LABEL_INSET = 3
 const SLIDER = '--editor-minimap-slider'
 const SLIDER_HOT = '--editor-minimap-slider-hot'
 /** A bar's height as a share of its row (a heading — thicker). */
@@ -42,9 +54,19 @@ export function paintMinimap(c: HTMLCanvasElement, view: EditorView, g: MinimapG
   const box = cssColor(BOX)
   const inner = w - 2 * MINIMAP_PAD
 
-  const paintBox = (top: number, height: number) => {
+  const labelColor = cssColor(BOX_LABEL)
+  const font = getComputedStyle(view.dom).fontFamily
+  const paintBox = (top: number, height: number, label = '') => {
+    const y = top * k - off + 0.5
+    const boxH = Math.max(1, height * k - 1)
     ctx.fillStyle = box
-    ctx.fillRect(MINIMAP_PAD, top * k - off + 0.5, inner, Math.max(1, height * k - 1))
+    ctx.fillRect(MINIMAP_PAD, y, inner, boxH)
+    const px = Math.min(LABEL_PX.max, boxH - 2)
+    if (!label || px < LABEL_PX.min) return
+    ctx.font = `${px}px ${font}`
+    ctx.fillStyle = labelColor
+    ctx.textBaseline = 'top'
+    ctx.fillText(fitText(ctx, label, inner - 2 * LABEL_INSET), MINIMAP_PAD + LABEL_INSET, y + Math.min(LABEL_INSET, (boxH - px) / 2))
   }
   const paintLine = (b: BlockInfo) => {
     const line = doc.lineAt(b.from)
@@ -68,7 +90,7 @@ export function paintMinimap(c: HTMLCanvasElement, view: EditorView, g: MinimapG
     const rest = b.height - rows * rowH
     if (rest > lineH * 0.9) paintBox(b.top + rows * rowH, rest)
   }
-  const paintBlock = (b: BlockInfo) => (b.type === BlockType.Text ? paintLine(b) : paintBox(b.top, b.height))
+  const paintBlock = (b: BlockInfo) => (b.type === BlockType.Text ? paintLine(b) : paintBox(b.top, b.height, labelOf(b.widget)))
 
   // from the line at the map's top to the one past its bottom
   const bottom = (off + h) / k
@@ -82,4 +104,17 @@ export function paintMinimap(c: HTMLCanvasElement, view: EditorView, g: MinimapG
   const s = sliderOf(g)
   ctx.fillStyle = cssColor(hot ? SLIDER_HOT : SLIDER)
   ctx.fillRect(0, s.top, w, s.height)
+}
+
+/** The text cut with «…» to fit `width` (px) in the context's font. */
+function fitText(ctx: CanvasRenderingContext2D, text: string, width: number): string {
+  if (ctx.measureText(text).width <= width) return text
+  let lo = 0
+  let hi = text.length
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2)
+    if (ctx.measureText(`${text.slice(0, mid)}…`).width <= width) lo = mid
+    else hi = mid - 1
+  }
+  return lo ? `${text.slice(0, lo)}…` : ''
 }

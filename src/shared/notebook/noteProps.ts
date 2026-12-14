@@ -165,6 +165,28 @@ export function renameProp(text: string, from: string, to: string): string {
   return lines.join('\n')
 }
 
+/**
+ * The note with a property moved to place `to` among the properties (0 — the first; past the last — the last): its
+ * lines go whole, as written (a list's items with it); the lines that are no property (a comment) stay where they are.
+ */
+export function moveProp(text: string, key: string, to: number): string {
+  const front = frontRange(text)
+  if (!front) return text
+  const lines = text.split('\n')
+  const all = spans(lines, front)
+  const from = all.findIndex((s) => s.key === key)
+  const at = Math.max(0, Math.min(all.length - 1, Math.floor(to)))
+  if (from < 0 || at === from) return text
+  const moved = all[from]
+  const others = all.filter((_, i) => i !== from)
+  // before the one that is at its new place now, or after the last of them
+  let put = others[at]?.from ?? others[others.length - 1].to
+  const block = lines.splice(moved.from, moved.to - moved.from)
+  if (put > moved.from) put -= block.length
+  lines.splice(put, 0, ...block)
+  return lines.join('\n')
+}
+
 /** A value shown as text (a list — comma separated, yes/no in words). */
 export function propText(v: PropValue): string {
   if (Array.isArray(v)) return v.join(', ')

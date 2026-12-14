@@ -8,7 +8,7 @@ import type { VaultNode } from '@shared/vault'
 export function useTreeMenu(focus: Ref<string | undefined>) {
   const treeMenu = ref<{ x: number; y: number; node?: VaultNode }>()
   function openTreeMenu(e: MouseEvent, node?: VaultNode): void {
-    treeMenu.value = { x: Math.min(e.clientX, window.innerWidth - 310), y: Math.min(e.clientY, window.innerHeight - 300), node }
+    treeMenu.value = { x: e.clientX, y: e.clientY, node }
     // (the node right-clicked is the tree's focus; the empty space — none)
     focus.value = node?.path
   }
@@ -24,7 +24,7 @@ export function useTreeMenu(focus: Ref<string | undefined>) {
   function moreEmoji(): void {
     const c = treeMenu.value
     if (!c?.node) return
-    emojiFor.value = { node: c.node, x: Math.min(c.x, window.innerWidth - 360), y: Math.min(c.y, window.innerHeight - 340) }
+    emojiFor.value = { node: c.node, x: c.x, y: c.y }
     treeMenu.value = undefined
   }
   return { treeMenu, openTreeMenu, runOnNode, emojiFor, moreEmoji }

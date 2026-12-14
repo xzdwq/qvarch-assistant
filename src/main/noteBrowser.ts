@@ -1,6 +1,8 @@
 import { app, BrowserWindow, clipboard, Menu, shell, webContents, type MenuItemConstructorOptions, type WebContents } from 'electron'
 import type { NetItem, NetPage } from '../shared/noteBrowser'
 import { BROWSER_PARTITION } from '../shared/browser/constants'
+import { parseNetwork } from '../shared/browser/networkThrottle'
+import { applyNetwork } from './browser/networkThrottle'
 import { tellIdentity, type ChromeOverride } from './browser/pageIdentity'
 import { wirePopups } from './browser/popupWindows'
 
@@ -242,9 +244,30 @@ function stopNet(id: number): void {
   clearTimeout(L.timer)
   listening.delete(id)
   L.off?.()
-  // (the protocol stays on the page — it is told it is Chrome; only the network's events stop)
+  // (the protocol stays on the page — it is told it is Chrome; only the network's events stop — unless it is held back)
   const g = webContents.fromId(id)
-  if (g && !g.isDestroyed() && g.debugger.isAttached()) void g.debugger.sendCommand('Network.disable').catch(() => undefined)
+  if (g && !g.isDestroyed() && g.debugger.isAttached() && !throttled.has(id)) void g.debugger.sendCommand('Network.disable').catch(() => undefined)
+}
+
+/** The tabs whose network is held back: the Network domain stays on for them (the conditions hold only while it is). */
+const throttled = new Set<number>()
+/** A tab's network held back (`network` — the block's line: a preset or own numbers), or let go. */
+export async function netThrottle(host: WebContents, id: number, network: string): Promise<void> {
+  const g = guestOf(host, id)
+  const profile = parseNetwork(network)
+  try {
+    await applyNetwork(g, profile)
+  } catch (e) {
+    throw new Error(`Не удалось ограничить сеть страницы: ${e instanceof Error ? e.message : String(e)}`)
+  }
+  if (profile) {
+    if (!throttled.has(g.id)) g.once('destroyed', () => throttled.delete(id))
+    throttled.add(g.id)
+    return
+  }
+  throttled.delete(g.id)
+  // (the requests' list keeps the domain on while it is open)
+  if (!listening.has(g.id) && g.debugger.isAttached()) await g.debugger.sendCommand('Network.disable').catch(() => undefined)
 }
 /** The list of a tab cleared (the next requests start it again). */
 export function netClear(host: WebContents, id: number): void {

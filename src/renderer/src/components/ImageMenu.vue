@@ -15,7 +15,7 @@ function onCtx(e: MouseEvent): void {
   e.preventDefault()
   e.stopPropagation()
   done.value = ''
-  menu.value = { x: Math.min(e.clientX, window.innerWidth - 230), y: Math.min(e.clientY, window.innerHeight - 60), img }
+  menu.value = { x: e.clientX, y: e.clientY, img }
 }
 /** The picture's bytes as PNG / JPEG (others drawn into a PNG). */
 async function bytesOf(img: HTMLImageElement): Promise<Uint8Array> {

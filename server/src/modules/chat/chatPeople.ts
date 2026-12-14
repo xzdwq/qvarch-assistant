@@ -59,8 +59,12 @@ export class ChatPeople {
       return (await sql.rows('delete from chat_rooms r where r.id = $1 and not exists (select 1 from chat_members m where m.room = r.id) returning id', [room])).length > 0
     })
   }
-  /** A chat of one alone taken away (one that never got anyone else, being replaced by a conversation). */
-  async dropLonely(room: string, dev: string): Promise<void> {
-    await this.db.rows(`delete from chat_rooms r where r.id = $1 and r.created_by = $2 and (select count(*) from chat_members m where m.room = r.id) = 1`, [room, dev])
+  /**
+   * A chat of one alone taken away, being replaced by a conversation — only an empty one (its maker alone, no message):
+   * a chat with a history is never lost that way. Whether it went.
+   */
+  async dropLonely(room: string, dev: string): Promise<boolean> {
+    const gone = await this.db.rows(`delete from chat_rooms r where r.id = $1 and r.created_by = $2 and r.last_seq = 0 and (select count(*) from chat_members m where m.room = r.id) = 1 returning r.id`, [room, dev])
+    return gone.length > 0
   }
 }

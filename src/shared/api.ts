@@ -471,6 +471,8 @@ export interface QaApi {
   /** A note's browser tab (a webview, by its webContents id): its requests listened to, or no more. */
   nbNet(id: number, on: boolean, preserve?: boolean): Promise<void>
   nbNetClear(id: number): Promise<void>
+  /** A note's browser tab's network held back (`network` — the block's `network:` text; '' — let go). */
+  nbThrottle(id: number, network: string): Promise<void>
   /** A note's browser tab (its webview id): the saved logins of its page's site — without the passwords. */
   nbPwLogins(id: number): Promise<PasswordInfo[]>
   /** A saved login typed into the tab's sign-in form (the page must be that site). */
@@ -578,7 +580,8 @@ export interface PwStep {
  * a note (`name` — its block's): a page of its own, run apart from the screen, opened where the browser shows now
  * (`wc` — its webview, when it is on the screen) or at its block's address (`url`).
  */
-export type PwTarget = { kind: 'section' } | { kind: 'note'; note: string; name: string; url?: string; wc?: number }
+/** `network` — the note's browser's `network:` (its page held back the same way for the run). */
+export type PwTarget = { kind: 'section' } | { kind: 'note'; note: string; name: string; url?: string; wc?: number; network?: string }
 /** A note's browser's run going on, as its component shows it: a picture of the page now; ended — none. */
 export interface NoteRunFrame {
   note: string

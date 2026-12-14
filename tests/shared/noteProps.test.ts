@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { propAs, propFromText, propMap, propsOf, renameProp, withFrontMatter, withProp } from '../../src/shared/notebook/noteProps'
+import { propAs, propFromText, propMap, propsOf, moveProp, renameProp, withFrontMatter, withProp } from '../../src/shared/notebook/noteProps'
 import { headTags } from '../../src/notebook/domain/graph/tags'
 
 const note = ['---', 'status: в работе', 'due: 2026-12-31', 'done: false', 'points: 3', 'tags: [a, "b, c"]', 'owners:', '  - Анна', '  - "Борис"', '# a comment', 'nested:', '  x: 1', '---', '# Заметка', 'текст'].join('\n')
@@ -75,5 +75,26 @@ describe('the tree’s tags of a note with properties', () => {
   it('its `tags:` and its first line after them', () => {
     expect(headTags('---\ntags: [x, y]\n---\n#z text\n#not-head')).toEqual(['x', 'y', 'z'])
     expect(headTags('#a\n#b')).toEqual(['a'])
+  })
+})
+
+describe('a property moved', () => {
+  const keys = (t: string) => propsOf(t).map((p) => p.key)
+  it('up and down, its lines whole (a list with its items); the others keep their order', () => {
+    expect(keys(moveProp(note, 'owners', 0))).toEqual(['owners', 'status', 'due', 'done', 'points', 'tags', 'nested'])
+    expect(keys(moveProp(note, 'status', 5))).toEqual(['due', 'done', 'points', 'tags', 'owners', 'status', 'nested'])
+    expect(keys(moveProp(note, 'due', 99))).toEqual(['status', 'done', 'points', 'tags', 'owners', 'nested', 'due'])
+    expect(propMap(moveProp(note, 'owners', 0)).owners).toEqual(['Анна', 'Борис'])
+  })
+  it('the text after the front matter and the comment stay as they were', () => {
+    const t = moveProp(note, 'nested', 0)
+    expect(t.endsWith('---\n# Заметка\nтекст')).toBe(true)
+    expect(t.split('\n')).toContain('# a comment')
+    expect(propMap(t).nested).toBe('x: 1')
+  })
+  it('to its own place, an unknown key, no front matter — the same text', () => {
+    expect(moveProp(note, 'due', 1)).toBe(note)
+    expect(moveProp(note, 'nope', 0)).toBe(note)
+    expect(moveProp('# x', 'a', 0)).toBe('# x')
   })
 })

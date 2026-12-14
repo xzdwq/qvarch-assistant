@@ -4,6 +4,7 @@ import { applyAll } from '../core/executor';
 import { getBranchCommits } from '../core/planner';
 import { ReleaseConfig } from '../core/types';
 import { PanelContext, ReleasePanel, ReleasePanelHost } from '../panel';
+import { BranchChanges } from './branchChanges';
 import { BranchList } from './branchList';
 import { PlanBuilder } from './planBuilder';
 import { PlanChecks } from './planChecks';
@@ -19,6 +20,7 @@ import { SessionState } from './sessionState';
 export class ReleaseSession implements ReleasePanelHost {
   private readonly s: SessionState;
   private readonly branches: BranchList;
+  private readonly changes: BranchChanges;
   private readonly checks: PlanChecks;
   private readonly builder: PlanBuilder;
   private readonly restore: PlanRestore;
@@ -28,6 +30,7 @@ export class ReleaseSession implements ReleasePanelHost {
   constructor(context: ReleaseContext) {
     this.s = new SessionState(context, this);
     this.branches = new BranchList(this.s);
+    this.changes = new BranchChanges(this.s, this.branches);
     this.checks = new PlanChecks(this.s);
     this.builder = new PlanBuilder(this.s, this.checks);
     this.restore = new PlanRestore(this.s, this.builder, this.checks);
@@ -186,6 +189,19 @@ export class ReleaseSession implements ReleasePanelHost {
       s.panel.postBranchCommits(ref, [], false);
       s.panel.postError(`Не удалось получить коммиты ветки ${branch.name}: ${remoteError(err)}`);
     }
+  }
+
+  /** Counts the line totals and the exact "in main" status of the shown branches — on request only. */
+  async onCountBranchChanges(): Promise<void> {
+    if (!this.ready) return;
+    await this.changes.count();
+  }
+
+  /** The branches of a Jira release's tasks among all branches; the section adds them to its selection. */
+  async onSelectTaskBranches(keys: string[], requestId: number): Promise<void> {
+    const { branches, found } = await this.branches.taskBranches(keys);
+    if (!this.s.isActive()) return;
+    this.s.panel.postTaskBranches(requestId, branches, keys.length, found);
   }
 
   /** Previews the chronology of the picked branches (with the conflict check); git is not changed. */

@@ -1,7 +1,7 @@
 import { computed } from 'vue'
 import type { PlanItem } from '@shared/release'
 import { openUrl } from '../../lib/links'
-import { planTick, rs, send, showError } from '../../lib/releaseStore'
+import { planTick, requestPlan, rs, send } from '../../lib/releaseStore'
 
 /** What the section's cards do — commands to the session over the store, shared by several cards. */
 
@@ -15,10 +15,12 @@ export const openInCode = (path: string) => path && void window.qa.releaseOpenIn
 export const repoPath = computed(() => rs.projects.find((p) => p.id === rs.projectId)?.repositoryPath ?? '')
 
 /** Builds the chronology of the selected branches (with the conflict check). */
-export function buildPlan(): void {
-  showError('')
-  rs.busy.plan = true
-  send({ command: 'buildPlan', selectedRefs: [...rs.selected] })
+export const buildPlan = requestPlan
+
+/** Counts the line totals and the exact "in main" status of the shown branches (on request — costly). */
+export function countBranchChanges(): void {
+  rs.busy.changes = true
+  send({ command: 'countBranchChanges' })
 }
 
 /** Adds a branch to the selection or takes it out. */

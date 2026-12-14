@@ -11,8 +11,10 @@ import {
   segmentKey,
   shortSha,
   summarizeChronology,
+  MAX_BRANCH_LIST_LIMIT,
+  clampBranchListLimit,
+  findTaskBranches,
   taskTickInfo,
-  tickTaskBranches,
   uniqueConflictCauses,
 } from '../../src/shared/releaseView'
 
@@ -33,14 +35,34 @@ describe('formatting', () => {
   })
 })
 
-describe('tickTaskBranches', () => {
-  const branches = [{ name: 'feature/ABC-12', ref: 'r1' }, { name: 'ABC-123-other', ref: 'r2' }, { name: 'abc-12-fix', ref: 'r3' }]
-  it('ticks the branches holding a key as a whole word', () => {
-    const { selected, found } = tickTaskBranches(branches, ['ABC-12', 'XYZ-1'], new Set(['keep']))
-    expect([...selected].sort()).toEqual(['keep', 'r1', 'r3'])
+describe('findTaskBranches', () => {
+  const branches = [{ name: 'feature/ABC-12', ref: 'r1' }, { name: 'ABC-123-other', ref: 'r2' }, { name: 'abc-12-fix', ref: 'r3' }, { name: 'XYZ-1', ref: 'r4' }]
+  it('finds the branches holding a key as a whole word', () => {
+    const { branches: hit, found } = findTaskBranches(branches, ['ABC-12', 'QQ-9'])
+    expect(hit.map((b) => b.ref)).toEqual(['r1', 'r3'])
     expect(found).toBe(1)
     expect(taskTickInfo(2, found)).toBe('задач 2 · веток отмечено 1 · без ветки 1')
     expect(taskTickInfo(1, 1)).toBe('задач 1 · веток отмечено 1')
+    expect(taskTickInfo(9, 0)).toBe('задач 9 · ветки задач релиза в этом репозитории не найдены')
+  })
+  it('lists a branch once even when it holds several keys', () => {
+    const { branches: hit, found } = findTaskBranches([{ name: 'ABC-12_XYZ-1', ref: 'r' }], ['ABC-12', 'XYZ-1'])
+    expect(hit).toEqual([{ name: 'ABC-12_XYZ-1', ref: 'r' }])
+    expect(found).toBe(2)
+  })
+  it('no keys — nothing', () => {
+    expect(findTaskBranches(branches, [])).toEqual({ branches: [], found: 0 })
+  })
+})
+
+describe('clampBranchListLimit', () => {
+  it('keeps a sane limit, cuts a huge one, falls back on nonsense', () => {
+    expect(clampBranchListLimit(100, 100)).toBe(100)
+    expect(clampBranchListLimit(37.9, 100)).toBe(37)
+    expect(clampBranchListLimit(1000000, 100)).toBe(MAX_BRANCH_LIST_LIMIT)
+    expect(clampBranchListLimit('x', 100)).toBe(100)
+    expect(clampBranchListLimit(0, 100)).toBe(100)
+    expect(clampBranchListLimit(-5, 9999)).toBe(MAX_BRANCH_LIST_LIMIT)
   })
 })
 

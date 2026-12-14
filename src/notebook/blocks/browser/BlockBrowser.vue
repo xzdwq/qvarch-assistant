@@ -12,6 +12,9 @@ import Icon from '@renderer/components/Icon.vue'
 import ZoomChip from '@renderer/components/ZoomChip.vue'
 import { PAGE_ZOOM } from '@shared/browser/zoom'
 import BrowserLogins from './BrowserLogins.vue'
+import NetworkThrottle from './NetworkThrottle.vue'
+import { useNetworkThrottle } from './useNetworkThrottle'
+import type { NetworkProfile } from '@shared/browser/networkThrottle'
 import { useBrowserName } from './useBrowserName'
 import { holdNoteBrowser } from '@nb/engine/noteBrowsers'
 import { useDraft } from '@renderer/lib/drafts'
@@ -63,6 +66,12 @@ const height = ref(first.height)
 /** The pages' zoom, % (every tab; kept in the note). */
 const zoom = ref(first.zoom)
 const cur = computed(() => tabs[active.value] ?? tabs[0])
+/** The network held back (kept in the note): every tab's page, and the scenarios run in this browser. */
+const { network, error: throttleErr, ensure: throttlePage } = useNetworkThrottle(first.network, () => tabs.map((t) => t.wc))
+function setNetwork(v: NetworkProfile | undefined): void {
+  network.value = v
+  save(true)
+}
 
 // ---------- kept in the note (the addresses, the shown tab, the height) ----------
 let mine = props.src
@@ -71,7 +80,7 @@ function save(now = false): void {
   clearTimeout(saveTimer)
   const run = () => {
     const p = splitFence(mine)
-    const src = joinFence(p.fence, p.info, browserBody({ tabs: tabs.map((t) => t.url), active: active.value, height: height.value, zoom: zoom.value }))
+    const src = joinFence(p.fence, p.info, browserBody({ tabs: tabs.map((t) => t.url), active: active.value, height: height.value, zoom: zoom.value, network: network.value }))
     if (src === mine) return
     mine = src
     props.onChange?.(src)
@@ -88,6 +97,7 @@ watch(
     const b = parseBrowserBody(splitFence(s).body)
     height.value = b.height
     zoom.value = b.zoom
+    network.value = b.network
     b.tabs.forEach((u, i) => {
       const t = tabs[i]
       if (!t) tabs.push({ key: ++seq, start: u, url: u, title: '', loading: false, back: false, fwd: false })
@@ -148,7 +158,15 @@ function bind(t: Tab, el: unknown): void {
       save()
     }),
     on<Event & { title: string }>('page-title-updated', (e) => (t.title = e.title)),
-    on('did-start-loading', () => (t.loading = true)),
+    on('did-start-loading', () => {
+      t.loading = true
+      // the network limit before the page's requests go (its first load is slow too)
+      try {
+        void throttlePage(wv.getWebContentsId())
+      } catch {
+        // not attached yet: its next load tells it
+      }
+    }),
     on('did-stop-loading', () => ((t.loading = false), nav())),
     on<Event & { errorCode: number; errorDescription: string; isMainFrame: boolean; validatedURL: string }>('did-fail-load', (e) => {
       // -3: aborted (a new address typed) — not an error
@@ -382,6 +400,7 @@ const { draft: nameDraft, bad: nameBad } = name
       <button class="tx tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:gap-5 tw:min-w-28 tw:h-28 tw:py-0 tw:px-6 tw:border-0 tw:rounded-[6px] tw:bg-transparent tw:text-text-2 tw:text-[12px] tw:hover:enabled:bg-hover tw:disabled:opacity-35 tw:[&.on]:bg-accent/18 tw:[&.on]:text-accent-fg" :class="{ on: netOn }" title="Запросы страницы: время каждого, размер, водопад; DOMContentLoaded и load" @mousedown.prevent @click="netOn = !netOn"><Icon name="timeline" :size="13" />Запросы</button>
       <button class="tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:gap-5 tw:min-w-28 tw:h-28 tw:py-0 tw:px-6 tw:border-0 tw:rounded-[6px] tw:bg-transparent tw:text-text-2 tw:text-[12px] tw:hover:enabled:bg-hover tw:disabled:opacity-35" title="Инструменты разработчика" @mousedown.prevent @click="wv()?.openDevTools()"><Icon name="code" :size="13" /></button>
       <ZoomChip :model-value="zoom" :min="PAGE_ZOOM.min" :max="PAGE_ZOOM.max" title="Масштаб страниц этого браузера · колесо — изменить, клик — 100%" @update:model-value="setZoom" />
+      <NetworkThrottle :model-value="network" :error="throttleErr" @update:model-value="setNetwork" />
       <BrowserLogins :tab="cur.wc" :url="cur.url" />
       <button class="tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:gap-5 tw:min-w-28 tw:h-28 tw:py-0 tw:px-6 tw:border-0 tw:rounded-[6px] tw:bg-transparent tw:text-text-2 tw:text-[12px] tw:hover:enabled:bg-hover tw:disabled:opacity-35" title="Открыть в разделе «Браузер»" @mousedown.prevent @click="openInBrowser"><Icon name="external" :size="13" /></button>
     </div>

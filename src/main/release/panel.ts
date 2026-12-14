@@ -1,3 +1,4 @@
+import type { TaskBranch } from '../../shared/releaseView'
 import { BranchCommitInfo, BranchDiffStat, BranchRef, ConflictSource, MainStatus, ReleasePlan, ReleaseProgressEvent, StaleBranchHint } from './core/types'
 
 /**
@@ -20,6 +21,8 @@ export interface ReleasePanelHost {
   onSwitchBranch(branchName: string): Promise<void>
   onPullCurrentBranch(): Promise<void>
   onExpandBranch(ref: string): Promise<void>
+  onCountBranchChanges(): Promise<void>
+  onSelectTaskBranches(keys: string[], requestId: number): Promise<void>
   onBuildPlan(selectedRefs: string[]): Promise<void>
   onClearPlan(): Promise<void>
   onToggleItem(sha: string, included: boolean): Promise<void>
@@ -92,6 +95,10 @@ export class ReleasePanel {
           return await h.onPullCurrentBranch()
         case 'expandBranch':
           return await h.onExpandBranch(message.ref)
+        case 'countBranchChanges':
+          return await h.onCountBranchChanges()
+        case 'selectTaskBranches':
+          return await h.onSelectTaskBranches(message.keys, message.requestId)
         case 'buildPlan':
           return await h.onBuildPlan(message.selectedRefs)
         case 'clearPlan':
@@ -154,6 +161,14 @@ export class ReleasePanel {
   }
   postBranchDiffStats(diffStatByRef: Record<string, BranchDiffStat>): void {
     this.post({ command: 'branchDiffStats', diffStatByRef })
+  }
+  /** Whether the "changes" of the shown branches are being counted. */
+  postBranchChanges(running: boolean): void {
+    this.post({ command: 'branchChanges', running })
+  }
+  /** The branches of a Jira release's tasks (answers selectTaskBranches with its requestId). */
+  postTaskBranches(requestId: number, branches: TaskBranch[], keys: number, found: number): void {
+    this.post({ command: 'taskBranches', requestId, branches, keys, found })
   }
   postPlan(plan: ReleasePlan | null): void {
     this.post({ command: 'planBuilt', plan })

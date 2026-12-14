@@ -72,7 +72,7 @@ function toggleExpand(): void {
         <span v-if="diff.deletions" class="del tw:text-(--c-red)">-{{ compactCount(diff.deletions) }}</span>
         <span v-if="diff.filesChanged" class="mut fc tw:text-muted tw:font-[inherit] tw:text-[10px]">({{ diff.filesChanged }} файл(ов))</span>
       </template>
-      <span v-else class="ld tw:inline-block tw:flex-none tw:w-10 tw:h-10 tw:mr-6 tw:[vertical-align:-1px] tw:rounded-[50%] tw:border-2 tw:border-white/18 tw:[&&]:border-t-current tw:animate-[Shared-spin_0.8s_linear_infinite]"></span>
+      <span v-else-if="rs.busy.changes" class="ld tw:inline-block tw:flex-none tw:w-10 tw:h-10 tw:mr-6 tw:[vertical-align:-1px] tw:rounded-[50%] tw:border-2 tw:border-white/18 tw:[&&]:border-t-current tw:animate-[Shared-spin_0.8s_linear_infinite]"></span>
     </div>
   </div>
 </template>

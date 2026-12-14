@@ -120,6 +120,12 @@ describe('the transport server', () => {
     const third = await a.client.request('chat.create', {})
     expect((await a.client.request('chat.add', { room: third.id, device: bId, as: 'main' })).id).toBe(first.id)
     expect((await a.client.request('chat.rooms', {})).some((r) => r.id === third.id)).toBe(false)
+    // …but never one with a history: it is kept, the person added to it as to a branch
+    const talked = await a.client.request('chat.create', { title: 'С историей' })
+    await a.client.request('chat.send', { room: talked.id, text: 'уже что-то было', clientId: 'c-talked' })
+    const kept = await a.client.request('chat.add', { room: talked.id, device: bId, as: 'main' })
+    expect(kept).toMatchObject({ id: talked.id, parent: first.id })
+    expect((await a.client.request('chat.history', { room: talked.id })).map((m) => m.text)).toEqual(['уже что-то было'])
 
     // renamed by its maker only
     await expect(b.client.request('chat.rename', { room: first.id, title: 'Чужое' })).rejects.toMatchObject({ code: 'denied' })

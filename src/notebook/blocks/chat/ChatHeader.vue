@@ -2,7 +2,8 @@
 /**
  * A chat's head: its title (its maker renames it right here), its people, its settings (ChatSettingsMenu: its sound,
  * whether the others may call one's AI), «Добавить» — a person one shares a chat or a shared note with; one with a main
- * conversation already — «Новая ветка» (this chat becomes its branch) or «Продолжить общую» (the main one goes on here).
+ * conversation already — «Новая ветка» (this chat becomes its branch) or, for an empty chat only, «Продолжить общую»
+ * (the main one goes on here; a chat with messages is never dropped for it).
  */
 import { computed, nextTick, ref } from 'vue'
 import { TITLE_MAX, type ChatRoom } from '@shared/transport/chat'
@@ -102,7 +103,8 @@ const parentTitle = computed(() => (props.room.parent ? roomOf(props.room.parent
       <template v-if="asking">
         <span>С {{ asking.who.name }} уже есть разговор «{{ asking.main.title }}». Как продолжить?</span>
         <button class="primary tw:h-30 tw:py-0 tw:rounded-full" @click="add(asking.who, 'branch')">Новая ветка</button>
-        <button class="tw:h-30 tw:py-0 tw:rounded-full" title="Этот чат уступит место общему разговору — в блоке будет он" @click="add(asking.who, 'main')">Продолжить общую ветку</button>
+        <button v-if="!room.lastSeq" class="tw:h-30 tw:py-0 tw:rounded-full" title="Этот пустой чат удалится — в блоке будет общий разговор" @click="add(asking.who, 'main')">Продолжить общую ветку</button>
+        <span v-else class="tw:text-muted tw:text-[11.5px]">В этом чате уже есть сообщения — он останется веткой со всей историей</span>
       </template>
       <template v-else>
         <span class="tw:text-muted">Люди, с которыми у вас общие чаты или заметки</span>

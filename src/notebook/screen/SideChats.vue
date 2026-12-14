@@ -35,7 +35,7 @@ const tip = (r: ChatRoom) => (homeless(r) ? 'Не вставлен ни в од�
 const menu = ref<{ x: number; y: number; r: ChatRoom }>()
 const menuOpen = openWhile(menu)
 function openMenu(e: MouseEvent, r: ChatRoom): void {
-  menu.value = { x: Math.min(e.clientX, window.innerWidth - 230), y: Math.min(e.clientY, window.innerHeight - 200), r }
+  menu.value = { x: e.clientX, y: e.clientY, r }
 }
 function run(fn: (r: ChatRoom) => unknown): void {
   const r = menu.value?.r

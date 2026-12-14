@@ -44,8 +44,8 @@ export async function getBranchCommits(
 }
 
 /**
- * The exact "in main" status (none / partial / full) of a list of branches by ALL their own commits — the
- * background refinement of the session's quick guess by the last commit. Up to two git calls per branch.
+ * The exact "in main" status (none / partial / full) of a list of branches by ALL their own commits — refines
+ * the session's quick guess by the last commit, on request (BranchChanges). Up to two git calls per branch.
  * On the way, each branch's total diff (first parent of its earliest own commit .. its tip) for the row preview.
  */
 export async function computeMainStatusForBranches(

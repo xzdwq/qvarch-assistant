@@ -13,7 +13,7 @@ import { EXPORT_FORMAT_INFO, EXPORT_FORMATS } from '@shared/notebook/noteExport'
 /**
  * The tree's right-click menu: on a folder or the empty space — new note / board / folder, import; on a file — open,
  * its linked one, unlink, a copy beside it; on a node — rename, show in Explorer, export, its colour and emoji, delete. A popover at the
- * click (the point already fitted into the window).
+ * click (kept inside the window by usePopover).
  */
 const props = defineProps<{ menu: { x: number; y: number; node?: VaultNode } }>()
 const { actions, transfer, editing, menu: treeMenu, toast } = useNotebookScreen()

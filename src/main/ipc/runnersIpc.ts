@@ -124,7 +124,16 @@ export function registerRunnersIpc(app: AppContext): (reason: string) => void {
     if (own) {
       const t = job.target
       const target: PwTarget =
-        t?.kind === 'note' ? { kind: 'note', note, name: str(t.name), ...(typeof t.url === 'string' && t.url ? { url: t.url } : {}), ...(Number.isInteger(t.wc) ? { wc: Number(t.wc) } : {}) } : { kind: 'section' }
+        t?.kind === 'note'
+          ? {
+              kind: 'note',
+              note,
+              name: str(t.name),
+              ...(typeof t.url === 'string' && t.url ? { url: t.url } : {}),
+              ...(Number.isInteger(t.wc) ? { wc: Number(t.wc) } : {}),
+              ...(typeof t.network === 'string' && t.network ? { network: t.network } : {}),
+            }
+          : { kind: 'section' }
       // (a run started by hand shows the section's tab; one of the AI, the harness, a schedule leaves the screen be)
       if (target.kind === 'section' && !job.quiet) {
         shown = true

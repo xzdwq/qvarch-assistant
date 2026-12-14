@@ -5,12 +5,13 @@ import JiraReleasePicker from '../../components/JiraReleasePicker.vue'
 import { colors, rs, send, showError } from '../../lib/releaseStore'
 import BranchRow from './BranchRow.vue'
 import ReleaseCardHead from './ReleaseCardHead.vue'
-import { buildPlan, loadBranchCommits, setSelected } from './releaseActions'
+import { BRANCH_LIST_LIMITS } from '@shared/releaseView'
+import { buildPlan, countBranchChanges, loadBranchCommits, setSelected } from './releaseActions'
 import { useBranchListRail } from './useBranchListRail'
 import { useJiraReleaseTicking } from './useJiraReleaseTicking'
 
 /** 1. Branches: filter and switches, the list with its rail, the selection and "build the chronology". */
-const LIMITS = [25, 50, 100, 200, 500, 1000000]
+const LIMITS: readonly number[] = BRANCH_LIST_LIMITS
 const collapsed = ref(false)
 const colorFor = colors.colorFor
 
@@ -42,7 +43,7 @@ function refresh(): void {
   searching.value = true
   send({ command: 'refreshBranches' })
 }
-const { relBusy, onRelease } = useJiraReleaseTicking(LIMITS[LIMITS.length - 1], applyFilters)
+const { onRelease } = useJiraReleaseTicking()
 
 // ---------- selection and expansion of the shown branches ----------
 const allSelected = computed(() => rs.branches.length > 0 && rs.branches.every((b) => rs.selected.has(b.ref)))
@@ -88,7 +89,7 @@ const listRail = useBranchListRail(listEl, () => collapsed.value)
         </label>
         <label class="lim tw:flex tw:items-center tw:gap-6 tw:ml-auto tw:whitespace-nowrap tw:[&&]:max-[860px]:ml-0">Показывать
           <select class="tw:h-28 tw:py-0 tw:px-6 tw:border tw:border-border tw:rounded-(--rad-sm) tw:bg-field tw:text-text tw:[font-style:inherit] tw:[font-variant:inherit] tw:[font-weight:inherit] tw:font-stretch-[inherit] tw:[line-height:inherit] tw:font-[inherit] tw:[&&]:text-[12.5px]" v-model.number="rs.limit" @change="applyFilters">
-            <option class="tw:bg-panel-2" v-for="l in LIMITS" :key="l" :value="l">{{ l >= 1000000 ? 'Все' : l }}</option>
+            <option class="tw:bg-panel-2" v-for="l in LIMITS" :key="l" :value="l">{{ l }}</option>
             <option class="tw:bg-panel-2" v-if="!LIMITS.includes(rs.limit)" :value="rs.limit">{{ rs.limit }}</option>
           </select>
         </label>
@@ -96,10 +97,10 @@ const listRail = useBranchListRail(listEl, () => collapsed.value)
       <div class="arow tw:flex tw:flex-wrap tw:items-center tw:gap-8 tw:my-6 tw:mx-0">
         <label class="ck tw:inline-flex tw:items-center tw:gap-6 tw:cursor-pointer"><input class="tw:m-0 tw:[accent-color:var(--accent)]" type="checkbox" :checked="allSelected" @change="selectAll(($event.target as HTMLInputElement).checked)" />Выбрать все</label>
         <button class="b sec sm tw:inline-flex tw:items-center tw:border-0 tw:rounded-(--rad-sm) tw:whitespace-nowrap tw:cursor-pointer tw:hover:enabled:filter-[brightness(1.12)] tw:disabled:opacity-50 tw:disabled:cursor-default tw:bg-white/8 tw:text-text tw:h-22 tw:py-0 tw:px-8 tw:text-[11px] tw:hover:enabled:border-border-3" @click="expandAll">{{ allExpanded ? `▾ Скрыть коммиты в ${rs.devBranch} (для всех)` : `▸ Показать коммиты в ${rs.devBranch} (для всех)` }}</button>
-        <JiraReleasePicker :model-value="rs.jiraRelease" :busy="relBusy" :info="rs.jiraReleaseInfo" @update:model-value="onRelease" />
+        <JiraReleasePicker :model-value="rs.jiraRelease" :busy="rs.jiraBusy" :info="rs.jiraReleaseInfo" @update:model-value="onRelease" />
       </div>
       <div v-if="rs.branches.length" class="bgrid bhead tw:grid tw:grid-cols-[22px_minmax(160px,1fr)_96px] tw:items-stretch tw:pb-4 tw:mt-4 tw:border-b tw:border-b-border tw:text-muted tw:text-[11px] tw:font-semibold tw:uppercase tw:tracking-[0.02em]">
-        <span class="tw:nth-2:py-0 tw:nth-2:px-8"></span><span class="tw:nth-2:py-0 tw:nth-2:px-8">Ветка и последний коммит</span><span class="r tw:nth-2:py-0 tw:nth-2:px-8 tw:py-0 tw:px-8 tw:text-right">Изменения</span>
+        <span class="tw:nth-2:py-0 tw:nth-2:px-8"></span><span class="tw:nth-2:py-0 tw:nth-2:px-8">Ветка и последний коммит</span><span class="r tw:nth-2:py-0 tw:nth-2:px-8 tw:py-0 tw:px-8 tw:flex tw:items-center tw:justify-end tw:gap-4 tw:whitespace-nowrap">Изменения<button class="tw:inline-flex tw:items-center tw:justify-center tw:w-18 tw:h-18 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:cursor-pointer tw:hover:enabled:bg-hover tw:hover:enabled:text-text tw:disabled:cursor-default" :disabled="rs.busy.changes" :title="rs.busy.changes ? 'Считаем изменения показанных веток…' : 'Посчитать изменения показанных веток (строки, файлы, «частично в main»)'" @click="countBranchChanges"><span v-if="rs.busy.changes" class="ld tw:inline-block tw:flex-none tw:w-10 tw:h-10 tw:rounded-[50%] tw:border-2 tw:border-white/18 tw:[&&]:border-t-current tw:animate-[Shared-spin_0.8s_linear_infinite]"></span><Icon v-else name="refresh" :size="11" /></button></span>
       </div>
       <div ref="listEl" class="blist tw:relative tw:h-280 tw:min-h-120 tw:mt-6 tw:overflow-x-hidden tw:overflow-y-auto tw:resize-y tw:border tw:border-border tw:rounded-(--rad-sm)">
         <div class="lrail tw:absolute tw:top-0 tw:left-0 tw:w-22 tw:pointer-events-none" :style="{ height: `${listRail.h}px` }"><svg width="22" :height="listRail.h" style="overflow: visible" v-html="listRail.svg"></svg></div>

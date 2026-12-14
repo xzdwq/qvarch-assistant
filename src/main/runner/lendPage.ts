@@ -139,7 +139,7 @@ async function pick(browser: Browser, sender: WebContents, target: PwTarget, own
       return { wc, key: `wc:${wc.id}`, label: 'Браузер Qvarch: вкладка раздела «Браузер»', lend: () => lendTab(browser, tab), drop: () => undefined }
     }
     case 'note': {
-      const page = await openNotePage({ note: target.note, name: target.name, url: target.url, wc: target.wc, sender, onFrame })
+      const page = await openNotePage({ note: target.note, name: target.name, url: target.url, wc: target.wc, network: target.network, sender, onFrame })
       return { wc: page.wc, key: `note:${target.note}\n${target.name}`, label: `Браузер Qvarch: «${target.name}» в заметке (отдельная страница, экран не нужен)`, lend: () => lendOwnPage(page), drop: page.close }
     }
   }

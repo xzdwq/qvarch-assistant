@@ -37,7 +37,7 @@ const source = computed(() => {
 })
 const dayText = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'long' })
 const open = computed({ get: () => true, set: (on) => void (on || emit('close')) })
-const { panelRef, style } = usePopover(() => ({ x: Math.max(8, Math.min(props.x, window.innerWidth - 460)), y: Math.min(props.y + 6, window.innerHeight - 380), from: props.from }), { place: atPoint }, open)
+const { panelRef, style } = usePopover(() => ({ x: props.x, y: props.y + 6, from: props.from }), { place: atPoint }, open)
 </script>
 
 <template>

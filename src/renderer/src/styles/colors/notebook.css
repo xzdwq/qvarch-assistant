@@ -141,6 +141,7 @@
   --editor-minimap-code: rgba(251, 207, 232, 0.5);
   --editor-minimap-code-bg: rgba(255, 255, 255, 0.04);
   --editor-minimap-block: rgba(255, 255, 255, 0.07);
+  --editor-minimap-block-label: rgba(214, 218, 230, 0.62);
   --editor-minimap-slider: rgba(255, 255, 255, 0.07);
   --editor-minimap-slider-hot: rgba(255, 255, 255, 0.14);
 

@@ -7,7 +7,7 @@ import type { AppContext } from '../app/appContext'
 import { Browser } from '../browser'
 import { openExternalFrom } from '../browser/externalApps'
 import { linkPreviews } from '../browser/linkPreview'
-import { guestOf, netClear, netListen, setupNoteBrowser } from '../noteBrowser'
+import { guestOf, netClear, netListen, netThrottle, setupNoteBrowser } from '../noteBrowser'
 import { registerBrowserPageIpc } from './browserPageIpc'
 import { registerFolderPopupIpc } from './folderPopupIpc'
 import { emit, handle, handleDispatch, listen } from './router'
@@ -56,6 +56,7 @@ export function registerBrowserIpc(app: AppContext): void {
   })
   handle('nbNet', (e, id, on, preserve) => netListen(e.sender, Number(id), !!on, !!preserve, nbEmit))
   handle('nbNetClear', (e, id) => netClear(e.sender, Number(id)))
+  handle('nbThrottle', (e, id, network) => netThrottle(e.sender, Number(id), String(network ?? '')))
   // the saved logins of a note's browser tab's site (only its own window's tabs)
   handle('nbPwLogins', (e, id) => browser.passwordVault.loginsOf(guestOf(e.sender, Number(id))))
   handle('nbPwFill', (e, id, loginId) => browser.passwordVault.fillPage(guestOf(e.sender, Number(id)), String(loginId)))

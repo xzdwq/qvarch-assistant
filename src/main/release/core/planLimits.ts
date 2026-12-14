@@ -23,3 +23,12 @@ export const MAX_CONTEXT_COMMITS = 200;
 
 /** Candidates of the forgotten branches scan at most (a scan of the whole repository — kept cheap). */
 export const MAX_STALE_CANDIDATES = 100;
+
+/**
+ * How far back the branch list's quick "in main" check walks main with patch-ids (days); older branches are
+ * matched by subject + author date over the whole history — a full `git log -p` took minutes.
+ */
+export const FAST_PATCH_ID_WINDOW_DAYS = 180;
+
+/** Branches per portion of the "changes" pass in the list — each portion's results are shown at once. */
+export const BRANCH_CHANGES_CHUNK = 15;

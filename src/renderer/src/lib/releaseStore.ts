@@ -1,6 +1,7 @@
 import { reactive, ref } from 'vue'
 import { mainStatusOf, type BranchCommitInfo, type BranchDiffStat, type BranchRef, type ConflictSource, type MainStatus, type ProjectProfile, type ReleasePlan, type ReleaseProgressEvent, type StaleBranchHint } from '@shared/release'
 import type { JiraVersion } from '@shared/jira'
+import { taskTickInfo, type TaskBranch } from '@shared/releaseView'
 import { makeColors } from './releaseRail'
 import { onNewDay, todayKey } from './today'
 
@@ -39,6 +40,8 @@ export const rs = reactive({
   /** The Jira release whose tasks' branches were ticked (kept while the section is switched). */
   jiraRelease: undefined as JiraVersion | undefined,
   jiraReleaseInfo: '',
+  /** The session is looking for the release's task branches. */
+  jiraBusy: false,
   current: '',
   dirty: { hasStaged: false, hasUnstaged: false },
   dateCheck: { branchName: null as string | null, exists: false },
@@ -54,8 +57,12 @@ export const rs = reactive({
   error: '',
   /** The last error was a cherry-pick conflict — "Открыть в VS Code" is offered. */
   conflict: false,
-  busy: { refresh: false, pull: false, plan: false, create: false, start: false, publish: false },
+  busy: idleBusy(),
 })
+/** Nothing running: the section's buttons are free. `changes` — the branches' changes are being counted. */
+function idleBusy() {
+  return { refresh: false, pull: false, plan: false, create: false, start: false, publish: false, changes: false }
+}
 onNewDay((prev, next) => {
   if (rs.releaseDate === prev) {
     rs.releaseDate = next
@@ -103,6 +110,40 @@ export async function openProject(id: string, force = false, resume = false): Pr
   }
 }
 
+/** Builds the chronology of the selected branches (with the conflict check). */
+export function requestPlan(): void {
+  showError('')
+  rs.busy.plan = true
+  send({ command: 'buildPlan', selectedRefs: [...rs.selected] })
+}
+
+/** The id of the last Jira tick request — a later pick or a reset makes an older answer stale. */
+let taskBranchesRequest = 0
+/** Asks the session for the branches of a Jira release's tasks (among all branches, whatever the list limit). */
+export function requestTaskBranches(keys: string[]): void {
+  rs.jiraBusy = true
+  send({ command: 'selectTaskBranches', keys, requestId: ++taskBranchesRequest })
+}
+/** Forgets the pending tick request (the release was reset or another one is being loaded). */
+export function dropTaskBranchesRequest(): void {
+  taskBranchesRequest++
+  rs.jiraBusy = false
+}
+
+/** The task branches came: ticked (names kept for the chips), and the chronology is built right away. */
+function onTaskBranches(requestId: number, branches: TaskBranch[], keys: number, found: number): void {
+  if (requestId !== taskBranchesRequest) return
+  rs.jiraBusy = false
+  const selected = new Set(rs.selected)
+  for (const b of branches) {
+    selected.add(b.ref)
+    rs.nameByRef.set(b.ref, b.name)
+  }
+  rs.selected = selected
+  rs.jiraReleaseInfo = taskTickInfo(keys, found)
+  if (branches.length) requestPlan()
+}
+
 export function requestDateCheck(): void {
   send({ command: 'checkReleaseDate', releaseDate: rs.releaseDate.trim() })
 }
@@ -131,6 +172,9 @@ function resetForNewContext(): void {
   rs.statusOverride = new Map()
   rs.diffStats = new Map()
   rs.published = false
+  rs.busy.changes = false
+  // the other project's session will not answer a tick asked of this one
+  dropTaskBranchesRequest()
   colors.reset()
   planTick.value++
 }
@@ -190,6 +234,12 @@ function onMsg(msg: Msg): void {
         const full = new Set(Object.entries(msg.statusByRef as Record<string, MainStatus>).filter(([, s]) => s === 'full').map(([r]) => r))
         if (full.size) rs.branches = rs.branches.filter((b) => !full.has(b.ref))
       }
+      break
+    case 'branchChanges':
+      rs.busy.changes = !!msg.running
+      break
+    case 'taskBranches':
+      onTaskBranches(msg.requestId, msg.branches, msg.keys, msg.found)
       break
     case 'branchDiffStats':
       for (const [ref, s] of Object.entries(msg.diffStatByRef as Record<string, BranchDiffStat>)) rs.diffStats.set(ref, s)
@@ -276,7 +326,8 @@ function onMsg(msg: Msg): void {
       rs.published = true
       break
     case 'error':
-      rs.busy = { refresh: false, pull: false, plan: false, create: false, start: false, publish: false }
+      rs.busy = idleBusy()
+      rs.jiraBusy = false
       showError(msg.message)
       break
   }

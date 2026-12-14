@@ -169,11 +169,9 @@ export const chatModule: ModuleFactory = (ctx) => {
         const other = text(p, 'device')
         if (other === s.device.id || !(await peopleOf(s.device.id)).some((d) => d.id === other)) throw new RpcFail('denied', 'Этого человека нельзя добавить')
         const main = await people.mainOf(s.device.id, other)
-        // the main conversation goes on: this chat (one's own alone) gives way to it
-        if (p.as === 'main' && main && main !== room) {
-          await people.dropLonely(room, s.device.id)
-          return viewOf(main, s)
-        }
+        // the main conversation goes on: this chat gives way to it — only an empty one of one's own alone; a chat with
+        // messages is kept, the person added to it as to a branch
+        if (p.as === 'main' && main && main !== room && (await people.dropLonely(room, s.device.id))) return viewOf(main, s)
         await people.add(room, other)
         if (main && main !== room) await people.branchOf(room, main)
         await chat.told(room)

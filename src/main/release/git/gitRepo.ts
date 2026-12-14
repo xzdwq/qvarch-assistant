@@ -4,6 +4,9 @@ import simpleGit, { SimpleGit } from 'simple-git';
 /** The porcelain X/Y status codes the working-tree state reads. */
 const PORCELAIN_CODE = { unmodified: ' ', untracked: '?' } as const;
 
+/** A git process silent this long (credentials, GPG, a stuck pipe) is killed. */
+const GIT_IDLE_TIMEOUT_MS = 120000;
+
 /**
  * The repository at its lowest level: running git (simple-git, raw spawns piped into `git patch-id`) and the
  * cheap questions about refs and the working tree. GitHistory and GitService build on it.
@@ -17,7 +20,7 @@ export class GitRepo {
     // An idle timeout kills a git process that hangs silently (waiting for credentials, GPG…) instead of a
     // promise that never settles. 2 minutes, not less: big history walks (the "already in main" indexes over
     // old release branches) legitimately run past 25 s on Windows.
-    this.git = simpleGit(repoPath, { timeout: { block: 120000 } });
+    this.git = simpleGit(repoPath, { timeout: { block: GIT_IDLE_TIMEOUT_MS } });
   }
 
   /** A raw git call — the analyzers built on this repository use it. */
@@ -35,12 +38,26 @@ export class GitRepo {
       const proc = spawn('git', args, { cwd: this.repoPath });
       let stdout = '';
       let settled = false;
+      // the same idle timeout as simple-git's: a silent pipe is killed, the caller gets an empty result
+      let idle: ReturnType<typeof setTimeout> | undefined;
+      const armIdle = () => {
+        clearTimeout(idle);
+        idle = setTimeout(() => {
+          sourceProc?.kill();
+          proc.kill();
+          settle({ stdout: '', code: 1 });
+        }, GIT_IDLE_TIMEOUT_MS);
+      };
       const settle = (result: { stdout: string; code: number }) => {
+        clearTimeout(idle);
         if (settled) return;
         settled = true;
         resolve(result);
       };
+      armIdle();
+      sourceProc?.stdout.on('data', armIdle);
       proc.stdout.on('data', (d) => {
+        armIdle();
         stdout += d;
       });
       proc.stderr.on('data', () => {

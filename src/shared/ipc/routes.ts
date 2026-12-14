@@ -241,6 +241,7 @@ export const QA_ROUTES = {
   pwAllure: send('qa:pwAllure'),
   nbNet: invoke('qa:nbNet'),
   nbNetClear: invoke('qa:nbNetClear'),
+  nbThrottle: invoke('qa:nbThrottle'),
   nbPwLogins: invoke('qa:nbPwLogins'),
   nbPwFill: invoke('qa:nbPwFill'),
   nbPwRec: invoke('qa:nbPwRec'),

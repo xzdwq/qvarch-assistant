@@ -1,5 +1,7 @@
 import { BrowserWindow, webContents, type WebContents } from 'electron'
 import type { NoteRunFrame } from '../../shared/api'
+import { parseNetwork } from '../../shared/browser/networkThrottle'
+import { applyNetwork } from '../browser/networkThrottle'
 import { NOTE_PARTITION } from '../noteBrowser'
 
 /** Pictures of the page sent to the component this often at most. */
@@ -14,7 +16,7 @@ const DEFAULT_SIZE = { width: 1280, height: 800 }
  * the cursor anywhere: nothing is typed into the window (a page inside the window takes its keys from where the focus
  * is). Its picture goes to the component as it changes.
  */
-export async function openNotePage(o: { note: string; name: string; url?: string; wc?: number; sender: WebContents; onFrame: (f: NoteRunFrame) => void }): Promise<{ wc: WebContents; close(): void }> {
+export async function openNotePage(o: { note: string; name: string; url?: string; wc?: number; network?: string; sender: WebContents; onFrame: (f: NoteRunFrame) => void }): Promise<{ wc: WebContents; close(): void }> {
   const g = o.wc === undefined ? undefined : webContents.fromId(o.wc)
   // (only a browser of the very window that asks)
   const shown = g && !g.isDestroyed() && g.getType() === 'webview' && g.hostWebContents === o.sender ? g : undefined
@@ -32,6 +34,14 @@ export async function openNotePage(o: { note: string; name: string; url?: string
     last = now
     o.onFrame({ note: o.note, name: o.name, frame: `data:image/jpeg;base64,${image.toJPEG(60).toString('base64')}` })
   })
+  // the browser's network held back as on the screen — before the first address, so its loading is slow too
+  const network = parseNetwork(o.network)
+  // (a run meant for a slow network must not pass quietly on a fast one)
+  if (network)
+    await applyNetwork(wc, network).catch((e) => {
+      win.destroy()
+      throw new Error(`Не удалось ограничить сеть страницы сценария: ${e instanceof Error ? e.message : String(e)}`)
+    })
   // (a page that fails to load is still a page: the scenario sees it and says so)
   await wc.loadURL(at ?? 'about:blank').catch(() => undefined)
   return {

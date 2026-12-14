@@ -3,7 +3,7 @@ import { collectOwnCommits, type ChainBoundary } from '../../src/main/release/co
 import { mainStatusOf } from '../../src/shared/release'
 import { newestPerBranch, refToBranchName, sourceRefToShortRef, toCandidateCauses } from '../../src/main/release/core/candidates'
 import { mapWithConcurrency } from '../../src/main/release/core/concurrency'
-import { earliestDate, latestDate } from '../../src/main/release/core/isoDates'
+import { boundedPatchIdSince, earliestDate, latestDate } from '../../src/main/release/core/isoDates'
 import { computeOverlaps } from '../../src/main/release/core/planItems'
 import type { FirstParentCommit } from '../../src/main/release/git/gitRecords'
 import type { PlanItem } from '../../src/main/release/core/types'
@@ -89,5 +89,10 @@ describe('helpers', () => {
     const items = [{ d: '2024-02-01' }, { d: '2023-12-31' }, { d: '2024-03-01' }]
     expect(earliestDate(items, (i) => i.d)).toBe('2023-12-31')
     expect(latestDate(items, (i) => i.d)).toBe('2024-03-01')
+  })
+  it('the patch-id walk is bounded by its window', () => {
+    const now = new Date('2024-07-01T00:00:00.000Z')
+    expect(boundedPatchIdSince('2024-06-20T10:00:00+03:00', 30, now)).toBe('2024-06-20T10:00:00+03:00')
+    expect(boundedPatchIdSince('2019-01-01T00:00:00Z', 30, now)).toBe('2024-06-01T00:00:00.000Z')
   })
 })

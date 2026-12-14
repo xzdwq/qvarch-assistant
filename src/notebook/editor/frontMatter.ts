@@ -1,14 +1,14 @@
 import { EditorState, StateEffect, StateField, type Text } from '@codemirror/state'
 import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view'
 import { createApp, h, type App } from 'vue'
-import { propsOf, renameProp, withFrontMatter, withProp, type PropValue } from '@shared/notebook/noteProps'
+import { moveProp, propsOf, renameProp, withFrontMatter, withProp, type PropValue } from '@shared/notebook/noteProps'
 import { MARK_LINE } from '@shared/notebook/noteEmbed'
 import NotePropsView from '../ui/NotePropsView.vue'
 import { editorHost } from './editorHost'
 
 /**
  * A note's properties (front matter, shared/notebook/noteProps) drawn as their panel in place of the YAML; «YAML» on
- * the panel shows the text (until the cursor leaves it). A change is written as the least edit of the text (undo
+ * the panel shows the text (until the cursor leaves it); a row dragged — the property moved. A change is written as the least edit of the text (undo
  * and a shared note see one small change).
  */
 
@@ -74,6 +74,7 @@ class PropsWidget extends WidgetType {
           notePath: view.state.facet(editorHost).notePath(),
           onSet: (key: string, value: PropValue | undefined) => rewrite(view, (t) => withProp(t, key, value)),
           onRename: (from: string, to: string) => rewrite(view, (t) => renameProp(t, from, to)),
+          onMove: (key: string, to: number) => rewrite(view, (t) => moveProp(t, key, to)),
           onRaw: () => {
             const f = view.state.field(frontField)
             view.dispatch({ effects: showRaw.of(true), selection: f ? { anchor: f.from + 4 } : undefined })

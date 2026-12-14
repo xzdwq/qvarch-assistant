@@ -37,11 +37,21 @@ export class SessionState {
   releaseBranch = '';
   /** Grows with every plan build — a slow stale result never overwrites a newer plan. */
   planGeneration = 0;
+  /** Settles once the branches were read the first time — a command that needs them waits for it. */
+  readonly branchesRead: Promise<void>;
+  private resolveBranchesRead!: () => void;
 
   constructor(
     private readonly context: ReleaseContext,
     private readonly host: ReleasePanelHost
-  ) {}
+  ) {
+    this.branchesRead = new Promise((resolve) => (this.resolveBranchesRead = resolve));
+  }
+
+  /** The branches were read (fullBranches is filled). */
+  markBranchesRead(): void {
+    this.resolveBranchesRead();
+  }
 
   /** Opens the project's repository by its settings (a saved profile is a superset of the config). */
   async openRepository(config: ReleaseConfig): Promise<void> {

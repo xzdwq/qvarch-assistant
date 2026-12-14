@@ -1,38 +1,35 @@
-import { computeMainStatusForBranches, type DevFirstParentShas } from '../core/planner';
+import { clampBranchListLimit, findTaskBranches, type TaskBranch } from '../../../shared/releaseView';
+import { boundedPatchIdSince, earliestDate } from '../core/isoDates';
+import { FAST_PATCH_ID_WINDOW_DAYS } from '../core/planLimits';
 import { BranchRef } from '../core/types';
 import { mainSubjectDateKey } from '../git/gitService';
 import { branchMatchesNeedles, dropDuplicateRemoteBranches, parseFilterNeedles } from './branchRules';
 import { lastCommitPrNumber } from './planShapes';
 import type { SessionState } from './sessionState';
 
-/** A background refinement of the "in main" status of one slice. */
-interface RefineRequest {
-  slice: BranchRef[];
-  devRef: string;
-  mainRef: string;
-  devFirstParentShas: DevFirstParentShas;
+/** The slice the section shows now and its generation — the "changes" pass works over it. */
+export interface ShownSlice {
+  branches: BranchRef[];
   generation: number;
 }
 
 /**
  * The branch list of the section: reads the branches, sends a filtered, limited slice with a quick "in main"
- * status, then refines the status in the background (one pass at a time, only the newest waiting).
+ * status. The exact status and the line totals of the rows are counted only on request (BranchChanges).
  */
 export class BranchList {
   /** The last filter text — to resend the slice after the limit or a switch changed. */
   private lastFilterQuery = '';
   /**
    * "Hide branches already in main" — applied with the limit by "Apply", not on the click: it filters on the
-   * server BEFORE the limit cut (otherwise "show 2000" would show fewer), and that needs a costlier status.
+   * server BEFORE the limit cut (otherwise "show 200" would show fewer), and that needs the status of all matches.
    */
   private hideAlreadyInMain = false;
   /** "Show service branches" off (hidden) by default — a name prefix check, applied at once. */
   private hideServiceBranches = true;
-  /** Grows with every slice — a stale background refinement never overwrites a newer list. */
+  /** Grows with every slice — a stale result never overwrites a newer list. */
   private sliceGeneration = 0;
-  /** Single-flight of the refinement: each keystroke starts one, a pass may take minutes on big repositories. */
-  private refineInFlight = false;
-  private refinePending: RefineRequest | null = null;
+  private shownSlice: ShownSlice = { branches: [], generation: 0 };
 
   constructor(private readonly s: SessionState) {}
 
@@ -41,6 +38,7 @@ export class BranchList {
     this.s.refs.invalidate();
     const branches = await this.s.git.listBranches();
     this.s.fullBranches = this.s.config.hideDuplicateRemoteBranches ? dropDuplicateRemoteBranches(branches) : branches;
+    this.s.markBranchesRead();
     this.postReleaseBranchPatternCount();
     await this.sendSlice('', true);
   }
@@ -50,9 +48,9 @@ export class BranchList {
     return this.sendSlice(query);
   }
 
-  /** The limit and "hide already in main" — applied together ("Apply"); the limit is saved to the project. */
+  /** The limit and "hide already in main" — applied together; the limit is saved to the project. */
   async setLimit(limit: number, hideAlreadyInMain: boolean, saveToProject: (limit: number) => Promise<void>): Promise<void> {
-    const normalized = Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : this.s.config.branchListLimit;
+    const normalized = clampBranchListLimit(limit, this.s.config.branchListLimit);
     this.s.config.branchListLimit = normalized;
     this.hideAlreadyInMain = hideAlreadyInMain;
     await saveToProject(normalized);
@@ -65,6 +63,24 @@ export class BranchList {
     await this.sendSlice(this.lastFilterQuery);
   }
 
+  /** The shown slice (for the "changes" pass) and whether a generation is still the shown one. */
+  shown(): ShownSlice {
+    return this.shownSlice;
+  }
+  isShown(generation: number): boolean {
+    return generation === this.sliceGeneration;
+  }
+
+  /**
+   * The branches of a Jira release's tasks among ALL branches (not only the shown slice — the limit must not
+   * hide them), service branches left out as in the list. Waits for the first read of the branches.
+   */
+  async taskBranches(keys: string[]): Promise<{ branches: TaskBranch[]; found: number }> {
+    await this.s.branchesRead;
+    const pool = this.hideServiceBranches ? this.s.fullBranches.filter((b) => !this.s.rules.isService(b.name)) : this.s.fullBranches;
+    return findTaskBranches(pool, keys);
+  }
+
   /** How many branches fit the release branch pattern — "how many releases were there", shown on top. */
   private postReleaseBranchPatternCount(): void {
     if (!this.s.isActive()) return;
@@ -72,15 +88,15 @@ export class BranchList {
   }
 
   /**
-   * The quick "fully in main" status by each branch's LAST commit — patch-id (cherry-picked into main: same
-   * diff, other sha) or subject + author date. Cheap enough for any set of candidates, even before the limit cut.
+   * The quick "fully in main" status by each branch's LAST commit — subject + author date over the whole
+   * history (cheap, no diffs), patch-id (cherry-picked with another context) only within a recent window.
    */
   private async computeFastMainStatus(branches: BranchRef[], mainRef: string): Promise<Map<string, boolean>> {
     const withSha = branches.filter((b) => b.lastCommitSha);
     if (withSha.length === 0) return new Map();
-    const minDate = withSha.reduce((min, b) => (b.lastCommitDate < min ? b.lastCommitDate : min), withSha[0].lastCommitDate);
+    const minDate = earliestDate(withSha, (b) => b.lastCommitDate);
     const [mainIndex, subjectDateIndex, ownPatchIds] = await Promise.all([
-      this.s.git.computePatchIdIndex(mainRef, minDate),
+      this.s.git.computePatchIdIndex(mainRef, boundedPatchIdSince(minDate, FAST_PATCH_ID_WINDOW_DAYS, new Date())),
       this.s.git.buildMainSubjectDateIndex(mainRef, minDate),
       this.s.git.computePatchIdsForCommits(withSha.map((b) => b.lastCommitSha)),
     ]);
@@ -108,16 +124,16 @@ export class BranchList {
   }
 
   /**
-   * Sends the filtered and limited slice (thousands of rows are not rendered at once) with the quick status.
-   * With "hide already in main" the status is needed for ALL matches before the cut, so the slice still has
-   * `limit` rows; otherwise only for the slice. Every await may be overtaken by a newer slice — or the project.
+   * Sends the filtered and limited slice with the quick status. With "hide already in main" the status is
+   * needed for ALL matches before the cut, so the slice still has `limit` rows; otherwise only for the slice.
+   * Every await may be overtaken by a newer slice — or the project.
    */
   async sendSlice(filterText: string, refreshedGitState = false): Promise<void> {
     this.lastFilterQuery = filterText;
     const generation = ++this.sliceGeneration;
     const needles = parseFilterNeedles(filterText);
 
-    const { mainRef, devRef, mergeEvents, devFirstParentShas } = await this.s.refs.current();
+    const { mainRef, mergeEvents } = await this.s.refs.current();
     if (generation !== this.sliceGeneration) return;
     const byFilter = await this.filterBranches(needles, mainRef, generation);
     if (!byFilter) return;
@@ -129,7 +145,7 @@ export class BranchList {
       fastStatusByRef = await this.computeFastMainStatus(matches, mainRef);
       candidates = matches.filter((b) => !fastStatusByRef.get(b.ref));
     }
-    const limit = Math.max(1, this.s.config.branchListLimit);
+    const limit = clampBranchListLimit(this.s.config.branchListLimit, this.s.config.branchListLimit);
     const slice = candidates.slice(0, limit);
     if (!this.hideAlreadyInMain) fastStatusByRef = await this.computeFastMainStatus(slice, mainRef);
 
@@ -138,10 +154,11 @@ export class BranchList {
 
     const sliceWithFlags = slice.map((b) => {
       const prNumber = lastCommitPrNumber(b, mergeEvents);
-      // only none / full here (by the last commit); 'partial' comes from the refinement below
+      // only none / full here (by the last commit); 'partial' comes from the "changes" pass or an expanded row
       const mainStatus: 'none' | 'full' = fastStatusByRef.get(b.ref) ? 'full' : 'none';
       return { ...b, mainStatus, prNumber, ...this.s.links.of(b.name, b.lastCommitSubject, b.lastCommitSha, prNumber) };
     });
+    this.shownSlice = { branches: slice, generation };
     this.s.panel.postBranches(sliceWithFlags, [...this.s.selectedRefs], {
       totalMatches: candidates.length,
       totalBranches: this.s.fullBranches.length,
@@ -149,44 +166,5 @@ export class BranchList {
       limit,
       refreshedGitState,
     });
-    void this.refineMainStatus({ slice, devRef, mainRef, devFirstParentShas, generation });
-  }
-
-  /**
-   * The exact status by ALL own commits of the shown branches, in the background (tells "partially in main"
-   * apart). One pass at a time: a newer request waits as the only pending one and runs right after.
-   */
-  private async refineMainStatus(request: RefineRequest): Promise<void> {
-    if (this.refineInFlight) {
-      this.refinePending = request;
-      return;
-    }
-    this.refineInFlight = true;
-    try {
-      await this.runRefinePass(request);
-      while (this.refinePending) {
-        const next = this.refinePending;
-        this.refinePending = null;
-        await this.runRefinePass(next);
-      }
-    } finally {
-      this.refineInFlight = false;
-    }
-  }
-
-  /**
-   * One refinement pass; failures keep the quick status silently. The extra base branches are left out on
-   * purpose — one more git call per shown branch; expanding a branch counts them exactly anyway.
-   */
-  private async runRefinePass({ slice, devRef, mainRef, devFirstParentShas, generation }: RefineRequest): Promise<void> {
-    try {
-      if (generation !== this.sliceGeneration) return;
-      const { statusByRef, diffStatByRef } = await computeMainStatusForBranches(this.s.git, slice, devRef, mainRef, devFirstParentShas);
-      if (generation !== this.sliceGeneration || !this.s.isActive()) return;
-      if (statusByRef.size > 0) this.s.panel.postBranchMainStatus(Object.fromEntries(statusByRef));
-      if (diffStatByRef.size > 0) this.s.panel.postBranchDiffStats(Object.fromEntries(diffStatByRef));
-    } catch {
-      // a secondary refinement — ignored on purpose
-    }
   }
 }

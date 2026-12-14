@@ -3,6 +3,7 @@ import { StateEffect, StateField } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from '@codemirror/view'
 import { BLOCK_SPECS } from '@nb/blocks/specs'
 import type { BlockKind } from '@nb/domain/blockSpec'
+import { blockLabel } from '@nb/domain/blockLabel'
 import NoteBlockHost from '../../ui/NoteBlockHost.vue'
 import { editorHost } from '../editorHost'
 import { setLoopBand } from '../loopBands'
@@ -53,6 +54,10 @@ class ComponentWidget extends WidgetType {
   }
   get estimatedHeight(): number {
     return BLOCK_SPECS[this.r.kind].estimateHeight(this.r.src)
+  }
+  /** Its name in the minimap's box (MinimapLabeled). */
+  get minimapLabel(): string {
+    return blockLabel(this.r.kind, this.r.src)
   }
   toDOM(view: EditorView): HTMLElement {
     const r = this.r
