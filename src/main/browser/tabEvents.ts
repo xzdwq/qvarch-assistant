@@ -53,6 +53,19 @@ export function wireTab(b: TabEventsHost, tab: Tab): void {
     t.canFwd = wc.navigationHistory.canGoForward()
     b.changed()
   }
+  // the sound: playing or not (the tab shows it); turned off by the person — off on this page too (a page woken up)
+  if (t.muted) wc.setAudioMuted(true)
+  wc.on('audio-state-changed', (e) => {
+    if (!!t.audible === e.audible) return
+    t.audible = e.audible || undefined
+    b.changed()
+  })
+  // (its page closed — asleep, restarted: nothing plays)
+  wc.once('destroyed', () => {
+    if (!t.audible) return
+    t.audible = undefined
+    b.changed()
+  })
   wc.on('did-start-loading', () => ((t.loading = true), b.changed()))
   wc.on('did-stop-loading', () => ((t.loading = false), sync()))
   wc.on('did-start-navigation', (d) => {

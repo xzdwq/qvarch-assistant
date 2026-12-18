@@ -15,6 +15,8 @@ export interface BranchListInfo {
 
 export interface ReleasePanelHost {
   onRefreshBranches(): Promise<void>
+  /** The current branch (and its dirty marks) read anew — the section was shown again. */
+  onRefreshCurrentBranch(): Promise<void>
   onFilterBranches(query: string): Promise<void>
   onSetBranchListLimit(limit: number, hideAlreadyInMain: boolean): Promise<void>
   onSetHideServiceBranches(hide: boolean): Promise<void>
@@ -83,6 +85,8 @@ export class ReleasePanel {
       switch (message.command) {
         case 'refreshBranches':
           return await h.onRefreshBranches()
+        case 'refreshCurrentBranch':
+          return await h.onRefreshCurrentBranch()
         case 'filterBranches':
           return await h.onFilterBranches(message.query)
         case 'setBranchListLimit':

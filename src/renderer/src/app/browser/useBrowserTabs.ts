@@ -1,7 +1,22 @@
 import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
-import { cleanSession, type BrowserSession } from '@shared/browser'
+import { browserId, cleanSession, isPinned, mergeStrip, normalizeStrip, type BrowserSession, type SessionPane } from '@shared/browser'
 import { shortcutLetter } from '@shared/browser/shortcutKey'
-import { bLayout, placeTab, syncLayout, tabs, tabsLoaded } from '../../lib/browser'
+import { bLayout, placeTab, syncLayout, tabs, tabsLoaded, type BPane } from '../../lib/browser'
+
+/** A pane's pinned tabs and groups as kept: by the tabs' places (the tabs get new ids on the next run). */
+function keptStrip(p: BPane): Pick<SessionPane, 'pinned' | 'groups'> {
+  const at = (id: string) => p.tabs.indexOf(id)
+  const pinned = (p.pinned ?? []).map(at).filter((i) => i >= 0)
+  const groups = (p.groups ?? []).map((g) => ({ name: g.name, color: g.color, tabs: g.tabs.map(at).filter((i) => i >= 0) })).filter((g) => g.tabs.length)
+  return { ...(pinned.length ? { pinned } : {}), ...(groups.length ? { groups } : {}) }
+}
+/** A kept pane's pinned tabs and groups put back on its tabs made again (each group opens on its first tab). */
+function restoreStrip(p: BPane, kept: SessionPane): void {
+  const idAt = (i: number) => p.tabs[i]
+  p.pinned = (kept.pinned ?? []).map(idAt).filter(Boolean)
+  p.groups = (kept.groups ?? []).map((g) => ({ id: browserId(), name: g.name, color: g.color, tabs: g.tabs.map(idAt).filter(Boolean) }))
+  normalizeStrip(p)
+}
 
 /** Where the open tabs were kept before main kept them: read once (then main has them) and dropped. */
 const LEGACY_SESSION = 'qa.browser.session'
@@ -41,9 +56,13 @@ export function useBrowserTabs(deps: { active: () => boolean; focusUrl: (pi: num
       making--
     }
   }
-  /** A tab closed by the person: main keeps it with its place («Недавно закрытые», Ctrl+Shift+T). */
+  /**
+   * A tab closed by the person: main keeps it with its place («Недавно закрытые», Ctrl+Shift+T). A pinned one is not
+   * closed (the cross, the middle button, Ctrl+W alike) — unpinned first.
+   */
   function closeTab(id: string): void {
     const pi = paneOf(id)
+    if (pi >= 0 && isPinned(bLayout.panes[pi], id)) return
     void window.qa.browser('close', id, pi >= 0 ? { pane: pi, index: bLayout.panes[pi].tabs.indexOf(id) } : undefined)
   }
   /**
@@ -88,6 +107,7 @@ export function useBrowserTabs(deps: { active: () => boolean; focusUrl: (pi: num
         }
         const p = bLayout.panes[pi]
         p.active = p.tabs[Math.min(panes[pi].active, p.tabs.length - 1)]
+        restoreStrip(p, panes[pi])
       }
       // tabs the app opened before the section was shown (a link from a note, a trace): after them, the last one shown
       for (const t of list) placeTab(0, t.id)
@@ -99,7 +119,7 @@ export function useBrowserTabs(deps: { active: () => boolean; focusUrl: (pi: num
   })
   // the open tabs kept by main as they change (main hears it only after the last run's were taken, not while quitting)
   watch(
-    () => bLayout.panes.map((p) => ({ urls: p.tabs.map((id) => byId(id)?.url ?? ''), active: Math.max(0, p.tabs.indexOf(p.active ?? '')) })),
+    () => bLayout.panes.map((p): SessionPane => ({ urls: p.tabs.map((id) => byId(id)?.url ?? ''), active: Math.max(0, p.tabs.indexOf(p.active ?? '')), ...keptStrip(p) })),
     (panes) => restored && void window.qa.browser('saveSession', { panes }),
     { deep: true },
   )
@@ -115,6 +135,7 @@ export function useBrowserTabs(deps: { active: () => boolean; focusUrl: (pi: num
     if (bLayout.panes.length > 1) {
       const [a, b] = bLayout.panes
       for (const t of b.tabs) if (!a.tabs.includes(t)) a.tabs.push(t)
+      mergeStrip(a, b)
       bLayout.panes.splice(1, 1)
       bLayout.cur = 0
       return

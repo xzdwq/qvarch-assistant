@@ -1,6 +1,6 @@
 import { onBeforeUnmount, onMounted } from 'vue'
 import { closeTab, curPane, layout, toggleSplit } from '@nb/workspace/paneLayout'
-import { isShown } from '@renderer/lib/views'
+import { hasKeys } from '@renderer/lib/views'
 import type { NoteEditor } from './noteEditors'
 
 /** One shortcut of the notes screen (with Ctrl / ⌘): when it applies and what it does. */
@@ -43,8 +43,8 @@ export function useNotebookKeys(actions: { newNote: () => unknown; openSearch: (
     },
   ]
   function onKey(e: KeyboardEvent): void {
-    // (the notes stay when another section is shown — their keys do not)
-    if (!(e.ctrlKey || e.metaKey) || !isShown('notebook')) return
+    // (the notes stay when another section is shown — their keys do not; nor while the other area of a split is in use)
+    if (!(e.ctrlKey || e.metaKey) || !hasKeys('notebook')) return
     const k = e.key.toLowerCase()
     const s = shortcuts.find((x) => x.when(k, e))
     if (!s) return

@@ -14,6 +14,8 @@ import { ancestorsZoom } from '../lib/zoomFree'
 import { termTheme } from '../lib/terminal'
 import Icon from './Icon.vue'
 import Popover from './Popover.vue'
+import ContextMenu from './ContextMenu.vue'
+import { useTermMenu } from './useTermMenu'
 
 /**
  * One shell on screen: over it the line of its place (each folder a click away; ›  — the folders inside),
@@ -32,6 +34,14 @@ let off: (() => void) | undefined
 const DELETE_KEYS: ReadonlySet<string> = new Set(['Backspace', 'Delete'])
 /** Keys that only modify others (pressed alone they type nothing). */
 const MODIFIER_KEYS: ReadonlySet<string> = new Set(['Control', 'Shift', 'Alt', 'Meta'])
+
+/** The clipboard's text typed into the shell (the selection shown goes). */
+function paste(): void {
+  term?.clearSelection()
+  void navigator.clipboard.readText().then((t) => t && window.qa.termWrite(props.session.id, t))
+}
+/** The right click's menu: the link under the pointer, copy, paste. */
+const { linkHover, menu: ctxMenu, openMenu, closeMenu } = useTermMenu({ term: () => term, paste })
 
 /**
  * The zoom the terminal sits under (the app's, the dock's) undone on its box, its font made that much bigger instead:
@@ -74,7 +84,9 @@ onMounted(async () => {
   })
   fit = new FitAddon()
   term.loadAddon(fit)
-  term.loadAddon(new WebLinksAddon((_e, uri) => openUrl(uri)))
+  // a link clicked opens in the app's Браузер (its menu offers the system's too); xterm calls this on any button's
+  // release — the right one opens the menu only
+  term.loadAddon(new WebLinksAddon((e, uri) => e.button === 0 && openUrl(uri, true), linkHover))
   term.open(box.value!)
   // (the development pictures drive it: the snap steps reach the terminal through its box)
   ;(box.value as HTMLElement & { qaTerm?: Terminal }).qaTerm = term
@@ -113,8 +125,7 @@ onMounted(async () => {
       return false
     }
     if (e.ctrlKey && e.code === 'KeyV') {
-      term?.clearSelection()
-      void navigator.clipboard.readText().then((t) => t && window.qa.termWrite(props.session.id, t))
+      paste()
       return false
     }
     // a piece of the typed command selected with the mouse: Backspace / Delete remove it, Ctrl+X cuts it
@@ -128,16 +139,8 @@ onMounted(async () => {
     if (term?.hasSelection() && !MODIFIER_KEYS.has(e.key) && !(e.ctrlKey && (e.code === 'KeyA' || e.code === 'KeyC'))) term.clearSelection()
     return true
   })
-  // right click: a selection — copied; none — the clipboard pasted (as in Windows Terminal)
-  box.value!.addEventListener('contextmenu', (e) => {
-    e.preventDefault()
-    if (!term) return
-    if (term.hasSelection()) {
-      void navigator.clipboard.writeText(term.getSelection())
-      term.clearSelection()
-    } else void navigator.clipboard.readText().then((t) => t && window.qa.termWrite(props.session.id, t))
-    term.focus()
-  })
+  // right click: the menu (the link under the pointer, copy the selection, paste)
+  box.value!.addEventListener('contextmenu', openMenu)
   // a click in the command being typed puts the cursor there (a drag stays a selection)
   let down: { x: number; y: number } | undefined
   box.value!.addEventListener('mousedown', (e) => e.button === 0 && (down = { x: e.clientX, y: e.clientY }))
@@ -325,6 +328,7 @@ const wantOk = computed(() => {
         <button class="tw:flex tw:items-center tw:gap-7 tw:py-5 tw:px-8 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text tw:text-[12.5px] tw:text-left tw:whitespace-nowrap tw:hover:bg-hover" v-for="d in menu?.dirs" :key="d" @click="pickDir(d)"><Icon class="tw:text-warn" name="folder" :size="12" />{{ d }}</button>
         <p class="tw:m-8 tw:text-muted tw:text-[12px]" v-if="!menu?.dirs.length">Папок нет</p>
     </Popover>
+    <ContextMenu v-if="ctxMenu" :x="ctxMenu.x" :y="ctxMenu.y" :items="ctxMenu.items" @close="closeMenu" />
   </div>
 </template>
 

@@ -1,5 +1,7 @@
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
+import { mainAfterSplit } from '@shared/appSplit'
 import { headerIds, placeOf } from '@shared/places'
+import { focusArea, focusedArea, split, type Area } from './appSplit'
 import type { UiPrefs } from '@shared/types'
 import { todayKey } from './today'
 import { readStoredText, writeStoredText } from './storedRef'
@@ -45,15 +47,70 @@ const TOOL_KEY = 'qa.tools.sel'
 export const toolSel = ref<string>(readStoredText(TOOL_KEY) || 'diff')
 /** The menu as the settings say (set by the window once they are loaded). */
 let menuNow: UiPrefs['menu'] | undefined
-export const setMenu = (m: UiPrefs['menu'] | undefined) => void (menuNow = m)
+/** The menu set (the settings loaded / changed): a split section no longer on the bar leaves the split. */
+export function setMenu(m: UiPrefs['menu'] | undefined): void {
+  menuNow = m
+  if (split.section && !orderedViews(m).some((v) => v.id === split.section)) closeSplit()
+  keepApart()
+}
+
+/**
+ * The sections kept once opened (their state lives on: pages, shells, notes): moved between the areas, never made
+ * twice; the others are made where they are shown.
+ */
+export const KEPT_SECTIONS = ['notebook', 'browser', 'terminal', 'tools'] as const
+export type KeptSection = (typeof KEPT_SECTIONS)[number]
+export const isKept = (id: string): id is KeptSection => (KEPT_SECTIONS as readonly string[]).includes(id)
+
+/** The section the main area showed before the current one (shown again when the current one goes into the split). */
+let mainBefore: View | undefined
+watch(view, (_v, old) => (mainBefore = old))
+/** The bar's sections shown (not hidden), in order. */
+const barIds = (): string[] => orderedViews(menuNow).map((v) => v.id).filter((id) => !menuNow?.hidden.includes(id))
+/** The main area never shows the split's section: it shows another one then. */
+function keepApart(): void {
+  if (split.section && view.value === split.section) view.value = (mainAfterSplit(split.section, mainBefore, barIds()) as View | undefined) ?? 'settings'
+}
+/** A section shown in the main area — one in the split is on screen already: its area takes the keyboard instead. */
+function showMain(id: View): void {
+  if (id === split.section) return focusArea('split')
+  view.value = id
+  focusArea('main')
+}
 
 /** A section (or a tool) opened wherever it stands: on the bar — itself; in «Инструменты» — there; an unknown id — nothing. */
 export function openPlace(id: string): void {
   if (menuNow && placeOf(menuNow, id) === 'tools') {
     toolSel.value = id
     writeStoredText(TOOL_KEY, id)
-    view.value = 'tools'
-  } else if (isView(id)) view.value = id
+    showMain('tools')
+  } else if (isView(id)) showMain(id)
+}
+
+// ---------- the split: one section of the bar in an area of its own (shared/appSplit) ----------
+/** A section into the split (one there before goes back); the main area shows another one if it showed this one. */
+export function toSplit(id: BarView): void {
+  if (split.section === id) return
+  split.section = id
+  keepApart()
+  focusArea('split')
+}
+/** The split closed: its section goes back (shown only when the main area is switched to it). */
+export function closeSplit(): void {
+  split.section = null
+  focusArea('main')
+}
+/** The split's section and the main area's change places (not the settings: they are not a section of the bar). */
+export function swapSplit(): void {
+  const s = split.section
+  if (!s || view.value === 'settings' || !isView(s)) return
+  split.section = view.value
+  view.value = s
+}
+/** Where a section (or a tool) is shown: in the split's area (itself, or «Инструменты» it stands in), else the main one. */
+export function areaOf(id: string): Area {
+  const bar = menuNow && placeOf(menuNow, id) === 'tools' ? 'tools' : id
+  return bar === split.section ? 'split' : 'main'
 }
 
 /** A day (and a block on it) asked to be shown — Моя работа opens it; `n` tells a repeated ask apart. */
@@ -62,10 +119,17 @@ let focusN = 0
 /** A day (today when empty) shown in Моя работа, a block on it picked. */
 export function openDay(day: string, entryId?: string): void {
   dayFocus.value = { day: day || todayKey.value, entryId, n: ++focusN }
-  view.value = 'work'
+  openPlace('work')
 }
-/** A section (or a tool) on the screen now — on the bar, or picked in «Инструменты». */
-export const isShown = (id: string) => view.value === id || (view.value === 'tools' && toolSel.value === id)
+/** A section of the bar on screen: in the main area or in the split's. */
+export const onScreen = (id: string) => view.value === id || split.section === id
+/** A section (or a tool) on the screen now — in either area, or picked in «Инструменты» shown in either. */
+export const isShown = (id: string) => onScreen(id) || (onScreen('tools') && toolSel.value === id)
+/**
+ * A section's own keys work: it is on screen and, while the window is split, its area is the one last pressed in (a
+ * Ctrl+W in the notes never closes a browser tab beside them).
+ */
+export const hasKeys = (id: string) => isShown(id) && (!split.section || areaOf(id) === focusedArea.value)
 
 /**
  * Scenarios run in the Браузер's tab: the Браузер shown while any goes; the last one over — the window back where

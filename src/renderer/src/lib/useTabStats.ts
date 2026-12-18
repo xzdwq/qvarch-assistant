@@ -1,7 +1,7 @@
 import { onBeforeUnmount, ref, watch } from 'vue'
 import type { TabStats } from '@shared/browser/tabStats'
 import { bLayout, tabs } from './browser'
-import { view } from './views'
+import { isShown } from './views'
 
 /** How often the shown tab is asked while the Браузер is open, ms. */
 const EVERY_MS = 2000
@@ -25,7 +25,7 @@ export function useTabStats() {
     if (curTab() === id) stats.value = got
   }
   watch(
-    () => [view.value === 'browser', curTab()] as const,
+    () => [isShown('browser'), curTab()] as const,
     ([open]) => {
       clearInterval(timer)
       timer = undefined

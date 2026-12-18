@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { toolsIds } from '@shared/places'
 import type { UiPrefs } from '@shared/types'
 import Icon from '../components/Icon.vue'
-import { openHttp, openPlace, toolSel, view } from '../lib/views'
+import { isShown, openHttp, openPlace, toolSel } from '../lib/views'
 import { isRecord, readStored, writeStored } from '../lib/storedRef'
 import { toolItem } from './toolsRegistry'
 
@@ -20,7 +20,8 @@ const current = computed(() => items.value.find((t) => t.id === toolSel.value) ?
 const opened = ref(new Set<string>())
 watch(current, (c) => c?.alive && (opened.value = new Set([...opened.value, c.id])), { immediate: true })
 const alive = computed(() => items.value.filter((t) => t.alive && opened.value.has(t.id)))
-const shown = computed(() => view.value === 'tools')
+/** On screen: in the main area or in the split's. */
+const shown = computed(() => isShown('tools'))
 
 const KEY = 'qa.tools'
 const saved = readStored<{ w?: unknown; mini?: unknown }>(KEY, {}, isRecord)

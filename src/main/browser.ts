@@ -169,6 +169,14 @@ export class Browser extends BrowserCore implements BrowserApi {
   focusPage(id: string): void {
     this.pages.focus(id)
   }
+  /** A tab's sound off / on: kept on the tab (an asleep page gets it when it wakes — wireTab). */
+  mute(id: string, on: boolean): void {
+    const t = this.tabs.get(id)
+    if (!t) return
+    t.t.muted = on || undefined
+    if (!t.asleep && !t.view.webContents.isDestroyed()) t.view.webContents.setAudioMuted(on)
+    this.changed()
+  }
 
   // ---------- settings, bookmarks, the history ----------
   settings(): BrowserSettings {

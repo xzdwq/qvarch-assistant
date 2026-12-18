@@ -82,6 +82,13 @@ try {
 export function send(msg: Msg): void {
   void window.qa.releaseCmd(msg)
 }
+/**
+ * The open project's current branch read anew (the section shown again; the first opening reads it by itself). Not
+ * while a pull / a branch being made goes: its answer clears their marks — they tell the branch themselves at the end.
+ */
+export function refreshCurrentBranch(): void {
+  if (rs.opened && !rs.busy.pull && !rs.busy.create) send({ command: 'refreshCurrentBranch' })
+}
 export function showError(m: string, conflict = false): void {
   rs.error = m
   rs.conflict = conflict && !!m

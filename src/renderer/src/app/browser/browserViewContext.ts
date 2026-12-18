@@ -1,7 +1,9 @@
 import { inject, provide, type InjectionKey } from 'vue'
-import { dispatchBrowserEvent, type BrowserEventTable, type PageKeyCommand } from '@shared/browser'
+import { addToGroup, dispatchBrowserEvent, groupOf, type BrowserEventTable, type PageKeyCommand } from '@shared/browser'
 import { bLayout, onBrowserEvent, placeTab, startBrowser } from '../../lib/browser'
 import { toggleDockByKey } from '../../lib/termDock'
+import { focusArea } from '../../lib/appSplit'
+import { areaOf, hasKeys } from '../../lib/views'
 import { useAddressLine } from './useAddressLine'
 import { useBookmarkDrag } from './useBookmarkDrag'
 import { useBookmarks } from './useBookmarks'
@@ -11,6 +13,7 @@ import { useDeviceMode } from './useDeviceMode'
 import { useFindInPage } from './useFindInPage'
 import { usePageLayout } from './usePageLayout'
 import { usePaneDrag } from './usePaneDrag'
+import { useTabStrip } from './useTabStrip'
 import { usePasswords } from './usePasswords'
 import { useRecordingPanel } from './useRecordingPanel'
 import { useSidePanel } from './useSidePanel'
@@ -27,9 +30,12 @@ type SectionEvent = 'opened' | 'pageFocus' | 'key' | 'login' | 'download' | 'rec
  */
 function createBrowserView(active: () => boolean, openHttp: (requestId: string) => void) {
   startBrowser()
-  const tabs = useBrowserTabs({ active, focusUrl: (pi) => address.focusUrl(pi) })
+  /** The section's own keys work: shown, and its area of a split window is the one last pressed in. */
+  const keys = () => active() && hasKeys('browser')
+  const tabs = useBrowserTabs({ active: keys, focusUrl: (pi) => address.focusUrl(pi) })
   const address = useAddressLine(tabs)
-  const paneDrag = usePaneDrag(tabs)
+  const strip = useTabStrip(tabs)
+  const paneDrag = usePaneDrag({ ...tabs, heldOpen: strip.heldOpen, openGroupOf: strip.openGroupOf })
   const side = useSidePanel()
   const layout = usePageLayout({ ...tabs, active, recOpen: side.recOpen, recW: side.recW })
   const device = useDeviceMode(tabs)
@@ -40,7 +46,7 @@ function createBrowserView(active: () => boolean, openHttp: (requestId: string) 
   const swagger = useSwaggerSearch({ ...tabs, openHttp })
   const history = useBrowserHistory({ ...tabs, shown: () => side.panelShows('history'), toggle: () => side.togglePanel('history') })
   const passwords = usePasswords({ ...tabs, shown: () => side.panelShows('passwords'), show: () => side.showPanel('passwords'), hide: () => (side.recOpen.value = false) })
-  const find = useFindInPage({ ...tabs, active })
+  const find = useFindInPage({ ...tabs, active: keys })
 
   /** A key pressed in a page that is the section's (by its name): what it does there. */
   const PAGE_KEYS: Record<PageKeyCommand, (id: string, pi: number) => void> = {
@@ -60,10 +66,16 @@ function createBrowserView(active: () => boolean, openHttp: (requestId: string) 
     opened: ({ id, opener }) => {
       const pi = tabs.paneOf(opener)
       placeTab(pi < 0 ? bLayout.cur : pi, id, opener)
+      // opened from a grouped tab — into its group, as in any browser
+      const p = bLayout.panes[pi]
+      const g = p && groupOf(p, opener)
+      if (g) addToGroup(p, id, g.id)
     },
     // a page took the focus (a click on it): the address line let go — its selection with it
     // a page pressed: the address line let go, and — as a press anywhere outside them — the popovers close
     pageFocus: () => {
+      // (a page pressed is a press in the section's area: its keys work)
+      focusArea(areaOf('browser'))
       address.leaveLine()
       window.dispatchEvent(new PointerEvent('pointerdown'))
     },
@@ -83,7 +95,7 @@ function createBrowserView(active: () => boolean, openHttp: (requestId: string) 
     folderPick: (p) => bookmarks.runFolderPick(p),
   }
   onBrowserEvent((...e) => dispatchBrowserEvent(EVENTS, ...e))
-  return { tabs, address, paneDrag, side, layout, device, bookmarks, bookmarkDrag, site, recording, swagger, history, passwords, find }
+  return { tabs, strip, address, paneDrag, side, layout, device, bookmarks, bookmarkDrag, site, recording, swagger, history, passwords, find }
 }
 export type BrowserView = ReturnType<typeof createBrowserView>
 const BROWSER_VIEW: InjectionKey<BrowserView> = Symbol('browserView')

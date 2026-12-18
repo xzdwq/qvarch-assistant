@@ -3,6 +3,7 @@ import { allRequests, DEFAULT_STOP_ON, type HttpDoc, type HttpRequest } from '@s
 import { takeRunVars } from '@shared/httpCollection'
 import { chainRun, lastStep, results, startChain } from '../../lib/httpRuns'
 import type { HttpCollection } from './useHttpCollection'
+import { hasKeys } from '../../lib/views'
 
 export type ResponseTab = 'result' | 'body' | 'headers' | 'log'
 
@@ -61,6 +62,8 @@ export function useHttpRunner({ doc, req, folder }: HttpCollection) {
   }
 
   function onKey(e: KeyboardEvent): void {
+    // (kept in «Инструменты» or beside another section in a split: only while its area is the one in use)
+    if (!hasKeys('http')) return
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
       e.preventDefault()
       // a folder picked — its chain

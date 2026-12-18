@@ -7,12 +7,8 @@ import Icon from '../components/Icon.vue'
 import ZoomChip from '../components/ZoomChip.vue'
 import { setKinds } from '../lib/palette'
 import { setAttrDefs } from '../lib/attributes'
-import SettingsView from './SettingsView.vue'
-import WorkView from './WorkView.vue'
 import NotebookView from './NotebookView.vue'
-import ReleaseView from './ReleaseView.vue'
 import ToolsView from './ToolsView.vue'
-import HttpView from './HttpView.vue'
 import TerminalView from './TerminalView.vue'
 import TermDock from './terminal/TermDock.vue'
 import TermSlot from './terminal/TermSlot.vue'
@@ -68,7 +64,12 @@ startSharedFolders()
 startSharedRunResults()
 startSharedAttachments()
 
-import { dayFocus, openDay, openHttp, openPlace, orderedViews, setMenu, showForRun, view, VIEWS } from '../lib/views'
+import { isKept, onScreen, openDay, openHttp, openPlace, orderedViews, setMenu, showForRun, view, VIEWS } from '../lib/views'
+import { focusArea, split, splitHost } from '../lib/appSplit'
+import { splitAcross } from '@shared/appSplit'
+import PlainSection from './shell/PlainSection.vue'
+import SectionNav from './shell/SectionNav.vue'
+import SplitPane from './shell/SplitPane.vue'
 import { placeOf } from '@shared/places'
 const settings = ref<PublicSettings>()
 const menuOpen = ref(false)
@@ -84,7 +85,8 @@ function onSettings(s: PublicSettings): void {
 void window.qa.getSettings().then((s) => {
   onSettings(s)
   // the window opens on the first section of the user's menu
-  if (!navigated) view.value = orderedViews(s.ui.menu).find((v) => !s.ui.menu.hidden.includes(v.id))?.id ?? 'work'
+  // (the split's section stays in the split: the main area shows another one then)
+  if (!navigated) openPlace(orderedViews(s.ui.menu).find((v) => !s.ui.menu.hidden.includes(v.id) && v.id !== split.section)?.id ?? 'work')
 })
 
 const offSettings = window.qa.onSettings(onSettings)
@@ -95,7 +97,7 @@ const off = window.qa.onNavigate((nav) => {
   // no section or «day»: a day / a block is shown in Моя работа
   if (!nav.view || nav.view === 'day') {
     if (nav.day || nav.entryId) openDay(nav.day ?? todayKey.value, nav.entryId)
-    else view.value = 'work'
+    else openPlace('work')
   } else openPlace(nav.view)
 })
 onBeforeUnmount(off)
@@ -110,13 +112,25 @@ function run(cmd: AppCommand): void {
 
 /** The browser too: once opened it stays (its pages live in the main process; hidden in other sections). */
 const brOpened = ref(false)
-watch(view, (v) => v === 'browser' && (brOpened.value = true), { immediate: true })
+watch(() => onScreen('browser'), (on) => on && (brOpened.value = true), { immediate: true })
 /** The notes too: once opened they stay — a note shown again is as it was left (its scroll, its blocks' pages). */
 const nbOpened = ref(false)
-watch(view, (v) => v === 'notebook' && (nbOpened.value = true), { immediate: true })
+watch(() => onScreen('notebook'), (on) => on && (nbOpened.value = true), { immediate: true })
 /** «Инструменты» too: the browser moved there lives in it. */
 const toolsOpened = ref(false)
-watch(view, (v) => v === 'tools' && (toolsOpened.value = true), { immediate: true })
+watch(() => onScreen('tools'), (on) => on && (toolsOpened.value = true), { immediate: true })
+/**
+ * A kept section (lib/views KEPT_SECTIONS) shown in the split: moved into its area (the same one — never made twice),
+ * back into the main area when it leaves the split.
+ */
+const inSplit = (id: string) => split.section === id && !!splitHost.value
+/** The two areas side by side or one over the other, the split's on its side. */
+const areasFlow = computed(() => {
+  if (!split.section) return 'tw:flex-row'
+  const across = splitAcross(split.side)
+  const first = split.side === 'left' || split.side === 'top'
+  return across ? (first ? 'tw:flex-row-reverse' : 'tw:flex-row') : first ? 'tw:flex-col-reverse' : 'tw:flex-col'
+})
 // a section moved into «Инструменты» lives there now (never twice)
 watch(
   () => settings.value?.ui.menu,
@@ -130,7 +144,7 @@ watch(
 let stopTermKey: (() => void) | undefined
 onMounted(() => (stopTermKey = listenTermKey()))
 onBeforeUnmount(() => stopTermKey?.())
-const menu = computed(() => orderedViews(settings.value?.ui.menu).filter((v) => v.id === view.value || !settings.value?.ui.menu.hidden.includes(v.id)))
+const menu = computed(() => orderedViews(settings.value?.ui.menu).filter((v) => onScreen(v.id) || !settings.value?.ui.menu.hidden.includes(v.id)))
 
 const sectionName = computed(() => (view.value === 'settings' ? 'Настройки' : (VIEWS.find((v) => v.id === view.value)?.label ?? '')))
 
@@ -183,11 +197,7 @@ function setAppZoom(z: number): void {
         <b class="tw:font-data tw:text-[11.5px] tw:font-bold tw:tracking-[0.14em] tw:text-text-hi tw:@max-[980px]:hidden">QVARCH</b>
       </div>
 
-      <nav class="seg nodrag tw:flex tw:items-stretch tw:gap-0" aria-label="Разделы">
-        <button class="tw:cursor-default tw:inline-flex tw:items-center tw:gap-6 tw:bg-transparent tw:text-[12.5px] tw:text-muted tw:hover:enabled:not-[&.on]:bg-hover tw:hover:enabled:border-transparent tw:hover:enabled:not-[&.on]:text-text tw:relative tw:h-full tw:min-w-38 tw:py-0 tw:px-11 tw:justify-center tw:border-0 tw:rounded-none tw:[&&]:border-r tw:[&&]:border-r-border tw:[&.on]:bg-panel tw:[&.on]:text-accent-fg tw:[&.on]:after:content-[''] tw:[&.on]:after:absolute tw:[&.on]:after:left-0 tw:[&.on]:after:right-0 tw:[&.on]:after:top-0 tw:[&.on]:after:h-2 tw:[&.on]:after:bg-accent" v-for="v in menu" :key="v.id" :class="{ on: view === v.id }" :title="v.label" :aria-label="v.label" @click="view = v.id">
-          <Icon :name="v.icon" :size="15" /><span v-if="view === v.id" class="vl tw:font-data tw:text-[11px] tw:font-semibold tw:tracking-[0.08em] tw:uppercase tw:@max-[980px]:hidden">{{ v.label }}</span>
-        </button>
-      </nav>
+      <SectionNav :sections="menu" />
 
       <span class="dragfill tw:[-webkit-app-region:drag] tw:flex-1 tw:self-stretch tw:min-w-12"></span>
       </div>
@@ -196,7 +206,7 @@ function setAppZoom(z: number): void {
       <span class="dragfill tw:[-webkit-app-region:drag] tw:flex-1 tw:self-stretch tw:min-w-12"></span>
       <button class="ico nodrag tw:cursor-default tw:inline-flex tw:items-center tw:gap-6 tw:bg-transparent tw:border tw:border-transparent tw:rounded-r2 tw:text-[12.5px] tw:text-muted tw:hover:enabled:bg-hover tw:hover:enabled:border-transparent tw:hover:enabled:text-text tw:p-0 tw:w-28 tw:h-28 tw:justify-center" :class="{ spin: reloading }" title="Обновить приложение (как обновление страницы) — несохранённое сохраняется" aria-label="Обновить приложение" @click="reloadApp"><Icon name="refresh" :size="15" /></button>
       <ZoomChip class="azoom tw:[&&]:cursor-default tw:[&&]:inline-flex tw:[&&]:items-center tw:[&&]:gap-6 tw:[&&]:bg-transparent tw:[&&]:not-hover:border tw:[&&]:not-hover:border-transparent tw:[&&]:rounded-r2 tw:[&&]:py-3 tw:[&&]:px-9 tw:[&&]:text-[12.5px] tw:[&&]:not-hover:text-muted tw:hover:enabled:bg-hover tw:hover:enabled:border-transparent tw:hover:enabled:text-text tw:mr-6 tw:overflow-hidden" :model-value="appZoom" :min="50" :max="200" title="Масштаб окна · колесо — изменить, клик — 100%" @update:model-value="setAppZoom" />
-      <button class="ico nodrag tw:cursor-default tw:inline-flex tw:items-center tw:gap-6 tw:bg-transparent tw:border tw:border-transparent tw:rounded-r2 tw:text-[12.5px] tw:text-muted tw:hover:enabled:bg-hover tw:hover:enabled:border-transparent tw:hover:enabled:text-text tw:p-0 tw:w-28 tw:h-28 tw:justify-center tw:[&.on]:bg-accent-soft tw:[&.on]:text-accent-fg" :class="{ on: view === 'settings' }" title="Настройки" aria-label="Настройки" @click="view = 'settings'">
+      <button class="ico nodrag tw:cursor-default tw:inline-flex tw:items-center tw:gap-6 tw:bg-transparent tw:border tw:border-transparent tw:rounded-r2 tw:text-[12.5px] tw:text-muted tw:hover:enabled:bg-hover tw:hover:enabled:border-transparent tw:hover:enabled:text-text tw:p-0 tw:w-28 tw:h-28 tw:justify-center tw:[&.on]:bg-accent-soft tw:[&.on]:text-accent-fg" :class="{ on: view === 'settings' }" title="Настройки" aria-label="Настройки" @click="openPlace('settings')">
         <Icon name="settings" :size="16" />
       </button>
       <div class="menu nodrag tw:relative">
@@ -216,23 +226,24 @@ function setAppZoom(z: number): void {
 
     <SeriesAsk />
     <ShellApprovalDialog />
-    <main class="tw:flex-1 tw:overflow-auto tw:min-h-0 tw:[&:has(>_.tools)]:not-[&:has(>_.nb)]:not-[&:has(>_.rep)]:not-[&:has(>_.sh)]:not-[&:has(>_.rel)]:not-[&:has(>_.ps)]:not-[&:has(>_.tv)]:not-[&:has(>_.hv)]:not-[&:has(>_.termslot)]:overflow-hidden tw:[&:has(>_.nb)]:not-[&:has(>_.rep)]:not-[&:has(>_.sh)]:not-[&:has(>_.rel)]:not-[&:has(>_.ps)]:not-[&:has(>_.tv)]:not-[&:has(>_.hv)]:not-[&:has(>_.termslot)]:overflow-hidden tw:[&:has(>_.rep)]:not-[&:has(>_.sh)]:not-[&:has(>_.rel)]:not-[&:has(>_.ps)]:not-[&:has(>_.tv)]:not-[&:has(>_.hv)]:not-[&:has(>_.termslot)]:overflow-hidden tw:[&:has(>_.sh)]:not-[&:has(>_.rel)]:not-[&:has(>_.ps)]:not-[&:has(>_.tv)]:not-[&:has(>_.hv)]:not-[&:has(>_.termslot)]:overflow-hidden tw:[&:has(>_.rel)]:not-[&:has(>_.ps)]:not-[&:has(>_.tv)]:not-[&:has(>_.hv)]:not-[&:has(>_.termslot)]:overflow-hidden tw:[&:has(>_.ps)]:not-[&:has(>_.tv)]:not-[&:has(>_.hv)]:not-[&:has(>_.termslot)]:overflow-hidden tw:[&:has(>_.tv)]:not-[&:has(>_.hv)]:not-[&:has(>_.termslot)]:overflow-hidden tw:[&:has(>_.hv)]:not-[&:has(>_.termslot)]:overflow-hidden tw:[&:has(>_.termslot)]:overflow-hidden" v-if="settings" :style="{ zoom: appZoom / 100 }">
+    <!-- the window's areas: the main one and the split's (the app's zoom on both) -->
+    <div v-if="settings" class="areas tw:flex-1 tw:min-h-0 tw:flex" :class="areasFlow" :style="{ zoom: appZoom / 100 }">
+    <main class="tw:flex-1 tw:overflow-auto tw:min-h-0 tw:[&:has(>_.tools)]:not-[&:has(>_.nb)]:not-[&:has(>_.rep)]:not-[&:has(>_.sh)]:not-[&:has(>_.rel)]:not-[&:has(>_.ps)]:not-[&:has(>_.tv)]:not-[&:has(>_.hv)]:not-[&:has(>_.termslot)]:overflow-hidden tw:[&:has(>_.nb)]:not-[&:has(>_.rep)]:not-[&:has(>_.sh)]:not-[&:has(>_.rel)]:not-[&:has(>_.ps)]:not-[&:has(>_.tv)]:not-[&:has(>_.hv)]:not-[&:has(>_.termslot)]:overflow-hidden tw:[&:has(>_.rep)]:not-[&:has(>_.sh)]:not-[&:has(>_.rel)]:not-[&:has(>_.ps)]:not-[&:has(>_.tv)]:not-[&:has(>_.hv)]:not-[&:has(>_.termslot)]:overflow-hidden tw:[&:has(>_.sh)]:not-[&:has(>_.rel)]:not-[&:has(>_.ps)]:not-[&:has(>_.tv)]:not-[&:has(>_.hv)]:not-[&:has(>_.termslot)]:overflow-hidden tw:[&:has(>_.rel)]:not-[&:has(>_.ps)]:not-[&:has(>_.tv)]:not-[&:has(>_.hv)]:not-[&:has(>_.termslot)]:overflow-hidden tw:[&:has(>_.ps)]:not-[&:has(>_.tv)]:not-[&:has(>_.hv)]:not-[&:has(>_.termslot)]:overflow-hidden tw:[&:has(>_.tv)]:not-[&:has(>_.hv)]:not-[&:has(>_.termslot)]:overflow-hidden tw:[&:has(>_.hv)]:not-[&:has(>_.termslot)]:overflow-hidden tw:[&:has(>_.termslot)]:overflow-hidden tw:min-w-0" @pointerdown.capture="focusArea('main')" @focusin="focusArea('main')">
       <Transition name="fade" mode="out-in">
-        <div v-if="view === 'notebook'" class="termslot tw:hidden"></div>
-        <WorkView v-else-if="view === 'work'" :settings="settings" :focus="dayFocus" @settings="view = 'settings'" />
-        <ReleaseView v-else-if="view === 'release'" />
-        <HttpView v-else-if="view === 'http'" />
-        <div v-else-if="view === 'terminal'" class="termslot tw:hidden"></div>
-        <div v-else-if="view === 'browser'" class="termslot tw:hidden"></div>
-        <div v-else-if="view === 'tools'" class="termslot tw:hidden"></div>
-        <SettingsView v-else :settings="settings" @changed="onSettings" />
+        <!-- a kept section shown here is one of the ones below; another one is made here -->
+        <div v-if="isKept(view)" class="termslot tw:hidden"></div>
+        <PlainSection v-else :key="view" :id="view" :settings="settings" @settings="onSettings" />
       </Transition>
+      <!-- the kept sections: here, or moved into the split's area while they are in it -->
       <!-- the terminal's section: the one terminal is moved in while shown here (else it is in the bottom panel) -->
-      <TermSlot v-show="view === 'terminal'" :active="view === 'terminal'" class="termkeep tw:[&&]:h-full" />
-      <div v-if="nbOpened" v-show="view === 'notebook'" class="nbkeep tw:h-full"><NotebookView :active="view === 'notebook'" /></div>
-      <BrowserView v-if="brOpened" v-show="view === 'browser'" class="termkeep tw:[&&]:h-full" :active="view === 'browser'" @open-http="openHttp" />
-      <div v-if="toolsOpened" v-show="view === 'tools'" class="toolskeep tw:h-full"><ToolsView :menu="settings.ui.menu" /></div>
+      <Teleport :to="splitHost" :disabled="!inSplit('terminal')"><TermSlot v-show="onScreen('terminal')" :active="onScreen('terminal')" class="termkeep tw:[&&]:h-full" /></Teleport>
+      <Teleport :to="splitHost" :disabled="!inSplit('notebook')"><div v-if="nbOpened" v-show="onScreen('notebook')" class="nbkeep tw:h-full"><NotebookView :active="onScreen('notebook')" /></div></Teleport>
+      <Teleport :to="splitHost" :disabled="!inSplit('browser')"><BrowserView v-if="brOpened" v-show="onScreen('browser')" class="termkeep tw:[&&]:h-full" :active="onScreen('browser')" @open-http="openHttp" /></Teleport>
+      <Teleport :to="splitHost" :disabled="!inSplit('tools')"><div v-if="toolsOpened" v-show="onScreen('tools')" class="toolskeep tw:h-full"><ToolsView :menu="settings.ui.menu" /></div></Teleport>
     </main>
+    <!-- the split's area: one section of the bar beside the main one -->
+    <SplitPane v-if="split.section" :settings="settings" @settings="onSettings" />
+    </div>
     <TermDock :zoom="appZoom" />
     <StatusBar :section="sectionName" @browser="openPlace('browser')" />
     <!-- the one terminal: in the bottom panel or in its section, wherever it is shown -->

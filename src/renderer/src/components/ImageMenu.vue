@@ -2,6 +2,7 @@
 import { atPoint, openWhile, usePopover } from '../lib/usePopover'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import Icon from './Icon.vue'
+import { OWN_MENU } from '../lib/ownMenu'
 
 /**
  * A right click on any picture of the app (a test's screenshot, the layout check's screens, a note's image):
@@ -12,6 +13,8 @@ const done = ref('')
 function onCtx(e: MouseEvent): void {
   const img = (e.target as Element | null)?.closest?.('img')
   if (!(img instanceof HTMLImageElement) || !img.src || !img.complete || !img.naturalWidth) return
+  // (a picture inside something with a menu of its own — a browser tab's icon: that menu, not this one)
+  if (img.closest(`[${OWN_MENU}]`)) return
   e.preventDefault()
   e.stopPropagation()
   done.value = ''

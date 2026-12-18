@@ -5,6 +5,9 @@ import { emit } from '../ipc/router'
 import { createPopLayerView } from '../windows'
 import { contentsOf } from './appContext'
 
+/** How long a hidden layer waits for its page to tell the frame is drawn before it is shown anyway (ms). */
+const REVEAL_WAIT_MS = 50
+
 /**
  * The layer of the popovers over the browser's pages (shared/popLayer), main's side: one see-through view inside the
  * main window, the topmost of its views, made ready once the pages are shown (prepare); it stands exactly at the frame's box, in the window's
@@ -30,6 +33,8 @@ export class PopLayer {
   private at?: PopBox
   /** The window's size the layer's page lays out in now. */
   private laidOut = ''
+  /** Shown anyway when the page's «painted» is late (revealSoon). */
+  private revealTimer?: ReturnType<typeof setTimeout>
 
   constructor(
     private mainDir: string,
@@ -67,6 +72,7 @@ export class PopLayer {
       }
     } else if (this.at && this.at.x === b.x && this.at.y === b.y) this.place({ ...b, w: Math.max(b.w, this.at.w), h: Math.max(b.h, this.at.h) })
     this.send(this.feed.next(frame))
+    if (!view.getVisible()) this.revealSoon()
     // a field of the popovers has the window's typing (focused on opening, reached by Tab): the keyboard to the
     // layer, where the field is real — only while the app is the one in use (nothing taken from another program)
     if (frame.focus && owner.isFocused() && !view.webContents.isFocused()) view.webContents.focus()
@@ -75,6 +81,7 @@ export class PopLayer {
   hide(): void {
     this.feed.clear()
     this.shown = false
+    clearTimeout(this.revealTimer)
     const view = this.view
     if (!view || view.webContents.isDestroyed()) return
     // (it had the keyboard: back to the window, as a closed popover gives it)
@@ -118,8 +125,24 @@ export class PopLayer {
   private painted(seq: number): void {
     const frame = this.feed.current()
     if (!this.shown || frame?.seq !== seq) return
+    this.reveal()
+  }
+  /** Seen at the current frame's box. */
+  private reveal(): void {
+    clearTimeout(this.revealTimer)
+    const frame = this.feed.current()
+    if (!this.shown || !frame) return
     this.place(frame.box)
     if (this.view && !this.view.getVisible()) this.view.setVisible(true)
+  }
+  /**
+   * A hidden view gets no frames to draw in: its page's «painted» comes about a second late (Chromium's slow clock
+   * for a view not shown) and the popover stood under the page meanwhile. Not told by then — shown anyway (its page
+   * has the frame by then; at worst the last popovers show for a frame).
+   */
+  private revealSoon(): void {
+    clearTimeout(this.revealTimer)
+    this.revealTimer = setTimeout(() => this.reveal(), REVEAL_WAIT_MS)
   }
   private place(b: PopBox): void {
     if (!this.view || (this.at && this.at.x === b.x && this.at.y === b.y && this.at.w === b.w && this.at.h === b.h)) return

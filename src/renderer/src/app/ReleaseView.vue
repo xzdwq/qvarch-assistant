@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { listen, loadProjects, openProject, rs, showError } from '../lib/releaseStore'
+import { onMounted, ref, watch } from 'vue'
+import { listen, loadProjects, openProject, refreshCurrentBranch, rs, showError } from '../lib/releaseStore'
+import { isShown } from '../lib/views'
 import BranchesCard from './release/BranchesCard.vue'
 import BuildCard from './release/BuildCard.vue'
 import CherryPickCard from './release/CherryPickCard.vue'
@@ -30,6 +31,13 @@ onMounted(async () => {
   const id = rs.projects.some((p) => p.id === rs.projectId) ? rs.projectId : rs.projects[0].id
   void openProject(id)
 })
+// each time the section comes on screen (on the bar, in «Инструменты», in the split) the current branch is read anew:
+// it may have been switched in a terminal meanwhile (a project not opened yet reads it on its opening)
+watch(
+  () => isShown('release'),
+  (on) => on && refreshCurrentBranch(),
+  { immediate: true },
+)
 </script>
 
 <template>

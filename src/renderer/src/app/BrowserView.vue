@@ -10,6 +10,8 @@ import LoginDialog from './browser/LoginDialog.vue'
 import PwRecBar from './browser/PwRecBar.vue'
 import SwaggerToHttpDialog from './browser/SwaggerToHttpDialog.vue'
 import TransferDialog from './browser/TransferDialog.vue'
+import TabGroupEditor from './browser/TabGroupEditor.vue'
+import ContextMenu from '../components/ContextMenu.vue'
 
 /**
  * Браузер: tabs in one or two panes (each pane its own tabs, like the terminal), the address line with
@@ -28,6 +30,7 @@ const { panesEl, tabDrag, onSplitResize } = view.paneDrag
 const { recOpen, recW } = view.side
 const { onDragOver, onDrop } = view.site
 const { bmGhost } = view.bookmarkDrag
+const { tabMenu } = view.strip
 </script>
 
 <template>
@@ -64,6 +67,9 @@ const { bmGhost } = view.bookmarkDrag
       <!-- a bookmark / a folder -->
       <BookmarkEditDialog />
     </Teleport>
+    <!-- a tab's menu (pin, groups, sound, close), a group's editor -->
+    <ContextMenu v-if="tabMenu" :x="tabMenu.x" :y="tabMenu.y" :items="tabMenu.items" @close="tabMenu = undefined" />
+    <TabGroupEditor />
   </div>
 </template>
 

@@ -16,6 +16,15 @@
   --hook-paused: #f87171;
   --hook-saved: #4ade80;
   --hook-match: #facc15;
+  /* tab groups' colours (shared/browser/tabStrip TAB_GROUP_COLORS) */
+  --tab-group-blue: #60a5fa;
+  --tab-group-green: #4ade80;
+  --tab-group-yellow: #facc15;
+  --tab-group-red: #f87171;
+  --tab-group-purple: #c084fc;
+  --tab-group-cyan: #22d3ee;
+  --tab-group-orange: #fb923c;
+  --tab-group-grey: #9ca3af;
   /* Swagger's operations by method */
   --api-method-get: #22c55e;
   --api-method-post: #f59e0b;

@@ -12,6 +12,8 @@ export interface MenuItem {
   icon?: string
   title?: string
   disabled?: boolean
+  /** a line before it: the start of another group of the menu */
+  separated?: boolean
   run: () => unknown
 }
 withDefaults(defineProps<{ label?: string; icon?: string; title?: string; items: MenuItem[]; disabled?: boolean; width?: number }>(), { width: 220 })
@@ -29,8 +31,11 @@ function pick(it: MenuItem): void {
     <Icon v-if="icon" :name="icon" :size="label ? 12 : 14" /><template v-if="label">{{ label }}<Icon name="chevronDown" :size="10" /></template>
   </button>
   <Popover v-model:open="open" :anchor="btn" :width="width" :chrome="0" class="mb-pop tw:flex tw:flex-col tw:p-4 tw:overflow-x-hidden tw:overflow-y-auto tw:border tw:border-border-2 tw:rounded-r3 tw:bg-pop tw:shadow-pop">
-      <button class="tw:flex tw:items-center tw:gap-8 tw:h-30 tw:py-0 tw:px-8 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text tw:text-[12.5px] tw:overflow-hidden tw:text-left tw:text-ellipsis tw:whitespace-nowrap tw:hover:enabled:bg-hover tw:disabled:opacity-45" v-for="(it, i) in items" :key="i" :disabled="it.disabled" :title="it.title" @mousedown.prevent @click="pick(it)">
-        <Icon v-if="it.icon" :name="it.icon" :size="13" />{{ it.label }}
-      </button>
+      <template v-for="(it, i) in items" :key="i">
+        <div v-if="it.separated && i" class="sep tw:flex-none tw:h-1 tw:my-4 tw:mx-6 tw:bg-border"></div>
+        <button class="tw:flex tw:items-center tw:gap-8 tw:h-30 tw:py-0 tw:px-8 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text tw:text-[12.5px] tw:overflow-hidden tw:text-left tw:text-ellipsis tw:whitespace-nowrap tw:hover:enabled:bg-hover tw:disabled:opacity-45" :disabled="it.disabled" :title="it.title" @mousedown.prevent @click="pick(it)">
+          <Icon v-if="it.icon" :name="it.icon" :size="13" />{{ it.label }}
+        </button>
+      </template>
   </Popover>
 </template>

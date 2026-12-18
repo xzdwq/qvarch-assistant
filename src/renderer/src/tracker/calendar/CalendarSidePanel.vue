@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Icon from '../../components/Icon.vue'
 import CalendarNeighbourGroup from './CalendarNeighbourGroup.vue'
 import CalendarOpenCard from './CalendarOpenCard.vue'
 import { useCalendarState } from './useTaskCalendar'

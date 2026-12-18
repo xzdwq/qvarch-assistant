@@ -1,5 +1,6 @@
 import { onBeforeUnmount, onMounted, reactive, ref, shallowReactive, shallowRef, watch } from 'vue'
 import type { Bookmark, BrowserEventArgs, BrowserTab, RecItem, RecState } from '@shared/browser'
+import { isPinned, isTabGroupColor, normalizeStrip, TAB_GROUP_COLORS, type StripPane, type TabGroup } from '@shared/browser/tabStrip'
 import { DEFAULT_CHECK, type CheckProblem, type CheckState } from '@shared/check'
 import type { InspectNews } from '@shared/browser/inspect/types'
 import { applyInspectNews, inspectCopied } from './browserInspect'
@@ -73,10 +74,9 @@ export function onBrowserEvent(l: Listener): void {
 }
 
 // ---------- the panes: one or two, each with its own tabs (like the terminal / the notebook) ----------
-export interface BPane {
+/** A pane: its tabs in order, the shown one, its pinned tabs and groups (shared/browser/tabStrip keeps their rules). */
+export interface BPane extends StripPane {
   id: string
-  tabs: string[]
-  active?: string
 }
 export interface BLayout {
   panes: BPane[]
@@ -84,12 +84,21 @@ export interface BLayout {
   split: number
 }
 const KEY = 'qa.browser.layout'
+const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
+/** A pane as kept (anything): its lists made lists, its groups whole (a broken one dropped). */
+function sanePane(raw: unknown): BPane {
+  const p = (raw ?? {}) as Record<string, unknown>
+  const groups = (Array.isArray(p.groups) ? p.groups : []).flatMap((g: Record<string, unknown> | null): TabGroup[] =>
+    g && typeof g.id === 'string' ? [{ id: g.id, name: typeof g.name === 'string' ? g.name : '', color: isTabGroupColor(g.color) ? g.color : TAB_GROUP_COLORS[0], tabs: strings(g.tabs), ...(typeof g.last === 'string' ? { last: g.last } : {}) }] : [],
+  )
+  return { id: typeof p.id === 'string' ? p.id : `p${Date.now()}`, tabs: strings(p.tabs), ...(typeof p.active === 'string' ? { active: p.active } : {}), pinned: strings(p.pinned), groups }
+}
 function readLayout(): BLayout {
   const def: BLayout = { panes: [{ id: 'p1', tabs: [] }], cur: 0, split: 0.5 }
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<BLayout> | null
-    if (!v?.panes?.length) return def
-    return { ...def, ...v, cur: Math.min(v.cur ?? 0, v.panes.length - 1) }
+    if (!Array.isArray(v?.panes) || !v.panes.length) return def
+    return { ...def, ...v, panes: v.panes.map(sanePane), cur: Math.min(v.cur ?? 0, v.panes.length - 1) }
   } catch {
     return def
   }
@@ -105,6 +114,13 @@ watch(
     }
   },
   { deep: true },
+)
+// the strips' rules kept whatever changed a pane (a tab opened, closed, moved, shown): pinned first, groups together,
+// each group's last shown tab (a rule rewrites a list only when it changes — no loop)
+watch(
+  () => JSON.stringify(bLayout.panes.map((p) => [p.tabs, p.active, p.pinned, p.groups?.map((g) => [g.id, g.tabs, g.last])])),
+  () => bLayout.panes.forEach(normalizeStrip),
+  { immediate: true },
 )
 /** The tabs follow the pages: closed ones go, ones nobody shows join the current pane, an empty second pane goes. */
 export function syncLayout(list: BrowserTab[], adopt = true): void {
@@ -155,6 +171,8 @@ export function moveTab(from: number, id: string, to: number, index: number): vo
   if (a === b) b.tabs.splice(index > i ? index - 1 : index, 0, id)
   else {
     b.tabs.splice(Math.min(index, b.tabs.length), 0, id)
+    // a pinned tab stays pinned in the other pane (its group stays behind: groups are a pane's own)
+    if (isPinned(a, id)) b.pinned = [...(b.pinned ?? []), id]
     if (a.active === id) a.active = a.tabs[Math.min(i, a.tabs.length - 1)]
   }
   b.active = id

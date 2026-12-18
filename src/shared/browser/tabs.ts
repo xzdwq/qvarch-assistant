@@ -23,6 +23,10 @@ export interface BrowserTab {
   ruler?: boolean
   /** The device mode: the page as on that device. */
   device?: DeviceMode
+  /** Its page plays sound now. */
+  audible?: boolean
+  /** Its sound turned off by the person (kept while the page sleeps and wakes). */
+  muted?: boolean
   /** Asleep: not looked at for a while, its page unloaded (it loads again when shown). */
   asleep?: boolean
   /** The page did not open (no network, a bad certificate…), or its process is gone / hangs (`gone`). */

@@ -132,6 +132,12 @@ export class ReleaseSession implements ReleasePanelHost {
     await this.branches.refresh();
   }
 
+  /** The section shown again: only the current branch read anew (switched in a terminal meanwhile) — cheap, no list. */
+  async onRefreshCurrentBranch(): Promise<void> {
+    if (!this.ready) return;
+    await this.postCurrentBranch();
+  }
+
   async onFilterBranches(query: string): Promise<void> {
     await this.branches.filter(query);
   }

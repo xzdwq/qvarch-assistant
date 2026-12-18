@@ -22,6 +22,22 @@ describe('the browser\'s open tabs kept between runs', () => {
     expect(cleanSession({ panes: [{ urls: ['https://a.example'], active: -3 }] })?.panes[0].active).toBe(0)
     expect(cleanSession({ panes: [{ urls: ['https://a.example'], active: 'x' }] })?.panes[0].active).toBe(0)
   })
+  it('pinned tabs and groups kept by the tabs\' places; a bad place, a second claim on a tab, an unknown colour — dropped', () => {
+    const s = cleanSession({
+      panes: [
+        {
+          urls: ['https://a.example', 'https://b.example', 'https://c.example'],
+          active: 0,
+          pinned: [0, 0, 7, 'x'],
+          groups: [{ name: 'Work', color: 'green', tabs: [0, 1, 2] }, { name: 42, color: 'pink', tabs: [2, -1] }, { tabs: [] }, null],
+        },
+      ],
+    })
+    expect(s?.panes[0].pinned).toEqual([0])
+    expect(s?.panes[0].groups).toEqual([{ name: 'Work', color: 'green', tabs: [1, 2] }])
+    const plain = cleanSession({ panes: [{ urls: ['https://a.example'], active: 0, pinned: [], groups: [] }] })
+    expect(plain?.panes[0]).toEqual({ urls: ['https://a.example'], active: 0 })
+  })
   it('an address it may not open again — a blank tab', () => {
     const s = cleanSession({ panes: [{ urls: ['javascript:alert(1)', 'about:blank', 42, 'file:///C:/a.html', 'qa-source:https://a.example', `https://a.example/${'x'.repeat(9000)}`], active: 0 }] })
     expect(s?.panes[0].urls).toEqual(['', '', '', 'file:///C:/a.html', 'qa-source:https://a.example', ''])

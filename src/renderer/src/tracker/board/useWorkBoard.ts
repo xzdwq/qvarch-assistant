@@ -6,6 +6,7 @@ import type QuickAdd from '../../components/QuickAdd.vue'
 import type Timeline from '../../components/Timeline.vue'
 import { refreshMentions } from '../../lib/mentions'
 import { todayKey } from '../../lib/today'
+import { hasKeys } from '../../lib/views'
 import { useDay, useNow } from '../../lib/useDay'
 import { useFlash } from '../../lib/useFlash'
 import { useRange, type RangeDay } from '../../lib/useRange'
@@ -88,7 +89,7 @@ function createWorkBoard(props: WorkBoardProps, quick: Ref<QuickAddInstance | un
   /** N or / anywhere in the section (not while typing) — to the quick line. */
   function onKey(e: KeyboardEvent): void {
     const t = e.target as HTMLElement
-    if (e.ctrlKey || e.altKey || e.metaKey || t.closest('input, textarea, select, [contenteditable="true"], .cm-editor')) return
+    if (!hasKeys('work') || e.ctrlKey || e.altKey || e.metaKey || t.closest('input, textarea, select, [contenteditable="true"], .cm-editor')) return
     if (e.code === 'KeyN' || e.code === 'Slash') {
       e.preventDefault()
       quick.value?.focus()
