@@ -3,7 +3,10 @@ import type { TurnRequest } from '../../shared/agent/turn'
 import { AgentRunner } from '../agent/agentRunner'
 import { AgentStore } from '../agent/agentStore'
 import { HarnessStore } from '../agent/harnessStore'
+import { join } from 'node:path'
 import { TurnLogStore } from '../agent/turnLogStore'
+import { OpenTurns } from '../agent/openTurns'
+import { HistoryCompact } from '../agent/historyCompact'
 import { modelMask } from '../agent/modelMask'
 import { GuideStore } from '../agent/guideStore'
 import { guideIdOf } from '../../shared/agent/harness/guides'
@@ -16,14 +19,19 @@ export function registerAgentIpc(app: AppContext, host: McpHost): void {
   const store = new AgentStore(app.store.root, () => app.store.cfg.transport.name)
   const guides = new GuideStore(app.store.db.db)
   const logs = new TurnLogStore(app.store.root)
-  const runner = new AgentRunner(app, host, store, () => guides.list(), logs)
+  const open = new OpenTurns(join(app.store.root, 'agent-open-turns.json'))
+  const runner = new AgentRunner(app, host, store, () => guides.list(), logs, open, new HistoryCompact(app.store.root))
+  // (the turns the last run's closing cut — the window tells their rooms, once)
+  handle('agentLeftOver', () => open.leftOver())
   handle('agentTurnLog', (_e, id) => logs.get(String(id)))
   handle('agentProfiles', () => store.profiles())
   handle('agentSave', (_e, profile, key) => store.save(profile, typeof key === 'string' ? key : undefined))
   handle('agentRemove', (_e, id) => store.remove(String(id)))
   handle('agentModels', (_e, id) => runner.models(String(id)))
   handle('agentRun', (_e, req: TurnRequest) => runner.run(req))
+  handle('agentTitle', (_e, profile, question, answer) => runner.title(String(profile), String(question), String(answer)))
   listen('agentStop', (_e, turn) => runner.stop(String(turn)))
+  handle('agentSteer', (_e, turn, name, text) => runner.steer(String(turn), String(name), String(text)))
   listen('agentHidden', (_e, secrets) => modelMask.set(secrets))
   const harness = new HarnessStore(app.store.root)
   handle('harnessState', () => harness.state())
@@ -44,5 +52,9 @@ export function registerAgentIpc(app: AppContext, host: McpHost): void {
   handle('harnessGuideSave', (_e, g) => guides.save(g))
   handle('harnessGuideRemove', (_e, id) => guides.remove(String(id)))
   handle('harnessGuideReset', (_e, id) => guides.reset(String(id)))
-  electronApp.on('before-quit', () => runner.stopAll())
+  electronApp.on('before-quit', () => {
+    // (what the closing stops is cut, not ended: the next start tells its rooms)
+    open.close()
+    runner.stopAll()
+  })
 }

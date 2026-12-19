@@ -117,7 +117,8 @@ export function useBrowserTabs(deps: { active: () => boolean; focusUrl: (pi: num
       restored = true
     }
   })
-  // the open tabs kept by main as they change (main hears it only after the last run's were taken, not while quitting)
+  // the open tabs kept by main as they change (main hears it only after the last run's were taken, not while quitting;
+  // an extension's page shown as a tab comes back as that page: main shows the one it keeps, never a second copy)
   watch(
     () => bLayout.panes.map((p): SessionPane => ({ urls: p.tabs.map((id) => byId(id)?.url ?? ''), active: Math.max(0, p.tabs.indexOf(p.active ?? '')), ...keptStrip(p) })),
     (panes) => restored && void window.qa.browser('saveSession', { panes }),

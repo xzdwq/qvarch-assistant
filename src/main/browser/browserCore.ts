@@ -1,10 +1,12 @@
 import { TabTraffic } from './tabTraffic'
 import { app, WebContentsView, type BrowserWindow, type Session, type WebContents } from 'electron'
 import { release } from 'node:os'
+import { mayFallAsleep } from '../../shared/browser/tabSleep'
+import { KeptTabs } from './keptTabs'
 import { chromeMetadata, identityHeaders, windowsPlatformVersion, type UaMetadata, type UaSystem } from '../../shared/browser/chromeIdentity'
 import { tellIdentity } from './pageIdentity'
 import { browserId, type BrowserEmit, type BrowserTab, type ClosedPlace, type NavAction } from '../../shared/browser'
-import { Hooks } from '../hooks'
+import { Extensions } from '../extensions/extensions'
 import { browserSession, guardPermissions, keepDownloads } from './profileSession'
 import { SOURCE_SCHEME, sourcePage } from '../viewSource'
 import { BrowserStore } from './browserStore'
@@ -33,8 +35,10 @@ import { wireTab, type TabEventsHost } from './tabEvents'
 export interface BrowserFiles {
   /** Its pages' preload (sign-in forms, rulers, a scenario's recorder). */
   preload: string
-  /** The hooks' search process. */
+  /** The extensions' search process (in the sites' answers). */
   hookWorker: string
+  /** An extension's background process. */
+  extWorker: string
   /** The inspector's technologies process. */
   inspectWorker: string
 }
@@ -49,7 +53,8 @@ export class BrowserCore implements TabEventsHost {
   readonly ses: Session
   readonly cdp: TabCdp
   readonly store: BrowserStore
-  readonly hooks: Hooks
+  readonly extensions: Extensions
+  readonly kept: KeptTabs
   readonly hookSearch: HookSearch
   readonly checkTabs: CheckTabs
   readonly scenario: ScenarioRecorder
@@ -87,12 +92,27 @@ export class BrowserCore implements TabEventsHost {
     })
     // (the parts that listen to the pages' protocol, in the order they hear it)
     this.recorder = new RequestRecorder(this)
-    this.hooks = new Hooks(root, files.hookWorker, (type, payload) => {
-      this.emit(type, payload)
-      // a hook changed: the pages follow (a pause is followed by its caller — Browser.hookPause)
-      if (type === 'hooks') this.hookSearch.syncAll()
+    // (an extension changed, the search paused: the pages' search follows)
+    this.extensions = new Extensions(
+      root,
+      { searchWorker: files.hookWorker, extWorker: files.extWorker },
+      { tabs: this.tabs, byContents: (wc) => this.byContents(wc), open: (url) => this.open(url), emit: this.emit, searchChanged: () => this.hookSearch.syncAll(), tabHidden: (id) => this.kept.isHidden(id), keptChanged: () => this.kept.sync(), showKept: (extId) => this.kept.show(extId) },
+    )
+    // the sites the extensions keep open in the background (their pages made once the browser is whole)
+    this.kept = new KeptTabs({
+      tabs: this.tabs,
+      create: (url, opener, keptBy) => this.create(url, opener, keptBy),
+      go: (id, url) => this.go(id, url),
+      wake: (t) => this.wake(t),
+      remove: (id) => this.remove(id),
+      unshow: (id) => this.unshow(id),
+      changed: () => this.changed(),
+      emit: this.emit,
+      extensions: () => this.extensions.list(),
+      buttonsChanged: () => this.extensions.buttons.changed(),
     })
-    this.hookSearch = new HookSearch(this, this.hooks)
+    setImmediate(() => this.kept.sync())
+    this.hookSearch = new HookSearch(this, this.extensions.search)
     this.checkTabs = new CheckTabs(root, this)
     this.devices = new DeviceEmulation(this)
     this.scenario = new ScenarioRecorder(this, (id, d) => this.devices.set(id, d))
@@ -125,11 +145,12 @@ export class BrowserCore implements TabEventsHost {
     this.applyUserAgent()
     // every request as Chrome's: its Client Hints say Chrome too (each page is also told so — chromeLike; this covers
     // what the protocol does not reach: workers, a page's very first request, the notes' browsers)
-    this.ses.webRequest.onBeforeSendHeaders((d, cb) => {
+    // (the session's stages are the extensions' gate: the browser's own work at a stage goes first there)
+    this.extensions.traffic.wire(this.ses, (d) => {
       // (a tab's network at a glance: counted here, nothing attached to the page)
       this.traffic.note(d)
       const o = this.uaOverride()
-      cb({ requestHeaders: identityHeaders(d.requestHeaders, d.url, o.userAgent, o.userAgentMetadata) })
+      return identityHeaders(d.requestHeaders, d.url, o.userAgent, o.userAgentMetadata)
     })
     // each site's certificate as Chromium checked it — kept to show it (the check itself stays Chromium's: -3)
     this.ses.setCertificateVerifyProc((req, cb) => {
@@ -238,8 +259,15 @@ export class BrowserCore implements TabEventsHost {
   }
 
   // ---------- tabs ----------
+  /** The tabs of the strip (an extension's page in the background is not one). */
   list(): BrowserTab[] {
-    return [...this.tabs.values()].map((t) => t.t)
+    return [...this.tabs.values()].filter((t) => !t.t.hidden).map((t) => t.t)
+  }
+  /** A page off the screen now (the renderer no longer lays it out: hidden, not closed). */
+  private unshow(id: string): void {
+    this.pages.forget(id)
+    const t = this.tabs.get(id)
+    if (t && !t.asleep) t.view.setVisible(false)
   }
   private makeView(): WebContentsView {
     // the preload only sees sign-in forms (to offer saving / filling a password) — the page cannot reach it
@@ -258,10 +286,10 @@ export class BrowserCore implements TabEventsHost {
   private sleepIdle(): void {
     const min = this.store.settings.sleepMin
     if (!min || this.recorder.recording) return
-    const old = Date.now() - min * 60_000
+    const now = Date.now()
     let slept = false
     for (const [id, t] of this.tabs) {
-      if (t.asleep || this.pages.isShown(id) || t.seen > old || t.dev || t.t.device || t.t.loading || t.rec || KEEPS_AWAKE.some((o) => t.dbg.has(o))) continue
+      if (t.asleep || t.t.keptBy || this.pages.isShown(id) || !mayFallAsleep(t, now, min) || t.dev || t.t.device || t.t.loading || t.rec || KEEPS_AWAKE.some((o) => t.dbg.has(o))) continue
       try {
         if (t.view.webContents.isCurrentlyAudible() || /^about:blank$/.test(t.t.url)) continue
         this.win?.contentView.removeChildView(t.view)
@@ -271,6 +299,8 @@ export class BrowserCore implements TabEventsHost {
       }
       t.asleep = true
       t.t.asleep = true
+      // (its page's extension buttons go with its page)
+      this.extensions.buttons.dropTab(id)
       t.t.loading = false
       slept = true
     }
@@ -281,6 +311,8 @@ export class BrowserCore implements TabEventsHost {
   wake(t: Tab): void {
     if (!t.asleep) return
     t.view = this.makeView()
+    // (an extension's page in the background never slowed down — its new view too)
+    if (t.t.keptBy) t.view.webContents.setBackgroundThrottling(false)
     t.asleep = false
     t.t.asleep = false
     // (a page whose process was gone or hung — a process of its own now)
@@ -335,10 +367,16 @@ export class BrowserCore implements TabEventsHost {
     this.emit('activate', { id: t.id })
     return t
   }
-  create(url = 'about:blank', opener?: string): BrowserTab {
+  /** A tab made; `keptBy` — an extension's page in the background (not on the strip, never slowed down). */
+  create(url = 'about:blank', opener?: string, keptBy?: string): BrowserTab {
+    // the site already playing in the background: that very page shown (no second copy, no second set of buttons)
+    const waiting = keptBy || opener ? undefined : this.kept.showFor(url)
+    if (waiting) return waiting
     const id = browserId()
     const view = this.makeView()
-    const tab: Tab = { t: { id, url, title: url === 'about:blank' ? 'Новая вкладка' : url, loading: false, canBack: false, canFwd: false, zoom: this.store.siteZoom(url) }, view, rec: false, ruler: { on: false, v: [], h: [] }, dbg: new Set(), seen: Date.now() }
+    const kept = typeof keptBy === 'string' && keptBy ? { keptBy, hidden: true } : {}
+    const tab: Tab = { t: { id, url, title: url === 'about:blank' ? 'Новая вкладка' : url, loading: false, canBack: false, canFwd: false, zoom: this.store.siteZoom(url), ...kept }, view, rec: false, ruler: { on: false, v: [], h: [] }, dbg: new Set(), seen: Date.now() }
+    if (tab.t.keptBy) view.webContents.setBackgroundThrottling(false)
     this.tabs.set(id, tab)
     this.win?.contentView.addChildView(view)
     wireTab(this, tab)
@@ -352,8 +390,14 @@ export class BrowserCore implements TabEventsHost {
     if (opener) this.emit('opened', { id, opener })
     return tab.t
   }
-  /** A tab closed; `place` — the person closed it there: kept in «Недавно закрытые» (a blank page is not). */
+  /** A tab closed (an extension's page shown as a tab — back to the background); `place` — the person closed it there. */
   close(id: string, place?: ClosedPlace): void {
+    const t = this.tabs.get(id)
+    if (!t || this.kept.hides(t)) return
+    this.remove(id, place)
+  }
+  /** A tab closed for good; `place` — kept in «Недавно закрытые» (a blank page is not). */
+  remove(id: string, place?: ClosedPlace): void {
     const t = this.tabs.get(id)
     if (!t) return
     if (place && t.t.url !== 'about:blank') this.store.addClosed({ id: browserId(), url: t.t.url, title: t.t.title, at: Date.now(), ...place, ...(t.t.favicon ? { favicon: t.t.favicon } : {}) })
@@ -365,6 +409,7 @@ export class BrowserCore implements TabEventsHost {
     this.devTools.close(t)
     this.linkStatus.forget(id)
     this.inspector.forget(id)
+    this.extensions.buttons.dropTab(id)
     try {
       if (!t.asleep) {
         this.win?.contentView.removeChildView(t.view)
@@ -431,7 +476,7 @@ export class BrowserCore implements TabEventsHost {
     if (url && /^(https?|file):/.test(url)) this.create(`${SOURCE_SCHEME}:${url}`, id)
   }
   closeAll(): void {
-    for (const id of [...this.tabs.keys()]) this.close(id)
+    for (const id of [...this.tabs.keys()]) this.remove(id)
     // what waits to be written goes now (the app quits)
     this.store.flush()
   }

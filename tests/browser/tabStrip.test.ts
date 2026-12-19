@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addToGroup, dragTabTo, dropOnTab, groupOf, itemSpan, leaveGroup, mergeStrip, newGroup, normalizeStrip, pinTab, stripItems, ungroup, unpinTab, type StripPane } from '../../src/shared/browser/tabStrip'
+import { addToGroup, dragTabTo, groupOf, itemSpan, leaveGroup, mergeStrip, newGroup, normalizeStrip, pinTab, stripItems, ungroup, unpinTab, type StripPane } from '../../src/shared/browser/tabStrip'
 
 const pane = (tabs: string[], extra: Partial<StripPane> = {}): StripPane => ({ tabs: [...tabs], ...extra })
 
@@ -113,14 +113,11 @@ describe('the browser\'s strip of tabs: groups', () => {
     expect(groupOf(p, 'd')?.id).toBe('g1')
     expect(p.groups?.map((g) => g.id)).toEqual(['g1'])
   })
-  it('a tab dropped onto another: into its group, or a new group of the two', () => {
+  it('tabs with no group dragged: only their order changes, no group is made', () => {
     const p = pane(['a', 'b', 'c'])
-    dropOnTab(p, 'c', 'a', 'g')
-    expect(groupOf(p, 'a')?.tabs).toEqual(['a', 'c'])
+    dragTabTo(p, 'c', 1)
     expect(p.tabs).toEqual(['a', 'c', 'b'])
-    dropOnTab(p, 'b', 'c', 'g2')
-    expect(groupOf(p, 'b')?.id).toBe('g')
-    expect(p.groups).toHaveLength(1)
+    expect(p.groups ?? []).toHaveLength(0)
   })
   it('two panes joined: their pinned tabs and groups kept', () => {
     const a = pane(['a', 'b'], { pinned: ['b'] })

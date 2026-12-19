@@ -64,6 +64,7 @@ export function cronTools(c: ToolCtx): McpTool[] {
     {
       name: 'cron_delete',
       access: 'write',
+      risk: 'risky',
       description: 'Удалить расписание (заметка остаётся).',
       inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
       run: async (a) => {

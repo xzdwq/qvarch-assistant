@@ -24,7 +24,13 @@ export function registerNotebookIpc(app: AppContext): void {
   // ---------- notes and folders ----------
   handle('vaultTree', () => vault.tree())
   handle('vaultRead', (_e, p) => vault.read(str(p)))
-  handle('vaultWrite', (_e, p, text) => vault.write(str(p), str(text)))
+  // (the day's log: what note the person edited — its name, never its text)
+  const noteName = (p: string) => p.replace(/\.md$/i, '').split('/').pop() ?? p
+  handle('vaultWrite', (_e, p, text) => {
+    const r = vault.write(str(p), str(text))
+    app.activityLog?.add('note', noteName(str(p)), str(p))
+    return r
+  })
   handle('vaultCreate', (_e, dir, kind, name, text) => vault.create(str(dir), toVaultEntryKind(kind), name ? str(name) : undefined, text ? str(text) : ''))
   handle('vaultMove', (_e, from, toDir, name) => vault.move(str(from), str(toDir), name === undefined ? undefined : str(name)))
   handle('vaultDelete', (_e, p) => vault.remove(str(p)))
@@ -76,7 +82,10 @@ export function registerNotebookIpc(app: AppContext): void {
 
   // ---------- the runs: results, a block's files ----------
   handle('runLoad', (_e, p) => vault.runRead(str(p)))
-  handle('runSave', (_e, p, json) => vault.runWrite(str(p), str(json)))
+  handle('runSave', (_e, p, json) => {
+    vault.runWrite(str(p), str(json))
+    app.activityLog?.add('run', `Запуск в «${noteName(str(p))}»`, str(p))
+  })
   handle('runFile', (_e, p, key, name) => {
     const n = str(name)
     if (!isRunPicture(n)) throw new Error('Недопустимый файл')

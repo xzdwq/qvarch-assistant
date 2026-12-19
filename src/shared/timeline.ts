@@ -255,8 +255,10 @@ export function mergeEntries(entries: Entry[], ids: string[]): { merged: Entry; 
   const picked = sortByStart(entries.filter((e) => ids.includes(e.id)))
   if (picked.length < 2) return undefined
   const [first, ...rest] = picked
+  // (a merge is the person's: an AI draft taken in is theirs now — the AI no longer moves it)
+  const { aiDraft: _draft, ...kept } = first
   return {
-    merged: { ...first, start: Math.min(...picked.map((e) => e.start)), end: Math.max(...picked.map((e) => e.end)) },
+    merged: { ...kept, start: Math.min(...picked.map((e) => e.start)), end: Math.max(...picked.map((e) => e.end)) },
     removed: rest.map((e) => e.id),
   }
 }

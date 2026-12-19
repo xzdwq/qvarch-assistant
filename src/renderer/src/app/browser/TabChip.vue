@@ -1,13 +1,17 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { TabGroup } from '@shared/browser'
+import { tabControls } from '@shared/extensions/controls'
 import Icon from '../../components/Icon.vue'
+import { extControls, extensions } from '../../lib/extensions'
+import ExtButton from './ExtButton.vue'
 import { OWN_MENU } from '../../lib/ownMenu'
 import { useBrowserView } from './browserViewContext'
 
 /**
  * A tab on the strip: its icon (loading — a spinner), its title, its sound (a click turns it off / on), its cross. A
- * pinned one — its icon alone, no cross; a grouped one — underlined in its group's colour.
+ * pinned one — its icon alone, no cross; a grouped one — underlined in its group's colour. The extensions' buttons
+ * placed on it stand before its sound (not on a pinned one: no room).
  */
 const props = defineProps<{ id: string; pi: number; active: boolean; pinned?: boolean; group?: TabGroup }>()
 const view = useBrowserView()
@@ -20,6 +24,8 @@ const tip = computed(() => {
   const sleep = t.value?.asleep ? '\nВкладка спит (память освобождена) — откроется при показе' : ''
   return `${head}${t.value?.url ?? ''}${sleep}`
 })
+/** The extensions' buttons of this tab. */
+const exts = computed(() => (props.pinned ? [] : tabControls(extControls.value, extensions.value, props.id, t.value?.url ?? '')))
 /** The middle button: closed (not a pinned one). */
 function onMiddle(): void {
   if (!props.pinned) closeTab(props.id)
@@ -44,6 +50,7 @@ function onMiddle(): void {
     <img v-else-if="t?.favicon" class="fav tw:flex-none tw:w-14 tw:h-14 tw:group-[.asleep]/tab:opacity-[0.55]" :src="t.favicon" alt="" />
     <Icon v-else name="globe" :size="12" class="fav0 tw:[&&]:flex-none tw:text-muted tw:group-[.asleep]/tab:opacity-[0.55]" />
     <span v-if="!pinned" class="tname tw:flex-1 tw:min-w-0 tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap tw:group-[.asleep]/tab:opacity-[0.55]">{{ t?.title || 'Новая вкладка' }}</span>
+    <ExtButton v-for="c in exts" :key="`${c.extId}|${c.id}`" :control="c" :tab-id="id" small />
     <button v-if="t?.audible || t?.muted" class="snd tw:flex-none tw:inline-flex tw:p-2 tw:border-0 tw:rounded-r2 tw:[background:none] tw:text-muted tw:hover:bg-white/10 tw:hover:text-text tw:group-[.pinned]/tab:absolute tw:group-[.pinned]/tab:top-0 tw:group-[.pinned]/tab:right-0 tw:group-[.pinned]/tab:p-1" :title="t.muted ? 'Звук выключен — включить' : 'Играет звук — выключить'" @click.stop="toggleMute(id)"><Icon :name="t.muted ? 'volumeOff' : 'volume'" :size="pinned ? 10 : 12" /></button>
     <button v-if="!pinned" class="tx tw:flex-none tw:inline-flex tw:p-2 tw:border-0 tw:rounded-r2 tw:[background:none] tw:text-muted tw:opacity-0 tw:group-hover/tab:not-group-[.on]/tab:opacity-100 tw:group-[.on]/tab:opacity-100 tw:hover:bg-white/10 tw:hover:text-down-fg tw:hover:enabled:border-border-3" title="Закрыть (Ctrl+W, средняя кнопка)" @click.stop="closeTab(id)"><Icon name="x" :size="11" /></button>
   </div>

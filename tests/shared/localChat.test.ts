@@ -14,6 +14,11 @@ describe('a chat kept on this computer', () => {
     expect(b.chat.readSeq).toBe(1)
     expect(roomOfLocal(b.chat, ME)).toMatchObject({ id: ID, members: [ME], lastSeq: 2, readSeq: 1, agents: empty().agents })
   })
+  it('its date: when it was made — or, kept before that was, its first message', () => {
+    expect(roomOfLocal({ ...empty(), createdAt: 5 }, ME).createdAt).toBe(5)
+    expect(roomOfLocal(postLocal(empty(), ME, { text: 'Вопрос' }, 10).chat, ME).createdAt).toBe(10)
+    expect(roomOfLocal(empty(), ME).createdAt).toBeUndefined()
+  })
   it('brought to the server as its history: each message by its own id, the agent by its id', () => {
     const a = postLocal(empty(), ME, { text: 'Вопрос' }, 10)
     const b = postLocal(a.chat, ME, { text: 'Ответ', agent: { id: 'dev-me:p1', name: 'ИИ · Виктор' }, chain: 1 }, 20)

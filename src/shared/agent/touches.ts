@@ -56,9 +56,10 @@ const TOOL_TOUCHES: Record<string, (a: Args, doc: string) => Seen[]> = {
     const l = linksIn(raw)[0] ?? { kind: 'note' as const, raw, target: raw.replace(/^\[\[|\]\]$/g, '') }
     return raw ? [LINKED[l.kind](l)] : []
   },
-  notes_search: (a) => [{ kind: 'search', op: 'search', ref: s(a.query), label: `«${cut(s(a.query), 40)}»` }],
+  kb_search: (a) => [{ kind: 'search', op: 'search', ref: s(a.query), label: `«${cut(s(a.query), 40)}»` }],
+  kb_read: (a) => note('read', s(a.ref).replace(/#L\d+(?:-L?\d+)?$/, '')),
   notes_list: (a) => [{ kind: 'folder', op: 'read', ref: s(a.folder), label: s(a.folder) || 'все заметки' }],
-  note_related: (a, doc) => note('read', s(a.path) || doc),
+  kb_related: (a, doc) => note('read', s(a.ref).replace(/#L\d+(?:-L?\d+)?$/, '') || doc),
   chat_history: () => [{ kind: 'chat', op: 'read', ref: '', label: 'история чата' }],
   share_to_chat: (a) => note('write', s(a.path)),
   folder_create: (a) => [{ kind: 'folder', op: 'write', ref: [s(a.folder), s(a.name)].filter(Boolean).join('/'), label: s(a.name) }],

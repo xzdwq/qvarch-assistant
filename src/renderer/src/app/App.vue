@@ -37,6 +37,8 @@ import { startSharedFolders } from '@nb/workspace/sharedFolders'
 import { startSharedRunResults } from '@nb/workspace/sharedRunResults'
 import { startSharedAttachments } from '@nb/workspace/sharedAttachments'
 import Popover from '../components/Popover.vue'
+import AgentPanel from './agent/AgentPanel.vue'
+import { provideAgentPanel } from './agent/agentPanelContext'
 setupLinks()
 // the browser's news from the start (a tab the app opens is placed even before the section is first shown)
 startBrowser()
@@ -57,6 +59,8 @@ startIslandChat()
 // the chats every chat block, the feed and the comments of this window work with; a run's text sent into one too
 provideChatPort(chatPortLocal)
 setChatSend(chatPortLocal.send)
+// the chat with one's agents from any section (the logo opens it)
+const agentPanel = provideAgentPanel()
 // the app's own links (a shared note — joined by its code when not here yet, a task, an event) open wherever clicked
 startAppLinks()
 // the shared folders kept in step from the start (not only once the notebook is opened)
@@ -192,10 +196,10 @@ function setAppZoom(z: number): void {
   <div class="shell tw:flex tw:flex-col tw:h-screen">
     <header class="titlebar tw:relative tw:z-50 tw:flex-none tw:h-38 tw:flex tw:items-stretch tw:gap-4 tw:pt-0 tw:pr-140 tw:pb-0 tw:pl-0 tw:bg-bg tw:select-none tw:@container">
       <div class="tside tw:flex-[1_0_auto] tw:min-w-0 tw:flex tw:items-center tw:gap-4">
-      <div class="brand tw:[-webkit-app-region:drag] tw:flex tw:items-center tw:gap-7 tw:pt-0 tw:pr-14 tw:pb-0 tw:pl-12 tw:border-r tw:border-r-border tw:text-accent">
+      <button type="button" class="brand nodrag tw:cursor-default tw:flex tw:items-center tw:gap-7 tw:pt-0 tw:pr-14 tw:pb-0 tw:pl-12 tw:border-0 tw:border-r tw:border-r-border tw:bg-transparent tw:text-accent tw:hover:bg-hover tw:[&.on]:bg-accent-soft" :class="{ on: agentPanel.open.value }" title="Чат и агент" aria-label="Чат и агент" @click="agentPanel.toggle()">
         <Icon name="qlogo" :size="17" :stroke="3.8" />
         <b class="tw:font-data tw:text-[11.5px] tw:font-bold tw:tracking-[0.14em] tw:text-text-hi tw:@max-[980px]:hidden">QVARCH</b>
-      </div>
+      </button>
 
       <SectionNav :sections="menu" />
 
@@ -226,8 +230,12 @@ function setAppZoom(z: number): void {
 
     <SeriesAsk />
     <ShellApprovalDialog />
+    <!-- the agent panel docked on the left (over the screen — moved to the page's body) -->
+    <div class="tw:flex-1 tw:min-h-0 tw:flex">
+    <AgentPanel v-if="agentPanel.open.value && agentPanel.mode.value === 'docked'" />
+    <Teleport to="body"><AgentPanel v-if="agentPanel.open.value && agentPanel.mode.value === 'popup'" /></Teleport>
     <!-- the window's areas: the main one and the split's (the app's zoom on both) -->
-    <div v-if="settings" class="areas tw:flex-1 tw:min-h-0 tw:flex" :class="areasFlow" :style="{ zoom: appZoom / 100 }">
+    <div v-if="settings" class="areas tw:min-w-0 tw:flex-1 tw:min-h-0 tw:flex" :class="areasFlow" :style="{ zoom: appZoom / 100 }">
     <main class="tw:flex-1 tw:overflow-auto tw:min-h-0 tw:[&:has(>_.tools)]:not-[&:has(>_.nb)]:not-[&:has(>_.rep)]:not-[&:has(>_.sh)]:not-[&:has(>_.rel)]:not-[&:has(>_.ps)]:not-[&:has(>_.tv)]:not-[&:has(>_.hv)]:not-[&:has(>_.termslot)]:overflow-hidden tw:[&:has(>_.nb)]:not-[&:has(>_.rep)]:not-[&:has(>_.sh)]:not-[&:has(>_.rel)]:not-[&:has(>_.ps)]:not-[&:has(>_.tv)]:not-[&:has(>_.hv)]:not-[&:has(>_.termslot)]:overflow-hidden tw:[&:has(>_.rep)]:not-[&:has(>_.sh)]:not-[&:has(>_.rel)]:not-[&:has(>_.ps)]:not-[&:has(>_.tv)]:not-[&:has(>_.hv)]:not-[&:has(>_.termslot)]:overflow-hidden tw:[&:has(>_.sh)]:not-[&:has(>_.rel)]:not-[&:has(>_.ps)]:not-[&:has(>_.tv)]:not-[&:has(>_.hv)]:not-[&:has(>_.termslot)]:overflow-hidden tw:[&:has(>_.rel)]:not-[&:has(>_.ps)]:not-[&:has(>_.tv)]:not-[&:has(>_.hv)]:not-[&:has(>_.termslot)]:overflow-hidden tw:[&:has(>_.ps)]:not-[&:has(>_.tv)]:not-[&:has(>_.hv)]:not-[&:has(>_.termslot)]:overflow-hidden tw:[&:has(>_.tv)]:not-[&:has(>_.hv)]:not-[&:has(>_.termslot)]:overflow-hidden tw:[&:has(>_.hv)]:not-[&:has(>_.termslot)]:overflow-hidden tw:[&:has(>_.termslot)]:overflow-hidden tw:min-w-0" @pointerdown.capture="focusArea('main')" @focusin="focusArea('main')">
       <Transition name="fade" mode="out-in">
         <!-- a kept section shown here is one of the ones below; another one is made here -->
@@ -243,6 +251,7 @@ function setAppZoom(z: number): void {
     </main>
     <!-- the split's area: one section of the bar beside the main one -->
     <SplitPane v-if="split.section" :settings="settings" @settings="onSettings" />
+    </div>
     </div>
     <TermDock :zoom="appZoom" />
     <StatusBar :section="sectionName" @browser="openPlace('browser')" />

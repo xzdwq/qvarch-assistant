@@ -1,5 +1,5 @@
 import { ipcRenderer } from 'electron'
-import { PAGE_CHANNELS, type PageAsks, type PageEvents, type PageSends } from '../shared/browser/pageChannels'
+import { PAGE_CHANNELS, type PageAskArgsOf, type PageAsks, type PageEvents, type PageSends } from '../shared/browser/pageChannels'
 
 /** A browser page's preload ↔ main, by the names and payloads of shared/browser/pageChannels.ts. */
 
@@ -12,6 +12,6 @@ export function sendMain<K extends keyof PageSends>(name: K, ...a: PageSends[K])
   ipcRenderer.send(PAGE_CHANNELS[name], ...a)
 }
 /** A question to main. */
-export function askMain<K extends keyof PageAsks>(name: K): Promise<PageAsks[K]> {
-  return ipcRenderer.invoke(PAGE_CHANNELS[name]) as Promise<PageAsks[K]>
+export function askMain<K extends keyof PageAsks>(name: K, ...a: PageAskArgsOf<K>): Promise<PageAsks[K]> {
+  return ipcRenderer.invoke(PAGE_CHANNELS[name], ...a) as Promise<PageAsks[K]>
 }

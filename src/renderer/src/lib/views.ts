@@ -1,5 +1,6 @@
 import { ref, watch } from 'vue'
 import { mainAfterSplit } from '@shared/appSplit'
+import { APP_SECTION_LABEL, isAppSection, type AppSection } from '@shared/appSections'
 import { headerIds, placeOf } from '@shared/places'
 import { focusArea, focusedArea, split, type Area } from './appSplit'
 import type { UiPrefs } from '@shared/types'
@@ -8,17 +9,17 @@ import { readStoredText, writeStoredText } from './storedRef'
 
 /** The bar's sections of the main window, in the default menu order. */
 const BAR_SECTIONS = [
-  { id: 'work', icon: 'checkSquare', label: 'Моя работа' },
-  { id: 'notebook', icon: 'notebook', label: 'Блокнот' },
-  { id: 'release', icon: 'branch', label: 'Релиз' },
-  { id: 'browser', icon: 'globe', label: 'Браузер' },
-  { id: 'http', icon: 'api', label: 'HTTP' },
-  { id: 'terminal', icon: 'terminal', label: 'Терминал' },
-  { id: 'tools', icon: 'wrench', label: 'Инструменты' },
-] as const
+  { id: 'work', icon: 'checkSquare', label: APP_SECTION_LABEL.work },
+  { id: 'notebook', icon: 'notebook', label: APP_SECTION_LABEL.notebook },
+  { id: 'release', icon: 'branch', label: APP_SECTION_LABEL.release },
+  { id: 'browser', icon: 'globe', label: APP_SECTION_LABEL.browser },
+  { id: 'http', icon: 'api', label: APP_SECTION_LABEL.http },
+  { id: 'terminal', icon: 'terminal', label: APP_SECTION_LABEL.terminal },
+  { id: 'tools', icon: 'wrench', label: APP_SECTION_LABEL.tools },
+] as const satisfies ReadonlyArray<{ id: Exclude<AppSection, 'settings'>; icon: string; label: string }>
 export type BarView = (typeof BAR_SECTIONS)[number]['id']
 /** A section of the main window (the settings — by their own button, not on the bar). */
-export type View = BarView | 'settings'
+export type View = AppSection
 export interface Section {
   id: BarView
   icon: string
@@ -26,7 +27,7 @@ export interface Section {
 }
 export const VIEWS: readonly Section[] = BAR_SECTIONS
 const VIEW_IDS = VIEWS.map((v) => v.id)
-const isView = (id: string): id is View => id === 'settings' || VIEW_IDS.some((v) => v === id)
+const isView = (id: string): id is View => isAppSection(id)
 /** A bar section's icon and label (its item in «Инструменты» shows the same). */
 export function sectionLook(id: BarView): Pick<Section, 'icon' | 'label'> {
   const { icon, label } = VIEWS.find((v) => v.id === id)!

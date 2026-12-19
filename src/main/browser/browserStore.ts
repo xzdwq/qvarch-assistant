@@ -52,6 +52,14 @@ export function readBrowserSettingsFile(root: string): BrowserSettings {
  * the open tabs in data/browser.json; every opening by days in data/browser-history.json (read when first needed). Written a moment
  * after a change, at once on the way out.
  */
+/** The openings kept in a history file (none — no file yet). */
+function visitsInFile(file: string): Visit[] | undefined {
+  const d = readJsonFile<{ visits?: Visit[] }>(file)
+  return Array.isArray(d?.visits) ? d.visits.filter((v) => v && typeof v.url === 'string' && typeof v.at === 'number') : undefined
+}
+/** The browser's openings as saved (the browser not started this time — read from its file). */
+export const savedVisits = (root: string): Visit[] => visitsInFile(join(root, 'browser-history.json')) ?? []
+
 export class BrowserStore {
   readonly data: BrowserData
   private file: string
@@ -177,10 +185,8 @@ export class BrowserStore {
   /** The history by days — read when first needed (the older history: one opening per page, its last). */
   private visitsAll(): Visit[] {
     if (this.visitList) return this.visitList
-    let list: Visit[] | undefined
-    const d = readJsonFile<{ visits?: Visit[] }>(this.visitsFile)
-    if (Array.isArray(d?.visits)) list = d.visits.filter((v) => v && typeof v.url === 'string' && typeof v.at === 'number')
-    list ??= this.data.history.map((h) => ({ id: browserId(), url: h.url, title: h.title, at: h.last })).sort((a, b) => b.at - a.at)
+    let list = visitsInFile(this.visitsFile)
+    list ??=this.data.history.map((h) => ({ id: browserId(), url: h.url, title: h.title, at: h.last })).sort((a, b) => b.at - a.at)
     this.visitList = list
     this.trimVisits()
     return list

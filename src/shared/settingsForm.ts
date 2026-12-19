@@ -2,6 +2,7 @@ import type { PublicSettings, SettingsPatch, UiPrefs } from './types'
 import { isProductive } from './kinds'
 import { jiraSiteUrl, projectKeys } from './jira'
 import { DEFAULT_UI } from './ui'
+import { DEFAULT_ACTIVITY_LOG } from './tracker/activity'
 
 /** The settings screen's form, from the saved settings (what «Сохранить» keeps; some fields apply at once). */
 export function settingsFormFrom(s: PublicSettings) {
@@ -11,6 +12,7 @@ export function settingsFormFrom(s: PublicSettings) {
     kinds: s.kinds.map((k) => ({ ...k, productive: isProductive(s.kinds, k.id) })),
     captureTitles: s.captureTitles,
     countKeys: s.countKeys,
+    activityLog: { ...DEFAULT_ACTIVITY_LOG, ...s.activityLog },
     pillOpacity: Math.round((s.island.opacity ?? 1) * 100),
     jiraClientId: s.jira.clientId ?? '',
     jiraSite: s.jira.site ?? '',
@@ -41,6 +43,7 @@ export function settingsPatchFrom(f: SettingsForm): SettingsPatch {
     env: f.env,
     captureTitles: f.captureTitles,
     countKeys: f.countKeys,
+    activityLog: { ...f.activityLog },
     island: { opacity: f.pillOpacity / 100 },
     jira: { clientId: f.jiraClientId.trim() || undefined, site: jiraSiteUrl(f.jiraSite), projects: projectKeys(f.jiraProjects), syncMin: f.jiraSyncMin },
     voice: { enabled: f.voiceEnabled, autoTranscribe: f.autoTranscribe, model: f.voiceModel, micId: f.micId },

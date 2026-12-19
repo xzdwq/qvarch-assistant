@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * A chat's settings, one button: its notifications (its own way — on / off; as all chats until set) and whether the
- * room's others may call one's own AI here (off by default: one's AI answers oneself only). A local chat has no others.
+ * room's others may call one's own AI here (off by default: one's AI answers oneself only), whether one's AI does
+ * risky steps here unasked (on by default). A local chat has no others.
  */
 import { computed, ref } from 'vue'
 import { notifiesIn } from '@shared/transport/constants'
@@ -12,6 +13,7 @@ import Popover from '@renderer/components/Popover.vue'
 import { setMyAgentsOpen } from '@renderer/lib/agents'
 import { chatMe, chatPrefs } from '@renderer/lib/chat'
 import { setChatNotify } from '@renderer/lib/chatActions'
+import { autoApproveIn, setAutoApprove } from '@renderer/lib/agent/approvals'
 
 const props = defineProps<{ room: ChatRoom; live: boolean; local: boolean }>()
 const btn = ref<HTMLElement>()
@@ -20,6 +22,7 @@ const busy = ref(false)
 const error = ref('')
 
 const notifies = computed(() => notifiesIn(chatPrefs.value, props.room.id))
+const autoApprove = computed(() => autoApproveIn(props.room.id).value)
 const mine = computed(() => (props.room.agents ?? []).filter((a) => a.owner === chatMe.value))
 const agentsOpen = computed(() => mine.value.some((a) => a.open))
 /** Why the AI switch is off-limits (none — it may be switched). */
@@ -65,6 +68,11 @@ async function act(fn: () => Promise<unknown>, box: EventTarget | null, now: () 
       <Icon name="sparkles" :size="14" class="tw:flex-none tw:text-muted" />
       <span class="tw:flex-1 tw:min-w-0 tw:truncate">Мой ИИ могут звать другие</span>
       <input type="checkbox" :checked="agentsOpen" :disabled="busy || !!agentsWhy" @change="(e) => act(() => setMyAgentsOpen(room, !agentsOpen), e.target, () => agentsOpen)" />
+    </label>
+    <label class="tw:flex tw:items-center tw:gap-8 tw:min-h-30 tw:px-4 tw:rounded-[10px] tw:cursor-pointer tw:hover:bg-hover" title="Ваш ИИ в этом чате делает рискованные шаги (меняет расширения, удаляет, запускает код на странице) без карточки «Разрешить». Ход, вызванный другим человеком, их всё равно не делает">
+      <Icon name="checkCheck" :size="14" class="tw:flex-none tw:text-muted" />
+      <span class="tw:flex-1 tw:min-w-0 tw:truncate">Авторазрешение действий ИИ</span>
+      <input type="checkbox" :checked="autoApprove" @change="setAutoApprove(room.id, !autoApprove)" />
     </label>
     <span v-if="error" class="tw:text-down-fg">{{ error }}</span>
   </Popover>

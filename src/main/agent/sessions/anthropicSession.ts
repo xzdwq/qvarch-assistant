@@ -2,17 +2,23 @@ import Anthropic from '@anthropic-ai/sdk'
 import type { ModelSession, ModelStep, ToolResult, ToolSpec } from '../../../shared/agent/agentLoop'
 
 /** A conversation with Claude over the Messages API (the official SDK): its history kept as the API takes it. */
+const anthropicTools = (tools: ToolSpec[]): Anthropic.Tool[] => tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.schema as Anthropic.Tool.InputSchema }))
+
 export class AnthropicSession implements ModelSession {
   private readonly client: Anthropic
   private readonly messages: Anthropic.MessageParam[]
-  private readonly tools: Anthropic.Tool[]
+  private tools: Anthropic.Tool[]
 
   constructor(
     private readonly o: { key: string; baseUrl?: string; model: string; system: string; prompt: string; tools: ToolSpec[] },
   ) {
     this.client = new Anthropic({ apiKey: o.key, ...(o.baseUrl ? { baseURL: o.baseUrl } : {}) })
     this.messages = [{ role: 'user', content: o.prompt }]
-    this.tools = o.tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.schema as Anthropic.Tool.InputSchema }))
+    this.tools = anthropicTools(o.tools)
+  }
+  /** The next step's tools. */
+  useTools(tools: ToolSpec[]): void {
+    this.tools = anthropicTools(tools)
   }
 
   async step(signal: AbortSignal): Promise<ModelStep> {

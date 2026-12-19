@@ -4,6 +4,8 @@ import type { FolderMenuPick, FolderPopupData } from './browser/bookmarkMenu'
 import type { BookmarkPlace } from './browser/bookmarkTree'
 import type { TurnAnswer, TurnRequest } from './agent/turn'
 import type { TurnLog } from './agent/turnLog'
+import type { OpenTurn } from './agent/openTurn'
+import type { AgentStepNote } from './agent/steer'
 import type { DocAi } from './agent/docAi'
 import type { CronJob, CronRun } from './cronJobs'
 import type { ValueFileApi } from './valueFiles'
@@ -28,6 +30,7 @@ import type { SshApi, SshEventArgs } from './ssh/api'
 import type { ShellValue } from './shell/output'
 import type { TestFilesApi } from './testFiles'
 import type { SqlApi } from './sql'
+import type { ExtensionsApi } from './extensions/api'
 import type { TableFileApi } from './tableData'
 import type { PwBrowser } from '../notebook/domain/blockInfo'
 import type { LoopJob, LoopResult, PassResult } from '../notebook/domain/loop'
@@ -320,6 +323,8 @@ export interface QaApi {
   files<K extends keyof TestFilesApi>(m: K, ...a: Parameters<TestFilesApi[K]>): Promise<Awaited<ReturnType<TestFilesApi[K]>>>
   /** «Базы данных»: the connections, a query run / explained / stopped, the notebook's queries (see SqlApi). */
   sql<K extends keyof SqlApi>(m: K, ...a: Parameters<SqlApi[K]>): Promise<Awaited<ReturnType<SqlApi[K]>>>
+  /** The Браузер's extensions (by method name). */
+  extensions<K extends keyof ExtensionsApi>(m: K, ...a: Parameters<ExtensionsApi[K]>): Promise<Awaited<ReturnType<ExtensionsApi[K]>>>
   /** Table files: rows saved as Excel / CSV, a table file read as a grid, the clipboard's table (see TableFileApi). */
   tableFile<K extends keyof TableFileApi>(m: K, ...a: Parameters<TableFileApi[K]>): Promise<Awaited<ReturnType<TableFileApi[K]>>>
   /** A note's value kept as a file each run (the «Сохранить в файл» block); its folder opened, chosen. */
@@ -518,11 +523,19 @@ export interface QaApi {
   agentModels(id: string): Promise<string[]>
   /** An agent's turn (a chat called it): its answer when done. */
   agentRun(req: TurnRequest): Promise<TurnAnswer>
+  /** A chat's name by the profile's model from its first question and answer ('' — none). */
+  agentTitle(profile: string, question: string, answer: string): Promise<string>
   agentStop(turn: string): void
   /** The notes' hidden texts (blocks with `hide`) — masked in whatever the AI is given; kept in memory only. */
   agentHidden(secrets: string[]): void
   /** A turn's full record — what went to the model and what it said (only the turns this computer ran). */
   agentTurnLog(turn: string): Promise<TurnLog | undefined>
+  /** A message to a turn going on (its model reads it at its next step): taken, or not (then — a turn of its own). */
+  agentSteer(turn: string, name: string, text: string): Promise<boolean>
+  /** What an agent's turn is doing now (calls a tool, thinks, waits for a yes). */
+  onAgentStep(cb: (s: AgentStepNote) => void): () => void
+  /** The turns the last run's closing cut (once: the next call — none). */
+  agentLeftOver(): Promise<OpenTurn[]>
   /** The harness: its settings (a new chat's), each room's own (set in its chat), each room's last run (kept after every step). */
   harnessState(): Promise<{ settings: HarnessSettings; rooms: Record<string, HarnessSettings>; runs: HarnessRun[] }>
   harnessSaveSettings(s: HarnessSettings): Promise<HarnessSettings>

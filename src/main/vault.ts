@@ -18,7 +18,8 @@ import { readVaultTree } from './vault/vaultTree'
 import { VaultFacts } from './vault/vaultFacts'
 import { eventMentions, searchNotes } from './vault/vaultSearch'
 import { VaultGraph } from './vault/vaultGraph'
-import type { NotebookGraph, RelatedNote } from '../shared/notebook/graph'
+import type { GraphReason, NotebookGraph, RelatedNote } from '../shared/notebook/graph'
+import type { KbHit } from './vault/graphStore'
 
 /** A new thing's default name and extension, by its kind. */
 const NEW_KIND: Record<VaultEntryKind, { name: string; ext: string }> = {
@@ -240,6 +241,14 @@ export class Vault {
   /** «Связи»: the notes linking here, and the related ones with why. */
   related(rel: string): { backlinks: string[]; related: RelatedNote[] } {
     return this.graph.related(rel)
+  }
+  /** The knowledge base: the notes' pieces matching a query, best first (each with its note and lines). */
+  kbSearch(q: string, limit: number): KbHit[] {
+    return this.graph.kbSearch(q, limit)
+  }
+  /** The notes a query finds by their graph (`#тег`, a table, a request…), with why. */
+  graphSearch(q: string): Map<string, GraphReason[]> {
+    return this.graph.search(q)
   }
   /** Every tag of the notes with how many have it. */
   tags(): Array<{ name: string; label: string; count: number }> {

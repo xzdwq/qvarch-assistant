@@ -3,7 +3,6 @@ import { existsSync } from 'node:fs'
 import type { ApiEndpoint } from '../shared/apiMap'
 import { cleanSession, type ApiMapHost, type Bookmark, type BrowserApi, type BrowserSession, type BrowserSettings, type BrowserTab, type CertInfo, type DeviceMode, type PasswordInfo, type PwAnswer, type PwRecState, type RecFull, type RecItem, type RecState, type Visit } from '../shared/browser'
 import type { CheckProblem, CheckSettings, CheckState } from '../shared/check'
-import type { BrowserHook, HookHit, HookStatus } from '../shared/hooks'
 import { BrowserCore } from './browser/browserCore'
 import { SWITCHES_MAX } from './browser/browserStore'
 import { setPagesSandboxed, switchesAtStart } from './browser/processOptions'
@@ -28,7 +27,7 @@ import { importSources, pickPasswordsCsv, readImportBookmarks } from './browser/
 /**
  * The Браузер section's pages: each tab a WebContentsView of its own over the main window (the renderer reports
  * where each visible one goes — the rest are hidden), one persistent profile apart from the app. The tabs live in
- * BrowserCore, the rest in ./browser/ — the data on disk, the recordings, the hooks' search, «Проверка», the device
+ * BrowserCore, the rest in ./browser/ — the data on disk, the recordings, the extensions, «Проверка», the device
  * mode, passwords, certificates; this class answers the window's calls by name (BrowserApi), each from its part.
  */
 export class Browser extends BrowserCore implements BrowserApi {
@@ -67,7 +66,8 @@ export class Browser extends BrowserCore implements BrowserApi {
    * own tab of its last run, taken there; else a new one at that address (a blank one — the scenario names none).
    */
   runTab(owner: string, url?: string): Tab {
-    const at = url ? [...this.tabs.values()].find((x) => sameAddress(x.asleep ? x.t.url : x.view.webContents.getURL() || x.t.url, url)) : undefined
+    // (an extension's page in the background is not taken: a scenario would bring it to the strip)
+    const at = url ? [...this.tabs.values()].find((x) => !x.t.hidden && sameAddress(x.asleep ? x.t.url : x.view.webContents.getURL() || x.t.url, url)) : undefined
     const own = at ? undefined : this.tabs.get(this.runTabs.get(owner) ?? '')
     const t = at ?? own ?? this.tabs.get(this.create(url ?? 'about:blank').id)!
     this.runTabs.set(owner, t.t.id)
@@ -348,39 +348,6 @@ export class Browser extends BrowserCore implements BrowserApi {
     const r = await pickPasswordsCsv(this.window())
     if (!r) return undefined
     return { ...this.passwordVault.importLogins(r.logins), skipped: r.skipped }
-  }
-
-  // ---------- hooks ----------
-  hooksList(): BrowserHook[] {
-    return this.hooks.list()
-  }
-  hookPut(h: Partial<BrowserHook>): BrowserHook {
-    return this.hooks.put(h)
-  }
-  hookRemove(id: string): void {
-    this.hooks.remove(String(id))
-  }
-  hookHits(id: string): HookHit[] {
-    return this.hooks.hits(String(id))
-  }
-  hookClearHits(id: string): void {
-    this.hooks.clearHits(String(id))
-  }
-  hookSkip(): void {
-    this.hooks.skip()
-  }
-  hookPause(on: boolean): HookStatus {
-    this.hooks.pause(!!on)
-    this.hookSearch.syncAll()
-    return this.hooks.getStatus()
-  }
-  hookStatus(): HookStatus {
-    return this.hooks.getStatus()
-  }
-  /** The hooks of the open tab now (its CSS / JS again — after an edit). */
-  hookReapply(id: string): void {
-    const t = this.tabs.get(id)
-    if (t && !t.asleep) t.view.webContents.reload()
   }
 
   // ---------- «Проверка», «Карта API» ----------

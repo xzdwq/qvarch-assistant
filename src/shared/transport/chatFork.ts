@@ -38,7 +38,7 @@ export function forkHistory(messages: readonly ChatMessage[], me: string, myAgen
 }
 
 /** A chat kept on this computer forked into another kept here (its messages copied under the new chat's id). */
-export function forkLocalChat(c: LocalChat, id: string, newId: () => string): LocalChat {
+export function forkLocalChat(c: LocalChat, id: string, newId: () => string, now = Date.now()): LocalChat {
   const messages = c.messages.map((m) => ({ ...m, room: id, id: newId(), clientId: newId() }))
-  return { id, title: forkTitle(c.title), agents: c.agents.map((a) => ({ ...a })), messages, readSeq: messages.at(-1)?.seq ?? 0, forkOf: c.id }
+  return { id, title: forkTitle(c.title), agents: c.agents.map((a) => ({ ...a })), messages, readSeq: messages.at(-1)?.seq ?? 0, forkOf: c.id, createdAt: now }
 }

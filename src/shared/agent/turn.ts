@@ -6,6 +6,7 @@ import type { PackLink, PackMessage } from './contextPack'
 import type { Caller } from './trigger'
 import type { TurnHarness } from './harness/report'
 import type { TurnUsage } from './usage'
+import type { AppContextSnapshot } from './appContext'
 
 /**
  * An agent's turn as the window asks main for it (the window knows the chat and the note) and as main answers it
@@ -38,6 +39,27 @@ export interface TurnRequest {
    * the blocks its criteria are checked by (the harness runs them — the agent does not, mid-turn).
    */
   harness?: { system: string; checks?: Array<{ path: string; block: string }> }
+  /** Where the chat is: in a note (a document's discussion) or in the agent panel (the app's chat). None — 'doc'. */
+  surface?: TurnSurface
+  /** Where the person is in the app as the turn starts (an app chat, its owner's call only). */
+  app?: AppContextSnapshot
+}
+/** Where a chat is: in a note, or in the agent panel (the app's). */
+export type TurnSurface = 'doc' | 'app'
+/** What a turn may reach of its owner's app: by who called it, and from where. */
+export interface TurnScope {
+  /** Told where the owner is (the section, what is open). */
+  app: boolean
+  /** The note open in the owner's notebook becomes the turn's document. */
+  focusNote: boolean
+  /** May show the owner's window elsewhere. */
+  navigate: boolean
+  /** May ask for risky steps (the owner confirms each). */
+  risky: boolean
+}
+export function turnScope(caller: Caller, surface: TurnSurface = 'doc'): TurnScope {
+  const owner = caller === 'owner'
+  return { app: owner && surface === 'app', focusNote: owner && surface === 'app', navigate: owner, risky: owner }
 }
 export interface TurnAnswer {
   text: string
@@ -48,6 +70,8 @@ export interface TurnAnswer {
   error?: string
   /** It was stopped (by the person, the app closing). */
   stopped?: boolean
+  /** A message written to it meanwhile came too late to reach the model (its last step was taken): answer it anew. */
+  steerMissed?: boolean
   /** What its calls touched (the journal's graph). */
   touches?: Touch[]
   /** The turn step by step (the journal's trajectory). */

@@ -1,6 +1,7 @@
 import { app as electronApp } from 'electron'
 import { join } from 'node:path'
 import { BROWSER_METHODS, type BrowserEventArgs } from '../../shared/browser'
+import { EXTENSION_METHODS } from '../../shared/extensions/api'
 import { SQL_METHODS } from '../../shared/sql'
 import { TEST_FILES_METHODS } from '../../shared/testFiles'
 import type { AppContext } from '../app/appContext'
@@ -19,16 +20,17 @@ import { emit, handle, handleDispatch, listen } from './router'
 export function registerBrowserIpc(app: AppContext): void {
   // the pages' preload: the section's tabs and the notes' browsers (a scenario's recorder) — one file
   const preload = join(app.mainDir, '../preload/browser.js')
-  const browser = new Browser(app.store.root, { preload, hookWorker: app.script('hookWorker.js'), inspectWorker: app.script('inspectWorker.js') }, (type, payload) => app.emitToMain('onBrowser', ...([type, payload] as BrowserEventArgs)))
+  const browser = new Browser(app.store.root, { preload, hookWorker: app.script('hookWorker.js'), extWorker: app.script('extWorker.js'), inspectWorker: app.script('inspectWorker.js') }, (type, payload) => app.emitToMain('onBrowser', ...([type, payload] as BrowserEventArgs)))
   app.browser = browser
   registerBrowserPageIpc(browser)
   registerFolderPopupIpc(app, browser)
   if (app.windows.main && !app.windows.main.isDestroyed()) browser.attach(app.windows.main)
-  electronApp.on('will-quit', () => browser.hooks.stop())
+  electronApp.on('will-quit', () => browser.extensions.stop())
   // a file picked while recording: into the notebook's «Записанные»
   browser.onRecordFiles = (paths) => app.files().recorded(paths)
 
   handleDispatch('browser', BROWSER_METHODS, () => browser)
+  handleDispatch('extensions', EXTENSION_METHODS, () => browser.extensions)
   // the notes' link cards: pages read through the browser's profile
   handle('linkPreview', async (_e, url) => {
     if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) throw new Error('не адрес страницы')

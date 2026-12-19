@@ -2,8 +2,8 @@ import { computed, ref, watch } from 'vue'
 import { checkProblems } from '../../lib/browser'
 
 const REC = 'qa.browser.rec'
-/** What the side panel shows: «Проверка», the recording, «Карта API», the hooks, the inspector, the history, the passwords. */
-export const PANEL_MODES = ['rec', 'hooks', 'check', 'map', 'inspect', 'history', 'passwords'] as const
+/** What the side panel shows: «Проверка», the recording, «Карта API», the extensions, the inspector, the history, the passwords. */
+export const PANEL_MODES = ['rec', 'extensions', 'check', 'map', 'inspect', 'history', 'passwords'] as const
 export type PanelMode = (typeof PANEL_MODES)[number]
 
 /** The side panel at the right: open or not and its width (remembered, dragged), its mode, «Проверка»'s news. */

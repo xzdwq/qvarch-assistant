@@ -1,12 +1,25 @@
 import { rmSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import type { GraphEdge, GraphNodeKind } from '../../shared/notebook/graph'
+import type { KbChunk } from '../../shared/notebook/kbChunks'
+
+/** A note's name as its pieces' title (its file name without the extension). */
+const noteTitle = (path: string) => (path.split('/').pop() ?? path).replace(/\.[^.]+$/, '')
 
 /**
  * The index's version — its layout and how the notes are read (raised when either changes: 2 — a number is a tag); another
  * one — the index is made anew (it is derived: the notes are the truth).
  */
-const SCHEMA = 3
+const SCHEMA = 5
+/** The tables a note's rows are in (each keyed by `path`). */
+const NOTE_TABLES = ['docs', 'edges', 'kb'] as const
+
+/** A piece found, with its note and how well it matched (lower — better: FTS5's bm25). */
+export interface KbHit extends KbChunk {
+  path: string
+  title: string
+  score: number
+}
 
 /** An edge of some note, as stored. */
 export interface StoredEdge extends GraphEdge {
@@ -36,12 +49,13 @@ export class GraphStore {
   private prepare(db: DatabaseSync): DatabaseSync {
     db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;')
     const version = (db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version
-    if (version !== SCHEMA) db.exec('DROP TABLE IF EXISTS docs; DROP TABLE IF EXISTS edges;')
+    if (version !== SCHEMA) db.exec(NOTE_TABLES.map((t) => `DROP TABLE IF EXISTS ${t};`).join(' '))
     db.exec(`
       CREATE TABLE IF NOT EXISTS docs (path TEXT PRIMARY KEY, hash TEXT NOT NULL, stamp TEXT NOT NULL, shared TEXT);
       CREATE TABLE IF NOT EXISTS edges (path TEXT NOT NULL, type TEXT NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL, label TEXT NOT NULL, line INTEGER NOT NULL);
       CREATE INDEX IF NOT EXISTS edges_path ON edges(path);
       CREATE INDEX IF NOT EXISTS edges_node ON edges(kind, name);
+      CREATE VIRTUAL TABLE IF NOT EXISTS kb USING fts5(path UNINDEXED, title, heading, block UNINDEXED, line_from UNINDEXED, line_to UNINDEXED, text, tokenize='unicode61 remove_diacritics 2');
       PRAGMA user_version = ${SCHEMA};
     `)
     return db
@@ -65,14 +79,25 @@ export class GraphStore {
   docOf(path: string): { hash: string; stamp: string } | undefined {
     return this.db.prepare('SELECT hash, stamp FROM docs WHERE path = ?').get(path) as { hash: string; stamp: string } | undefined
   }
-  /** A note's edges put anew. */
-  put(path: string, hash: string, stamp: string, shared: string | undefined, edges: readonly GraphEdge[]): void {
+  /** A note's edges and its knowledge-base pieces put anew. */
+  put(path: string, hash: string, stamp: string, shared: string | undefined, edges: readonly GraphEdge[], chunks: readonly KbChunk[] = []): void {
     this.tx(() => {
       this.db.prepare('INSERT INTO docs(path, hash, stamp, shared) VALUES (?, ?, ?, ?) ON CONFLICT(path) DO UPDATE SET hash = excluded.hash, stamp = excluded.stamp, shared = excluded.shared').run(path, hash, stamp, shared ?? null)
       this.db.prepare('DELETE FROM edges WHERE path = ?').run(path)
       const ins = this.db.prepare('INSERT INTO edges(path, type, kind, name, label, line) VALUES (?, ?, ?, ?, ?, ?)')
       for (const e of edges) ins.run(path, e.type, e.kind, e.name, e.label, e.line)
+      this.db.prepare('DELETE FROM kb WHERE path = ?').run(path)
+      const kb = this.db.prepare('INSERT INTO kb(path, title, heading, block, line_from, line_to, text) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      const title = noteTitle(path)
+      for (const c of chunks) kb.run(path, title, c.heading, c.block ? JSON.stringify(c.block) : null, c.lineFrom, c.lineTo, c.text)
     })
+  }
+  /** The pieces matching an FTS5 query (kbMatch), best first: a title's word counts most, then a heading's. */
+  kbSearch(match: string, limit: number): KbHit[] {
+    const rows = this.db
+      .prepare('SELECT path, title, heading, block, line_from, line_to, text, bm25(kb, 0, 5, 3, 0, 0, 0, 1) AS score FROM kb WHERE kb MATCH ? ORDER BY score LIMIT ?')
+      .all(match, limit) as Array<{ path: string; title: string; heading: string; block: string | null; line_from: number; line_to: number; text: string; score: number }>
+    return rows.map((r) => ({ path: r.path, title: r.title, heading: r.heading, ...(r.block ? { block: JSON.parse(r.block) as KbChunk['block'] } : {}), lineFrom: Number(r.line_from), lineTo: Number(r.line_to), text: r.text, score: r.score }))
   }
   /** The file touched, its text the same: its stamp only. */
   restamp(path: string, stamp: string): void {
@@ -81,13 +106,15 @@ export class GraphStore {
   /** A note (a folder — all under it) gone. */
   remove(path: string): void {
     this.tx(() => {
-      for (const t of ['docs', 'edges']) this.db.prepare(`DELETE FROM ${t} WHERE path = ? OR substr(path, 1, length(?) + 1) = ? || '/'`).run(path, path, path)
+      for (const t of NOTE_TABLES) this.db.prepare(`DELETE FROM ${t} WHERE path = ? OR substr(path, 1, length(?) + 1) = ? || '/'`).run(path, path, path)
     })
   }
   /** A note (a folder — all under it) renamed: its rows follow, nothing read again. */
   rename(from: string, to: string): void {
     this.tx(() => {
-      for (const t of ['docs', 'edges']) this.db.prepare(`UPDATE ${t} SET path = ? || substr(path, length(?) + 1) WHERE path = ? OR substr(path, 1, length(?) + 1) = ? || '/'`).run(to, from, from, from, from)
+      for (const t of NOTE_TABLES) this.db.prepare(`UPDATE ${t} SET path = ? || substr(path, length(?) + 1) WHERE path = ? OR substr(path, 1, length(?) + 1) = ? || '/'`).run(to, from, from, from, from)
+      // (a piece's title is its note's name)
+      for (const r of this.db.prepare(`SELECT DISTINCT path FROM kb WHERE path = ? OR substr(path, 1, length(?) + 1) = ? || '/'`).all(to, to, to) as Array<{ path: string }>) this.db.prepare('UPDATE kb SET title = ? WHERE path = ?').run(noteTitle(r.path), r.path)
     })
   }
   /** Every indexed note. */

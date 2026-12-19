@@ -1,8 +1,8 @@
 import { computed, ref, watch } from 'vue'
-import { laneIsFree, MINUTE } from '@shared/timeline'
+import { laneIsFree, layoutLanes, MINUTE } from '@shared/timeline'
 import type { DayData, Entry, Ms, Selection } from '@shared/types'
 import { snap } from '../../lib/viewport'
-import { laneAtOffset } from '@shared/tracker/timelineRanges'
+import { flushStart, laneAtOffset } from '@shared/tracker/timelineRanges'
 import { LANE_GAP, useTimelineLanes, type BlockView } from './useTimelineLanes'
 import type { TimelineScale } from './useTimelineScale'
 
@@ -39,6 +39,8 @@ type Drag =
 export const COPY_ID = '__copy'
 /** How long a released drag keeps its geometry on screen while the saved state comes back. */
 const PENDING_MS = 2000
+/** A moved block overlapping one of its lane by less than this (px) stands flush with it instead of taking a new lane. */
+const FLUSH_PX = 16
 /** ← / → move the selection's edge a step back / forward. */
 const SEL_KEYS: Partial<Record<string, 1 | -1>> = { ArrowLeft: -1, ArrowRight: 1 }
 
@@ -158,18 +160,31 @@ export function useTimelineDrag(props: TimelineDragProps, scale: TimelineScale, 
     hoverT.value = rawTimeAt(e.clientX)
   }
 
-  /** A moved block: snapped start, and the lane under the pointer (incl. the empty one) if that slot is free. */
+  /**
+   * A moved block: snapped start, flush with a block of its lane it barely overlaps (FLUSH_PX), and the lane under
+   * the pointer (incl. the empty one) if that slot is free.
+   */
   function dragBlock(d: Extract<Drag, { type: 'move' }>, e: PointerEvent): void {
+    const msPerPx = (to.value - from.value) / width.value
     const raw = rawTimeAt(e.clientX) - d.offset
-    const snapped = snap(raw, snapPoints.value.filter((p) => p !== d.start), (to.value - from.value) / width.value)
-    d.start = Math.max(props.bounds[0], Math.min(snapped, props.bounds[1] - d.dur))
+    const snapped = snap(raw, snapPoints.value.filter((p) => p !== d.start), msPerPx)
+    // (a copy's original keeps its place — it is not the one moving)
+    const others = d.copy ? props.data.entries : props.data.entries.filter((x) => x.id !== d.id)
+    const layout = layoutLanes(others)
+    const clamp = (t: Ms) => Math.max(props.bounds[0], Math.min(t, props.bounds[1] - d.dur))
+    const startOn = (lane: number) => clamp(flushStart(snapped, d.dur, others.filter((x) => (layout.get(x.id)?.lane ?? 0) === lane), FLUSH_PX * msPerPx))
+    d.start = startOn(d.lane)
     const el = lanes.mainLane.value
     if (!el) return
     const r = el.getBoundingClientRect()
     if (e.clientY < r.top || e.clientY > r.bottom) return
     const want = laneAtOffset(e.clientY - r.top + el.scrollTop - 5, lanes.laneH.value, LANE_GAP, lanes.totalLanes.value)
-    // (a copy's original keeps its place — it is not the one moving)
-    if (want !== d.lane && laneIsFree(props.data.entries, want, d.start, d.start + d.dur, d.copy ? undefined : d.id)) d.lane = want
+    if (want === d.lane) return
+    const there = startOn(want)
+    if (laneIsFree(props.data.entries, want, there, there + d.dur, d.copy ? undefined : d.id)) {
+      d.lane = want
+      d.start = there
+    }
   }
 
   function onMove(e: PointerEvent): void {

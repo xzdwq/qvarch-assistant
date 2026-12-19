@@ -37,6 +37,12 @@ export interface PageEvents {
   inspect: [on: boolean]
   /** A command to the page's inspector (answered by `inspectReply` with this id). */
   inspectCmd: [id: string, cmd: InspectCommand]
+  /** An extension's message to its page script (from its background). */
+  extMessage: [extId: string, msg: unknown]
+  /** A button the page script put was clicked. */
+  extClick: [extId: string, controlId: string]
+  /** A value the page script's button turns was changed (the wheel over it). */
+  extChange: [extId: string, controlId: string, value: number]
 }
 /** Page → main (no answer). */
 export interface PageSends {
@@ -47,6 +53,12 @@ export interface PageSends {
   rulerSet: [ruler: PageRuler]
   lookReply: [id: string, look: PageLook]
   inspectReply: [id: string, answer: unknown]
+  /** An extension's page script (its link's token) → its background. */
+  extSend: [extId: string, token: string, msg: unknown]
+  /** An extension's page script puts a button of this tab (`spec` none — takes it away). */
+  extUi: [extId: string, token: string, id: string, spec?: unknown]
+  /** An extension's page script sets a value of its kept data (undefined — takes it away). */
+  extStorageSet: [extId: string, token: string, key: string, value?: unknown]
 }
 /** Page → main, answered. */
 export interface PageAsks {
@@ -56,7 +68,17 @@ export interface PageAsks {
   rulerGet: PageRuler | null
   /** A new page of the tab: is its inspector on. */
   inspectGet: boolean
+  /** An extension's page script links up: is its token this page's (only then it hears its extension). */
+  extConnect: boolean
+  /** An extension's kept data (a page script with its token; not its page — none). */
+  extStorage: Record<string, unknown> | null
 }
+/** The questions that carry arguments (the others ask with none: who asks is the key). */
+export interface PageAskArgs {
+  extConnect: [extId: string, token: string]
+  extStorage: [extId: string, token: string]
+}
+export type PageAskArgsOf<K extends keyof PageAsks> = K extends keyof PageAskArgs ? PageAskArgs[K] : []
 export type PageChannel = keyof PageEvents | keyof PageSends | keyof PageAsks
 
 export const PAGE_CHANNELS = {
@@ -77,4 +99,12 @@ export const PAGE_CHANNELS = {
   inspectCmd: 'qa:inspect-cmd',
   inspectReply: 'qa:inspect-reply',
   inspectGet: 'qa:inspect-get',
+  extMessage: 'qa:ext-message',
+  extClick: 'qa:ext-click',
+  extChange: 'qa:ext-change',
+  extSend: 'qa:ext-send',
+  extUi: 'qa:ext-ui',
+  extStorageSet: 'qa:ext-storage-set',
+  extConnect: 'qa:ext-connect',
+  extStorage: 'qa:ext-storage',
 } as const satisfies Record<PageChannel, string>

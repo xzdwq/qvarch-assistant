@@ -6,6 +6,7 @@ import type { HarnessRun } from '@shared/agent/harness/model'
 import type { HarnessSettings } from '@shared/agent/harness/constants'
 import type { HarnessGuide, PlanGuides } from '@shared/agent/harness/guides'
 import type { PlanDraft } from '@shared/agent/harness/planDraft'
+import type { AgentWorking } from '@shared/agent/steer'
 
 /**
  * What a chat's parts (its messages, what one writes, the files and the voices in it) need of the chats — one
@@ -27,8 +28,8 @@ export interface ChatPort {
   isComplete(id: string): boolean
   /** «Анна печатает…» ('' — nobody). */
   typingIn(id: string): string
-  /** One's own agent working in it now (it may be stopped). */
-  workingIn(id: string): { name: string } | undefined
+  /** One's own agent working in it now, with its step (it may be stopped). */
+  workingIn(id: string): AgentWorking | undefined
   /** Kept on this computer only (no server yet). */
   isHeld(id: string): boolean
   /** Its latest messages fetched (once). */

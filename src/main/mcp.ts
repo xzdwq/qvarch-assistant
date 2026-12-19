@@ -4,6 +4,7 @@ import { readJsonFile, writeJsonAtomic } from './fsAtomic'
 import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import type { ToolAccess } from '../shared/agent/turn'
+import type { ToolArea, ToolMeta } from '../shared/agent/toolPolicy'
 
 /**
  * Qvarch as an MCP server for AI assistants (Claude Code in VS Code / the terminal, Claude Desktop): the
@@ -19,6 +20,10 @@ export interface McpTool {
   description: string
   inputSchema: Record<string, unknown>
   run: (args: Record<string, unknown>) => Promise<string>
+  /** Where it is wanted (none — a notebook tool): an in-app agent is given the core and its section's tools. */
+  areas?: readonly ToolArea[]
+  /** How risky a call is (none — by `access`): a risky one waits for its owner's yes. */
+  risk?: ToolMeta['risk']
 }
 export interface McpConfig {
   on: boolean

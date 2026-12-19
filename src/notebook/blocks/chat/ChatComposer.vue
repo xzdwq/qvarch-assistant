@@ -11,13 +11,13 @@ import { remoteError } from '@shared/remoteError'
 import Icon from '@renderer/components/Icon.vue'
 import { useEscLayer } from '@renderer/lib/usePopover'
 import { useDraft } from '@renderer/lib/drafts'
-import ChatAttachMenu from './ChatAttachMenu.vue'
-import HarnessRoomSettings from './HarnessRoomSettings.vue'
+import Popover from '@renderer/components/Popover.vue'
+import { useNarrow } from '@renderer/lib/useNarrow'
+import ChatComposerTools from './ChatComposerTools.vue'
 import { useChatPort } from './chatPort'
 import { draftIcon, draftName, draftPicture, useChatDrafts, type ChatDraft } from './useChatDrafts'
 import { useMentionInput } from './useMentionInput'
 import { useVoiceRecord } from './useVoiceRecord'
-import ChatAddressees from './ChatAddressees.vue'
 import { pickedIn } from './pickedAddressees'
 import { addresseeIn, withAddressee } from '@shared/transport/chatAddressees'
 
@@ -145,6 +145,20 @@ const onlyMentions = computed(() => !drafts.value.length && !members.value.reduc
 // (an answer picked: the input is where one writes it)
 watch(reply, (r) => r && void nextTick(() => input.value?.focus()))
 
+// ---------- narrow: the buttons beside the input go into one ----------
+/** The input row narrower than this — compact (its buttons in one menu). */
+const COMPACT_BELOW = 560
+/** The compact menu's width: room for every button in one line (the AI's chip is the widest). */
+const TOOLS_WIDTH = 320
+const row = ref<HTMLElement>()
+const compact = useNarrow(row, COMPACT_BELOW)
+const toolsBtn = ref<HTMLElement>()
+const toolsOpen = ref(false)
+watch(compact, (c) => !c && (toolsOpen.value = false))
+/** The AI the messages go to (the compact button is lit by it). */
+const addressee = computed(() => addresseeIn(pickedIn(props.room), agents.value))
+const tools = computed(() => ({ room: props.room, agents: agents.value, me: me.value, canHarness: canHarness.value, sending: sending.value, recording: voice.recording.value }))
+
 const placeholder = computed(() => (harnessOn.value ? 'Цель работы · ИИ составит план и будет работать до результата' : !chatOnline.value && !chat.isHeld(props.room) ? 'Нет связи с сервером — ИИ ответит, людям уйдёт, когда появится связь' : chatPrefs.value.sendKey === 'enter' ? 'Сообщение · Enter — отправить' : 'Сообщение · Ctrl+Enter — отправить'))
 </script>
 
@@ -181,21 +195,25 @@ const placeholder = computed(() => (harnessOn.value ? 'Цель работы · 
       </span>
     </div>
     <span v-if="sendError || refused || voice.error.value" class="tw:text-down-fg tw:text-[12px]">{{ sendError || refused || voice.error.value }}</span>
-    <div class="tw:flex tw:items-end tw:gap-6">
-      <ChatAttachMenu :disabled="sending || voice.recording.value" @files="addDrafts" @notes="addNotes" />
-      <button
-        v-if="canHarness && !voice.recording.value"
-        class="tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-36 tw:h-36 tw:p-0 tw:border-0 tw:rounded-full tw:bg-transparent tw:text-muted tw:hover:bg-hover tw:hover:text-text tw:[&.on]:bg-accent/20 tw:[&.on]:text-accent-fg"
-        :class="{ on: harnessOn }"
-        :title="harnessOn ? 'Режим harness: сообщение — цель работы (выключить)' : 'Режим harness: ИИ составит план с критериями и будет работать по шагам, сам проверяя результат'"
-        @click="harnessOn = !harnessOn"
-      >
-        <Icon name="repeat" :size="15" />
-      </button>
-      <!-- the work about to start: this chat's settings for it -->
-      <HarnessRoomSettings v-if="harnessOn && canHarness && !voice.recording.value" :room="room" :size="15" />
-      <!-- the AI every message goes to (not in the harness: its goal goes to one's own agent anyway) -->
-      <ChatAddressees v-if="agents.length && !harnessOn" :room="room" :agents="agents" :me="me" :disabled="voice.recording.value" />
+    <div ref="row" class="tw:flex tw:items-end tw:gap-6">
+      <!-- the buttons beside the input: in the row — or, the chat narrow, in one button's menu (the input keeps its room) -->
+      <ChatComposerTools v-if="!compact" v-model:harness-on="harnessOn" v-bind="tools" @files="addDrafts" @notes="addNotes" />
+      <template v-else>
+        <span ref="toolsBtn" class="tw:inline-flex tw:flex-none">
+          <button
+            class="tw:inline-flex tw:items-center tw:justify-center tw:w-36 tw:h-36 tw:p-0 tw:border-0 tw:rounded-full tw:bg-transparent tw:text-muted tw:hover:bg-hover tw:hover:text-text tw:[&.on]:bg-accent/20 tw:[&.on]:text-accent-fg"
+            :class="{ on: toolsOpen || harnessOn || !!addressee }"
+            :title="`Приложить, режим harness, кому из ИИ${harnessOn ? ' · harness включён' : addressee ? ` · сообщения идут «${addressee.name}»` : ''}`"
+            @click="toolsOpen = !toolsOpen"
+          >
+            <Icon name="plus" :size="16" />
+          </button>
+        </span>
+        <!-- opens to the right of its button (it stands at the row's left); too narrow a panel — its buttons wrap inside -->
+        <Popover v-model:open="toolsOpen" :anchor="toolsBtn" :width="TOOLS_WIDTH" align-left class="tw:fixed tw:z-5000 tw:flex tw:flex-wrap tw:items-center tw:gap-4 tw:p-6 tw:border tw:border-border-2 tw:rounded-[22px] tw:bg-pop tw:shadow-pop">
+          <ChatComposerTools v-model:harness-on="harnessOn" v-bind="tools" @files="(f) => ((toolsOpen = false), addDrafts(f))" @notes="(r, w, d) => ((toolsOpen = false), addNotes(r, w, d))" />
+        </Popover>
+      </template>
 
       <!-- recording: its time and level instead of the input -->
       <div v-if="voice.recording.value" class="tw:flex tw:flex-1 tw:items-center tw:gap-10 tw:min-w-0 tw:h-36 tw:px-14 tw:rounded-[18px] tw:bg-panel-3">

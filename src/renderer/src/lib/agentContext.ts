@@ -1,6 +1,7 @@
 import { attachForAgent } from '@shared/agent/attachLine'
 import type { AgentProfileView } from '@shared/agent/profiles'
-import type { TurnRequest } from '@shared/agent/turn'
+import { turnScope, type TurnRequest, type TurnSurface } from '@shared/agent/turn'
+import { openNotePath, snapshotNow } from './agent/appContextSources'
 import type { Caller } from '@shared/agent/trigger'
 import { durText, parseNoteLink, periodText } from '@shared/noteEvents'
 import { linksIn, type LinkKind, type NoteLinkRef } from '@shared/notebook/links'
@@ -90,7 +91,12 @@ async function voiceLine(room: string, a: ChatAttach): Promise<string> {
 export async function turnRequestFor(o: { turn: string; room: ChatRoom; message: ChatMessage; profile: AgentProfileView; caller: Caller }): Promise<TurnRequest> {
   if (!files.value.length) await loadTree()
   await showRoom(o.room.id).catch(() => undefined)
-  const path = await noteOfRoom(o.room)
+  const home = await noteOfRoom(o.room)
+  // a chat in no note is the app's chat (the agent panel): its owner's open note becomes its document, it is told
+  // where the owner is — never for someone else's call
+  const surface: TurnSurface = home ? 'doc' : 'app'
+  const scope = turnScope(o.caller, surface)
+  const path = home ?? (scope.focusNote ? openNotePath() : undefined)
   const text = path ? await textOf(path).catch(() => undefined) : undefined
   // (with the ones written with no server: they wait to go, the agent reads them)
   const loaded = talkOf(o.room.id)
@@ -117,9 +123,11 @@ export async function turnRequestFor(o: { turn: string; room: ChatRoom; message:
       list.map(async (m, i) => {
         // (the voice messages near the question are heard: their words given — the agent reads no sound)
         const attach = m.attach && isVoice(m.attach) && i > question - VOICE_HEARD && i <= question ? await voiceLine(m.room, m.attach) : m.attach && attachForAgent(m.attach)
-        return { name: authorName(m), text: m.text, ...(attach ? { attach } : {}) }
+        return { name: authorName(m), text: m.text, seq: m.seq, ...(attach ? { attach } : {}) }
       }),
     ),
     question,
+    surface,
+    ...(scope.app ? { app: snapshotNow() } : {}),
   }
 }

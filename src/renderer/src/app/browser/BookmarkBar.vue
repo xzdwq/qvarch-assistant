@@ -1,12 +1,17 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { computed, onMounted } from 'vue'
+import { barControls, type ExtControl } from '@shared/extensions/controls'
+import { keepsPage } from '@shared/extensions/model'
 import Icon from '../../components/Icon.vue'
 import { bookmarks, hostOf, recState } from '../../lib/browser'
+import { extControls, extensions, followExtensions } from '../../lib/extensions'
 import { useBrowserView } from './browserViewContext'
+import ExtBarGroup from './ExtBarGroup.vue'
 
 /**
  * The bar over the panes: the bookmarks (cut where the room ends — the buttons on the right always whole), the offer
- * to keep a password, a download's news, the side panel's button, the history, the saved passwords.
+ * to keep a password, a download's news, the extensions' buttons, the side panel's button, the history, the saved
+ * passwords.
  */
 const view = useBrowserView()
 const { openUrl } = view.tabs
@@ -16,6 +21,13 @@ const { pwAsk, pwReply, pwSite, openPasswords } = view.passwords
 const { download, reveal } = view.site
 const { recOpen, panelShows, checkNew, checkHigh } = view.side
 const { openHistory } = view.history
+const { curId } = view.tabs
+followExtensions()
+/** The extensions' buttons of the bar, by extension (a click — with the tab shown); one keeping a site — with no button too (its «open»). */
+const extBar = computed(() => {
+  const bar: ExtControl[] = barControls(extControls.value, extensions.value)
+  return extensions.value.map((x) => ({ id: x.id, ext: x, controls: bar.filter((c) => c.extId === x.id) })).filter((g) => g.controls.length || keepsPage(g.ext))
+})
 /** The history's and the passwords' buttons: lit while the side panel shows theirs. */
 const panelBtn = 'ib tw:[&:not(.bms)]:shrink-0 tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:enabled:bg-white/7 tw:hover:enabled:text-text tw:[&.on]:bg-accent/22 tw:[&.on]:text-accent-fg tw:disabled:opacity-35 tw:hover:enabled:border-border-3'
 // the folders' popup window made ready with the bar: the first folder opens at once
@@ -56,7 +68,10 @@ onMounted(() => void window.qa.browser('folderMenuPrepare'))
       <button class="tw:flex-none tw:py-1 tw:px-6 tw:text-[11px]" v-if="download.state === 'completed'" @click="reveal(download.path), (download = undefined)">Показать</button>
       <button class="x tw:flex-none tw:text-[11px] tw:inline-flex tw:p-3 tw:border-0 tw:bg-transparent tw:text-muted tw:hover:text-text" title="Закрыть" @click="download = undefined"><Icon name="x" :size="11" /></button>
     </span>
-    <button class="ib pbtn tw:[&:not(.bms)]:shrink-0 tw:relative tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:enabled:bg-white/7 tw:hover:enabled:text-text tw:[&.on]:bg-accent/22 tw:[&.on]:text-accent-fg tw:disabled:opacity-35 tw:hover:enabled:border-border-3" :class="{ on: recOpen }" :title="`Панель: проверка, запись запросов, Swagger, хуки${checkNew ? ` · найдено ${checkNew}` : ''}${recState.on ? ' · идёт запись запросов' : ''}`" @click="recOpen = !recOpen">
+    <span v-if="extBar.length" class="extbar tw:[&:not(.bms)]:shrink-0 tw:inline-flex tw:items-center tw:gap-2 tw:mr-4 tw:pr-6 tw:border-r tw:border-r-border">
+      <ExtBarGroup v-for="g in extBar" :key="g.id" :ext="g.ext" :controls="g.controls" :tab-id="curId" />
+    </span>
+    <button class="ib pbtn tw:[&:not(.bms)]:shrink-0 tw:relative tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:enabled:bg-white/7 tw:hover:enabled:text-text tw:[&.on]:bg-accent/22 tw:[&.on]:text-accent-fg tw:disabled:opacity-35 tw:hover:enabled:border-border-3" :class="{ on: recOpen }" :title="`Панель: проверка, запись запросов, Swagger, расширения${checkNew ? ` · найдено ${checkNew}` : ''}${recState.on ? ' · идёт запись запросов' : ''}`" @click="recOpen = !recOpen">
       <Icon name="list" :size="14" />
       <i v-if="recState.on" class="pdot tw:absolute tw:top-3 tw:right-3 tw:w-7 tw:h-7 tw:rounded-[50%] tw:bg-down tw:[.hsw_input:checked+&]:bg-accent tw:[.hsw_input:checked+&]:after:[transform:translateX(12px)] tw:[.hsw_input:checked+&]:after:bg-white"></i>
       <b v-if="checkNew" class="pcnt tw:absolute tw:-right-6 tw:-bottom-2 tw:min-w-16 tw:py-0 tw:px-4 tw:rounded-[8px] tw:bg-accent tw:text-white tw:text-[10px] tw:font-bold tw:leading-[15px] tw:text-center tw:[&.hot]:bg-down" :class="{ hot: checkHigh }">{{ checkNew > 99 ? '99+' : checkNew }}</b>

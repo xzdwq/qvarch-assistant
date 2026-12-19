@@ -134,6 +134,7 @@ interface RoomRow {
   anchor: CommentAnchor | null
   resolved: boolean | null
   created_by: string
+  created_ms: string | number
   parent: string | null
   fork_of: string | null
   last_seq: number
@@ -142,7 +143,7 @@ interface RoomRow {
   agents: ChatAgent[] | null
   last: MessageRow | null
 }
-const ROOM_SELECT = `select r.id, r.title, r.space, r.doc, r.anchor, r.resolved, r.created_by, r.parent, r.fork_of, r.last_seq, me.read_seq,
+const ROOM_SELECT = `select r.id, r.title, r.space, r.doc, r.anchor, r.resolved, r.created_by, (extract(epoch from r.created_at) * 1000)::bigint as created_ms, r.parent, r.fork_of, r.last_seq, me.read_seq,
     (select json_agg(json_build_object('id', d.id, 'name', d.name) order by d.name)
        from chat_members x join qa_devices d on d.id = x.device where x.room = r.id) as members,
     (select json_agg(json_build_object('id', a.id, 'name', a.name, 'owner', a.owner, 'open', a.open) order by a.added_at)
@@ -160,6 +161,7 @@ const roomOf = (r: RoomRow): ChatRoom => ({
   ...(r.space ? { space: r.space } : {}),
   ...(r.doc && r.anchor ? { doc: r.doc, anchor: r.anchor, resolved: !!r.resolved } : {}),
   createdBy: r.created_by,
+  createdAt: Number(r.created_ms),
   ...(r.parent ? { parent: r.parent } : {}),
   ...(r.fork_of ? { forkOf: r.fork_of } : {}),
   ...(r.agents?.length ? { agents: r.agents.map(({ open, ...a }) => (open ? { ...a, open } : a)) } : {}),

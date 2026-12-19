@@ -241,7 +241,7 @@ defineExpose({ focus, setTime })
         </button>
       </span>
       <div ref="fieldEl" class="qfield tw:flex-1 tw:min-w-0 tw:flex tw:items-start tw:gap-8 tw:min-h-34 tw:py-0 tw:px-10 tw:border tw:border-border-2 tw:rounded-r2 tw:bg-field tw:group-[.focused]/qa:border-accent">
-        <Icon name="plus" :size="14" class="qplus tw:[&&]:flex-none tw:mt-10 tw:text-accent-fg" />
+        <button class="qclear tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-22 tw:h-22 tw:mt-6 tw:-ml-4 tw:mr-6 tw:p-0 tw:border-0 tw:rounded-r1 tw:bg-transparent tw:text-muted tw:hover:enabled:text-text tw:hover:enabled:bg-hover tw:disabled:opacity-40" title="Очистить поле (Esc)" :disabled="!text && !attached && !attrChips.length" @mousedown.prevent @click="clear"><Icon name="x" :size="13" /></button>
         <span v-for="a in attrChips" :key="a.id" class="tw:inline-flex tw:items-center tw:gap-4 tw:flex-none tw:h-22 tw:mt-6 tw:pt-0 tw:pr-2 tw:pb-0 tw:pl-7 tw:rounded-r2 tw:bg-(--c)/16 tw:text-(--c) tw:text-[11.5px]" :style="{ '--c': a.color }" :title="`${a.name}: ${a.label}`">
           <Icon name="tag" :size="11" />{{ a.label }}
           <button class="tw:inline-flex tw:p-3 tw:border-0 tw:bg-transparent tw:text-inherit" :title="`Убрать «${a.name}»`" @click="dropAttr(a.id)"><Icon name="x" :size="10" /></button>

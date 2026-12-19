@@ -29,6 +29,10 @@ export interface BrowserTab {
   muted?: boolean
   /** Asleep: not looked at for a while, its page unloaded (it loads again when shown). */
   asleep?: boolean
+  /** The extension keeping this page open in the background (its site's page: never asleep; closed — hidden again). */
+  keptBy?: string
+  /** Not a tab of the strip now: the page lives in the background (an extension keeps it). */
+  hidden?: boolean
   /** The page did not open (no network, a bad certificate…), or its process is gone / hangs (`gone`). */
   error?: { code: number; desc: string; url: string; cert?: boolean; host?: string; gone?: PageGone }
 }

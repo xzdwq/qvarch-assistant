@@ -199,13 +199,6 @@ export function dragTabTo(p: StripPane, id: string, at: number): void {
   if (!sameList(order, p.tabs)) p.tabs = order
   normalizeStrip(p)
 }
-/** A tab dropped onto another (its middle): together in its group, or in a new group of the two. */
-export function dropOnTab(p: StripPane, id: string, target: string, newId: string): void {
-  if (id === target || isPinned(p, id) || isPinned(p, target)) return
-  const g = groupOf(p, target)
-  if (g) addToGroup(p, id, g.id)
-  else newGroup(p, [target, id], newId)
-}
 /** A pane's pinned tabs and groups taken into another (the panes joined; the strip keeps its rules there). */
 export function mergeStrip(into: StripPane, from: StripPane): void {
   into.pinned = [...(into.pinned ?? []), ...(from.pinned ?? [])]

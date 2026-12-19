@@ -11,6 +11,8 @@ import { useChatPort } from './chatPort'
 import ChatMessageItem from './ChatMessageItem.vue'
 import ChatComposer from './ChatComposer.vue'
 import ChatHarnessPanel from './ChatHarnessPanel.vue'
+import ChatApprovalCard from './ChatApprovalCard.vue'
+import ChatAgentStatus from './ChatAgentStatus.vue'
 
 /**
  * `readonly` — the messages only (one who may read, not write: a reader of a shared note); `also` — the branches
@@ -142,10 +144,8 @@ async function showMessage(room: string, seq: number): Promise<void> {
       </div>
       </template>
     </div>
-    <div class="tw:flex tw:items-center tw:gap-6 tw:h-20 tw:my-4 tw:px-6 tw:text-muted tw:text-[11.5px] tw:whitespace-nowrap">
-      <span class="tw:min-w-0 tw:truncate">{{ working ? `${working.name} работает…` : typing }}</span>
-      <button v-if="working" class="tw:inline-flex tw:flex-none tw:items-center tw:gap-3 tw:h-20 tw:py-0 tw:px-8 tw:rounded-full tw:text-[11px]" title="Остановить ИИ" @click="chat.stopAgent(room)"><Icon name="stop" :size="9" />Стоп</button>
-    </div>
+    <ChatAgentStatus :working="working" :typing="typing" @stop="chat.stopAgent(room)" />
+    <ChatApprovalCard v-if="!readonly" :room="room" />
     <ChatHarnessPanel v-if="!readonly && chat.harness?.runOf(room)" :room="room" />
     <ChatComposer v-if="!readonly" ref="composer" v-model:reply="reply" :room="room" @sent="nextTick(toBottom)" />
   </div>

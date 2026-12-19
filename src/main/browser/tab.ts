@@ -41,6 +41,10 @@ export interface Tab {
   asleep?: boolean
   /** When it was last on the screen. */
   seen: number
+  /** When it last played sound or its media stopped (it rests from then — `mayFallAsleep`). */
+  heardAt?: number
+  /** Its page plays media now: never asleep, never slowed down in the background. */
+  playing?: boolean
 }
 export type Box = { x: number; y: number; w: number; h: number }
 /** Where a visible tab's page goes (the renderer's rectangle), its docked tools, its device-mode scale. */

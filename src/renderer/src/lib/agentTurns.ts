@@ -4,6 +4,8 @@ import type { TraceLine } from '@shared/agent/agentLoop'
 import type { TurnAnswer } from '@shared/agent/turn'
 import { ATTACH_MAX, attachBytes, authorName, CHAT_TEXT_MAX, mentionable, mentionsIn, replyOf, type ChatAttach, type ChatMessage, type ChatRoom } from '@shared/transport/chat'
 import { docTurnOf } from '@shared/agent/docAi'
+import { leftOverText } from '@shared/agent/openTurn'
+import { joinsTurn, type AgentStepNote } from '@shared/agent/steer'
 import { addDocTurn } from '@nb/workspace/docAiStore'
 import { useTransport } from './transport'
 import { isRecord, readStored, writeStored } from './storedRef'
@@ -17,6 +19,8 @@ import { resolveWiki } from '@shared/vault'
 import { docPaths } from '@nb/workspace/sharedDocs'
 import { files } from './notebook'
 import { chatMe, chatRooms, isHeld, messagesOf, onRoomMessage, postMessage, roomOf, showRoom, tellAgentWorking } from './chat'
+import { renameChat } from './chatActions'
+import { wantsTitle } from '@shared/agent/chatTitle'
 
 /**
  * This person's agents at work in the chats: a message calling one (by its owner, or by anyone where the chat allows)
@@ -44,7 +48,11 @@ export function harnessTurn(agent: string, room: ChatRoom, message: ChatMessage,
   return new Promise((done) => enqueue(agent, { room, message, caller, harness: { system, checks, done } }))
 }
 /** The agents' turns going on now: room → the agent and its turn (one may be stopped). */
-export const agentWork = shallowRef(new Map<string, { agent: string; name: string; turn: string }>())
+export const agentWork = shallowRef(new Map<string, { agent: string; name: string; turn: string; caller: Caller }>())
+/** What each room's turn is doing now (room → its last step told: a tool, a wait for a yes, thinking). */
+export const agentSteps = shallowRef(new Map<string, AgentStepNote>())
+/** The last message written to a turn going on, by the turn (it did not reach the model — its own turn answers it). */
+const steered = new Map<string, Job>()
 const queues = new Map<string, { running: boolean; jobs: Job[] }>()
 /**
  * Messages already looked at, by the writer's own id (a message comes as the answer to a send and as an event; one
@@ -61,7 +69,19 @@ function consider(m: ChatMessage): void {
   const room = roomOf(m.room)
   if (!room) return
   const taken = harnessTakes?.(m, room)
-  for (const c of agentsCalled(m, room, chatMe.value)) if (c.agent !== taken) enqueue(c.agent, { room, message: m, caller: c.caller })
+  for (const c of agentsCalled(m, room, chatMe.value)) if (c.agent !== taken) void steerOrEnqueue(c.agent, { room, message: m, caller: c.caller })
+}
+/**
+ * A message to an agent already at work in this room: given to its turn (its model reads it at the next step) when
+ * the turn takes news; else (or too late) — a turn of its own after this one.
+ */
+async function steerOrEnqueue(agent: string, job: Job): Promise<void> {
+  const w = agentWork.value.get(job.room.id)
+  if (w && joinsTurn(w, { agent, caller: job.caller }) && (await window.qa.agentSteer(w.turn, authorName(job.message), job.message.text).catch(() => false))) {
+    steered.set(w.turn, job)
+    return
+  }
+  enqueue(agent, job)
 }
 
 // ---------- the calls missed while the app was closed or offline ----------
@@ -131,7 +151,7 @@ async function runTurn(agent: string, job: Job): Promise<void> {
   if (!profile) return job.harness?.done({ text: '', trace: [], error: 'Этого ИИ больше нет в настройках' })
   const room = roomOf(job.room.id) ?? job.room
   const turn = crypto.randomUUID()
-  agentWork.value = new Map(agentWork.value).set(room.id, { agent, name: profile.name, turn })
+  agentWork.value = new Map(agentWork.value).set(room.id, { agent, name: profile.name, turn, caller: job.caller })
   const tell = () => tellAgentWorking(room.id, { id: agent, name: profile.name })
   tell()
   const ticker = setInterval(tell, TYPING_EVERY)
@@ -152,7 +172,16 @@ async function runTurn(agent: string, job: Job): Promise<void> {
     const w = new Map(agentWork.value)
     if (w.get(room.id)?.turn === turn) w.delete(room.id)
     agentWork.value = w
+    if (agentSteps.value.get(room.id)?.turn === turn) {
+      const s = new Map(agentSteps.value)
+      s.delete(room.id)
+      agentSteps.value = s
+    }
   }
+  // a message written meanwhile that its model never read — answered by a turn of its own, after this one
+  const late = steered.get(turn)
+  steered.delete(turn)
+  if (late && answer.steerMissed) enqueue(agent, late)
   const wrote = takeTurnWrites(turn)
   const name = nameIn(room.id, agent, profile.name)
   // the turn into its document's journal (what the people see of the AI's work there)
@@ -163,6 +192,23 @@ async function runTurn(agent: string, job: Job): Promise<void> {
     ).catch(() => undefined)
   if (job.harness) return job.harness.done(answer)
   await post({ id: agent, name }, room, job.message, { ...answer, text: withPlaces(answer.text, placesOf(wrote.places)) })
+  if (job.caller === 'owner' && !answer.error && !answer.stopped && answer.text.trim()) nameRoom(room.id, profile.id, job.message.text, answer.text)
+}
+/** The rooms being named now (one naming at a time: two agents answering at once ask once). */
+const naming = new Set<string>()
+/** A chat still with the name it was made with: named by the AI that answered (the person's own name never replaced). */
+function nameRoom(room: string, profile: string, question: string, answer: string): void {
+  const r = roomOf(room)
+  if (!r || !wantsTitle(r.title) || naming.has(room)) return
+  naming.add(room)
+  void window.qa
+    .agentTitle(profile, question, answer)
+    .then((title) => {
+      const now = roomOf(room)
+      return title && now && wantsTitle(now.title) ? renameChat(room, title) : undefined
+    })
+    .catch(() => undefined)
+    .finally(() => naming.delete(room))
 }
 /** This person's name (whose agents these are). */
 const chatMeName = () => useTransport().value.name || 'владелец'
@@ -208,10 +254,24 @@ const myAgentsIn = (room: ChatRoom) => (room.agents ?? []).filter((a) => a.owner
 
 let started = false
 /** The agents listen to the chats (once, in the main window). */
+/** The turns the app's last closing cut: their agents say so in their rooms (once), so nobody waits for an answer. */
+async function tellCutTurns(): Promise<void> {
+  for (const t of await window.qa.agentLeftOver()) {
+    if (!t.agent) continue
+    await postMessage(t.room, { text: leftOverText(t), agent: { id: t.agent, name: nameIn(t.room, t.agent, t.agentName) } }).catch(() => undefined)
+  }
+}
+
 export function startAgents(): void {
   if (started) return
   started = true
   void loadAgents().catch(() => undefined)
+  void tellCutTurns().catch(() => undefined)
+  window.qa.onAgentStep((s) => {
+    // (a step of a turn already over — not shown)
+    if (agentWork.value.get(s.room)?.turn !== s.turn) return
+    agentSteps.value = new Map(agentSteps.value).set(s.room, s)
+  })
   onRoomMessage(consider)
   watch(chatRooms, (rooms) => {
     void catchUp(rooms)

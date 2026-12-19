@@ -1,4 +1,5 @@
-import type { Entry, DayData, KindDef } from '../shared/types'
+import type { Entry, DayData, KindDef, LocalTask } from '../shared/types'
+import type { ActivityEvent } from '../shared/tracker/activity'
 import type { JiraIssue } from '../shared/jira'
 import type { VaultNode } from '../shared/vault'
 import type { McpTool } from './mcp'
@@ -7,10 +8,17 @@ import { runTools } from './tools/runTools'
 import { cronTools } from './tools/cronTools'
 import type { CronSchedule } from './cron/cronSchedule'
 import { workTools } from './tools/workTools'
+import { workPlanTools } from './tools/workPlanTools'
 import { shellTools } from './tools/shellTools'
 import type { SshSession } from '../shared/ssh/sessions'
 import { dbTools } from './tools/dbTools'
 import { knowledgeTools } from './tools/knowledgeTools'
+import { appTools } from './tools/appTools'
+import { inArea } from '../shared/agent/toolPolicy'
+import type { PageActions } from './browser/pageActions'
+import type { ExtensionsApi } from '../shared/extensions/api'
+import { browserTools } from './tools/browserTools'
+import { extensionTools } from './tools/extensionTools'
 import type { ExportFormat } from '../shared/notebook/noteExport'
 import type { LinkCardData } from '../shared/notebook/linkCards'
 import { modelMask } from './agent/modelMask'
@@ -19,7 +27,8 @@ import type { DbSchema, SqlRunOut } from '../shared/sql/result'
 
 /**
  * The tools Qvarch gives an AI assistant. Reading and running — always; writing notes and keeping the time —
- * allowed beforehand (the user's choice). Time is never deleted or moved — only created and extended.
+ * allowed beforehand (the user's choice). The person's time is never deleted or moved — only created and extended;
+ * the AI changes only its own drafts the person has not touched.
  */
 export interface ToolCtx {
   tree: () => VaultNode[]
@@ -28,7 +37,19 @@ export interface ToolCtx {
   findIssues: (q: string) => JiraIssue[]
   day: (day: string) => DayData
   saveEntry: (day: string, input: Omit<Entry, 'id'> & { id?: string }, opts?: { overlap?: boolean }) => Entry
+  /** What the person did through a day (every source; titles only). */
+  activityDay: (day: string) => ActivityEvent[]
+  /** The person's own tasks (Q-n). */
+  tasks: () => LocalTask[]
+  /** An own task saved (new — the next Q-n). */
+  saveTask: (t: LocalTask) => LocalTask
+  /** The tasks taken for a day (the whole list). */
+  setDayTasks: (day: string, tasks: Array<{ key: string; summary: string }>) => void
   openInBrowser: (url: string) => void
+  /** The agent's hands in the built-in browser (opened first when it is not yet). */
+  page: () => Promise<PageActions>
+  /** The built-in browser's extensions (opened first when it is not yet). */
+  extensions: () => Promise<ExtensionsApi>
   /** A page of the built-in browser looked at (what may be acted on, with locators): the address given, else the one shown. */
   lookAtPage: (url?: string) => Promise<string>
   /** The built-in browser's inspector report of a page (its inspector turned on when off). */
@@ -54,4 +75,17 @@ export interface ToolCtx {
 }
 
 /** Every tool, by area (their answers masked: the notes' hidden values never reach the AI). */
-export const qvarchTools = (c: ToolCtx): McpTool[] => modelMask.tools([...notesTools(c), ...knowledgeTools(c), ...runTools(c), ...cronTools(c), ...workTools(c), ...shellTools(c), ...dbTools(c)])
+export const qvarchTools = (c: ToolCtx): McpTool[] =>
+  modelMask.tools([
+    ...inArea('core', appTools(c)),
+    ...inArea('notebook', notesTools(c)),
+    ...inArea('notebook', knowledgeTools(c)),
+    ...inArea('notebook', runTools(c)),
+    ...inArea('browser', browserTools(c)),
+    ...inArea('browser', extensionTools(c)),
+    ...inArea('tools', cronTools(c)),
+    ...inArea('work', workTools(c)),
+    ...inArea('work', workPlanTools(c)),
+    ...inArea('terminal', shellTools(c)),
+    ...inArea('terminal', dbTools(c)),
+  ])

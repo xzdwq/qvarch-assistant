@@ -37,6 +37,22 @@ export function hiddenSides(blocks: Span[], from: Ms, to: Ms): HiddenSides {
   }
 }
 
+/**
+ * A dragged block's start kept flush with its lane's blocks: overlapping one by less than `tolerance`, it stands
+ * right against it (the nearer side) — easy to put next to another; deeper, it is left as it is (it takes another
+ * lane). A flush place that would overlap another block of the lane is not taken.
+ */
+export function flushStart(start: Ms, dur: Ms, lane: Span[], tolerance: Ms): Ms {
+  const free = (s: Ms) => !lane.some((n) => n.start < s + dur && s < n.end)
+  for (const n of lane) {
+    const over = Math.min(start + dur, n.end) - Math.max(start, n.start)
+    if (over <= 0 || over >= tolerance) continue
+    const place = [n.start - dur, n.end].sort((a, b) => Math.abs(a - start) - Math.abs(b - start)).find((s) => Math.abs(s - start) < tolerance && free(s))
+    if (place !== undefined) return place
+  }
+  return start
+}
+
 /** The lane row under a vertical offset (px from the first lane's top), capped at `maxLane` (the empty lane). */
 export function laneAtOffset(y: number, laneH: number, gap: number, maxLane: number): number {
   return Math.max(0, Math.min(Math.floor(y / (laneH + gap)), maxLane))

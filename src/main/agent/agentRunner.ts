@@ -1,9 +1,17 @@
-import { runAgentLoop, type ModelTrace, type ToolSpec, type TraceLine } from '../../shared/agent/agentLoop'
-import { buildPack, type Pack } from '../../shared/agent/contextPack'
+import { runAgentLoop, type ModelSession, type ModelTrace, type ToolSpec, type TraceLine } from '../../shared/agent/agentLoop'
+import type { HistoryCompact } from './historyCompact'
+import { buildPack, type Pack, type PackInput } from '../../shared/agent/contextPack'
+import { appContextText, SECTION_BRIEF, type AppContextSnapshot } from '../../shared/agent/appContext'
+import { inArea } from '../../shared/agent/toolPolicy'
+import { clipText } from '../../shared/agent/clip'
+import { TurnPlace } from './turnPlace'
+import { withApproval } from './approval'
+import type { ApprovalAnswer, ApprovalRequest } from '../../shared/agent/approval'
+import { APP_SECTIONS, APP_SECTION_LABEL } from '../../shared/appSections'
 import { parseEnvLines } from '../../shared/agent/agentEnv'
 import { baseUrlOf, headersOf, modelOf, sessionHeaderOf, type AgentProfile } from '../../shared/agent/profiles'
 import { AGENT_PROVIDERS, type AgentProtocol } from '../../shared/agent/providers'
-import type { TurnAnswer, TurnRequest } from '../../shared/agent/turn'
+import { turnScope, type TurnAnswer, type TurnRequest } from '../../shared/agent/turn'
 import type { TurnUsage } from '../../shared/agent/usage'
 import { TOUCHES_MAX, touchesOf, type Touch } from '../../shared/agent/touches'
 import type { AppContext } from '../app/appContext'
@@ -20,10 +28,16 @@ import { harnessTurn, type RemoteTool } from './sessions/harnessSession'
 import { openAiModels, OpenAiSession } from './sessions/openaiSession'
 import { turnTools } from './turnTools'
 import { modelMask } from './modelMask'
-import { HarnessTurn, harnessGuarded } from './harnessTools'
-import type { HarnessGuide } from '../../shared/agent/harness/guides'
+import { guidesReadTool, HarnessTurn, harnessGuarded } from './harnessTools'
+import type { OpenTurns } from './openTurns'
+import { steerText, takeSteer, type AgentStepNote } from '../../shared/agent/steer'
+import { guideCatalog, type HarnessGuide } from '../../shared/agent/harness/guides'
 import { existingNote, notePathOf, plannedNote } from '../../shared/agent/notePaths'
 import { filesOf } from '../../shared/vault'
+import { cleanTitle, TITLE_SYSTEM, titlePrompt } from '../../shared/agent/chatTitle'
+
+/** Longest a chat's naming may take (no name — the chat keeps its own). */
+const TITLE_WAIT_MS = 30_000
 
 /** What a turn of one protocol is given. */
 interface TurnRun {
@@ -40,11 +54,19 @@ interface TurnRun {
   onRemoteTool: (t: RemoteTool) => void
   /** The conversation's id at a harness (each chat and agent its own). */
   session: string
+  /** What is new before each answer to the model (our loop only: a provider with its own loop is not told). */
+  beforeAnswer?: () => Promise<string | undefined>
+  /** The tools of each step (our loop only; none — all of `tools`). */
+  toolsNow?: () => ToolSpec[]
 }
 /** How each protocol runs a turn, lists its models, says its errors (the compiler checks none is missing). */
 interface ProtocolRunner {
   /** It works with tools of its own (a harness elsewhere): it is not told of ours. */
   ownTools?: boolean
+  /** Its loop is ours: news (a message written meanwhile, where the person is) reach the model between its steps. */
+  takesNews?: boolean
+  /** A session of one step without tools (the long discussion summed up by the agent's own model; none — not folded). */
+  plain?(p: AgentProfile, key: string | undefined, system: string, prompt: string): ModelSession
   turn(r: TurnRun, host: McpHost): Promise<{ text: string; note?: string; usage?: TurnUsage }>
   models(p: AgentProfile, key?: string): Promise<string[]>
   error(e: unknown): string | undefined
@@ -56,7 +78,8 @@ const specs = (tools: McpTool[]): ToolSpec[] => tools.map((t) => ({ name: t.name
 const callerOf = (tools: McpTool[]) => async (c: { name: string; input: Record<string, unknown> }) => {
   const t = tools.find((x) => x.name === c.name)
   if (!t) throw new Error(`Нет инструмента ${c.name}`)
-  return t.run(c.input)
+  // (a long result read in parts: the model is never given more than its share at once)
+  return clipText(await t.run(c.input))
 }
 /** The turn's tools, each call's touches kept (whatever runs them: the loop, Claude Code through MCP). */
 function touchedBy(into: Touch[], doc: string, tools: McpTool[]): McpTool[] {
@@ -75,6 +98,13 @@ function touchedBy(into: Touch[], doc: string, tools: McpTool[]): McpTool[] {
       }
     },
   }))
+}
+/** An app chat's part of the pack: where the person is, what each section offers (a document's chat — none). */
+const SECTIONS_SAID = APP_SECTIONS.map((s) => `- ${APP_SECTION_LABEL[s]} (${s}): ${SECTION_BRIEF[s]}`).join('\n')
+const appPack = (req: TurnRequest, guides: readonly HarnessGuide[]): Pick<PackInput, 'surface' | 'app' | 'sections' | 'guides'> => {
+  if (req.surface !== 'app') return {}
+  const catalog = guideCatalog(guides)
+  return { surface: 'app', sections: SECTIONS_SAID, ...(req.app ? { app: appContextText(req.app) } : {}), ...(catalog ? { guides: catalog } : {}) }
 }
 const needKey = (p: AgentProfile, key?: string): string => {
   if (!key && AGENT_PROVIDERS[p.provider].key === 'required') throw new Error(`Нет ключа для «${p.name}» — укажите его в Настройках → ИИ-агенты`)
@@ -114,19 +144,23 @@ const RUNNERS: Record<AgentProtocol, ProtocolRunner> = {
     error: () => undefined,
   },
   anthropic: {
+    takesNews: true,
+    plain: (p, key, system, prompt) => new AnthropicSession({ key: needKey(p, key), baseUrl: baseUrlOf(p), model: modelOf(p), system, prompt, tools: [] }),
     async turn(r) {
       const session = new AnthropicSession({ key: needKey(r.profile, r.key), baseUrl: baseUrlOf(r.profile), model: modelOf(r.profile), system: r.pack.system, prompt: r.pack.prompt, tools: specs(r.tools) })
-      return runAgentLoop({ session, callTool: callerOf(r.tools), signal: r.signal, onTrace: r.onTrace, onModel: r.onModel })
+      return runAgentLoop({ session, callTool: callerOf(r.tools), signal: r.signal, onTrace: r.onTrace, onModel: r.onModel, beforeAnswer: r.beforeAnswer, toolsNow: r.toolsNow })
     },
     models: (p, key) => anthropicModels(needKey(p, key), baseUrlOf(p)),
     error: anthropicError,
   },
   openai: {
+    takesNews: true,
+    plain: (p, key, system, prompt) => new OpenAiSession({ baseUrl: baseUrlOf(p) ?? '', key: needKey(p, key) || undefined, headers: AGENT_PROVIDERS[p.provider].headers, model: modelOf(p), system, prompt, tools: [] }),
     async turn(r) {
       const p = r.profile
       if (!modelOf(p)) throw new Error(`Не выбрана модель для «${p.name}»`)
       const session = new OpenAiSession({ baseUrl: baseUrlOf(p) ?? '', key: needKey(p, r.key) || undefined, headers: AGENT_PROVIDERS[p.provider].headers, model: modelOf(p), system: r.pack.system, prompt: r.pack.prompt, tools: specs(r.tools) })
-      const out = await runAgentLoop({ session, callTool: callerOf(r.tools), signal: r.signal, onTrace: r.onTrace, onModel: r.onModel })
+      const out = await runAgentLoop({ session, callTool: callerOf(r.tools), signal: r.signal, onTrace: r.onTrace, onModel: r.onModel, beforeAnswer: r.beforeAnswer, toolsNow: r.toolsNow })
       return session.toolless ? { ...out, note: [out.note, 'модель без инструментов — ответ только по контексту'].filter(Boolean).join('; ') } : out
     },
     models: (p, key) => {
@@ -175,6 +209,8 @@ const RUNNERS: Record<AgentProtocol, ProtocolRunner> = {
  */
 export class AgentRunner {
   private readonly turns = new Map<string, AbortController>()
+  /** The messages written to a turn going on (only turns whose loop takes news have a queue). */
+  private readonly steers = new Map<string, string[]>()
   constructor(
     private readonly app: AppContext,
     private readonly host: McpHost,
@@ -183,6 +219,10 @@ export class AgentRunner {
     private readonly guides: () => HarnessGuide[],
     /** The turns' full records (on this computer only). */
     private readonly logs: TurnLogStore,
+    /** The turns going on, on disk (the app closed meanwhile — the next start says they were cut). */
+    private readonly open?: OpenTurns,
+    /** Long discussions summed up (none — given cut by size only). */
+    private readonly compact?: HistoryCompact,
   ) {}
 
   async run(req: TurnRequest): Promise<TurnAnswer> {
@@ -192,6 +232,9 @@ export class AgentRunner {
     const ac = new AbortController()
     this.turns.get(req.turn)?.abort()
     this.turns.set(req.turn, ac)
+    this.open?.begin({ turn: req.turn, room: req.room, agent: req.agent, agentName: req.agentName, at: Date.now() })
+    const steers: string[] = []
+    if (runner.takesNews) this.steers.set(req.turn, steers)
     const trace: TraceLine[] = []
     /** What the turn's calls touched (their arguments whole — the journal's graph is drawn from them). */
     const touches: Touch[] = []
@@ -203,7 +246,12 @@ export class AgentRunner {
     const answer = (a: Omit<TurnAnswer, 'trace' | 'touches' | 'steps'>): TurnAnswer => {
       const steps = traj.ended(a.text, a.error)
       this.logs.save({ id: req.turn, at: t0, ...given, steps })
-      return { ...a, trace, ...(touches.length ? { touches: touches.slice(0, TOUCHES_MAX) } : {}), steps }
+      // (the day's log: what was asked of the AI — its first words)
+      const asked = (req.messages[req.question]?.text ?? '').replace(/\s+/g, ' ').trim()
+      this.app.activityLog?.add('agent', `${req.agentName}: ${asked.length > 100 ? `${asked.slice(0, 100)}…` : asked}`, req.doc?.path, t0)
+      // (no more news taken from here: one written now is answered by a turn of its own)
+      this.steers.delete(req.turn)
+      return { ...a, trace, ...(touches.length ? { touches: touches.slice(0, TOUCHES_MAX) } : {}), steps, ...(steers.length ? { steerMissed: true } : {}) }
     }
     try {
       // an agent writes in the background (the note one is in never switches), its lines marked as its
@@ -217,36 +265,105 @@ export class AgentRunner {
         const r = existingNote(p, files())
         return 'path' in r ? r.path : notePathOf(p)
       }
+      const place = new TurnPlace(req, () => this.host.toolCtx.ui<AppContextSnapshot>('where', {}))
       const own = turnTools({
         req,
         profile,
         base: qvarchTools({ ...this.host.toolCtx, ui }),
         tree: () => vault.tree(),
-        search: (q) => vault.search(q),
+        kb: (q, n) => vault.kbSearch(q, n),
+        graph: (q) => vault.graphSearch(q),
         related: (p) => vault.related(p).related,
         mkdir: (dir, name) => vault.create(dir, 'folder', name),
         ui,
+        loaded: place.loaded,
       })
       // (every answer the model reads masked — the turn's own tools too, not only the app's)
-      const tools = touchedBy(touches, req.doc?.path ?? '', traj.timed(modelMask.tools([...(req.harness?.checks?.length ? harnessGuarded(own, req.harness.checks, runNote) : own), ...(harness?.tools() ?? [])])))
-      const pack = masked(buildPack({ agentName: req.agentName, owner: req.owner, instructions: profile.instructions, doc: req.doc, links: req.links, folder: req.folder, messages: req.messages, question: req.question, budget: AGENT_PROVIDERS[profile.provider].budget, tools: !runner.ownTools, components: componentsBrief(), ...(req.memory ? { memory: req.memory } : {}), ...(req.harness ? { harness: req.harness.system } : {}) }))
+      const ask = this.host.toolCtx.ui
+      const tellStep = this.stepNote(req)
+      const waitYes = async (r: ApprovalRequest) => {
+        tellStep({ waiting: true })
+        try {
+          return await ask<ApprovalAnswer>('approve', { ...r })
+        } finally {
+          tellStep({})
+        }
+      }
+      const asked = { turn: req.turn, room: req.room, agentName: req.agentName, signal: ac.signal, ask: waitYes, drop: (turn: string) => void ask('approveGone', { turn }).catch(() => undefined), mayAsk: turnScope(req.caller, req.surface).risky }
+      const tools = this.stepsSaid(req.turn, tellStep, withApproval(touchedBy(touches, req.doc?.path ?? '', traj.timed(modelMask.tools([...(req.harness?.checks?.length ? harnessGuarded(own, req.harness.checks, runNote) : own), ...inArea('core', [guidesReadTool(this.guides), ...(harness?.tools() ?? [])])]))), asked))
+      // (a long discussion: its older part summed up by the agent's model, the summary kept for the next turns)
+      const budget = AGENT_PROVIDERS[profile.provider].budget
+      const plain = runner.plain
+      const talk =
+        this.compact && plain
+          ? await this.compact.talk(`${req.room}:${profile.id}`, req.messages, req.question, budget, (s, p) => plain(profile, this.store.key(profile.id), modelMask.text(s), modelMask.text(p)), ac.signal)
+          : { messages: req.messages, question: req.question }
+      const pack = masked(buildPack({ agentName: req.agentName, owner: req.owner, instructions: profile.instructions, doc: req.doc, links: req.links, folder: req.folder, ...talk, budget, tools: !runner.ownTools, components: componentsBrief(), ...(req.memory ? { memory: req.memory } : {}), ...(req.harness ? { harness: req.harness.system } : {}), ...appPack(req, this.guides()) }))
       given = { system: pack.system, prompt: pack.prompt }
       traj.given(pack, Date.now() - t0, req.messages[req.question]?.text ?? '', { memory: !!req.memory?.memory, links: req.links.length, messages: req.messages.length })
-      const out = await runner.turn({ profile, key: this.store.key(profile.id), pack, tools, signal: ac.signal, onTrace: (t) => void trace.push(t), onModel: (m) => traj.model(m), onRemoteTool: (t) => traj.remote(t), session: `qvarch-${req.room}-${profile.id}` }, this.host)
+      const out = await runner.turn({ profile, key: this.store.key(profile.id), pack, tools, signal: ac.signal, onTrace: (t) => void trace.push(t), onModel: (m) => traj.model(m), onRemoteTool: (t) => traj.remote(t), session: `qvarch-${req.room}-${profile.id}`, beforeAnswer: async () => [takeSteer(steers), await place.news()].filter(Boolean).join('\n\n') || undefined, toolsNow: place.toolsNow(tools) }, this.host)
       const said = harness ? harness.ended(out.text) : { text: out.text }
       return answer({ text: said.text, ...(out.note ? { note: out.note } : {}), ...(said.harness ? { harness: said.harness } : {}), ...(out.usage ? { usage: out.usage } : {}) })
     } catch (e) {
       if (ac.signal.aborted) return answer({ text: '', error: 'Остановлено', stopped: true })
       return answer({ text: '', error: runner.error(e) ?? (e instanceof Error ? e.message : String(e)) })
     } finally {
-      if (this.turns.get(req.turn) === ac) this.turns.delete(req.turn)
+      if (this.turns.get(req.turn) === ac) {
+        this.turns.delete(req.turn)
+        this.steers.delete(req.turn)
+        this.open?.end(req.turn)
+      }
     }
+  }
+  /**
+   * A turn's tools, each saying the step it takes: on disk before it runs (the app closing during it — the room is
+   * told), and to the window (the line over the chat's input: calls X, then thinks again).
+   */
+  private stepsSaid(turn: string, said: (s: Pick<AgentStepNote, 'tool' | 'waiting'>) => void, tools: McpTool[]): McpTool[] {
+    return tools.map((t) => ({
+      ...t,
+      run: async (a: Record<string, unknown>) => {
+        this.open?.step(turn, t.name)
+        said({ tool: t.name })
+        try {
+          return await t.run(a)
+        } finally {
+          said({})
+        }
+      },
+    }))
+  }
+  /** How a turn tells the window what it is doing now. */
+  private stepNote(req: TurnRequest) {
+    return (s: Pick<AgentStepNote, 'tool' | 'waiting'>) => this.app.emitToMain('onAgentStep', { turn: req.turn, room: req.room, ...s })
+  }
+  /** A message written to a turn going on: taken (it reaches the model at its next step), or not (no such turn, or its loop is not ours). */
+  steer(turn: string, name: string, text: string): boolean {
+    const q = this.steers.get(turn)
+    if (!q || !text.trim()) return false
+    q.push(steerText(name, text))
+    return true
   }
   stop(turn: string): void {
     this.turns.get(turn)?.abort()
   }
   stopAll(): void {
     for (const ac of this.turns.values()) ac.abort()
+  }
+  /**
+   * A chat's name by the agent's own model (one call, no tools; masked as every word it is given): '' — none (its
+   * protocol has no plain call, the model failed or said nothing, it took too long).
+   */
+  async title(profileId: string, question: string, answer: string): Promise<string> {
+    const p = this.store.profile(profileId)
+    const plain = p ? RUNNERS[AGENT_PROVIDERS[p.provider].protocol].plain : undefined
+    if (!p || !plain) return ''
+    try {
+      const step = await plain(p, this.store.key(p.id), TITLE_SYSTEM, modelMask.text(titlePrompt(question, answer))).step(AbortSignal.timeout(TITLE_WAIT_MS))
+      return cleanTitle(step.text)
+    } catch {
+      return ''
+    }
   }
   /** The models a profile may run (checks the connection and the key on the way). */
   async models(profileId: string): Promise<string[]> {

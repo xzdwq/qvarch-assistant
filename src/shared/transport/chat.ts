@@ -215,6 +215,8 @@ export interface ChatRoom {
   resolved?: boolean
   /** Who made it (only they rename it). */
   createdBy?: string
+  /** When it was made, ms (none — not known: a local chat of before). */
+  createdAt?: number
   /** A branch: the main conversation of the same people it belongs to (the main one shows its branches' messages too). */
   parent?: string
   /** A fork: the chat it was copied from (its history as it was then; it goes its own way). */
@@ -235,6 +237,16 @@ export function chatTitleOf(note: string, at: Date): string {
   const when = `${p(at.getDate())}.${p(at.getMonth() + 1)}.${at.getFullYear()} ${p(at.getHours())}:${p(at.getMinutes())}`
   const name = note.trim() || CHAT_TITLE
   return `${name.slice(0, TITLE_MAX - when.length - 3)} · ${when}`
+}
+/** When a chat was made, short (made today — its time; this year — day and month; else with the year) and whole. */
+export function chatMadeOn(at: number, now: Date): { short: string; full: string } {
+  const d = new Date(at)
+  const p = (n: number) => String(n).padStart(2, '0')
+  const time = `${p(d.getHours())}:${p(d.getMinutes())}`
+  const day = `${p(d.getDate())}.${p(d.getMonth() + 1)}`
+  const full = `${day}.${d.getFullYear()} ${time}`
+  const short = d.toDateString() === now.toDateString() ? time : d.getFullYear() === now.getFullYear() ? day : `${day}.${String(d.getFullYear()).slice(2)}`
+  return { short, full }
 }
 /** A comment's place: where in the note (Yjs relative positions) and the text it was about (shown when it is gone). */
 export interface CommentAnchor {
@@ -272,11 +284,14 @@ export function mergeMessages(have: readonly ChatMessage[], add: readonly ChatMe
 /** How many messages of others are not read yet. */
 export const unreadOf = (room: ChatRoom): number => Math.max(0, room.lastSeq - room.readSeq)
 
-/** A room with a message come in: its last message, its number, read — when the member wrote it. */
+/**
+ * A room with a message come in: its last message, its number, read — when the member wrote it themselves (one's
+ * agent's answer is read when it is seen: the reading is what gets kept, not a guess here).
+ */
 export function roomWithMessage(room: ChatRoom, m: ChatMessage, me: string): ChatRoom {
   if (m.seq <= room.lastSeq && room.last && room.last.seq >= m.seq) return room
   const lastSeq = Math.max(room.lastSeq, m.seq)
-  return { ...room, lastSeq, last: m, readSeq: m.author.id === me ? Math.max(room.readSeq, m.seq) : room.readSeq }
+  return { ...room, lastSeq, last: m, readSeq: m.author.id === me && !m.agent ? Math.max(room.readSeq, m.seq) : room.readSeq }
 }
 
 /** Messages of one author in a row this close (and of one branch) are one group: one name over it, one tail under it. */

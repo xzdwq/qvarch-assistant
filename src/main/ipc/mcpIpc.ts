@@ -9,15 +9,21 @@ import type { CronSchedule } from '../cron/cronSchedule'
 import { qvarchTools, type ToolCtx } from '../mcpTools'
 import { CLAUDE_MISSING, commandOf, findClaude, viaShell } from '../agent/claudePath'
 import { saveEntry } from '../tracker/dayEdits'
+import { saveTask, setDayTasks } from '../tracker/workEdits'
+import { dayActivity } from '../tracker/dayActivity'
 import { emit, handle, listen } from './router'
 import { WindowAsk } from './windowAsk'
 import { trialRunId } from '../tools/dbTools'
 import { exportNote } from '../vault/noteExport'
 import { linkPreviews } from '../browser/linkPreview'
+import { PageActions } from '../browser/pageActions'
+import type { Browser } from '../browser'
+import { waitFor } from '../../shared/agent/waitFor'
 
 /** The window's work that may take long (a note's run: its tests, its loops) — waited for up to half an hour. */
 // (`report` waits for a run of the note going on — a few minutes at most)
-const LONG_OPS: ReadonlySet<string> = new Set(['run', 'cron', 'report'])
+// (`approve` waits for the person's answer to an agent's risky step)
+const LONG_OPS: ReadonlySet<string> = new Set(['run', 'cron', 'report', 'approve'])
 
 /** What the agents' runner takes from here: the server (turn tokens), what the tools are made of. */
 export interface McpHost {
@@ -37,6 +43,12 @@ export function registerMcpIpc(app: AppContext, crons: CronSchedule): McpHost {
   listen('mcpReply', (_e, id, ok, value) => asker.settle(String(id), ok, value))
   /** The window asked to do something with the notes; its answer (a run may take long — tests; the rest — seconds). */
   const askWindow = <T>(op: string, args: Record<string, unknown>): Promise<T> => asker.ask<T>(op, args, LONG_OPS.has(op) ? 30 * 60_000 : 60_000)
+  /** The built-in browser (made when its section is first shown): the window shows it when there is none yet. */
+  const browserNow = async (): Promise<Browser> => {
+    if (app.browser) return app.browser
+    await askWindow('navigate', { section: 'browser' }).catch(() => undefined)
+    return waitFor(() => app.browser, { timeoutMs: 15_000, stepMs: 200, what: 'Встроенный браузер не открылся' })
+  }
   const toolCtx: ToolCtx = {
     tree: () => app.vault.tree(),
     mkdir: (dir, name) => app.vault.create(dir, 'folder', name),
@@ -44,7 +56,17 @@ export function registerMcpIpc(app: AppContext, crons: CronSchedule): McpHost {
     findIssues: (q) => app.jira.find(q, 0, 20).items,
     day: (d) => app.store.day(d),
     saveEntry: (d, input, opts) => saveEntry(app, d, input, opts),
-    openInBrowser: (url) => void app.browser?.open(url),
+    tasks: () => app.store.tasks(),
+    activityDay: (d) => dayActivity(app, d),
+    saveTask: (t) => saveTask(app, t),
+    setDayTasks: (d, tasks) => setDayTasks(app, d, tasks),
+    openInBrowser: (url) =>
+      void browserNow().then((b) => {
+        b.open(url)
+        return askWindow('navigate', { section: 'browser' })
+      }).catch(() => undefined),
+    page: async () => new PageActions(await browserNow(), join(app.store.root, 'agent-shots')),
+    extensions: async () => (await browserNow()).extensions,
     lookAtPage: async (url) => {
       if (!app.browser) throw new Error('Встроенный браузер ещё не открыт — откройте раздел «Браузер»')
       return app.browser.look(url)

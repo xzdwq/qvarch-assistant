@@ -1,12 +1,16 @@
 import { noteForAgent } from '../../shared/agent/contextPack'
 import { DOC_MEMORY_MAX } from '../../shared/agent/docAi'
-import { inFolders, type AgentProfile } from '../../shared/agent/profiles'
-import { mayUse, type TurnRequest } from '../../shared/agent/turn'
+import type { AgentProfile } from '../../shared/agent/profiles'
+import { mayUse, turnScope, type TurnRequest } from '../../shared/agent/turn'
+import { clipText } from '../../shared/agent/clip'
+import { offsetArg } from '../tools/toolArgs'
+import { AREA_BRIEF, filterForScope, inArea, TOOL_AREAS, type ToolArea } from '../../shared/agent/toolPolicy'
 import { linksIn, sectionOf, type NoteLinkRef } from '../../shared/notebook/links'
 import { sharedDocOf } from '../../shared/transport/space'
-import { filesOf, resolveWiki, type VaultHit, type VaultNode } from '../../shared/vault'
-import { reasonText, type RelatedNote } from '../../shared/notebook/graph'
-import { META_PLACE } from '../../shared/agent/docAiSearch'
+import { filesOf, resolveWiki, type VaultNode } from '../../shared/vault'
+import type { GraphReason, RelatedNote } from '../../shared/notebook/graph'
+import type { KbHit } from '../vault/graphStore'
+import { kbTools } from '../tools/kbTools'
 import { applyEdits, editsOf, TEXT_EDIT_PROPS, TEXT_EDITS_PROP } from '../../shared/agent/textEdits'
 import type { McpTool } from '../mcp'
 import { noteArg } from '../tools/toolArgs'
@@ -21,12 +25,17 @@ export interface TurnToolsCtx {
   profile: AgentProfile
   base: McpTool[]
   tree: () => VaultNode[]
-  search: (q: string) => VaultHit[]
+  /** The knowledge base's pieces matching a query (the index), best first. */
+  kb: (q: string, limit: number) => KbHit[]
+  /** The notes the graph finds for a query (`#тег`, a table, a request…), with why. */
+  graph: (q: string) => Map<string, GraphReason[]>
   /** The notes related to one (the notebook's graph): links here and from here, shared tags, tables, requests. */
   related: (path: string) => RelatedNote[]
   mkdir: (dir: string, name: string) => string
   /** The window does it (the notes live there): read, write, refresh. */
   ui: <T>(op: string, args: Record<string, unknown>) => Promise<T>
+  /** The areas whose tools the agent loaded this turn (`tools_load`). */
+  loaded?: Set<ToolArea>
 }
 
 const str = (v: unknown, name: string, max = 200_000): string => {
@@ -34,8 +43,7 @@ const str = (v: unknown, name: string, max = 200_000): string => {
   return v.slice(0, max)
 }
 const noteTitle = (path: string) => (path.split('/').pop() ?? path).replace(/\.md$/i, '')
-const READ_MAX = 60_000
-const cut = (s: string) => (s.length > READ_MAX ? `${s.slice(0, READ_MAX)}\n…(обрезано: ещё ${s.length - READ_MAX} символов)` : s)
+const cut = (s: string) => clipText(s)
 
 export function turnTools(c: TurnToolsCtx): McpTool[] {
   const doc = c.req.doc
@@ -83,9 +91,9 @@ export function turnTools(c: TurnToolsCtx): McpTool[] {
     {
       name: 'doc_read',
       access: 'read',
-      description: 'Текущий документ (в котором идёт обсуждение) целиком, свежий текст.',
-      inputSchema: { type: 'object', properties: {} },
-      run: async () => (doc ? cut(noteForAgent(await read(doc.path))) : 'Чат без документа'),
+      description: 'Текущий документ (в котором идёт обсуждение), свежий текст; длинный — частями (offset — откуда).',
+      inputSchema: { type: 'object', properties: { offset: { type: 'number' } } },
+      run: async (a) => (doc ? clipText(noteForAgent(await read(doc.path)), offsetArg(a.offset)) : 'Чат без документа'),
     },
     {
       name: 'link_read',
@@ -94,36 +102,8 @@ export function turnTools(c: TurnToolsCtx): McpTool[] {
       inputSchema: { type: 'object', properties: { link: { type: 'string' } }, required: ['link'] },
       run: (a) => openLink(str(a.link, 'link', 2000)),
     },
-    {
-      name: 'notes_search',
-      access: 'read',
-      description:
-        'Поиск по всем заметкам (личным и общим папкам): по тексту — пути и строки с совпадениями; по графу — `#тег` (и вложенные), таблица из SQL, путь запроса (`/api/orders`), сайт, задача — с тем, чем найдено.',
-      inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] },
-      run: async (a) => {
-        const hits = c.search(str(a.query, 'query', 300)).filter((h) => inFolders(c.profile, h.path))
-        if (!hits.length) return 'Ничего не найдено'
-        return hits
-          .slice(0, 30)
-          .map(
-            (h) =>
-              `${h.path}${h.via?.length ? ` (по связям: ${h.via.map(reasonText).join(', ')})` : ''}${h.lines.length ? `\n${h.lines.map((x) => `  ${x.line + 1}: ${x.text.trim()}`).join('\n')}` : ''}${h.meta?.length ? `\n${h.meta.map((m) => `  [${META_PLACE[m.where]}] ${m.text}`).join('\n')}` : ''}`,
-          )
-          .join('\n')
-      },
-    },
-    {
-      name: 'note_related',
-      access: 'read',
-      description: 'Связи заметки path («» — текущий документ): кто ссылается сюда, куда ссылается она, заметки с общими тегами, таблицами SQL, запросами, задачами — сильнейшие первыми, с причинами.',
-      inputSchema: { type: 'object', properties: { path: { type: 'string' } } },
-      run: async (a) => {
-        const path = typeof a.path === 'string' && a.path.trim() ? noteArg(c.tree, a.path) : doc?.path
-        if (!path) return 'Чат без документа — укажи path'
-        const list = c.related(path).filter((r) => inFolders(c.profile, r.path))
-        return list.length ? list.map((r) => `${r.path}: ${r.reasons.map(reasonText).join(', ')}`).join('\n') : `У ${path} нет связанных заметок`
-      },
-    },
+    // the knowledge base: found by references, read by lines, related by the graph
+    ...kbTools({ profile: c.profile, tree: c.tree, kb: c.kb, graph: c.graph, related: c.related, read, docPath: doc?.path }),
     {
       name: 'chat_history',
       access: 'read',
@@ -206,6 +186,21 @@ export function turnTools(c: TurnToolsCtx): McpTool[] {
         return `Создана папка: ${path}`
       },
     },
+    {
+      name: 'tools_load',
+      access: 'read',
+      description: `Подключить инструменты раздела (с этого шага до конца хода). Разделы: ${TOOL_AREAS.filter((a) => a !== 'core')
+        .map((a) => `${a} — ${AREA_BRIEF[a]}`)
+        .join('; ')}.`,
+      inputSchema: { type: 'object', properties: { area: { type: 'string', enum: TOOL_AREAS.filter((a) => a !== 'core') } }, required: ['area'] },
+      run: async (a) => {
+        const area = TOOL_AREAS.find((x) => x === a.area)
+        if (!area || area === 'core') throw new Error(`Нет раздела «${String(a.area)}»`)
+        c.loaded?.add(area)
+        const names = c.base.filter((t) => (t.areas ?? ['notebook']).includes(area)).map((t) => t.name)
+        return `Подключены: ${names.join(', ') || 'нет инструментов'}`
+      },
+    },
   ]
-  return [...own, ...c.base].filter((t) => mayUse(c.req.caller, t.access))
+  return filterForScope([...inArea('core', own), ...c.base], turnScope(c.req.caller, c.req.surface)).filter((t) => mayUse(c.req.caller, t.access))
 }

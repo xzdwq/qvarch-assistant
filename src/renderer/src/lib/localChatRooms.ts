@@ -25,7 +25,7 @@ async function keep(c: LocalChat): Promise<LocalChat> {
 /** A local chat made (one already here — that one). */
 export async function makeLocal(id: string, title: string): Promise<LocalChat> {
   await loadLocals()
-  return localChat(id) ?? keep({ id, title, agents: [], messages: [], readSeq: 0 })
+  return localChat(id) ?? keep({ id, title, agents: [], messages: [], readSeq: 0, createdAt: Date.now() })
 }
 /** A whole local chat kept (a fork of one). */
 export async function keepLocal(c: LocalChat): Promise<LocalChat> {

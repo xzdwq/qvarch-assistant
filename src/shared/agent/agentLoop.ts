@@ -33,6 +33,8 @@ export interface ModelStep {
 export interface ModelSession {
   step(signal: AbortSignal): Promise<ModelStep>
   answer(results: ToolResult[]): void
+  /** The tools of the next step (a session that takes none — keeps the ones it was made with). */
+  useTools?(tools: ToolSpec[]): void
 }
 
 /** What the agent did in a turn, line by line (shown folded under its answer). */
@@ -69,12 +71,17 @@ export async function runAgentLoop(o: {
   maxSteps?: number
   onTrace?: (t: TraceLine) => void
   onModel?: (m: ModelTrace) => void
+  /** What is new since the last step (where the person is now, what they wrote meanwhile): told with the results. */
+  beforeAnswer?: () => Promise<string | undefined>
+  /** The tools of each step (where the person is, the areas the agent loaded): none — the session's own. */
+  toolsNow?: () => ToolSpec[]
 }): Promise<TurnResult> {
   const trace: TraceLine[] = []
   let said = ''
   for (let i = 0; i < (o.maxSteps ?? MAX_STEPS); i++) {
     if (o.signal.aborted) return { text: said, trace, note: 'Остановлено' }
     const t0 = Date.now()
+    if (o.toolsNow) o.session.useTools?.(o.toolsNow())
     const step = await o.session.step(o.signal)
     o.onModel?.({ text: step.text.trim(), calls: step.calls.length, ms: Date.now() - t0 })
     if (step.text.trim()) said = step.text.trim()
@@ -96,6 +103,9 @@ export async function runAgentLoop(o: {
       o.onTrace?.(line)
       results.push({ id: c.id, text, ...(ok ? {} : { error: true }) })
     }
+    const news = await o.beforeAnswer?.()
+    const last = results.at(-1)
+    if (news && last) last.text = `${last.text}\n\n${news}`
     o.session.answer(results)
   }
   return { text: said, trace, note: `Остановлено после ${o.maxSteps ?? MAX_STEPS} шагов` }

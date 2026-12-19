@@ -7,7 +7,7 @@ import { presetId, type TermAlert, type TermConfig, type TermSession } from '../
 import { readProjectInfo, ToolVersions } from './projectInfo'
 import type { PresetNotes } from './presetNotes'
 import { renderPreset, variableValues, type VariableSource } from './presetVariables'
-import { commandFailure, COMMAND_ACCEPTED, isCtrlCExit, lastPromptMark, openMarkTail, PROMPT_MARK_START, shellArgs, shellEnv } from './shellIntegration'
+import { commandFailure, isCtrlCExit, lastAcceptedMark, lastPromptMark, openMarkTail, PROMPT_MARK_START, shellArgs, shellEnv } from './shellIntegration'
 import { TermConfigFile } from './termConfigFile'
 import { windowsShellEnv } from './windowsEnv'
 import { newScanState, WatchScanner, type ScanState } from './watchScanner'
@@ -77,6 +77,8 @@ export class Terminals {
     private readonly sshShells?: SshShells,
     /** The notebook's notes a preset may name (`note(…)`). */
     private readonly presetNotes?: PresetNotes,
+    /** A command line accepted by a local shell (the day's log): the line and the folder it ran in. */
+    private readonly onCommand?: (line: string, cwd: string) => void,
   ) {
     this.cfgFile = new TermConfigFile(root)
     this.cfg = this.cfgFile.read()
@@ -237,11 +239,12 @@ export class Terminals {
     const text = ses.carry + d
     let from = ses.carry.length
     // the command line is accepted (its echo is done): from here on — the command's own output
-    const qc = text.lastIndexOf(COMMAND_ACCEPTED)
-    if (qc >= 0) {
+    const qc = lastAcceptedMark(text)
+    if (qc) {
       ses.hook = true
       ses.running = true
-      from = Math.max(from, qc + COMMAND_ACCEPTED.length)
+      from = Math.max(from, qc.end)
+      if (qc.line?.trim()) this.onCommand?.(qc.line.trim(), ses.s.info.cwd)
       if (!ses.s.busy) {
         ses.s.busy = true
         ses.startedAt = Date.now()

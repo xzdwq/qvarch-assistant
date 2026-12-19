@@ -1,36 +1,9 @@
 import { infoMd, parseInfo, type BlockInfo } from './blockInfo'
 
-/**
- * Fenced blocks (``` or ~~~, three and more): their opening line, their closing line, their parts.
- * The one place that knows the fence syntax — every scanner of the note goes through here.
- */
+/** Fenced blocks (``` or ~~~, three and more): their opening and closing lines (shared), their parts. */
 
-/** An opening fence line: [1] the marker, [2] the language, [3] the rest of the info line. */
-export const FENCE_OPEN = /^(`{3,}|~{3,})\s*([\w-]*)([^`]*)$/
-
-/** The index of the line closing a fence opened with `marker` (searched from `from`); `lines.length` — never closed. */
-export function findFenceClose(lines: readonly string[], from: number, marker: string): number {
-  const close = new RegExp(`^${marker[0]}{${marker.length},}\\s*$`)
-  let j = from
-  while (j < lines.length && !close.test(lines[j])) j++
-  return j
-}
-
-/** A fence line's marker, at any indent (inside a list item too). */
-const FENCE_MARK = /^\s*(`{3,}|~{3,})/
-/** The fenced blocks of a text as line indices: opening and closing (`lines.length` — never closed). */
-export function fenceLinesOf(lines: readonly string[]): Array<{ open: number; close: number }> {
-  const trimmed = lines.map((l) => l.trimStart())
-  const out: Array<{ open: number; close: number }> = []
-  for (let i = 0; i < lines.length; i++) {
-    const m = FENCE_MARK.exec(lines[i])
-    if (!m) continue
-    const close = findFenceClose(trimmed, i + 1, m[1])
-    out.push({ open: i, close })
-    i = close
-  }
-  return out
-}
+// (the fence lines' syntax is shared with the main process: the knowledge base cuts notes by it too)
+export { FENCE_OPEN, fenceLinesOf, findFenceClose } from '../../shared/notebook/fenceLines'
 
 /** A fenced block's text taken apart: its marker, its info line, its body. */
 export interface FenceParts {

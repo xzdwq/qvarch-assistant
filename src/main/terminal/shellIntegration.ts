@@ -10,8 +10,20 @@ export const PROMPT_MARK = /\x1b\]633;QV;([^\x07]*)\x07/g
 export const PROMPT_MARK_START = '\x1b]633;QV;'
 /** Any of the app's marks starts so (one may be split between two chunks). */
 export const MARK_START = '\x1b]633;Q'
-/** The command line was accepted — what follows is the command's output (not the echo of the typing). */
-export const COMMAND_ACCEPTED = '\x1b]633;QC\x07'
+/**
+ * The command line was accepted — what follows is the command's output (not the echo of the typing): `ESC ] 633 ;
+ * QC [; <the line, UTF-8 base64>] BEL`.
+ */
+const COMMAND_ACCEPTED = /\x1b\]633;QC(?:;([A-Za-z0-9+/=]*))?\x07/g
+
+/** The last accepted-line mark of a piece of output: where the command's output starts, and the line typed (if told). */
+export function lastAcceptedMark(text: string): { end: number; line?: string } | undefined {
+  let last: RegExpMatchArray | undefined
+  for (const m of text.matchAll(COMMAND_ACCEPTED)) last = m
+  if (!last || last.index === undefined) return undefined
+  const end = last.index + last[0].length
+  return last[1] ? { end, line: Buffer.from(last[1], 'base64').toString('utf8') } : { end }
+}
 /** Ctrl+C's exit code on Windows (STATUS_CONTROL_C_EXIT) — stopped by hand, not a failure. */
 const CTRL_C_EXIT = new Set([-1073741510, 3221225786, 130])
 
@@ -42,7 +54,7 @@ if (Get-Command PSConsoleHostReadLine -ErrorAction SilentlyContinue) {
   $global:__qvRead = $function:PSConsoleHostReadLine
   function global:PSConsoleHostReadLine {
     $l = & $global:__qvRead
-    [Console]::Write("$([char]27)]633;QC$([char]7)")
+    [Console]::Write("$([char]27)]633;QC;$([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes([string]$l)))$([char]7)")
     $l
   }
   # Ctrl+A: the whole typed line selected — PSReadLine's own selection (typing / Delete replace it) and the

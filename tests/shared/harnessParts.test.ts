@@ -48,7 +48,8 @@ describe('a check not run again for nothing', () => {
 describe('harness turn in main', () => {
   it('keeps what its tools were called with; a wrong call is said back', async () => {
     const t = new HarnessTurn([])
-    const [, planTool, reportTool] = t.tools()
+    const byName = (n: string) => t.tools().find((x) => x.name === n)!
+    const [planTool, reportTool] = [byName('harness_plan'), byName('harness_report')]
     await expect(planTool.run({ steps: [] })).rejects.toThrow(/шаг/)
     await planTool.run({ steps: ['a'], criteria: ['b'] })
     await reportTool.run({ state: 'check', note: 'готово', step: 1 })

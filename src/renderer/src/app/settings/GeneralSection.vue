@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /** Settings · general: idle → lunch, the call polling, autostart, call titles, key combos, the app's environment (proxy). */
 import { ENV_MAX } from '@shared/agent/profiles'
+import { ACTIVITY_SOURCE_LABEL, LOGGED_SOURCES } from '@shared/tracker/activity'
 import { useSettingsContext } from './settingsContext'
 
 const { f } = useSettingsContext()
@@ -19,6 +20,10 @@ const { f } = useSettingsContext()
         <label class="check tw:flex tw:flex-row tw:items-center tw:gap-8 tw:text-text tw:text-[13px]" title="Для счётчика комбо в мини-острове учитывается только сам факт нажатия">
           <input class="tw:[.secret_&]:flex-1" v-model="f.countKeys" type="checkbox" /> Считать комбо нажатий клавиш
         </label>
+      </div>
+      <div class="tw:flex tw:items-center tw:gap-14 tw:mt-14 tw:text-[12px] tw:text-muted tw:whitespace-nowrap tw:overflow-hidden" title="Журнал дня (30 дней, только на этом ПК): по нему ИИ заполняет плашки занятости. Пишутся только названия — без текста заметок и вывода команд">
+        Журнал дня для ИИ:
+        <label v-for="s in LOGGED_SOURCES" :key="s" class="tw:flex tw:items-center tw:gap-6 tw:text-text tw:text-[13px]"><input v-model="f.activityLog[s]" type="checkbox" /> {{ ACTIVITY_SOURCE_LABEL[s] }}</label>
       </div>
       <label class="tw:flex tw:flex-col tw:gap-4 tw:mt-14 tw:text-[12px] tw:text-muted" title="Применяются сразу после сохранения: прокси — к браузеру, браузерам заметок, окнам и запросам приложения; все переменные — к программам, запущенным после (терминал, Claude Code, сценарии)">
         Переменные окружения приложения (по строке «ИМЯ=значение»): прокси и любые другие

@@ -43,6 +43,7 @@ import { applyStartOptions } from './browser/processOptions'
 import { allowDevToolsPasting } from './browser/devtoolsPaste'
 import { join } from 'node:path'
 import { DayEventsWatch } from './tracker/dayEventsWatch'
+import { ActivityLog } from './tracker/activityLog'
 
 /**
  * The main process's composition root: the services made and wired, the window calls registered (src/main/ipc —
@@ -129,7 +130,9 @@ app.whenReady().then(() => {
 /** The services: the store, the tracker and the input probe, the integrations, the notebook, the voice; the activity tracker. */
 function makeServices(): Activity {
   const store = (ctx.store = new Store())
-  ctx.tracker = new Tracker(store, () => ctx.broadcast())
+  ctx.activityLog = new ActivityLog(join(store.root, 'activity.db'), (s) => store.cfg.activityLog[s])
+  ctx.activityLog.prune()
+  ctx.tracker =new Tracker(store, () => ctx.broadcast())
   new DayEventsWatch(store, (msg) => ctx.emitToMain('onDayEvents', msg))
   ctx.recording = new Recording(ctx)
   const activity = new Activity(ctx)
@@ -218,5 +221,6 @@ app.on('before-quit', () => {
   // what services were about to write (hooks, the API map, «Проверка»…) — written now
   flushLaterWrites()
   for (const t of ticks) clearInterval(t)
+  ctx.activityLog?.close()
   ctx.store?.close()
 })

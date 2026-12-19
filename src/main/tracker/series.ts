@@ -53,6 +53,8 @@ export class Series {
     const n = Math.max(1, Math.min(366, Math.round(count)))
     const sid = randomUUID()
     src.series = { id: sid, rule }
+    // (repeated by the person: the block is theirs now)
+    delete src.aiDraft
     store.markDirty(day)
     const items = [{ day, id: src.id }]
     for (let k = 1; k < n; k++) {

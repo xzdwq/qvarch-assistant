@@ -1,7 +1,7 @@
 import type { TabStats } from './tabStats'
 import type { ApiEndpoint } from '../apiMap'
 import type { CheckProblem, CheckSettings, CheckState } from '../check'
-import type { BrowserHook, HookHit, HookStatus } from '../hooks'
+import type { ExtensionEvents } from '../extensions/api'
 import type { DeviceMode } from './devices'
 import type { InspectNews, InspectReq, InspectView } from './inspect/types'
 import type { ImportSource } from './browserImport'
@@ -23,7 +23,7 @@ export interface FieldEditState {
 export type ApiMapHost = { host: string; endpoints: number; calls: number; last: number }
 
 /** The browser's news to the window, by name → what it carries (one map: the main side's emit and the window's handlers). */
-export interface BrowserEvents {
+export interface BrowserEvents extends ExtensionEvents {
   tabs: BrowserTab[]
   /** A tab the app opened (a recording, a link, a run): shown in the current pane. */
   activate: { id: string }
@@ -62,9 +62,6 @@ export interface BrowserEvents {
   passwords: PasswordInfo[]
   check: { state: CheckState; problems: CheckProblem[] }
   apimap: { hosts: ApiMapHost[] }
-  hooks: BrowserHook[]
-  hookHits: { hookId: string; hits: HookHit[] }
-  hookStatus: HookStatus
   /** The inspector of a tab: its changed groups, its passport, on / off. */
   inspect: InspectNews
   /** An element copied from the page's menu (or why not). */
@@ -91,15 +88,6 @@ export interface BrowserApi {
   /** Recording stopped: what was recorded (cancelled — nothing). */
   pwRecStop(cancel?: boolean): Promise<{ note: string; key: string; url: string; lines: string[] } | undefined>
   pwRecState(): PwRecState | undefined
-  hooksList(): BrowserHook[]
-  hookPut(h: Partial<BrowserHook>): BrowserHook
-  hookRemove(id: string): void
-  hookHits(id: string): HookHit[]
-  hookClearHits(id: string): void
-  hookSkip(): void
-  hookPause(on: boolean): HookStatus
-  hookStatus(): HookStatus
-  hookReapply(id: string): void
   list(): BrowserTab[]
   /** The tabs open when the app last closed — given once a run (to open them again), later none. */
   takeSession(): BrowserSession | undefined
@@ -216,4 +204,4 @@ export interface BrowserApi {
   /** An element of the log (its CSS path) shown on the page (`scroll` — brought into view); no path — the mark taken off. */
   inspectShow(id: string, selector?: string, scroll?: boolean): Promise<boolean>
 }
-export const BROWSER_METHODS: Array<keyof BrowserApi> = ['pwRecStart', 'pwRecStop', 'pwRecState', 'hooksList', 'hookPut', 'hookRemove', 'hookHits', 'hookClearHits', 'hookSkip', 'hookPause', 'hookStatus', 'hookReapply', 'list', 'takeSession', 'saveSession', 'create', 'close', 'closedTabs', 'takeClosed', 'find', 'findStop', 'selectionText', 'tabStats', 'go', 'nav', 'zoom', 'focusPage', 'mute', 'trust', 'loginReply', 'bookmarks', 'setBookmarks', 'suggest', 'typed', 'clearHistory', 'visits', 'visitsDelete', 'settings', 'setSettings', 'defaultUa', 'switchesAtStart', 'device', 'folderMenuPrepare', 'folderMenu', 'choose', 'addressMenu', 'recState', 'rec', 'recClear', 'recList', 'recFull', 'reveal', 'resetSite', 'passwords', 'pwAnswer', 'pwReveal', 'pwCopy', 'pwDelete', 'pwFill', 'importSources', 'importBookmarks', 'importPasswords', 'neverList', 'neverRemove', 'certInfo', 'ruler', 'swaggerFind', 'savePage', 'viewSource', 'apiMapHosts', 'apiMapList', 'apiMapAuth', 'apiMapClear', 'checkState', 'checkList', 'checkSet', 'checkClear', 'checkMute', 'checkNote', 'checkShow', 'checkShot', 'inspect', 'inspectView', 'inspectClear', 'inspectRequest', 'inspectPassport', 'inspectReport', 'inspectShow']
+export const BROWSER_METHODS: Array<keyof BrowserApi> = ['pwRecStart', 'pwRecStop', 'pwRecState', 'list', 'takeSession', 'saveSession', 'create', 'close', 'closedTabs', 'takeClosed', 'find', 'findStop', 'selectionText', 'tabStats', 'go', 'nav', 'zoom', 'focusPage', 'mute', 'trust', 'loginReply', 'bookmarks', 'setBookmarks', 'suggest', 'typed', 'clearHistory', 'visits', 'visitsDelete', 'settings', 'setSettings', 'defaultUa', 'switchesAtStart', 'device', 'folderMenuPrepare', 'folderMenu', 'choose', 'addressMenu', 'recState', 'rec', 'recClear', 'recList', 'recFull', 'reveal', 'resetSite', 'passwords', 'pwAnswer', 'pwReveal', 'pwCopy', 'pwDelete', 'pwFill', 'importSources', 'importBookmarks', 'importPasswords', 'neverList', 'neverRemove', 'certInfo', 'ruler', 'swaggerFind', 'savePage', 'viewSource', 'apiMapHosts', 'apiMapList', 'apiMapAuth', 'apiMapClear', 'checkState', 'checkList', 'checkSet', 'checkClear', 'checkMute', 'checkNote', 'checkShow', 'checkShot', 'inspect', 'inspectView', 'inspectClear', 'inspectRequest', 'inspectPassport', 'inspectReport', 'inspectShow']

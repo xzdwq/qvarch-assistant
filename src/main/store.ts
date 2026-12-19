@@ -10,6 +10,7 @@ import { cleanChat, cleanTransport, DEFAULT_CHAT, DEFAULT_TRANSPORT } from '../s
 import { dayKey, unnest } from '../shared/timeline'
 import { ENV_MAX } from '../shared/agent/profiles'
 import { nextTaskKey, taskNo } from '../shared/board'
+import { DEFAULT_ACTIVITY_LOG } from '../shared/tracker/activity'
 import type { DayData, KindDef, LocalTask, PublicSettings, Settings, SettingsPatch } from '../shared/types'
 
 const DEFAULT_SETTINGS: Settings = {
@@ -18,6 +19,7 @@ const DEFAULT_SETTINGS: Settings = {
   attributes: [],
   captureTitles: false,
   countKeys: true,
+  activityLog: DEFAULT_ACTIVITY_LOG,
   // the projects, the site and the app registration are the user's own — entered in the settings
   jira: { projects: [], syncMin: 10 },
   outlook: { source: 'local', syncMin: 10, meetings: true, presence: true },
@@ -72,6 +74,7 @@ export class Store {
       jira: { ...DEFAULT_SETTINGS.jira, ...raw.jira },
       outlook: { ...DEFAULT_SETTINGS.outlook, ...raw.outlook },
       voice: { ...DEFAULT_SETTINGS.voice, ...raw.voice },
+      activityLog: { ...DEFAULT_ACTIVITY_LOG, ...raw.activityLog },
       transport: cleanTransport(raw.transport),
       chat: cleanChat(raw.chat),
       ui: mergeUi(DEFAULT_UI, raw.ui),
@@ -213,6 +216,7 @@ export class Store {
     }
     if (patch.captureTitles !== undefined) s.captureTitles = patch.captureTitles
     if (patch.countKeys !== undefined) s.countKeys = patch.countKeys
+    if (patch.activityLog) s.activityLog = { ...s.activityLog, ...patch.activityLog }
     if (patch.jira) s.jira = { ...s.jira, ...patch.jira, syncMin: Math.max(1, Math.min(240, Number(patch.jira.syncMin ?? s.jira.syncMin) || 10)) }
     if (patch.outlook) s.outlook = { ...s.outlook, ...patch.outlook, syncMin: Math.max(1, Math.min(240, Number(patch.outlook.syncMin ?? s.outlook.syncMin) || 10)) }
     if (patch.voice) s.voice = { ...s.voice, ...patch.voice }

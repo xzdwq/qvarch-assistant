@@ -19,6 +19,7 @@ import type { Tracker } from '../tracker'
 import type { Transport } from '../transport/transport'
 import type { Recording } from '../tracker/recording'
 import type { Vault } from '../vault'
+import type { ActivityLog } from '../tracker/activityLog'
 import type { Voice } from '../voice'
 import { AppWindows } from './appWindows'
 
@@ -42,6 +43,8 @@ export class AppContext {
   browser?: Browser
   clipLog?: ClipLog
   sqlStore?: SqlStore
+  /** The day's log for the AI (notes edited, blocks run, commands, the AI's turns). */
+  activityLog?: ActivityLog
   readonly windows = new AppWindows(this)
   /** The folder of the main process's built scripts (the workers lie next to index.js) — set by the composition root. */
   mainDir = ''

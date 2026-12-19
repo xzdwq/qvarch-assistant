@@ -1,14 +1,15 @@
 import { ref, type Ref } from 'vue'
-import { addToGroup, browserId, dragTabTo, dropOnTab, groupOf, isPinned } from '@shared/browser'
+import { addToGroup, dragTabTo, groupOf, isPinned } from '@shared/browser'
 import { bLayout, moveTab, splitWith, type BPane } from '../../lib/browser'
 
-/** The middle part of a tab (of its width) where a tab dropped joins it into a group; nearer the edges — the order. */
+/** The middle part of a grouped tab (of its width) where a tab dropped joins its group; nearer the edges — the order. */
 const GROUP_DROP = { from: 0.3, to: 0.7 }
 
 /**
  * The panes by the pointer: the split's width dragged; tabs dragged — along a row, the order (into a group's middle —
- * into the group, out of it — out); onto the middle of a tab or a folded group, a group; onto the other pane's row,
- * moved there; onto a page's edge, a split; onto the other pane, moved into it.
+ * into the group, out of it — out); onto the middle of a grouped tab or a folded group, into that group (tabs with
+ * no group are only ordered: a group is made by the menu); onto the other pane's row, moved there; onto a page's
+ * edge, a split; onto the other pane, moved into it.
  */
 export function usePaneDrag(deps: { show: (pi: number, id: string) => void; focusPage: (id: string) => void; heldOpen: Ref<string | undefined>; openGroupOf: (p: BPane) => string | undefined }) {
   /** The panes' box (its panes found under the pointer). */
@@ -16,8 +17,8 @@ export function usePaneDrag(deps: { show: (pi: number, id: string) => void; focu
   const tabDrag = ref<{ pane: number; id: string; x: number; y: number }>()
   /** Where a dragged tab would go: a side of the page (a split), or the other pane. */
   const zone = ref<{ pane: number; side: 'left' | 'right' | 'here' }>()
-  /** The tab / the folded group the dragged tab would join (in its pane). */
-  const groupDrop = ref<{ tab?: string; group?: string }>()
+  /** The group the dragged tab would join (in its pane), and the tab of it under the pointer (an open group's). */
+  const groupDrop = ref<{ tab?: string; group: string }>()
   function onSplitResize(e: PointerEvent): void {
     const x0 = e.clientX
     const s0 = bLayout.split
@@ -68,8 +69,7 @@ export function usePaneDrag(deps: { show: (pi: number, id: string) => void; focu
       groupDrop.value = undefined
       deps.heldOpen.value = undefined
       const p = bLayout.panes[from]
-      if (g?.tab && p) dropOnTab(p, id, g.tab, browserId())
-      else if (g?.group && p) addToGroup(p, id, g.group)
+      if (g && p) addToGroup(p, id, g.group)
       if (!z) return
       if (z.side === 'here') moveTab(from, id, z.pane, bLayout.panes[z.pane].tabs.length)
       else splitWith(from, id, z.side)
@@ -79,8 +79,8 @@ export function usePaneDrag(deps: { show: (pi: number, id: string) => void; focu
     window.addEventListener('pointercancel', up)
   }
   /**
-   * The dragged tab over the middle of another tab or of a folded group (`lx` — along the row): dropped there, it
-   * goes into that group / a new group of the two (pinned tabs take no part). True — it is over one such middle.
+   * The dragged tab over the middle of a tab of another group or of a folded group (`lx` — along the row): dropped
+   * there, it goes into that group (pinned tabs take no part). True — it is over one such middle.
    */
   function intoGroup(p: BPane, id: string, items: HTMLElement[], lx: number): boolean {
     if (isPinned(p, id)) return false
@@ -89,11 +89,10 @@ export function usePaneDrag(deps: { show: (pi: number, id: string) => void; focu
     const mid = (lx - hit.offsetLeft) / hit.offsetWidth
     if (mid < GROUP_DROP.from || mid > GROUP_DROP.to) return false
     const tab = hit.dataset.id
-    const group = hit.dataset.group
-    const own = groupOf(p, id)
-    // (a tab of its own group — only the order changes there)
-    if (tab && !isPinned(p, tab) && !(own && groupOf(p, tab) === own)) groupDrop.value = { tab }
-    else if (group && hit.dataset.span !== '0' && own?.id !== group) groupDrop.value = { group }
+    // a tab's group (none — only the order changes there), or the folded group's head
+    const group = tab ? groupOf(p, tab)?.id : hit.dataset.span !== '0' ? hit.dataset.group : undefined
+    // (its own group — only the order changes there)
+    if (group && groupOf(p, id)?.id !== group) groupDrop.value = { tab, group }
     return !!groupDrop.value
   }
   /** The tab dragged over (x, y): the order in a row, a move to the other pane's row, a drop zone. Its pane now. */

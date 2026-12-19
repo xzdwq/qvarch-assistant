@@ -46,6 +46,7 @@ function registerTerminal(app: AppContext): void {
     (list, watchError) => app.emitToMain('onTermAlerts', { list, watchError }),
     sshShells,
     new PresetNotes(() => app.vault),
+    (line, cwd) => app.activityLog?.add('terminal', line, cwd),
   )
   app.terminals = term
   handle('termCreate', (_e, cwd) => term.create(typeof cwd === 'string' ? cwd : undefined))

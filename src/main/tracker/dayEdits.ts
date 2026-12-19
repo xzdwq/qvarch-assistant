@@ -21,6 +21,7 @@ export function saveEntry(app: AppContext, day: string, input: Omit<Entry, 'id'>
   if (prev?.outlook) throw new Error(OUTLOOK_RO)
   const entry: Entry = { ...prev, ...input, id: input.id ?? randomUUID(), label: input.label.trim(), created: prev?.created ?? input.created ?? (prev ? undefined : Date.now()) }
   if (entry.created === undefined) delete entry.created
+  if (!entry.aiDraft) delete entry.aiDraft
   if (!entry.remind) delete entry.remind
   else if (prev?.remind && remindAt(prev.remind, prev.start) !== remindAt(entry.remind, entry.start)) entry.remind = { ...entry.remind, fired: false }
   // a new block dropped over existing ones goes to the first free lane; existing blocks keep theirs
@@ -32,6 +33,9 @@ export function saveEntry(app: AppContext, day: string, input: Omit<Entry, 'id'>
   app.broadcast()
   return entry
 }
+/** A block as the person saves it from the window: an AI draft is theirs now (the AI no longer changes it). */
+export const savedByPerson = <T extends { aiDraft?: true }>(input: T): T => ({ ...input, aiDraft: undefined })
+
 /** A block moved to [start, end] — on the same day, or from `from` to `to` (the task calendar). */
 export function moveEntry(app: AppContext, from: string, to: string, id: string, start: number, end: number): void {
   const { store } = app
@@ -40,6 +44,8 @@ export function moveEntry(app: AppContext, from: string, to: string, id: string,
   const e = a.entries.find((x) => x.id === id)
   if (!e) throw new Error('Блок не найден')
   if (e.outlook) throw new Error(OUTLOOK_RO)
+  // (moved by the person: an AI draft is theirs now)
+  delete e.aiDraft
   if (from === to) {
     a.entries = pinLanes(putEntry(a.entries, { ...e, start, end }), id)
     store.markDirty(from)

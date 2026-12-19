@@ -1,4 +1,4 @@
-import type { Hooks } from '../hooks'
+import type { ResponseSearch } from '../extensions/responseSearch'
 import type { BrowserHost, Tab } from './tab'
 
 /**
@@ -8,7 +8,7 @@ import type { BrowserHost, Tab } from './tab'
 export class HookSearch {
   constructor(
     private host: BrowserHost,
-    private hooks: Hooks,
+    private hooks: ResponseSearch,
   ) {
     host.cdp.listen('hook', (tab, method, p) => this.onCdp(tab, method, p))
   }

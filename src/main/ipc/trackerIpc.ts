@@ -3,7 +3,8 @@ import { remindAt } from '../../shared/repeat'
 import { dayEnd, dayKey, mergeEntries, pinLanes, putEntry } from '../../shared/timeline'
 import type { Note } from '../../shared/types'
 import type { AppContext } from '../app/appContext'
-import { addEntryOnFreeLane, moveEntry, OUTLOOK_RO, removeEntry, saveEntry } from '../tracker/dayEdits'
+import { addEntryOnFreeLane, moveEntry, OUTLOOK_RO, removeEntry, saveEntry, savedByPerson } from '../tracker/dayEdits'
+import { saveTask, setDayTasks, taskRef } from '../tracker/workEdits'
 import type { Series } from '../tracker/series'
 import { handle, listen } from './router'
 
@@ -20,7 +21,7 @@ export function registerTrackerIpc(app: AppContext, series: Series): void {
   handle('getDay', (_e, day) => store.day(day))
   handle('getLive', () => app.live())
   // a recorded event: edited as any, its mark and its stretched end stay the recording's
-  handle('saveEntry', (_e, day, input, opts) => saveEntry(app, day, app.recording.guard(day, input), opts))
+  handle('saveEntry', (_e, day, input, opts) => saveEntry(app, day, savedByPerson(app.recording.guard(day, input)), opts))
 
   // ---------- «Запись»: events whose end follows the clock ----------
   handle('recordStart', (_e, kind, label) => app.recording.begin(kind, label))
@@ -56,6 +57,8 @@ export function registerTrackerIpc(app: AppContext, series: Series): void {
     if (!e) return
     if (remind) e.remind = { before: remind.before, at: remind.at }
     else delete e.remind
+    // (the person's touch: an AI draft is theirs now)
+    delete e.aiDraft
     changed(day)
   })
 
@@ -99,36 +102,21 @@ export function registerTrackerIpc(app: AppContext, series: Series): void {
   })
 
   // ---------- «Моя работа»: the tasks of the day, a block's task ----------
-  const taskRef = (t: unknown): { key: string; summary: string } | undefined => {
-    const x = t as { key?: unknown; summary?: unknown } | null
-    return x && typeof x.key === 'string' && x.key.trim() ? { key: x.key.trim(), summary: typeof x.summary === 'string' ? x.summary : '' } : undefined
-  }
-  handle('setDayTasks', (_e, day, tasks) => {
-    const d = store.day(day)
-    const list = (Array.isArray(tasks) ? tasks : []).map(taskRef).filter((x): x is { key: string; summary: string } => !!x)
-    // each task once
-    d.dayTasks = list.filter((t, i) => list.findIndex((x) => x.key === t.key) === i)
-    changed(day)
-  })
+  handle('setDayTasks', (_e, day, tasks) => setDayTasks(app, day, tasks))
   handle('setEntryTask', (_e, day, id, task) => {
     const e = store.day(day).entries.find((x) => x.id === id)
     if (!e) throw new Error('Запись не найдена')
     // an Outlook meeting too: only its task changes (time and title stay Outlook's)
     const t = task === null ? undefined : taskRef(task)
+    delete e.aiDraft
     if (t) e.task = t
     else delete e.task
     changed(day)
   })
 
   // ---------- own tasks ----------
-  const tasksChanged = () => app.emitToAll('onTasks', store.tasks())
   handle('tasks', () => store.tasks())
-  handle('saveTask', (_e, t) => {
-    const task = store.putTask({ ...t, title: t.title.trim() || 'Без названия' })
-    tasksChanged()
-    app.broadcast() // a renamed task shows its new title on the calendar / blocks
-    return task
-  })
+  handle('saveTask', (_e, t) => saveTask(app, t))
 
   // ---------- the cut marker ----------
   handle('getSelection', () => app.selection)

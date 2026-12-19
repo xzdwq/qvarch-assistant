@@ -3,6 +3,7 @@ import type { OutlookSource } from './outlook'
 import type { Contrast } from './contrast'
 import type { AudioNoteKind } from './tracker/constants'
 import type { AttrDef, EntryAttrs } from './tracker/attributes'
+import type { LoggedSource } from './tracker/activity'
 import type { ChatPrefs, TransportPrefs } from './transport/constants'
 import type { IslandPanelView, OrbMode } from './islandChat'
 /** Epoch milliseconds. */
@@ -54,6 +55,8 @@ export interface Entry {
   /** The Jira task this time was spent on. */
   task?: { key: string; summary: string }
   source: EntrySource
+  /** Placed by the AI and not touched by the person since (the AI may still change it; any save from the window takes it off). */
+  aiDraft?: true
   /**
    * Main-line lane (0 = the main timeline, 1+ = parallel timelines below). Stored so a block stays on its
    * timeline when moved horizontally; changed only by an explicit vertical move into a free slot.
@@ -206,6 +209,8 @@ export interface Settings {
   captureTitles: boolean
   /** Count key presses for the typing combo (only the moments — never which keys). */
   countKeys: boolean
+  /** The day's log for the AI (data/activity.db): which sources are written down. */
+  activityLog: Record<LoggedSource, boolean>
   /** Jira Cloud (OAuth 2.0 with the user's own Atlassian app). The secret is stored encrypted, not here. */
   jira: { clientId?: string; projects: string[]; site?: string; syncMin: number }
   /**
@@ -237,6 +242,7 @@ export interface SettingsPatch {
   attributes?: AttrDef[]
   captureTitles?: boolean
   countKeys?: boolean
+  activityLog?: Partial<Record<LoggedSource, boolean>>
   jira?: { clientId?: string; projects?: string[]; site?: string; syncMin?: number }
   outlook?: Partial<Settings['outlook']>
   voice?: { enabled?: boolean; autoTranscribe?: boolean; model?: string; micId?: string }

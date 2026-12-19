@@ -9,6 +9,8 @@ import './page/passwordFill'
 import './page/rulers'
 // the inspector's frame and card over the element under the pointer, its commands (hide, edit, locator…)
 import './page/inspector'
+// the extensions' page scripts linked to their extensions (`qa`)
+import './page/extBridge'
 // no passkeys offered to pages (a hung Windows dialog would take the page's input with it)
 import './noPasskeys'
 // no page drags the app's window (a site's own app-region: drag)

@@ -21,7 +21,7 @@ describe('what a turn touched', () => {
 describe('the graph of the AI’s work', () => {
   const turns = [
     turn('t1', 1, [['doc_read', {}], ['link_read', { link: '[[План]]' }], ['doc_section', { heading: 'Итоги' }]]),
-    turn('t2', 2, [['link_read', { link: '[[План]]' }], ['notes_search', { query: 'релиз' }], ['note_run', { path: 'Тесты', block: 'login' }, false]], 'модель недоступна'),
+    turn('t2', 2, [['link_read', { link: '[[План]]' }], ['kb_search', { query: 'релиз' }], ['note_run', { path: 'Тесты', block: 'login' }, false]], 'модель недоступна'),
   ]
   const groups = turnGraph(turns)
   const leaf = (id: string) => groups.flatMap((g) => g.leaves).find((l) => l.id === id)!

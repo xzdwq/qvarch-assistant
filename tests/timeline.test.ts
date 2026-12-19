@@ -144,6 +144,15 @@ describe('parallel entries', () => {
     expect(r.removed).toEqual([b.id])
   })
 
+  it("a merge is the person's: an AI draft merged with their time is no draft any more", async () => {
+    const { mergeEntries } = await import('../src/shared/timeline')
+    const draft = entry('09:00', '09:30', { label: 'ИИ', source: 'ai', aiDraft: true })
+    const mine = entry('09:30', '10:00', { label: 'моё' })
+    const r = mergeEntries([draft, mine], [draft.id, mine.id])!
+    expect(r.merged.aiDraft).toBeUndefined()
+    expect('aiDraft' in r.merged).toBe(false)
+  })
+
   it('counts parallel time once', async () => {
     const { unionMs } = await import('../src/shared/timeline')
     expect(unionMs([entry('09:00', '10:00'), entry('09:30', '10:30')])).toBe(90 * 60_000)

@@ -1,9 +1,27 @@
 import vm from 'node:vm'
 import { describe, expect, it } from 'vitest'
-import { commandFailure, lastPromptMark, openMarkTail, parsePromptMark, shellArgs, shellEnv } from '../../src/main/terminal/shellIntegration'
+import { commandFailure, lastAcceptedMark, lastPromptMark, openMarkTail, parsePromptMark, shellArgs, shellEnv } from '../../src/main/terminal/shellIntegration'
 import { fillInserts, insertText, variableValues } from '../../src/main/terminal/presetVariables'
 
 const mark = (fields: string) => `\x1b]633;QV;${fields}\x07`
+
+describe('terminal: the accepted command line mark', () => {
+  const accepted = (line?: string) => `\x1b]633;QC${line === undefined ? '' : `;${Buffer.from(line, 'utf8').toString('base64')}`}\x07`
+  it('the last one of a chunk: where its output starts and the line typed', () => {
+    const text = `echo${accepted('git status')}out${accepted('npm run build — «сборка»')}rest`
+    const m = lastAcceptedMark(text)
+    expect(m?.line).toBe('npm run build — «сборка»')
+    expect(text.slice(m!.end)).toBe('rest')
+  })
+  it('an older shell without the line — still the start of the output', () => {
+    const text = `x${accepted()}y`
+    expect(lastAcceptedMark(text)).toEqual({ end: text.length - 1 })
+  })
+  it('none — undefined; a mark split between chunks is kept for the next', () => {
+    expect(lastAcceptedMark('plain')).toBeUndefined()
+    expect(openMarkTail('ab\x1b]633;QC;Z2l0')).toBe('\x1b]633;QC;Z2l0')
+  })
+})
 
 describe('terminal: the prompt mark', () => {
   it('reads the folder, the tools, the history entry and how the command ended', () => {

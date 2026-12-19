@@ -18,6 +18,10 @@ export class OpenAiSession implements ModelSession {
     ]
     this.tools = o.tools
   }
+  /** The next step's tools (a model that refused tools stays without them). */
+  useTools(tools: ToolSpec[]): void {
+    if (!this.toolless) this.tools = tools
+  }
 
   async step(signal: AbortSignal): Promise<ModelStep> {
     const body = { model: this.o.model, messages: this.messages, ...(this.tools.length ? { tools: openAiTools(this.tools) } : {}) }

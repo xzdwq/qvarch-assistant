@@ -4,11 +4,12 @@ import { PAGE_ZOOM } from '../../shared/browser/zoom'
 import type { InspectMode } from './inspect/inspectMode'
 import type { LinkStatus } from './linkStatus'
 import type { PageZoom } from './pageZoom'
-import type { Hooks } from '../hooks'
+import type { Extensions } from '../extensions/extensions'
 import type { BrowserStore } from './browserStore'
 import type { CheckTabs } from './checkTabs'
 import type { DockedDevTools } from './dockedDevTools'
 import type { HookSearch } from './hookSearch'
+import type { KeptTabs } from './keptTabs'
 import { openExternalFrom } from './externalApps'
 import { reportFound } from './findOnPage'
 import { proxyLogin } from '../app/appEnvironment'
@@ -21,7 +22,9 @@ import type { BrowserHost, Tab } from './tab'
 
 /** What a tab's page events reach: the browser's parts and its tab actions. */
 export interface TabEventsHost extends BrowserHost {
-  readonly hooks: Hooks
+  readonly extensions: Extensions
+  /** The sites the extensions keep open in the background. */
+  readonly kept: KeptTabs
   readonly hookSearch: HookSearch
   readonly checkTabs: CheckTabs
   readonly scenario: ScenarioRecorder
@@ -55,13 +58,25 @@ export function wireTab(b: TabEventsHost, tab: Tab): void {
   }
   // the sound: playing or not (the tab shows it); turned off by the person — off on this page too (a page woken up)
   if (t.muted) wc.setAudioMuted(true)
+  // media playing: never asleep, never slowed down while the window or the tab is in the background (music goes on)
+  wc.on('media-started-playing', () => {
+    tab.playing = true
+    if (!wc.isDestroyed()) wc.setBackgroundThrottling(false)
+  })
+  wc.on('media-paused', () => {
+    tab.playing = false
+    tab.heardAt = Date.now()
+    if (!wc.isDestroyed()) wc.setBackgroundThrottling(true)
+  })
   wc.on('audio-state-changed', (e) => {
+    tab.heardAt = Date.now()
     if (!!t.audible === e.audible) return
     t.audible = e.audible || undefined
     b.changed()
   })
   // (its page closed — asleep, restarted: nothing plays)
   wc.once('destroyed', () => {
+    tab.playing = false
     if (!t.audible) return
     t.audible = undefined
     b.changed()
@@ -74,7 +89,7 @@ export function wireTab(b: TabEventsHost, tab: Tab): void {
     if (d.isMainFrame && !d.isSameDocument) void b.checkTabs.sync(tab)
     if (d.isMainFrame && !d.isSameDocument) t.error = undefined
   })
-  wc.on('dom-ready', () => b.hooks.apply(wc))
+  wc.on('dom-ready', () => b.extensions.pages.apply(wc))
   // the page took the focus (a click on it): the window's address line lets go of its own
   wc.on('focus', () => b.emit('pageFocus', { id: t.id }))
   // the page's HTML for a hook's search (no «loadingFinished» comes for it)
@@ -90,6 +105,8 @@ export function wireTab(b: TabEventsHost, tab: Tab): void {
     // its title comes later (the old one is the previous page's)
     b.store.visit(tab, url, '', true)
     sync()
+    // a plain tab gone to a site an extension keeps open with none of its own yet: that tab becomes its page
+    if (!t.keptBy) b.kept.sync()
   })
   wc.on('did-navigate-in-page', (_e, url, isMain) => {
     if (!isMain) return

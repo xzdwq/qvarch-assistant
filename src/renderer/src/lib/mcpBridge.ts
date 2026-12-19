@@ -11,6 +11,9 @@ import { agentByOf, agentWrote, agentWroteMemory } from './agentWrites'
 import { isHeld, postMessage, roomOf } from './chat'
 import { itemReport, noteRunsLoaded as runsLoaded, noteTextOf as textOf } from './noteRunAccess'
 import { serveOps } from './serveOps'
+import { snapshotNow } from './agent/appContextSources'
+import { navigateTo, type NavTarget } from './agent/navigate'
+import { askApproval, dropApprovals } from './agent/approvals'
 import { doneOrWaiting, waitWords } from './runWaitWords'
 
 /**
@@ -164,6 +167,23 @@ const OPS: Record<string, (a: Record<string, unknown>) => Promise<unknown>> = {
     const text = await textOf(path)
     await refreshHidden()
     return [head, noteReport(path, text), vars(path, text)].filter(Boolean).join('\n\n').trim()
+  },
+  /** Where the person is now (an agent's app context). */
+  async where() {
+    return snapshotNow()
+  },
+  /** An agent shows the window at a section (and what it opens there): where it is then. */
+  async navigate(a) {
+    return navigateTo(String(a.section), (a.target ?? {}) as NavTarget)
+  },
+  /** An agent's risky step: waits for the person's answer on its card in the chat. */
+  async approve(a) {
+    return askApproval({ id: String(a.id), turn: String(a.turn), room: String(a.room), agentName: String(a.agentName), tool: String(a.tool), summary: String(a.summary) })
+  },
+  /** The turn stopped: its cards taken away. */
+  async approveGone(a) {
+    dropApprovals(String(a.turn))
+    return true
   },
 }
 

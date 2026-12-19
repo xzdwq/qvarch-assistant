@@ -32,6 +32,20 @@ export function harnessGuarded(tools: McpTool[], checks: ReadonlyArray<{ path: s
  * A harness turn's own tools: the instructions read (by their ids in the catalog), the plan and the report — kept
  * for the window (it leads the run). A wrong call — said back to the model to call again; the last right one counts.
  */
+/** The instructions read by their ids (the person's enabled ones) — a tool of every turn, a harness one or not. */
+export function guidesReadTool(guides: () => readonly HarnessGuide[]): McpTool {
+  return {
+    ...HARNESS_GUIDES_TOOL,
+    access: 'read',
+    run: async (a) => {
+      const ids = Array.isArray(a.ids) ? a.ids.map(String) : []
+      if (!ids.length) throw new Error('ids — список id инструкций из каталога')
+      const { text, missing } = guidesText(ids, guides())
+      return [text, missing.length ? `Нет таких инструкций (или выключены): ${missing.join(', ')}` : ''].filter(Boolean).join('\n\n') || 'Ничего не найдено'
+    },
+  }
+}
+
 export class HarnessTurn {
   private got: TurnHarness = {}
   private rules: PlanRules
@@ -41,24 +55,15 @@ export class HarnessTurn {
    * names (none — the path as written).
    */
   constructor(
-    private guides: readonly HarnessGuide[],
+    guides: readonly HarnessGuide[],
     noteOf?: (path: string) => NoteFound,
   ) {
     this.rules = { nameOk: isName, guides: new Set(guides.filter((g) => g.enabled).map((g) => g.id)), ...(noteOf ? { noteOf } : {}) }
   }
 
   tools(): McpTool[] {
+    // (reading the instructions is every turn's own tool: guidesReadTool)
     return [
-      {
-        ...HARNESS_GUIDES_TOOL,
-        access: 'read',
-        run: async (a) => {
-          const ids = Array.isArray(a.ids) ? a.ids.map(String) : []
-          if (!ids.length) throw new Error('ids — список id инструкций из каталога')
-          const { text, missing } = guidesText(ids, this.guides)
-          return [text, missing.length ? `Нет таких инструкций (или выключены): ${missing.join(', ')}` : ''].filter(Boolean).join('\n\n') || 'Ничего не найдено'
-        },
-      },
       {
         ...HARNESS_PLAN_TOOL,
         access: 'read',

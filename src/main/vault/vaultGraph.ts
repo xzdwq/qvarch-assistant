@@ -8,7 +8,9 @@ import { docGraph } from '../../notebook/domain/graph/docGraph'
 import { relatedNotes, type LinkRow } from '../../notebook/domain/graph/related'
 import { notebookGraph, type EdgeRow } from '../../notebook/domain/graph/notebookGraph'
 import { pauseAfter, ReindexQueue, SLICE } from '../../notebook/domain/graph/reindexQueue'
-import { GraphStore } from './graphStore'
+import { GraphStore, type KbHit } from './graphStore'
+import { chunksOf } from '../../shared/notebook/kbChunks'
+import { kbMatch } from '../../shared/notebook/kbQuery'
 
 /** What the graph needs of the vault: a note's file on disk, and every file of it now. */
 export interface GraphVault {
@@ -130,7 +132,7 @@ export class VaultGraph {
       const text = readFileSync(file, 'utf8')
       const hash = createHash('sha1').update(text).digest('hex')
       if (was?.hash === hash) return this.store.restamp(rel, stamp)
-      this.store.put(rel, hash, stamp, formatOf(rel)?.docOf(text) || undefined, docGraph(text))
+      this.store.put(rel, hash, stamp, formatOf(rel)?.docOf(text) || undefined, docGraph(text), chunksOf(text))
     })
   }
   /** The index is a help, never a hindrance: its failure leaves the notes and the app as they are. */
@@ -175,6 +177,13 @@ export class VaultGraph {
     const there = new Set(files)
     const shared = this.store.sharing(rel).filter((s) => there.has(s.path))
     return { backlinks: into.map((l) => l.path), related: relatedNotes(shared, out, into) }
+  }
+  /** The knowledge base's pieces matching a query (its words, their forms), best first; no words — none. */
+  kbSearch(q: string, limit: number): KbHit[] {
+    const match = kbMatch(q)
+    if (!match) return []
+    this.flush()
+    return this.store.kbSearch(match, limit)
   }
   /** The notes a search finds by their graph: `#тег` — tagged so (nested ones too); else — by what they work with. */
   search(q: string): Map<string, GraphReason[]> {

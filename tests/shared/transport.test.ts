@@ -71,6 +71,18 @@ describe('a chat message', () => {
     expect(roomWithMessage(r, msg(1), 'me')).toBe(r)
     expect(unreadOf(room({ lastSeq: 5, readSeq: 2 }))).toBe(3)
   })
+  it("a chat's date: today — its time; this year — day and month; before — with the year", async () => {
+    const { chatMadeOn } = await import('../../src/shared/transport/chat')
+    const now = new Date(2026, 11, 19, 18, 0)
+    expect(chatMadeOn(new Date(2026, 11, 19, 9, 5).getTime(), now)).toEqual({ short: '09:05', full: '19.12.2026 09:05' })
+    expect(chatMadeOn(new Date(2026, 2, 1, 9, 5).getTime(), now).short).toBe('01.03')
+    expect(chatMadeOn(new Date(2025, 2, 1, 9, 5).getTime(), now).short).toBe('01.03.25')
+  })
+  it("one's agent's answer is not read by being written (read when seen — and that is kept)", () => {
+    const r = room({ lastSeq: 2, readSeq: 2, last: msg(2) })
+    const answer = { ...msg(3, 'me'), agent: { id: 'ai', name: 'ИИ' } } as ChatMessage
+    expect(roomWithMessage(r, answer, 'me')).toMatchObject({ lastSeq: 3, readSeq: 2 })
+  })
   it('rooms newest first, the ones without messages last', () => {
     const rooms = [room({ id: 'a' }), room({ id: 'b', last: msg(1) }), room({ id: 'c', last: msg(5) })]
     expect(sortRooms(rooms).map((r) => r.id)).toEqual(['c', 'b', 'a'])

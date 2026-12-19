@@ -3,7 +3,7 @@ import type { PlaceFound, PlacedDoc } from '@shared/docBundle'
 import type { ChatPort } from '@nb/blocks/chat/chatPort'
 import { openNoteAt } from '@nb/workspace/noteGoto'
 import { files, loadTree } from '@nb/workspace/vaultTreeStore'
-import { agentWork, stopAgentIn } from './agentTurns'
+import { agentSteps, agentWork, stopAgentIn } from './agentTurns'
 import { chatMe, chatOnline, chatPrefs, discardMessage, isComplete, isHeld, loadOlder, messagesOf, pendingOf, retryMessage, roomOf, sendMessage, showRoom, tellTyping, toggleReaction, typingIn } from './chat'
 import { notesToNotebook, sendFile, sendNotes, sendVoice } from './chatFiles'
 import { openUrl } from './links'
@@ -29,7 +29,13 @@ export const chatPortLocal: ChatPort = {
   pendingOf,
   isComplete,
   typingIn,
-  workingIn: (id) => agentWork.value.get(id),
+  workingIn: (id) => {
+    const w = agentWork.value.get(id)
+    if (!w) return undefined
+    // (its step now, if its turn has told one)
+    const s = agentSteps.value.get(id)
+    return s?.turn === w.turn ? { name: w.name, ...(s.tool ? { tool: s.tool } : {}), ...(s.waiting ? { waiting: true } : {}) } : { name: w.name }
+  },
   isHeld,
   show: showRoom,
   loadOlder,

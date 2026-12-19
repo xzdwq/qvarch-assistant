@@ -38,6 +38,12 @@ describe('settings form', () => {
     expect(f.kinds.map((k) => k.productive)).toEqual([true, false, false])
   })
 
+  it("the day's log: older settings get the defaults (the terminal off), a change is saved", () => {
+    const f = settingsFormFrom(savedSettings())
+    expect(f.activityLog).toEqual({ note: true, run: true, terminal: false, agent: true })
+    f.activityLog.terminal = true
+    expect(settingsPatchFrom(f).activityLog).toEqual({ note: true, run: true, terminal: true, agent: true })
+  })
   it('a missing opacity and sync interval fall back to the defaults', () => {
     const s = savedSettings()
     s.island = {}
