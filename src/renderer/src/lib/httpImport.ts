@@ -1,19 +1,29 @@
-import type { HttpFolder, HttpKV, HttpNode } from '@shared/http'
+import type { HttpDoc, HttpFolder, HttpKV, HttpNode } from '@shared/http'
+import { importInto } from '@shared/httpCollection'
 
 /**
- * Requests brought into the HTTP section (a recorded chain, the API map's calls, a Swagger's operations): the section
- * open (it keeps its collection itself and saves it) — taken in by it, else written to its file. Without this the open
- * section would save its own copy over what was written and the requests would be lost.
+ * The HTTP collection wherever it is now: the open section keeps its own copy and saves it — a change goes into that
+ * copy; the section closed — into its file. Without this the open section would save its copy over what was written
+ * (a recorded chain, the API map's calls, a Swagger's operations, an agent's request would be lost).
  */
-type Taker = (folder: HttpFolder | undefined, vars: Array<HttpKV & { secret?: boolean }>) => Promise<void>
-let taker: Taker | undefined
+type Holder = () => Promise<HttpDoc>
+let holder: Holder | undefined
 
-/** The open HTTP section takes the imports while it lives (the returned function lets go). */
-export function takeHttpImports(fn: Taker): () => void {
-  taker = fn
+/** The open HTTP section lends its collection while it lives (the returned function lets go). */
+export function holdHttpDoc(fn: Holder): () => void {
+  holder = fn
   return () => {
-    if (taker === fn) taker = undefined
+    if (holder === fn) holder = undefined
   }
+}
+
+/** Something done with the collection (`save` — it changes it): the section's copy, else the file's. */
+export async function withHttpDoc<T>(fn: (doc: HttpDoc) => T, save: boolean): Promise<T> {
+  if (holder) return fn(await holder())
+  const doc = await window.qa.httpLoad()
+  const out = fn(doc)
+  if (save) await window.qa.httpSave(JSON.parse(JSON.stringify(doc)) as HttpDoc)
+  return out
 }
 
 const firstRequest = (n: HttpNode): string | undefined => (n.type === 'request' ? n.id : n.children.map(firstRequest).find(Boolean))
@@ -24,6 +34,6 @@ export const firstRequestOf = (f: HttpFolder): string => firstRequest(f) ?? f.id
 export async function importToHttp(folder: HttpFolder | undefined, vars: Array<HttpKV & { secret?: boolean }>): Promise<void> {
   const f = folder && (JSON.parse(JSON.stringify(folder)) as HttpFolder)
   const v = JSON.parse(JSON.stringify(vars)) as typeof vars
-  if (taker) return taker(f, v)
+  if (holder) return importInto(await holder(), f, v)
   if (f) await window.qa.httpImport(f, v)
 }

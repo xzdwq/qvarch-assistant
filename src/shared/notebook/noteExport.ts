@@ -1,3 +1,4 @@
+import { escapeHtml } from '../html'
 import { IMAGE_EMBED, AUDIO_EMBED } from '../vault'
 import { embedText, frontRange, MARK_LINE, noteEmbedOf } from './noteEmbed'
 import { propsOf, propText } from './noteProps'
@@ -64,7 +65,6 @@ export function exportMarkdown(text: string, src: ExportSource, depth = 0): stri
   return out.join('\n').trim()
 }
 
-const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 /** The page around the note's HTML: light, readable on screen and on paper. */
 export function exportPage(title: string, bodyHtml: string): string {
   return `<!DOCTYPE html>

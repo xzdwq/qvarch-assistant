@@ -62,6 +62,9 @@ export function setMenu(m: UiPrefs['menu'] | undefined): void {
 export const KEPT_SECTIONS = ['notebook', 'browser', 'terminal', 'tools'] as const
 export type KeptSection = (typeof KEPT_SECTIONS)[number]
 export const isKept = (id: string): id is KeptSection => (KEPT_SECTIONS as readonly string[]).includes(id)
+/** The sections whose screen grows with its content: the main area scrolls them (the others fill it, scroll inside). */
+const PAGE_SECTIONS = ['work', 'settings'] as const satisfies readonly View[]
+export const scrollsAsPage = (id: View): boolean => (PAGE_SECTIONS as readonly View[]).includes(id)
 
 /** The section the main area showed before the current one (shown again when the current one goes into the split). */
 let mainBefore: View | undefined
@@ -151,10 +154,14 @@ export function showForRun(run: 'start' | 'end'): void {
   if (back && isShown('browser')) openPlace(back)
 }
 
-/** A request of the HTTP collection shown (a chain recorded in the browser, a Swagger import): picked there, HTTP opened. */
-export function openHttp(requestId: string): void {
+/** A request of the HTTP collection picked there (shown when HTTP is, the section left as it is). */
+export function pickHttp(requestId: string): void {
   writeStoredText('qa.http.sel', requestId)
   // (HTTP may be on screen already — kept in «Инструменты»: it picks the request itself)
   window.dispatchEvent(new CustomEvent('qa:http-select', { detail: requestId }))
+}
+/** A request of the HTTP collection shown (a chain recorded in the browser, a Swagger import): picked there, HTTP opened. */
+export function openHttp(requestId: string): void {
+  pickHttp(requestId)
   openPlace('http')
 }

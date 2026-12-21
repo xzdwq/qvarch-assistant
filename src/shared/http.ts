@@ -1,3 +1,5 @@
+import { stampedId } from './id'
+
 /**
  * HTTP — a small Postman: requests in folders, variables `{{name}}`, requests and a script run before a request
  * (a token → a variable), a script that works on the response (filter, sort, count…).
@@ -136,7 +138,7 @@ export function stopReason(spec: string, out: HttpRunResult): string | undefined
   return undefined
 }
 
-export const httpId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4)
+export const httpId = stampedId
 export const kv = (key = '', value = '', on = true): HttpKV => ({ on, key, value })
 export function newRequest(name = 'Новый запрос'): HttpRequest {
   return {

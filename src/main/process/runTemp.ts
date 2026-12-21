@@ -1,4 +1,5 @@
 import { mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -26,15 +27,20 @@ export function dropRunTemp(dir: string, attempt = 0): void {
   }
 }
 
-/** At the start (no run goes on yet): what earlier runs of the app left. */
-export function sweepRunTemp(root = ROOT): void {
+/**
+ * What earlier runs of the app left: listed at the start (no run goes on yet), taken away in the background once
+ * `after` is done (the app's window up) — a run started meanwhile keeps its own new folder.
+ */
+export async function sweepRunTemp(o: { root?: string; after?: Promise<unknown> } = {}): Promise<void> {
+  const root = o.root ?? ROOT
   let names: string[]
   try {
     names = readdirSync(root)
   } catch {
     return
   }
-  for (const n of names) dropRunTemp(join(root, n))
+  await o.after
+  await Promise.all(names.map((n) => rm(join(root, n), { recursive: true, force: true, maxRetries: 2 }).catch(() => undefined)))
 }
 
 /** A process's environment with its own temp folder. */

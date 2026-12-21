@@ -27,7 +27,6 @@ import { registerVoiceIpc } from './ipc/voiceIpc'
 import { Jira } from './jira'
 import { Outlook } from './outlook'
 import { Probe } from './probe'
-import { runSnap } from './snap'
 import { Store } from './store'
 import { Tracker } from './tracker'
 import { Transport } from './transport/transport'
@@ -50,8 +49,13 @@ import { ActivityLog } from './tracker/activityLog'
  * a module per context), the app's lifecycle. Nothing else lives here.
  */
 const ISLAND_HOTKEY = 'Control+Alt+Space'
+/** After the main window is up: the hidden island made this much later, the integrations' first sync — this. */
+const ISLAND_DELAY_MS = 3_000
+const SYNC_DELAY_MS = 15_000
+/** The main window never ready (its page broken): what waits for it starts anyway this much later. */
+const WINDOW_UP_LIMIT_MS = 20_000
 
-// development pictures of the windows (see snap.ts): on a copy of the data, nothing shown, nothing tracked
+// development pictures of the windows (see dev/snap/runSnap.ts): on a copy of the data, nothing shown, nothing tracked
 const SNAP = process.env.QA_SNAP && process.env.QA_SNAP_HOME ? process.env.QA_SNAP : undefined
 if (SNAP) app.setPath('userData', process.env.QA_SNAP_HOME!)
 // another profile on the same computer — its own data and key, another device to the server («… --profile=2»)
@@ -72,13 +76,17 @@ ctx.mainDir = __dirname
 let stopRuns: ((reason: string) => void) | undefined
 /** The app's own timers (stopped before the database closes: a late tick would write to a closed one). */
 const ticks: Array<ReturnType<typeof setInterval>> = []
+/** Done once the main window is shown (the app started hidden — at once): the work the start can put off waits for it. */
+let windowUp!: () => void
+const started = new Promise<void>((ok) => (windowUp = ok))
 
 app.on('second-instance', () => ctx.windows.showMain())
 
 app.whenReady().then(() => {
   fixShortcut()
-  // the run processes' temp folders an earlier run of the app could not take away (it was killed)
-  sweepRunTemp()
+  // the run processes' temp folders an earlier run of the app could not take away (it was killed): listed now,
+  // removed once the window is up
+  void sweepRunTemp({ after: started })
   // no application menu: Electron's default one (hidden behind our title bar) still owns Ctrl+Z / Ctrl+Y (its
   // "Edit → Undo" — the page never sees the key, a board can't undo) and Ctrl+= / Ctrl+- (Chromium's page zoom,
   // shared with the island). Text fields keep their own undo, copy and paste.
@@ -99,22 +107,23 @@ app.whenReady().then(() => {
     ctx.windows.makeMain()
     ctx.windows.createIsland()
     // a broken steps file must not leave the app hanging
-    runSnap(SNAP, ctx.windows.main!, ctx.windows.island?.win).catch((e) => (console.error('snap:', e), app.exit(1)))
+    // (loaded only here: the tool is never part of a normal start)
+    import('./dev/snap/runSnap')
+      .then(({ runSnap }) => runSnap(SNAP, ctx.windows.main!, ctx.windows.island?.win))
+      .catch((e) => (console.error('snap:', e), app.exit(1)))
     return
   }
   ctx.tracker.start()
   ctx.recording.start()
-  ctx.jira.start()
-  ctx.outlook.start()
   ctx.transport.configure()
   ctx.probe.setTitles(ctx.store.cfg.captureTitles)
   ctx.probe.setKeys(ctx.store.cfg.countKeys)
   ctx.probe.start()
   ctx.tablet?.start()
   ctx.windows.createTray()
-  // the island starts closed: the tray / the hotkey open it
-  ctx.windows.createIsland(false)
   if (!process.argv.includes('--hidden')) ctx.windows.showMain()
+  whenWindowUp()
+  void started.then(startDeferred)
   ctx.windows.applyAutoStart()
   globalShortcut.register(ISLAND_HOTKEY, () => ctx.windows.focusIsland())
   // persist activity regularly even without heartbeats
@@ -127,11 +136,39 @@ app.whenReady().then(() => {
   )
 })
 
+/** `started` done when the main window shows (its own show runs first), at once when there is none to wait for. */
+function whenWindowUp(): void {
+  const main = ctx.windows.main
+  if (!main || main.isDestroyed() || main.isVisible()) return windowUp()
+  main.once('ready-to-show', windowUp)
+  setTimeout(windowUp, WINDOW_UP_LIMIT_MS).unref()
+}
+
+/**
+ * What the start puts off until the window is up (it would compete with the window's first paint): the old activity
+ * pruned, the island made closed (the tray / the hotkey open it; made at once when asked before), the integrations'
+ * first sync (Outlook's — a PowerShell process).
+ */
+function startDeferred(): void {
+  if (ctx.windows.quitting) return
+  ctx.activityLog?.prune()
+  ticks.push(
+    setTimeout(() => {
+      if (!ctx.windows.island || ctx.windows.island.win.isDestroyed()) ctx.windows.createIsland(false)
+    }, ISLAND_DELAY_MS),
+  )
+  ticks.push(
+    setTimeout(() => {
+      ctx.jira.start()
+      ctx.outlook.start()
+    }, SYNC_DELAY_MS),
+  )
+}
+
 /** The services: the store, the tracker and the input probe, the integrations, the notebook, the voice; the activity tracker. */
 function makeServices(): Activity {
   const store = (ctx.store = new Store())
   ctx.activityLog = new ActivityLog(join(store.root, 'activity.db'), (s) => store.cfg.activityLog[s])
-  ctx.activityLog.prune()
   ctx.tracker =new Tracker(store, () => ctx.broadcast())
   new DayEventsWatch(store, (msg) => ctx.emitToMain('onDayEvents', msg))
   ctx.recording = new Recording(ctx)
@@ -220,6 +257,7 @@ app.on('before-quit', () => {
   ctx.clipLog?.flush()
   // what services were about to write (hooks, the API map, «Проверка»…) — written now
   flushLaterWrites()
+  // (the put-off starts too: clearInterval takes a timeout as well)
   for (const t of ticks) clearInterval(t)
   ctx.activityLog?.close()
   ctx.store?.close()

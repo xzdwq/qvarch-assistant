@@ -7,6 +7,7 @@
  * zooms, a drag moves it.
  */
 import { computed, reactive, ref, watch } from 'vue'
+import { cutText } from '@shared/cutText'
 import type { DocTurn } from '@shared/agent/docAi'
 import { leafGone, leafTarget, mainOp, radialLayout, turnGraph, type GraphLeaf } from '@shared/agent/turnGraph'
 import { resolveWiki } from '@shared/vault'
@@ -104,7 +105,6 @@ const labelOf = (x: number, y: number, a: number) => {
   const deg = (a * 180) / Math.PI + (left ? 180 : 0)
   return { transform: `translate(${x} ${y}) rotate(${deg})`, anchor: left ? 'end' : 'start', dx: left ? -8 : 8 }
 }
-const cut = (s: string, n = 26) => (s.length > n ? `${s.slice(0, n)}…` : s)
 const when = (at: number) => new Date(at).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 </script>
 
@@ -113,7 +113,7 @@ const when = (at: number) => new Date(at).toLocaleString('ru-RU', { day: 'numeri
     <div class="tw:flex tw:flex-none tw:items-center tw:gap-8 tw:min-w-0 tw:text-[11.5px] tw:whitespace-nowrap">
       <select v-model="only" class="tw:min-w-0 tw:max-w-320 tw:h-24 tw:py-0 tw:px-6 tw:text-[11.5px]" title="Все ходы или один">
         <option value="">Все ходы · {{ turns.length }}</option>
-        <option v-for="t in [...turns].reverse()" :key="t.id" :value="t.id">{{ when(t.at) }} · {{ t.agent }} · {{ cut(t.question, 40) }}</option>
+        <option v-for="t in [...turns].reverse()" :key="t.id" :value="t.id">{{ when(t.at) }} · {{ t.agent }} · {{ cutText(t.question, 40) }}</option>
       </select>
       <span class="tw:flex-1"></span>
       <span v-for="(o, op) in OPS" :key="op" class="tw:inline-flex tw:items-center tw:gap-3 tw:text-muted"><i class="tw:w-8 tw:h-8 tw:rounded-full" :style="{ background: o.color }"></i>{{ o.word }}</span>
@@ -129,7 +129,7 @@ const when = (at: number) => new Date(at).toLocaleString('ru-RU', { day: 'numeri
         <path v-for="l in layout.leaves" :key="`e${l.id}`" :d="curve(layout.groups.find((g) => g.id === l.from)!.x, layout.groups.find((g) => g.id === l.from)!.y, l.x, l.y, l.angle)" fill="none" :style="{ stroke: lit(l.id, l.from) ? 'var(--ai-graph-edge-lit)' : 'var(--ai-graph-edge)' }" :stroke-width="lit(l.id, l.from) ? 1.8 : 1" />
         <!-- the document -->
         <circle r="7" :style="{ fill: 'var(--accent)' }" />
-        <text y="22" text-anchor="middle" font-size="12" font-weight="600" :style="{ fill: 'var(--text-hi)' }">{{ cut(title, 30) }}</text>
+        <text y="22" text-anchor="middle" font-size="12" font-weight="600" :style="{ fill: 'var(--text-hi)' }">{{ cutText(title, 30) }}</text>
         <!-- the groups -->
         <g v-for="g in layout.groups" :key="g.id" data-node class="tw:cursor-default" @pointerenter="hover = g.id" @pointerleave="hover = undefined">
           <circle :cx="g.x" :cy="g.y" r="5" :style="{ fill: 'var(--muted)' }" />
@@ -139,7 +139,7 @@ const when = (at: number) => new Date(at).toLocaleString('ru-RU', { day: 'numeri
         <g v-for="l in layout.leaves" :key="l.id" data-node :class="canOpen(l.leaf) ? 'tw:cursor-pointer' : 'tw:cursor-default'" :opacity="gone.has(l.id) ? 0.4 : 1" @pointerenter="hover = l.id" @pointerleave="hover = undefined" @click="click(l.leaf)">
           <circle :cx="l.x" :cy="l.y" :r="focusId === l.id ? 6 : 4.5" :style="{ fill: gone.has(l.id) ? 'none' : colorOf(l.leaf), stroke: l.leaf.failed ? 'var(--down)' : gone.has(l.id) ? colorOf(l.leaf) : 'none' }" stroke-width="2" />
           <text v-bind="{ transform: labelOf(l.x, l.y, l.angle).transform }" :dx="labelOf(l.x, l.y, l.angle).dx" dy="4" :text-anchor="labelOf(l.x, l.y, l.angle).anchor" font-size="11" :text-decoration="gone.has(l.id) ? 'line-through' : undefined" :style="{ fill: focusId === l.id ? 'var(--text-hi)' : 'var(--text-2)', fontFamily: 'var(--font-data)' }">
-            {{ cut(l.leaf.label) }}<tspan v-if="l.leaf.turns.length > 1" :style="{ fill: 'var(--ai-graph-edge-lit)' }"> ×{{ l.leaf.turns.length }}</tspan>
+            {{ cutText(l.leaf.label, 26) }}<tspan v-if="l.leaf.turns.length > 1" :style="{ fill: 'var(--ai-graph-edge-lit)' }"> ×{{ l.leaf.turns.length }}</tspan>
           </text>
         </g>
       </svg>

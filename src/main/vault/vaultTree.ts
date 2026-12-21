@@ -1,6 +1,7 @@
 import { readdirSync, statSync } from 'node:fs'
 import { extname, join } from 'node:path'
-import type { VaultNode } from '../../shared/vault'
+import { filesOf, type VaultNode } from '../../shared/vault'
+import { compareTreeNodes } from '../../shared/vaultTree'
 import { BOARD_EXT } from '../../shared/whiteboard'
 import type { VaultFacts } from './vaultFacts'
 import type { VaultFiles } from './vaultFiles'
@@ -53,9 +54,38 @@ export function readVaultTree(files: VaultFiles, meta: VaultMeta, facts: VaultFa
       const f = facts.of(file, rel, ext, st)
       out.push({ ...base, name: name.slice(0, -ext.length), dir: false, ...kind, pair: meta.pairOf(rel), ...(f.doc ? { doc: f.doc } : {}), ...(f.runs ? { runs: f.runs } : {}), ...(f.chats ? { chats: f.chats } : {}), ...(f.tags ? { tags: f.tags } : {}), ...(f.props ? { props: f.props } : {}) })
     }
-    return out.sort((a, b) => (a.dir !== b.dir ? (a.dir ? -1 : 1) : a.name.localeCompare(b.name, 'ru', { numeric: true })))
+    return out.sort(compareTreeNodes)
   }
   const tree = walk(files.root)
   facts.keepOnly(seen)
   return tree
+}
+
+/**
+ * The tree read once and kept until something it shows changes (`stale()`: a save, a mark, a move, a change seen
+ * outside). Kept only while `trusted` (the watcher hears outside changes): otherwise every call reads the disk.
+ * The nodes are shared between callers — read-only.
+ */
+export class VaultTreeCache {
+  private tree?: VaultNode[]
+  private paths?: string[]
+
+  constructor(
+    private readonly read: () => VaultNode[],
+    private readonly trusted: () => boolean,
+  ) {}
+
+  get(): VaultNode[] {
+    if (!this.trusted()) return this.read()
+    return (this.tree ??= this.read())
+  }
+  /** Every note's and board's path (the tree's files). */
+  files(): string[] {
+    if (!this.trusted()) return filesOf(this.read())
+    return (this.paths ??= filesOf(this.get()))
+  }
+  stale(): void {
+    this.tree = undefined
+    this.paths = undefined
+  }
 }

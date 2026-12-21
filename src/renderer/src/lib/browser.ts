@@ -1,9 +1,11 @@
 import { onBeforeUnmount, onMounted, reactive, ref, shallowReactive, shallowRef, watch } from 'vue'
 import type { Bookmark, BrowserEventArgs, BrowserTab, RecItem, RecState } from '@shared/browser'
+import { urlHost } from '@shared/url'
 import { isPinned, isTabGroupColor, normalizeStrip, TAB_GROUP_COLORS, type StripPane, type TabGroup } from '@shared/browser/tabStrip'
 import { DEFAULT_CHECK, type CheckProblem, type CheckState } from '@shared/check'
 import type { InspectNews } from '@shared/browser/inspect/types'
 import { applyInspectNews, inspectCopied } from './browserInspect'
+import { storeLater } from './storedRef'
 
 /** The browser's state from the main process: tabs, the recording, bookmarks — shared by the section and the status bar. */
 export const tabs = shallowRef<BrowserTab[]>([])
@@ -104,17 +106,7 @@ function readLayout(): BLayout {
   }
 }
 export const bLayout = reactive<BLayout>(readLayout())
-watch(
-  bLayout,
-  () => {
-    try {
-      localStorage.setItem(KEY, JSON.stringify(bLayout))
-    } catch {
-      // fine
-    }
-  },
-  { deep: true },
-)
+storeLater(KEY, bLayout)
 // the strips' rules kept whatever changed a pane (a tab opened, closed, moved, shown): pinned first, groups together,
 // each group's last shown tab (a rule rewrites a list only when it changes — no loop)
 watch(
@@ -246,10 +238,4 @@ export function useOverPages(pages: () => Element[]) {
 }
 
 /** A host of a URL (or the URL itself). */
-export function hostOf(url: string): string {
-  try {
-    return new URL(url).host
-  } catch {
-    return url
-  }
-}
+export const hostOf = (url: string): string => urlHost(url, url)

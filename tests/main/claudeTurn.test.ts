@@ -36,6 +36,13 @@ describe('a Claude Code turn: its command line', () => {
     expect(args).not.toContain('--exclude-dynamic-system-prompt-sections')
     expect(valuesOf(args, '--allowedTools')).toEqual(['mcp__qvarch'])
   })
+  it('a plain call (a chat’s name, a summary): no MCP server, no tools, nothing allowed', () => {
+    const args = claudeArgs({ systemFile: 's.md' }, all)
+    expect(args).not.toContain('--mcp-config')
+    expect(args).toContain('--strict-mcp-config')
+    expect(valuesOf(args, '--tools')).toEqual([''])
+    expect(args).not.toContain('--allowedTools')
+  })
   it('through cmd: an empty argument kept as "", one with spaces quoted', () => {
     expect(shellArg('')).toBe('""')
     expect(shellArg('C:\\My Folder')).toBe('"C:\\My Folder"')

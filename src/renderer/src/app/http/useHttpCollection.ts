@@ -2,7 +2,7 @@ import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { allRequests, DEFAULT_HTTP_SETTINGS, findNode, newFolder, newRequest, type HttpDoc, type HttpNode } from '@shared/http'
 import { cloneWithNewIds, importInto, moveNode, parentListOf, parseCopiedRequest, targetListFor, treeRows, varMapOf } from '@shared/httpCollection'
 import { postmanImport } from '@shared/httpPostman'
-import { firstRequestOf, takeHttpImports } from '../../lib/httpImport'
+import { firstRequestOf, holdHttpDoc } from '../../lib/httpImport'
 import { backTo } from '../../lib/httpRuns'
 import { remoteError } from '@shared/remoteError'
 
@@ -43,9 +43,10 @@ export function useHttpCollection() {
     (e: unknown) => void (failure.value = `Коллекция не прочитана: ${remoteError(e)}`),
   )
   // requests brought in from elsewhere while the section is open: into this copy (it is the one saved)
-  onBeforeUnmount(takeHttpImports(async (folder, vars) => {
+  onBeforeUnmount(holdHttpDoc(async () => {
     await loading
-    importInto(doc, folder, vars)
+    if (!loaded.value) throw new Error(failure.value ?? 'Коллекция HTTP не прочитана')
+    return doc
   }))
   // kept by itself (a moment after the last change)
   let saveTimer: ReturnType<typeof setTimeout> | undefined

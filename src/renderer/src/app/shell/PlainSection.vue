@@ -1,10 +1,7 @@
 <script setup lang="ts">
 import type { PublicSettings } from '@shared/types'
 import { dayFocus, openPlace, type View } from '../../lib/views'
-import HttpView from '../HttpView.vue'
-import ReleaseView from '../ReleaseView.vue'
-import SettingsView from '../SettingsView.vue'
-import WorkView from '../WorkView.vue'
+import { SECTION_VIEWS } from '../sectionViews'
 
 /**
  * A section made where it is shown (the main area, the split's) and gone when it leaves it — the ones not kept once
@@ -12,6 +9,7 @@ import WorkView from '../WorkView.vue'
  */
 defineProps<{ id: View; settings: PublicSettings }>()
 const emit = defineEmits<{ settings: [s: PublicSettings] }>()
+const { work: WorkView, release: ReleaseView, http: HttpView, settings: SettingsView } = SECTION_VIEWS
 </script>
 
 <template>

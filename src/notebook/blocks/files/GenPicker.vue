@@ -1,17 +1,13 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { exprToGen, genToExpr, GEN_KINDS, sampleOf } from '@shared/gen'
+import { exprToGen, genToExpr, GEN_KINDS, sampleOf, switchedArgs } from '@shared/gen'
 
 /** How a value is made: a generator picked with its parameters (or a value, or an expression) — an example beside it. */
 const props = defineProps<{ expr: string; compact?: boolean }>()
 const emit = defineEmits<{ update: [expr: string] }>()
 const g = computed(() => exprToGen(props.expr))
 const kind = computed(() => GEN_KINDS.find((k) => k.id === g.value.id)!)
-const defs = (id: string) => GEN_KINDS.find((k) => k.id === id)!.params.map((p) => p.def)
-function setGen(id: string): void {
-  const args = id === 'code' ? [props.expr] : g.value.id === 'code' ? defs(id) : id === g.value.id ? g.value.args : defs(id)
-  emit('update', genToExpr(id, args))
-}
+const setGen = (id: string) => emit('update', genToExpr(id, switchedArgs(g.value, id, props.expr)))
 const setArg = (i: number, v: string) => emit('update', genToExpr(g.value.id, g.value.args.map((a, j) => (j === i ? v : a))))
 const tick = ref(0)
 const sample = computed(() => {

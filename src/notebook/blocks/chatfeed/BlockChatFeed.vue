@@ -111,7 +111,7 @@ async function toNote(r: ChatRoom): Promise<void> {
       </aside>
       <section class="tw:flex tw:flex-col tw:flex-1 tw:min-w-0 tw:min-h-0 tw:gap-6 tw:p-10">
         <template v-if="picked">
-          <ChatHeader :room="picked" @switched="(id) => (feedRoom = id)" />
+          <ChatHeader :room="picked" @switched="(id) => (feedRoom = id)" @origin="(id) => (feedRoom = id)" />
           <div v-if="isComment(picked)" class="tw:flex tw:items-center tw:gap-8 tw:text-[12px]">
             <span class="tw:flex-1 tw:min-w-0 tw:truncate tw:italic tw:text-text-2">«{{ picked.anchor?.quote }}»<template v-if="picked.resolved"> · решено</template></span>
             <button class="tw:h-26 tw:py-0 tw:px-10 tw:rounded-full" @click="toNote(picked)">В заметке</button>

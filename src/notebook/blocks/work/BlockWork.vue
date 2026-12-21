@@ -8,6 +8,8 @@ import MenuButton, { type MenuItem } from '@renderer/components/MenuButton.vue'
 import { rowsExportItems } from '@renderer/lib/grid'
 import { isProductive } from '@shared/kinds'
 import { dayKey, shiftDay } from '@shared/timeline'
+import { durText } from '@shared/noteEvents'
+import { clockText } from '@shared/timeText'
 import type { KindDef } from '@shared/types'
 import DateRangePicker from '@renderer/components/DateRangePicker.vue'
 import Icon from '@renderer/components/Icon.vue'
@@ -149,12 +151,6 @@ onBeforeUnmount(() => {
 
 // ---------- how it reads ----------
 const kindOf = (id: string) => (shared.theirs.value?.kinds ?? kinds.value).find((k) => k.id === id)
-const hm = (t: number) => new Date(t).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
-function dur(ms: number): string {
-  const min = Math.round(ms / 60000)
-  const h = Math.floor(min / 60)
-  return h ? `${h} ч${min % 60 ? ` ${min % 60} мин` : ''}` : `${min} мин`
-}
 const dayTitle = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' })
 const shortDay = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }).replace('.', '')
 const periodText = computed(() => {
@@ -168,7 +164,7 @@ const maxKind = computed(() => Math.max(1, ...(report.value?.byKind.map((k) => k
 const open = (day: string, id: string) => window.qa.openMain(day, id)
 
 // ---------- export (as every table: copied, saved as Excel / CSV) ----------
-const rows = () => (report.value ? workRows(report.value, (k) => kindOf(k)?.label ?? k, hm) : [])
+const rows = () => (report.value ? workRows(report.value, (k) => kindOf(k)?.label ?? k, (t) => clockText(t)) : [])
 const exported = ref('')
 async function exportAs(format: TableFileFormat): Promise<void> {
   exported.value = ''
@@ -189,7 +185,7 @@ const exportItems = computed<MenuItem[]>(() => rowsExportItems(() => navigator.c
         <button v-if="!hasToday" class="wk-today tw:h-26 tw:ml-4 tw:py-0 tw:px-9 tw:border tw:border-border-2 tw:rounded-[6px] tw:bg-transparent tw:text-accent-fg tw:text-[12px] tw:hover:enabled:bg-hover tw:hover:enabled:border-border-3" title="К сегодняшнему: сегодня, эта неделя или этот месяц" @mousedown.prevent @click="goToday">Сегодня</button>
       </span>
       <DateRangePicker v-if="pickOpen" :from="range.from" :to="range.to" :anchor="pickEl" @apply="(a, b) => ((pickOpen = false), setDates(a, b))" @close="pickOpen = false" />
-      <span v-if="report" class="wk-sum tw:py-1 tw:px-8 tw:rounded-[10px] tw:bg-accent/15 tw:text-accent-fg tw:font-data tw:text-[12px]">{{ dur(report.total) }}</span>
+      <span v-if="report" class="wk-sum tw:py-1 tw:px-8 tw:rounded-[10px] tw:bg-accent/15 tw:text-accent-fg tw:font-data tw:text-[12px]">{{ durText(report.total) }}</span>
       <span class="grow tw:flex-1"></span>
       <span class="wk-view tw:inline-flex tw:border tw:border-border-2 tw:rounded-[6px] tw:overflow-hidden">
         <button :class="{ on: m.view === 'table' }" @mousedown.prevent @click="((m.view = 'table'), save())"><Icon name="table" :size="12" />Таблица</button>
@@ -228,7 +224,7 @@ const exportItems = computed<MenuItem[]>(() => rowsExportItems(() => navigator.c
         </thead>
         <tbody v-for="d in report.days" :key="d.day">
           <tr v-if="multi" class="wk-day">
-            <td class="tw:align-middle tw:pt-10 tw:pr-8 tw:pb-6 tw:pl-8 tw:bg-transparent tw:border-b tw:border-b-border-2" :colspan="5"><span class="dn tw:text-text-hi tw:font-semibold tw:first-letter:uppercase">{{ dayTitle(d.day) }}</span><span class="dt tw:float-right tw:text-accent-fg tw:font-data tw:text-[12px]">{{ dur(d.total) }}</span></td>
+            <td class="tw:align-middle tw:pt-10 tw:pr-8 tw:pb-6 tw:pl-8 tw:bg-transparent tw:border-b tw:border-b-border-2" :colspan="5"><span class="dn tw:text-text-hi tw:font-semibold tw:first-letter:uppercase">{{ dayTitle(d.day) }}</span><span class="dt tw:float-right tw:text-accent-fg tw:font-data tw:text-[12px]">{{ durText(d.total) }}</span></td>
           </tr>
           <tr v-for="it in d.items" :key="it.id" class="wk-row tw:group/wk-row tw:cursor-pointer" title="Открыть на таймлайне" @click="open(d.day, it.id)">
             <td class="c-kind tw:py-6 tw:px-8 tw:border-b tw:border-b-border tw:align-middle tw:group-hover/wk-row:bg-hover tw:w-[1%] tw:whitespace-nowrap">
@@ -237,20 +233,20 @@ const exportItems = computed<MenuItem[]>(() => rowsExportItems(() => navigator.c
             </td>
             <td class="c-name tw:py-6 tw:px-8 tw:border-b tw:border-b-border tw:align-middle tw:group-hover/wk-row:bg-hover"><span class="tw:text-text">{{ it.label }}</span><code class="tw:ml-8 tw:py-0 tw:px-5 tw:rounded-[4px] tw:bg-panel-3 tw:text-text-2 tw:font-data tw:text-[0.85em]" v-if="it.task">{{ it.task }}</code></td>
             <td v-if="multi" class="c-day tw:py-6 tw:px-8 tw:border-b tw:border-b-border tw:align-middle tw:group-hover/wk-row:bg-hover tw:w-[1%] tw:text-text-2 tw:font-data tw:whitespace-nowrap">{{ shortDay(d.day) }}</td>
-            <td class="c-time tw:py-6 tw:px-8 tw:border-b tw:border-b-border tw:align-middle tw:group-hover/wk-row:bg-hover tw:w-[1%] tw:text-text-2 tw:font-data tw:whitespace-nowrap">{{ hm(it.start) }}–{{ hm(it.end) }}</td>
-            <td class="c-dur tw:py-6 tw:px-8 tw:border-b tw:border-b-border tw:align-middle tw:group-hover/wk-row:bg-hover tw:w-[1%] tw:font-data tw:whitespace-nowrap tw:text-text-hi tw:text-right">{{ dur(it.end - it.start) }}</td>
+            <td class="c-time tw:py-6 tw:px-8 tw:border-b tw:border-b-border tw:align-middle tw:group-hover/wk-row:bg-hover tw:w-[1%] tw:text-text-2 tw:font-data tw:whitespace-nowrap">{{ clockText(it.start) }}–{{ clockText(it.end) }}</td>
+            <td class="c-dur tw:py-6 tw:px-8 tw:border-b tw:border-b-border tw:align-middle tw:group-hover/wk-row:bg-hover tw:w-[1%] tw:font-data tw:whitespace-nowrap tw:text-text-hi tw:text-right">{{ durText(it.end - it.start) }}</td>
           </tr>
         </tbody>
       </table>
       <!-- a list -->
       <div v-else class="wk-l tw:flex tw:flex-col tw:gap-2">
         <section v-for="d in report.days" :key="d.day">
-          <div v-if="multi" class="wk-day l tw:pt-10 tw:pr-8 tw:pb-6 tw:pl-8 tw:bg-transparent tw:border-b tw:border-b-border-2 tw:flex tw:justify-between"><span class="dn tw:text-text-hi tw:font-semibold tw:first-letter:uppercase">{{ dayTitle(d.day) }}</span><span class="dt tw:float-right tw:text-accent-fg tw:font-data tw:text-[12px]">{{ dur(d.total) }}</span></div>
+          <div v-if="multi" class="wk-day l tw:pt-10 tw:pr-8 tw:pb-6 tw:pl-8 tw:bg-transparent tw:border-b tw:border-b-border-2 tw:flex tw:justify-between"><span class="dn tw:text-text-hi tw:font-semibold tw:first-letter:uppercase">{{ dayTitle(d.day) }}</span><span class="dt tw:float-right tw:text-accent-fg tw:font-data tw:text-[12px]">{{ durText(d.total) }}</span></div>
           <div v-for="it in d.items" :key="it.id" class="wk-li tw:grid tw:grid-cols-[22px_minmax(0,1fr)_auto_auto] tw:items-center tw:gap-10 tw:py-5 tw:px-8 tw:rounded-[6px] tw:cursor-pointer tw:hover:bg-hover" title="Открыть на таймлайне" @click="open(d.day, it.id)">
             <span class="ki tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-22 tw:h-22 tw:rounded-[5px]" :style="{ color: kindOf(it.kind)?.color, background: `color-mix(in srgb, ${kindOf(it.kind)?.color ?? 'var(--muted)'} 16%, transparent)` }"><Icon :name="kindOf(it.kind)?.icon ?? 'tag'" :size="12" /></span>
             <span class="lt tw:overflow-hidden tw:text-text tw:text-ellipsis tw:whitespace-nowrap">{{ it.label }}<code class="tw:ml-8 tw:py-0 tw:px-5 tw:rounded-[4px] tw:bg-panel-3 tw:text-text-2 tw:font-data tw:text-[0.85em]" v-if="it.task">{{ it.task }}</code></span>
-            <span class="lm tw:text-muted tw:text-[12px] tw:whitespace-nowrap">{{ kindOf(it.kind)?.label ?? it.kind }} · {{ hm(it.start) }}–{{ hm(it.end) }}</span>
-            <b class="ld tw:min-w-70 tw:text-text-hi tw:font-data tw:text-[12.5px] tw:font-medium tw:text-right">{{ dur(it.end - it.start) }}</b>
+            <span class="lm tw:text-muted tw:text-[12px] tw:whitespace-nowrap">{{ kindOf(it.kind)?.label ?? it.kind }} · {{ clockText(it.start) }}–{{ clockText(it.end) }}</span>
+            <b class="ld tw:min-w-70 tw:text-text-hi tw:font-data tw:text-[12.5px] tw:font-medium tw:text-right">{{ durText(it.end - it.start) }}</b>
           </div>
         </section>
       </div>
@@ -261,9 +257,9 @@ const exportItems = computed<MenuItem[]>(() => rowsExportItems(() => navigator.c
           <span class="ki tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-22 tw:h-22 tw:rounded-[5px]" :style="{ color: kindOf(k.kind)?.color, background: `color-mix(in srgb, ${kindOf(k.kind)?.color ?? 'var(--muted)'} 16%, transparent)` }"><Icon :name="kindOf(k.kind)?.icon ?? 'tag'" :size="12" /></span>
           <span class="kn tw:text-text">{{ kindOf(k.kind)?.label ?? k.kind }}<em class="tw:ml-6 tw:text-muted tw:text-[11px] tw:not-italic">{{ k.count }}</em></span>
           <span class="bar tw:h-6 tw:rounded-[3px] tw:bg-panel-3 tw:overflow-hidden"><i class="tw:block tw:h-full tw:rounded-[3px]" :style="{ width: `${(k.ms / maxKind) * 100}%`, background: kindOf(k.kind)?.color ?? 'var(--accent)' }"></i></span>
-          <b class="tw:text-text-hi tw:font-data tw:text-[12.5px] tw:font-medium tw:text-right">{{ dur(k.ms) }}</b>
+          <b class="tw:text-text-hi tw:font-data tw:text-[12.5px] tw:font-medium tw:text-right">{{ durText(k.ms) }}</b>
         </div>
-        <div class="wk-all tw:flex tw:justify-between tw:pt-6 tw:border-t tw:[border-top-style:dashed] tw:border-t-border-2 tw:text-text-hi tw:font-semibold"><span>Всего</span><b class="tw:text-accent-fg tw:font-data">{{ dur(report.total) }}</b></div>
+        <div class="wk-all tw:flex tw:justify-between tw:pt-6 tw:border-t tw:[border-top-style:dashed] tw:border-t-border-2 tw:text-text-hi tw:font-semibold"><span>Всего</span><b class="tw:text-accent-fg tw:font-data">{{ durText(report.total) }}</b></div>
         <p class="note tw:m-0 tw:text-dim tw:text-[11px]">Параллельные события считаются один раз — поэтому «всего» может быть меньше суммы по типам.</p>
       </div>
     </template>

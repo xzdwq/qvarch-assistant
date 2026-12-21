@@ -13,6 +13,7 @@ import Icon from '@renderer/components/Icon.vue'
 import AttachView from './AttachView.vue'
 import { useChatPort } from './chatPort'
 import ReactionPicker from './ReactionPicker.vue'
+import { useFlash } from '@renderer/lib/useFlash'
 
 const props = defineProps<{ m: ChatMessage; me: string; members: Array<{ id: string; name: string }>; readonly?: boolean; first: boolean; last: boolean; branch?: string }>()
 /** `reply` — answer it; `show` — the message it answers shown (by its number). */
@@ -27,13 +28,17 @@ const react = (e: string) => void chat.react(props.m, e).catch(() => undefined)
 const follow = (l: NoteLinkRef) => void chat.follow(l).catch(() => undefined)
 const addBtn = ref<HTMLElement>()
 const picking = ref(false)
+/** The message's words copied (as written: Markdown stays Markdown). */
+const { shown: copied, flash: flashCopied } = useFlash<boolean>(1500)
+const copy = () => void navigator.clipboard.writeText(props.m.text).then(() => flashCopied(true), () => undefined)
 </script>
 
 <template>
   <div class="tw:group/msg tw:flex tw:items-end tw:gap-6" :data-msg="`${m.room}:${m.seq}`" :class="[mine ? 'tw:flex-row-reverse' : 'tw:flex-row', first ? 'tw:mt-8' : 'tw:mt-2']" @dblclick="!readonly && emit('reply', m)">
+    <!-- an agent's answer reads as a document: the whole width, a line on its side (no bubble's tail) -->
     <div
-      class="bubble tw:relative tw:min-w-0 tw:max-w-[78%] tw:py-6 tw:px-12 tw:rounded-[16px]"
-      :class="{ mine, tail: last, 'tw:rounded-br-[5px]': mine && last, 'tw:rounded-bl-[5px]': !mine && last }"
+      class="bubble tw:relative tw:min-w-0 tw:py-6 tw:px-12"
+      :class="m.agent ? 'agent tw:flex-1 tw:rounded-[8px] tw:border-l-2 tw:border-l-accent/45' : ['tw:max-w-[78%] tw:rounded-[16px]', { mine, tail: last, 'tw:rounded-br-[5px]': mine && last, 'tw:rounded-bl-[5px]': !mine && last }]"
     >
       <div v-if="first && (!mine || branch)" class="tw:flex tw:items-center tw:gap-6 tw:mb-1 tw:text-[11.5px] tw:font-semibold">
         <span v-if="!mine" class="tw:inline-flex tw:items-center tw:gap-4 tw:text-accent-fg" :title="m.agent ? `ИИ участника ${m.author.name}` : undefined"><Icon v-if="m.agent" name="sparkles" :size="11" />{{ authorName(m) }}</span>
@@ -66,6 +71,9 @@ const picking = ref(false)
       </div>
       <!-- the corner's buttons: answer, the reactions to put (shown on hover, and while open); over the next message's bubble -->
       <span v-if="!readonly" class="tw:absolute tw:z-2 tw:-bottom-8 tw:flex tw:gap-2 tw:opacity-0 tw:group-hover/msg:opacity-100 tw:has-[.on]:opacity-100" :class="mine ? 'tw:-left-8 tw:flex-row-reverse' : 'tw:-right-8'">
+        <button v-if="m.text" class="tw:inline-flex tw:items-center tw:justify-center tw:w-22 tw:h-22 tw:p-0 tw:border tw:border-border-2 tw:rounded-full tw:bg-pop tw:text-muted tw:hover:text-text tw:[&.on]:text-up-fg" :class="{ on: copied }" :title="copied ? 'Скопировано' : 'Копировать текст'" @click="copy">
+          <Icon :name="copied ? 'check' : 'copy'" :size="12" />
+        </button>
         <button class="tw:inline-flex tw:items-center tw:justify-center tw:w-22 tw:h-22 tw:p-0 tw:border tw:border-border-2 tw:rounded-full tw:bg-pop tw:text-muted tw:hover:text-text" title="Ответить (двойной клик по сообщению)" @click="emit('reply', m)">
           <Icon name="reply" :size="12" />
         </button>

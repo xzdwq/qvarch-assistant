@@ -1,6 +1,11 @@
 import type { McpTool } from '../mcp'
 import type { ToolCtx } from '../mcpTools'
 import { offsetArg, opt, str } from './toolArgs'
+import { checkReport } from '../../shared/browser/checkReport'
+import { apiEndpointText, apiEndpointsText, apiHostsText } from '../../shared/apiMap/agentText'
+
+const CHECK_ACTIONS = ['findings', 'on', 'off', 'clear'] as const
+type CheckAction = (typeof CHECK_ACTIONS)[number]
 
 const LOCATOR = 'локатор из page_look (page.getByRole(…), page.getByText(…), page.locator(css)…) или просто текст на странице'
 const tabArg = { tabId: { type: 'string', description: 'вкладка (browser_tabs); не задана — последняя, которую смотрел пользователь' } }
@@ -59,6 +64,45 @@ export function browserTools(c: ToolCtx): McpTool[] {
       description: 'Снимок страницы в файл PNG (путь — в ответе, его можно дать пользователю). Что на странице для действий — page_look.',
       inputSchema: { type: 'object', properties: { ...tabArg } },
       run: async (a) => `Снимок: ${await (await c.page()).shot(opt(a.tabId))}`,
+    },
+    {
+      name: 'api_map',
+      access: 'read',
+      description: 'Карта API встроенного браузера (копится, пока открыты страницы): без host — сайты; host — его адреса (метод, путь, вызовы, ответы, время); key («METHOD host/path» из списка) — адрес целиком: параметры, поля тела и ответа. Пользователь видит панель «Карта API».',
+      inputSchema: { type: 'object', properties: { host: { type: 'string' }, key: { type: 'string' } } },
+      run: async (a) => {
+        const map = await c.apiMap()
+        void c.ui('browserPanel', { mode: 'map' }).catch(() => undefined)
+        const key = opt(a.key)
+        const host = opt(a.host) ?? (key ? key.split(' ')[1]?.split('/')[0] : undefined)
+        if (!host) return apiHostsText(map.hosts())
+        const list = map.list(host)
+        if (!key) return apiEndpointsText(host, list)
+        const e = list.find((x) => x.key === key) ?? list.find((x) => `${x.method} ${x.host}${x.path}` === key || `${x.method} ${x.path}` === key)
+        if (!e) throw new Error(`Нет адреса «${key}» — список: api_map host=${host}`)
+        return apiEndpointText(e)
+      },
+    },
+    {
+      name: 'browser_check',
+      access: 'run',
+      description:
+        'Панель «Проверка» встроенного браузера: следит за вкладками и собирает ошибки — 5xx / 4xx, обрывы и CORS, пустые id, двойные отправки, сообщения об ошибке, бесконечная загрузка, консоль, медленные запросы, вёрстка. action: findings — находки (по умолчанию), on / off — наблюдение, clear — очистить. Пользователь видит панель в браузере.',
+      inputSchema: { type: 'object', properties: { action: { type: 'string', enum: [...CHECK_ACTIONS] }, offset: { type: 'number' } } },
+      run: async (a) => {
+        const action: CheckAction = CHECK_ACTIONS.find((x) => x === a.action) ?? 'findings'
+        const check = await c.browserCheck()
+        const DO: Record<CheckAction, () => void> = {
+          findings: () => undefined,
+          on: () => void check.set({ on: true }),
+          off: () => void check.set({ on: false }),
+          clear: () => check.clear(),
+        }
+        DO[action]()
+        // (the person sees the same findings: the panel opened in the browser — the section left as it is)
+        await c.ui('browserPanel', { mode: 'check' }).catch(() => undefined)
+        return checkReport(check.state(), check.list(), offsetArg(a.offset))
+      },
     },
     {
       name: 'page_eval',

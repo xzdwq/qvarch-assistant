@@ -2,6 +2,7 @@ import { computed, ref, shallowRef, type Ref } from 'vue'
 import type { Edge, Node } from '@vue-flow/core'
 import { erAround, erKey, erTablesNamed, type ErSchema } from '@shared/sql'
 import { remoteError } from '@shared/remoteError'
+import { shortId } from '@shared/id'
 import { sqlTables } from '@nb/domain/graph/sqlTables'
 import { edgesOf, layoutEr, nodeOf, sizeOf, stopLayout, type ErEdgeData, type ErNodeData } from './erLayout'
 
@@ -38,7 +39,7 @@ export function useSqlEr(o: { db: () => string | undefined; sql: () => string })
   const edges = shallowRef<Edge<ErEdgeData>[]>([])
   /** The tables to draw (asked for and their neighbours). */
   const keys = ref<string[]>([])
-  const runId = `er#${Math.random().toString(36).slice(2, 10)}`
+  const runId = `er#${shortId()}`
   /** A step stopped / overtaken: its answer is not used. */
   let seq = 0
 

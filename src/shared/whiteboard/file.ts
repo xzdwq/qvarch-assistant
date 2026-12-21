@@ -1,8 +1,8 @@
 import { DEFAULT_BG, DEFAULT_INK, GRID_KINDS, isLineKind, itemId, newBoard, SHAPES, type Board, type BoardBg, type BoardItem, type BoardItemType, type GridKind, type ImageItem, type InkItem, type ShapeItem, type TextItem } from './model'
+import { clampNum } from '../guards'
 
 /** The board's file: parsing (lenient — whatever is broken falls back or is dropped) and writing. */
 
-const num = (v: unknown, lo: number, hi: number, d: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d)
 const str = (v: unknown, d: string) => (typeof v === 'string' && v ? v : d)
 /** A turn kept only when it turns something (0 / 360 — none). */
 const turn = (rot: unknown) => (typeof rot === 'number' && Number.isFinite(rot) && rot % 360 !== 0 ? { rot: rot % 360 } : {})
@@ -15,10 +15,10 @@ const ITEM_READERS: { [K in BoardItemType]: (raw: Partial<Extract<BoardItem, { t
     return {
       id: str(im.id, itemId()),
       type: 'image',
-      x: num(im.x, -1e7, 1e7, 0),
-      y: num(im.y, -1e7, 1e7, 0),
-      w: num(im.w, 1, 1e7, 100),
-      h: num(im.h, 1, 1e7, 100),
+      x: clampNum(im.x, -1e7, 1e7, 0),
+      y: clampNum(im.y, -1e7, 1e7, 0),
+      w: clampNum(im.w, 1, 1e7, 100),
+      h: clampNum(im.h, 1, 1e7, 100),
       src: im.src,
       ...turn(im.rot),
     }
@@ -30,12 +30,12 @@ const ITEM_READERS: { [K in BoardItemType]: (raw: Partial<Extract<BoardItem, { t
       id: str(sh.id, itemId()),
       type: 'shape',
       kind: sh.kind!,
-      x: num(sh.x, -1e7, 1e7, 0),
-      y: num(sh.y, -1e7, 1e7, 0),
-      w: num(sh.w, line ? -1e7 : 1, 1e7, 10),
-      h: num(sh.h, line ? -1e7 : 1, 1e7, 10),
+      x: clampNum(sh.x, -1e7, 1e7, 0),
+      y: clampNum(sh.y, -1e7, 1e7, 0),
+      w: clampNum(sh.w, line ? -1e7 : 1, 1e7, 10),
+      h: clampNum(sh.h, line ? -1e7 : 1, 1e7, 10),
       color: str(sh.color, DEFAULT_INK),
-      width: num(sh.width, 0.2, 100, 2),
+      width: clampNum(sh.width, 0.2, 100, 2),
       ...(line ? {} : turn(sh.rot)),
       ...(typeof sh.fill === 'string' && sh.fill ? { fill: sh.fill } : {}),
       ...(sh.dash ? { dash: true } : {}),
@@ -46,13 +46,13 @@ const ITEM_READERS: { [K in BoardItemType]: (raw: Partial<Extract<BoardItem, { t
     return {
       id: str(t.id, itemId()),
       type: 'text',
-      x: num(t.x, -1e7, 1e7, 0),
-      y: num(t.y, -1e7, 1e7, 0),
+      x: clampNum(t.x, -1e7, 1e7, 0),
+      y: clampNum(t.y, -1e7, 1e7, 0),
       text: t.text,
-      size: num(t.size, 4, 400, 20),
+      size: clampNum(t.size, 4, 400, 20),
       color: str(t.color, DEFAULT_INK),
-      w: num(t.w, 1, 1e6, 10),
-      h: num(t.h, 1, 1e6, 10),
+      w: clampNum(t.w, 1, 1e6, 10),
+      h: clampNum(t.h, 1, 1e6, 10),
       ...turn(t.rot),
     }
   },
@@ -66,11 +66,11 @@ const ITEM_READERS: { [K in BoardItemType]: (raw: Partial<Extract<BoardItem, { t
       marker: !!i.marker,
       pts: pts.slice(0, pts.length - (pts.length % 3)),
       color: str(i.color, DEFAULT_INK),
-      size: num(i.size, 0.2, 400, 4),
-      opacity: num(i.opacity, 0.05, 1, 1),
-      streamline: num(i.streamline, 0, 0.95, 0.5),
-      smoothing: num(i.smoothing, 0, 1, 0.5),
-      thinning: num(i.thinning, -0.9, 0.9, 0.5),
+      size: clampNum(i.size, 0.2, 400, 4),
+      opacity: clampNum(i.opacity, 0.05, 1, 1),
+      streamline: clampNum(i.streamline, 0, 0.95, 0.5),
+      smoothing: clampNum(i.smoothing, 0, 1, 0.5),
+      thinning: clampNum(i.thinning, -0.9, 0.9, 0.5),
       pen: !!i.pen,
       ...(typeof i.gradient === 'string' && i.gradient ? { gradient: i.gradient } : {}),
       ...(typeof i.nib === 'number' && Number.isFinite(i.nib) ? { nib: ((i.nib % 180) + 180) % 180 } : {}),
@@ -102,9 +102,9 @@ export function parseBoard(text: string): Board {
   b.bg = {
     color: str(bg.color, DEFAULT_BG.color),
     grid: GRID_KINDS.includes(bg.grid as GridKind) ? (bg.grid as GridKind) : DEFAULT_BG.grid,
-    step: num(bg.step, 6, 200, DEFAULT_BG.step),
-    opacity: num(bg.opacity, 0, 1, DEFAULT_BG.opacity),
-    major: Math.round(num(bg.major, 0, 20, DEFAULT_BG.major)),
+    step: clampNum(bg.step, 6, 200, DEFAULT_BG.step),
+    opacity: clampNum(bg.opacity, 0, 1, DEFAULT_BG.opacity),
+    major: Math.round(clampNum(bg.major, 0, 20, DEFAULT_BG.major)),
     ...(bg.texture === 'paper' ? { texture: 'paper' as const } : {}),
   }
   for (const it of Array.isArray(r.items) ? r.items : []) {

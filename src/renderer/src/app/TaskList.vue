@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { openUrl } from '../lib/links'
+import { clockText } from '@shared/timeText'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useDraft } from '../lib/drafts'
 import { JIRA_DUE_FILTERS, JIRA_SORTS, type JiraDueFilter, type JiraIssue, type JiraListQuery, type JiraSort, type TaskRef } from '@shared/jira'
@@ -163,11 +164,15 @@ const worked = ref<Record<string, Worked[]>>({})
 async function loadTracked(): Promise<void> {
   ;[tracked.value, worked.value] = await Promise.all([window.qa.jiraTracked(), window.qa.jiraWorked()])
 }
-// the blocks change elsewhere (a new one, one moved) — at most every few seconds
+// the blocks change elsewhere (a new one, one moved) — at most every few seconds; no day changed — once a minute
+// (today's planned blocks become time spent as it passes)
 let lastLoad = 0
-const offDay = window.qa.onDayState(() => {
-  if (Date.now() - lastLoad < 5000) return
+let loadedRev = 0
+const offDay = window.qa.onDayState((msg) => {
+  const since = Date.now() - lastLoad
+  if (since < 5000 || (msg.daysRev === loadedRev && since < 60_000)) return
   lastLoad = Date.now()
+  loadedRev = msg.daysRev
   void loadTracked()
 })
 onBeforeUnmount(offDay)
@@ -236,8 +241,8 @@ async function sync(): Promise<void> {
     setTimeout(() => (spinning.value = false), Math.max(0, 700 - (Date.now() - t0)))
   }
 }
-const hm = (t?: number) => (t ? new Date(t).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : '')
-const syncedText = computed(() => (jira.value.syncedAt ? new Date(jira.value.syncedAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : '—'))
+const hm = (t?: number) => (t ? clockText(t) : '')
+const syncedText = computed(() => (jira.value.syncedAt ? clockText(jira.value.syncedAt) : '—'))
 </script>
 
 <template>

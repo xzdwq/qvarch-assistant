@@ -4,7 +4,7 @@ import { dayEnd, dayKey, mergeEntries, pinLanes, putEntry } from '../../shared/t
 import type { Note } from '../../shared/types'
 import type { AppContext } from '../app/appContext'
 import { addEntryOnFreeLane, moveEntry, OUTLOOK_RO, removeEntry, saveEntry, savedByPerson } from '../tracker/dayEdits'
-import { saveTask, setDayTasks, taskRef } from '../tracker/workEdits'
+import { saveTask, taskRef } from '../tracker/workEdits'
 import type { Series } from '../tracker/series'
 import { handle, listen } from './router'
 
@@ -102,7 +102,6 @@ export function registerTrackerIpc(app: AppContext, series: Series): void {
   })
 
   // ---------- «Моя работа»: the tasks of the day, a block's task ----------
-  handle('setDayTasks', (_e, day, tasks) => setDayTasks(app, day, tasks))
   handle('setEntryTask', (_e, day, id, task) => {
     const e = store.day(day).entries.find((x) => x.id === id)
     if (!e) throw new Error('Запись не найдена')

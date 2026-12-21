@@ -1,4 +1,5 @@
 import DOMPurify from 'dompurify'
+import { escapeHtml } from '@shared/html'
 import { Marked, type TokenizerAndRendererExtension } from 'marked'
 
 /**
@@ -8,7 +9,6 @@ import { Marked, type TokenizerAndRendererExtension } from 'marked'
  * app opens (data-wiki: its target). The text comes from anywhere: the HTML is sanitised.
  */
 
-const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
 /** `[[target]]` / `[[target|text]]` (an embed `![[…]]` is the editor's — a picture, a recording — not a link here). */
 const wikiLink: TokenizerAndRendererExtension = {

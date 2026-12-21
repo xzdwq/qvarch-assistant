@@ -1,4 +1,4 @@
-import JSZip from 'jszip'
+import type JSZip from 'jszip'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -18,6 +18,9 @@ const MISSING_ENGINE: Record<DocFamily, string> = {
   text: '',
   image: '',
 }
+
+/** A zip's contents, jszip loaded on first use (nothing needs it at the app's start). */
+const loadZip = async (bytes: Uint8Array): Promise<JSZip> => (await import('jszip')).default.loadAsync(bytes)
 
 /** The parts an XLSX's print setup lives in: the book, its links, its sheets (read as text). */
 async function printParts(zip: JSZip): Promise<Map<string, string>> {
@@ -47,7 +50,7 @@ export class PdfConverter {
   /** A spreadsheet's sheets (print areas, filled cells); not an editable book — none. */
   async inspect(name: string, bytes: Uint8Array): Promise<SheetInfo[]> {
     if (!canEditPrint(name)) return []
-    const parts = await printParts(await JSZip.loadAsync(bytes))
+    const parts = await printParts(await loadZip(bytes))
     return inspectWorkbook((p) => parts.get(p))
   }
 
@@ -85,7 +88,7 @@ export class PdfConverter {
   /** An editable book with its print setup changed (only the parts that change; every other byte stays). */
   private async withPrintSetup(name: string, bytes: Uint8Array, o: ConvertOptions): Promise<Uint8Array> {
     if (!canEditPrint(name) || !changesSheet(o)) return bytes
-    const zip = await JSZip.loadAsync(bytes)
+    const zip = await loadZip(bytes)
     const parts = await printParts(zip)
     for (const [path, xml] of Object.entries(printSetupParts((p) => parts.get(p), o))) zip.file(path, xml)
     return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' })

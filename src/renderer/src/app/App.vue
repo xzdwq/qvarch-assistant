@@ -7,13 +7,10 @@ import Icon from '../components/Icon.vue'
 import ZoomChip from '../components/ZoomChip.vue'
 import { setKinds } from '../lib/palette'
 import { setAttrDefs } from '../lib/attributes'
-import NotebookView from './NotebookView.vue'
-import ToolsView from './ToolsView.vue'
-import TerminalView from './TerminalView.vue'
+import { SECTION_VIEWS } from './sectionViews'
 import TermDock from './terminal/TermDock.vue'
 import TermSlot from './terminal/TermSlot.vue'
 import { listenTermKey, termEver, termTarget } from '../lib/termDock'
-import BrowserView from './BrowserView.vue'
 import SeriesAsk from '../components/SeriesAsk.vue'
 import StatusBar from '../components/StatusBar.vue'
 import { todayKey } from '../lib/today'
@@ -37,8 +34,9 @@ import { startSharedFolders } from '@nb/workspace/sharedFolders'
 import { startSharedRunResults } from '@nb/workspace/sharedRunResults'
 import { startSharedAttachments } from '@nb/workspace/sharedAttachments'
 import Popover from '../components/Popover.vue'
-import AgentPanel from './agent/AgentPanel.vue'
+import { lazyView } from '../lib/lazyView'
 import { provideAgentPanel } from './agent/agentPanelContext'
+import { chatAttention } from '../lib/agent/chatStatus'
 setupLinks()
 // the browser's news from the start (a tab the app opens is placed even before the section is first shown)
 startBrowser()
@@ -61,6 +59,13 @@ provideChatPort(chatPortLocal)
 setChatSend(chatPortLocal.send)
 // the chat with one's agents from any section (the logo opens it)
 const agentPanel = provideAgentPanel()
+/** The chat panel loads the first time it is opened: the window starts without the chat's code. */
+const AgentPanel = lazyView(() => import('./agent/AgentPanel.vue'))
+/** The logo's hint: what of the agents' work waits or goes on. */
+const brandTitle = computed(() => {
+  const a = chatAttention.value
+  return ['Чат и агент (Ctrl+J)', a.waiting ? `ждут вас: ${a.waiting}` : '', a.working ? `работают: ${a.working}` : ''].filter(Boolean).join(' · ')
+})
 // the app's own links (a shared note — joined by its code when not here yet, a task, an event) open wherever clicked
 startAppLinks()
 // the shared folders kept in step from the start (not only once the notebook is opened)
@@ -68,13 +73,15 @@ startSharedFolders()
 startSharedRunResults()
 startSharedAttachments()
 
-import { isKept, onScreen, openDay, openHttp, openPlace, orderedViews, setMenu, showForRun, view, VIEWS } from '../lib/views'
+import { isKept, onScreen, openDay, openHttp, openPlace, orderedViews, scrollsAsPage, setMenu, showForRun, view, VIEWS } from '../lib/views'
 import { focusArea, split, splitHost } from '../lib/appSplit'
 import { splitAcross } from '@shared/appSplit'
 import PlainSection from './shell/PlainSection.vue'
 import SectionNav from './shell/SectionNav.vue'
 import SplitPane from './shell/SplitPane.vue'
 import { placeOf } from '@shared/places'
+// the kept sections and the one terminal, loaded when first shown
+const { notebook: NotebookView, tools: ToolsView, terminal: TerminalView, browser: BrowserView } = SECTION_VIEWS
 const settings = ref<PublicSettings>()
 const menuOpen = ref(false)
 
@@ -196,8 +203,11 @@ function setAppZoom(z: number): void {
   <div class="shell tw:flex tw:flex-col tw:h-screen">
     <header class="titlebar tw:relative tw:z-50 tw:flex-none tw:h-38 tw:flex tw:items-stretch tw:gap-4 tw:pt-0 tw:pr-140 tw:pb-0 tw:pl-0 tw:bg-bg tw:select-none tw:@container">
       <div class="tside tw:flex-[1_0_auto] tw:min-w-0 tw:flex tw:items-center tw:gap-4">
-      <button type="button" class="brand nodrag tw:cursor-default tw:flex tw:items-center tw:gap-7 tw:pt-0 tw:pr-14 tw:pb-0 tw:pl-12 tw:border-0 tw:border-r tw:border-r-border tw:bg-transparent tw:text-accent tw:hover:bg-hover tw:[&.on]:bg-accent-soft" :class="{ on: agentPanel.open.value }" title="Чат и агент" aria-label="Чат и агент" @click="agentPanel.toggle()">
+      <button type="button" class="brand nodrag tw:relative tw:cursor-default tw:flex tw:items-center tw:gap-7 tw:pt-0 tw:pr-14 tw:pb-0 tw:pl-12 tw:border-0 tw:border-r tw:border-r-border tw:bg-transparent tw:text-accent tw:hover:bg-hover tw:[&.on]:bg-accent-soft" :class="{ on: agentPanel.open.value }" :title="brandTitle" aria-label="Чат и агент" @click="agentPanel.toggle()">
         <Icon name="qlogo" :size="17" :stroke="3.8" />
+        <!-- the agents: waiting for the person (a count) / at work (a pulse) -->
+        <b v-if="chatAttention.waiting" class="tw:absolute tw:top-4 tw:left-22 tw:min-w-14 tw:h-14 tw:px-3 tw:rounded-[7px] tw:bg-warn tw:text-bg tw:text-[9.5px] tw:leading-14 tw:text-center tw:font-bold">{{ chatAttention.waiting }}</b>
+        <span v-else-if="chatAttention.working" class="tw:absolute tw:top-7 tw:left-25 tw:w-7 tw:h-7 tw:rounded-full tw:bg-accent tw:animate-pulse"></span>
         <b class="tw:font-data tw:text-[11.5px] tw:font-bold tw:tracking-[0.14em] tw:text-text-hi tw:@max-[980px]:hidden">QVARCH</b>
       </button>
 
@@ -236,7 +246,7 @@ function setAppZoom(z: number): void {
     <Teleport to="body"><AgentPanel v-if="agentPanel.open.value && agentPanel.mode.value === 'popup'" /></Teleport>
     <!-- the window's areas: the main one and the split's (the app's zoom on both) -->
     <div v-if="settings" class="areas tw:min-w-0 tw:flex-1 tw:min-h-0 tw:flex" :class="areasFlow" :style="{ zoom: appZoom / 100 }">
-    <main class="tw:flex-1 tw:overflow-auto tw:min-h-0 tw:[&:has(>_.tools)]:not-[&:has(>_.nb)]:not-[&:has(>_.rep)]:not-[&:has(>_.sh)]:not-[&:has(>_.rel)]:not-[&:has(>_.ps)]:not-[&:has(>_.tv)]:not-[&:has(>_.hv)]:not-[&:has(>_.termslot)]:overflow-hidden tw:[&:has(>_.nb)]:not-[&:has(>_.rep)]:not-[&:has(>_.sh)]:not-[&:has(>_.rel)]:not-[&:has(>_.ps)]:not-[&:has(>_.tv)]:not-[&:has(>_.hv)]:not-[&:has(>_.termslot)]:overflow-hidden tw:[&:has(>_.rep)]:not-[&:has(>_.sh)]:not-[&:has(>_.rel)]:not-[&:has(>_.ps)]:not-[&:has(>_.tv)]:not-[&:has(>_.hv)]:not-[&:has(>_.termslot)]:overflow-hidden tw:[&:has(>_.sh)]:not-[&:has(>_.rel)]:not-[&:has(>_.ps)]:not-[&:has(>_.tv)]:not-[&:has(>_.hv)]:not-[&:has(>_.termslot)]:overflow-hidden tw:[&:has(>_.rel)]:not-[&:has(>_.ps)]:not-[&:has(>_.tv)]:not-[&:has(>_.hv)]:not-[&:has(>_.termslot)]:overflow-hidden tw:[&:has(>_.ps)]:not-[&:has(>_.tv)]:not-[&:has(>_.hv)]:not-[&:has(>_.termslot)]:overflow-hidden tw:[&:has(>_.tv)]:not-[&:has(>_.hv)]:not-[&:has(>_.termslot)]:overflow-hidden tw:[&:has(>_.hv)]:not-[&:has(>_.termslot)]:overflow-hidden tw:[&:has(>_.termslot)]:overflow-hidden tw:min-w-0" @pointerdown.capture="focusArea('main')" @focusin="focusArea('main')">
+    <main class="tw:flex-1 tw:min-h-0 tw:min-w-0" :class="scrollsAsPage(view) ? 'tw:overflow-auto' : 'tw:overflow-hidden'" @pointerdown.capture="focusArea('main')" @focusin="focusArea('main')">
       <Transition name="fade" mode="out-in">
         <!-- a kept section shown here is one of the ones below; another one is made here -->
         <div v-if="isKept(view)" class="termslot tw:hidden"></div>

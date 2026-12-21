@@ -1,5 +1,5 @@
+import { lazyView } from '@renderer/lib/lazyView'
 import { runnableView } from '../../ui/blockView'
-import BlockCode from './BlockCode.vue'
 
 /** Code and what it returned. */
-export const codeView = runnableView(BlockCode, ['src', 'path', 'line', 'onChange'], 'value')
+export const codeView = runnableView(lazyView(() => import('./BlockCode.vue')), ['src', 'path', 'line', 'onChange'], 'value')

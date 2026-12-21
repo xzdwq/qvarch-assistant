@@ -4,6 +4,7 @@ import { takeRunVars } from '@shared/httpCollection'
 import { chainRun, lastStep, results, startChain } from '../../lib/httpRuns'
 import type { HttpCollection } from './useHttpCollection'
 import { hasKeys } from '../../lib/views'
+import { shortId } from '@shared/id'
 
 export type ResponseTab = 'result' | 'body' | 'headers' | 'log'
 
@@ -22,7 +23,7 @@ export function useHttpRunner({ doc, req, folder }: HttpCollection) {
   async function run(): Promise<void> {
     const r = req.value
     if (!r || single.value) return
-    const runId = Math.random().toString(36).slice(2)
+    const runId = shortId(11)
     single.value = runId
     try {
       const out = await window.qa.httpRun(JSON.parse(JSON.stringify(r)) as HttpRequest, JSON.parse(JSON.stringify(doc)) as HttpDoc, runId)

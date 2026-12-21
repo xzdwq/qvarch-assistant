@@ -38,6 +38,16 @@ describe('the open turns', () => {
     a.end('t1')
     expect(new OpenTurns(file()).leftOver().map((t) => t.turn)).toEqual(['t1'])
   })
+  it('the same step again is not rewritten; a new one is on disk before its tool runs', () => {
+    const a = new OpenTurns(file())
+    a.begin({ turn: 't1', room: 'r1', agentName: 'ИИ', at: 1 })
+    a.step('t1', 'page_text')
+    writeFileSync(file(), JSON.stringify({ turns: [] }))
+    a.step('t1', 'page_text')
+    expect(new OpenTurns(file()).leftOver()).toEqual([])
+    a.step('t1', 'page_click')
+    expect(new OpenTurns(file()).leftOver().map((t) => t.tool)).toEqual(['page_click'])
+  })
   it('a broken file — nothing, no failure', () => {
     writeFileSync(file(), '{oops')
     expect(new OpenTurns(file()).leftOver()).toEqual([])

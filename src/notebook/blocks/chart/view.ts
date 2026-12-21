@@ -1,5 +1,5 @@
+import { lazyView } from '@renderer/lib/lazyView'
 import { blockView } from '../../ui/blockView'
-import BlockChart from './BlockChart.vue'
 
 /** A chart and its data table. */
-export const chartView = blockView(BlockChart, ['src', 'autofocus', 'onChange'])
+export const chartView = blockView(lazyView(() => import('./BlockChart.vue')), ['src', 'autofocus', 'onChange'])

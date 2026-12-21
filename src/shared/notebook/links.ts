@@ -17,6 +17,8 @@ export type NoteLinkRef =
   | { kind: 'event'; raw: string; target: string; label?: string }
   /** `[…](qvarch://doc/<id>)` — a shared note (anyone of its space has it). */
   | { kind: 'doc'; raw: string; target: string; label?: string }
+  /** `[…](qvarch://chat/<id>)` or the address bare — a chat (opens for whoever is in it; no path of a computer in it). */
+  | { kind: 'chat'; raw: string; target: string; label?: string }
   /** `[…](https://…)` and bare addresses. */
   | { kind: 'web'; raw: string; target: string; label?: string }
 export type LinkKind = NoteLinkRef['kind']
@@ -24,6 +26,12 @@ export type LinkKind = NoteLinkRef['kind']
 /** A shared note's link: its document, a code to join it by (one who has no access yet — gets it by a click), a place in it. */
 export const docLink = (doc: string, title: string, join?: string, place?: string) =>
   `[${title.replace(/[[\]\n]/g, ' ').trim() || 'заметка'}](qvarch://doc/${doc}${join ? `?join=${join}` : ''}${place && placeKey(place) ? `#${encodeURIComponent(placeKey(place))}` : ''})`
+/** A chat's link: its own id only — shared with others, it opens for those who are in the chat. */
+export const chatUrl = (room: string): string => `qvarch://chat/${room}`
+export const chatLink = (room: string, title: string): string => `[${title.replace(/[[\]\n]/g, ' ').replace(/\s+/g, ' ').trim() || 'чат'}](${chatUrl(room)})`
+const CHAT_URL = /^qvarch:\/\/chat\/([\w-]{4,64})\/?$/i
+/** A chat's link read: its room (none — not such a link). */
+export const parseChatLink = (url: string): string | undefined => CHAT_URL.exec(url.trim())?.[1]
 const DOC_URL = /^qvarch:\/\/doc\/([0-9a-f-]{36})(?:\?join=([\w-]{4,32}))?(?:#([^\s)]+))?$/i
 /** A shared note's link read: its document, its code, its place (none — not such a link). */
 export function parseDocLink(url: string): { doc: string; join?: string; place?: string } | undefined {
@@ -66,6 +74,7 @@ export const LINK_GUIDE: Record<LinkKind, string> = {
   jira: `[KEY-1 Название задачи](${noteLinkUrl({ kind: 'jira', key: 'KEY-1' })}) — задача Jira: у всех читателей раскрывается карточкой с описанием`,
   event: `[Название](${noteLinkUrl({ kind: 'event', day: 'YYYY-MM-DD', id: 'id' })}) — событие «Моей работы» (ссылку дают work_today / work_period)`,
   doc: '[Название](qvarch://doc/<id>) — общая заметка (ссылку даёт share_to_chat)',
+  chat: '[Название](qvarch://chat/<id>) — чат (link_read читает его последние сообщения)',
   web: '[текст](https://…)',
 }
 
@@ -75,6 +84,7 @@ function markdownLink(raw: string, label: string, url: string): NoteLinkRef | un
   if (ev?.kind === 'jira') return { kind: 'jira', raw, target: url, label }
   if (ev?.kind === 'event') return { kind: 'event', raw, target: url, label }
   if (DOC_URL.test(url)) return { kind: 'doc', raw, target: url, label }
+  if (CHAT_URL.test(url)) return { kind: 'chat', raw, target: url, label }
   if (/^https?:\/\//i.test(url)) return { kind: 'web', raw, target: url, label }
   return undefined
 }
@@ -91,6 +101,8 @@ const LINK_FORMS: ReadonlyArray<{ re: RegExp; read: (m: RegExpMatchArray) => Not
     },
   },
   { re: /(?<!!)\[([^\]\n]*)\]\(([^)\s]+)\)/g, read: (m) => markdownLink(m[0], m[1], m[2]) },
+  // (a chat's address pasted bare — not inside a Markdown link's brackets)
+  { re: /(?<![(\w/])qvarch:\/\/chat\/[\w-]{4,64}/g, read: (m) => ({ kind: 'chat', raw: m[0], target: m[0] }) },
 ]
 
 /** The links of a text in their order, each once (the same link twice — once). Code blocks are not text: skipped. */
@@ -183,13 +195,53 @@ export function relinked(text: string, moved: ReadonlyMap<string, string>, befor
   })
   return changed ? out.join('') : undefined
 }
+/** The heading level of each line (0 — not a heading); lines inside code fences (a `# comment` of a script) are not headings. */
+function headingLevels(lines: string[]): number[] {
+  let fence: string | undefined
+  return lines.map((l) => {
+    const marker = /^\s{0,3}(`{3,}|~{3,})/.exec(l)?.[1]
+    if (fence) {
+      // (closed by a bare run of the same char, at least as long)
+      if (marker && marker[0] === fence[0] && marker.length >= fence.length && !l.trim().slice(marker.length).trim()) fence = undefined
+      return 0
+    }
+    if (marker) {
+      fence = marker
+      return 0
+    }
+    return /^(#{1,6})\s/.exec(l)?.[1].length ?? 0
+  })
+}
+
+/** Where a section lies: its heading's line, the line after its last one, its level; none — no such heading. */
+function sectionRange(lines: string[], heading: string): { at: number; end: number; level: number } | undefined {
+  const levels = headingLevels(lines)
+  const want = heading.trim().toLowerCase()
+  const at = lines.findIndex((l, i) => levels[i] > 0 && l.replace(/^#+\s*/, '').trim().toLowerCase() === want)
+  if (at < 0) return undefined
+  const level = levels[at]
+  const end = levels.findIndex((n, i) => i > at && n > 0 && n <= level)
+  return { at, end: end < 0 ? lines.length : end, level }
+}
+
 /** A part of a note: its heading's lines (to the next heading of the same level or higher); none — no such heading. */
 export function sectionOf(text: string, heading: string): string | undefined {
   const lines = text.split('\n')
-  const want = heading.trim().toLowerCase()
-  const at = lines.findIndex((l) => /^#{1,6}\s/.test(l) && l.replace(/^#+\s*/, '').trim().toLowerCase() === want)
-  if (at < 0) return undefined
-  const level = /^#+/.exec(lines[at])![0].length
-  const end = lines.findIndex((l, i) => i > at && /^#{1,6}\s/.test(l) && /^#+/.exec(l)![0].length <= level)
-  return lines.slice(at, end < 0 ? undefined : end).join('\n')
+  const r = sectionRange(lines, heading)
+  return r && lines.slice(r.at, r.end).join('\n')
+}
+
+/**
+ * A note with its section `heading` written anew: its body replaced (the heading's level kept), or — no such section —
+ * a `## heading` section appended at the end. `updated` — the section was there.
+ */
+export function withSection(text: string, heading: string, body: string): { text: string; updated: boolean } {
+  const lines = text.split('\n')
+  const r = sectionRange(lines, heading)
+  if (!r) return { text: `${text.replace(/\n*$/, '')}\n\n## ${heading}\n${body.trim()}\n`, updated: false }
+  const rest = lines.slice(r.end)
+  // (its heading line kept as written: level and spelling)
+  const block = [lines[r.at], body.trim()]
+  // (a blank line kept before the next section)
+  return { text: [...lines.slice(0, r.at), ...block, ...(rest.length ? ['', ...rest] : [''])].join('\n'), updated: true }
 }

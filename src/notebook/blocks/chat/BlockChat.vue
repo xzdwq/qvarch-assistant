@@ -15,6 +15,7 @@ import { isFolded, setFolded } from './foldedChats'
 import { useTransport } from '@renderer/lib/transport'
 import ChatHeader from './ChatHeader.vue'
 import ChatThread from './ChatThread.vue'
+import { agentPanelIfAny } from '@renderer/app/agent/agentPanelContext'
 
 /** `fill` — as tall as the place it is in (a panel of its own: no height of its block, no edge to drag). */
 const props = defineProps<{ src: string; onChange?: (src: string) => void; fill?: boolean }>()
@@ -23,6 +24,8 @@ const room = computed(() => chatRooms.value.find((r) => r.id === roomId.value))
 /** A main conversation shows its branches' messages too (the whole feed of its people). */
 const branches = computed(() => (room.value ? branchesOf(room.value.id).map((r) => r.id) : []))
 const transport = useTransport()
+/** A chat's origin opens beside the note (in the chat panel): the block keeps its own chat. */
+const panel = agentPanelIfAny()
 const error = ref('')
 /** The messages' height in lines: as the block keeps it; while its edge is dragged — as dragged. */
 const rows = ref(rowsOf(props.src, CHAT_ROWS))
@@ -95,7 +98,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div ref="el" class="tw:flex tw:flex-col tw:gap-6 tw:pt-8 tw:px-10 tw:pb-8 tw:border tw:border-border tw:rounded-[18px] tw:bg-panel" :class="{ 'tw:h-full tw:min-h-0': fill }">
-    <ChatHeader v-if="room" :room="room" :folded="folded" :unread="unread" @fold="(on) => setFolded(room!.id, on)" @switched="(id) => onChange?.(withChatRoom(src, id))" />
+    <ChatHeader v-if="room" :room="room" :folded="folded" :unread="unread" @fold="(on) => setFolded(room!.id, on)" @switched="(id) => onChange?.(withChatRoom(src, id))" @origin="(id) => panel?.show(id)" />
     <span v-else class="tw:inline-flex tw:items-center tw:gap-6 tw:text-muted tw:text-[12.5px]"><Icon name="chat" :size="14" />Чат</span>
     <template v-if="!folded">
       <span v-if="offline" class="tw:text-muted tw:text-[11.5px]">{{ offline }}</span>

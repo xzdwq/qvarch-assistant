@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { STEER_MAX, agentStatusText, joinsTurn, steerText, takeSteer } from '../../src/shared/agent/steer'
+import { STEER_MAX, agentStatusText, joinsTurn, steerText, takeSteer, roomWorking } from '../../src/shared/agent/steer'
 
 describe('joinsTurn', () => {
   it('the same agent called by the same caller joins the turn going on', () => {
@@ -36,5 +36,19 @@ describe('messages to a turn going on', () => {
     expect(takeSteer(q)).toBe('Новое сообщение от A: 1\nНовое сообщение от B: 2')
     expect(q).toEqual([])
     expect(takeSteer(q)).toBeUndefined()
+  })
+})
+
+describe('roomWorking', () => {
+  const w = (turn: string, name: string) => ({ room: 'r', agent: turn, name, turn, caller: 'owner' as const })
+  it('none at work — none', () => {
+    expect(roomWorking([], new Map())).toBeUndefined()
+  })
+  it('several agents: their names; one waiting for a yes outweighs a tool', () => {
+    expect(roomWorking([w('a', 'Аня'), w('b', 'Боб')], new Map([['a', { tool: 'page_text' }], ['b', { waiting: true }]]))).toEqual({ name: 'Аня, Боб', waiting: true })
+  })
+  it('the first tool told; a step of another turn is not taken', () => {
+    expect(roomWorking([w('a', 'Аня')], new Map([['x', { tool: 'kb_search' }]]))).toEqual({ name: 'Аня' })
+    expect(roomWorking([w('a', 'Аня'), w('b', 'Аня')], new Map([['b', { tool: 'kb_search' }]]))).toEqual({ name: 'Аня', tool: 'kb_search' })
   })
 })

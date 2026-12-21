@@ -1,3 +1,4 @@
+import { clockText } from '../timeText'
 import type { Entry, Ms } from '../types'
 
 /** A free piece shorter than this is not worth a block. */
@@ -6,10 +7,7 @@ export const MIN_PIECE_MS = 5 * 60_000
 type Span = { start: Ms; end: Ms }
 
 /** Local `HH:MM` of a moment. */
-export const hhmm = (t: Ms): string => {
-  const d = new Date(t)
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
-}
+export const hhmm = (t: Ms): string => clockText(t)
 
 /** The busy blocks within [from, to), merged and sorted (touching edges are not overlaps). */
 function busyWithin(entries: readonly Pick<Entry, 'start' | 'end'>[], from: Ms, to: Ms): Span[] {

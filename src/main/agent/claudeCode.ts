@@ -18,12 +18,14 @@ export interface ClaudeTurn {
   system: string
   prompt: string
   model?: string
-  /** A folder it may read (its own Read / Grep / Glob). */
+  /** A folder it may read (its own Read / Grep / Glob); it works there. */
   project?: string
+  /** More folders it may read besides. */
+  dirs?: string[]
   /** Variables put over the app's environment (the profile's: ANTHROPIC_BASE_URL…). */
   env?: Record<string, string>
-  /** The app's MCP server for this turn. */
-  mcp: { url: string; token: string }
+  /** The app's MCP server for this turn (none — a plain call: no tools at all, a chat's name, a summary). */
+  mcp?: { url: string; token: string }
   signal: AbortSignal
 }
 
@@ -40,26 +42,24 @@ const PROJECT_TOOLS = ['Read', 'Grep', 'Glob']
 export const shellArg = (s: string) => (s === '' ? '""' : /[\s"&|<>^]/.test(s) ? `"${s.replace(/"/g, '\\"')}"` : s)
 
 /** The command line of a turn: the options this Claude Code takes (`flags`) — the others left out. */
-export function claudeArgs(t: Pick<ClaudeTurn, 'project' | 'model'> & { mcpFile: string; systemFile: string }, flags: ReadonlySet<ClaudeFlag>): string[] {
+export function claudeArgs(t: Pick<ClaudeTurn, 'project' | 'dirs' | 'model'> & { mcpFile?: string; systemFile: string }, flags: ReadonlySet<ClaudeFlag>): string[] {
   const own = t.project ? PROJECT_TOOLS : []
   return [
     '-p',
     '--output-format',
     'json',
     '--no-session-persistence',
+    // (no MCP config given: no servers at all — not the person's own ones either)
     '--strict-mcp-config',
-    '--mcp-config',
-    t.mcpFile,
+    ...(t.mcpFile ? ['--mcp-config', t.mcpFile] : []),
     '--append-system-prompt-file',
     t.systemFile,
     // only these of its own tools are sent to the model (our MCP tools are given besides, whole — no tool search)
     ...(flags.has('--tools') ? ['--tools', own.join(',')] : []),
     // (the turn's folder and the like said in the first message: the system prompt stays the same, cached between turns)
     ...(flags.has('--exclude-dynamic-system-prompt-sections') ? ['--exclude-dynamic-system-prompt-sections'] : []),
-    '--allowedTools',
-    'mcp__qvarch',
-    ...own,
-    ...(t.project ? ['--add-dir', t.project] : []),
+    ...(t.mcpFile || own.length ? ['--allowedTools', ...(t.mcpFile ? ['mcp__qvarch'] : []), ...own] : []),
+    ...[t.project, ...(t.dirs ?? [])].filter((d): d is string => !!d).flatMap((d) => ['--add-dir', d]),
     ...(t.model ? ['--model', t.model] : []),
   ]
 }
@@ -69,11 +69,11 @@ export async function claudeCodeTurn(t: ClaudeTurn): Promise<ClaudeTurnOut> {
   if (!bin) throw new Error(CLAUDE_MISSING)
   const flags = await claudeFlags(bin)
   const dir = mkdtempSync(join(tmpdir(), 'qa-agent-'))
-  const mcpFile = join(dir, 'mcp.json')
+  const mcpFile = t.mcp ? join(dir, 'mcp.json') : undefined
   const systemFile = join(dir, 'system.md')
-  writeFileSync(mcpFile, JSON.stringify({ mcpServers: { qvarch: { type: 'http', url: t.mcp.url, headers: { Authorization: `Bearer ${t.mcp.token}` } } } }))
+  if (mcpFile && t.mcp) writeFileSync(mcpFile, JSON.stringify({ mcpServers: { qvarch: { type: 'http', url: t.mcp.url, headers: { Authorization: `Bearer ${t.mcp.token}` } } } }))
   writeFileSync(systemFile, t.system)
-  const args = claudeArgs({ project: t.project, model: t.model, mcpFile, systemFile }, flags)
+  const args = claudeArgs({ project: t.project, dirs: t.dirs, model: t.model, mcpFile, systemFile }, flags)
   return new Promise<ClaudeTurnOut>((ok, fail) => {
     // stopped before it started: nothing is run (an 'abort' already gone would never reach the listener)
     if (t.signal.aborted) {
@@ -145,4 +145,19 @@ export async function claudeVersion(): Promise<{ file: string; version: string }
       e ? fail(new Error(`Claude Code найден (${bin.file}), но не запускается: ${e.message.slice(0, 300)}`)) : ok({ file: bin.file, version: String(out).trim() }),
     ),
   )
+}
+
+/**
+ * One step without tools by the person's Claude Code (a chat's name, the long discussion summed up): the same call as
+ * a turn, with no MCP server, no folder, none of its own tools.
+ */
+export class ClaudePlainSession {
+  constructor(private readonly t: { system: string; prompt: string; model?: string; env?: Record<string, string> }) {}
+  async step(signal: AbortSignal): Promise<{ text: string; calls: [] }> {
+    const out = await claudeCodeTurn({ ...this.t, signal })
+    return { text: out.text, calls: [] }
+  }
+  answer(): void {
+    // (no tools: nothing is ever answered)
+  }
 }

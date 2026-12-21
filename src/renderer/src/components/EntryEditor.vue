@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import NoteLinks from './NoteLinks.vue'
+import { clockText } from '@shared/timeText'
 import { openUrl } from '../lib/links'
 import { computed, ref, watch } from 'vue'
 import { formatDuration, joinTitle } from '@shared/timeline'
@@ -132,7 +133,7 @@ watch(
     </div>
     <!-- when: one line; for a new block — quiet presets right under it -->
     <div v-if="readonly" class="when tw:flex tw:items-center tw:gap-8 tw:flex-wrap">
-      <b class="rot tw:tabular-nums tw:font-data tw:text-[15px]">{{ new Date(start).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) }} – {{ new Date(effectiveEnd).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) }}</b>
+      <b class="rot tw:tabular-nums tw:font-data tw:text-[15px]">{{ clockText(start) }} – {{ clockText(effectiveEnd) }}</b>
       <span class="dur tw:font-semibold tw:tabular-nums tw:font-data">{{ formatDuration(effectiveEnd - start) }}</span>
     </div>
     <div v-else class="when tw:flex tw:items-center tw:gap-8 tw:flex-wrap">

@@ -1,9 +1,12 @@
 import { readFileSync } from 'node:fs'
 import { extname } from 'node:path'
 import vm from 'node:vm'
-import ExcelJS from 'exceljs'
+import type { CellValue } from 'exceljs'
 import { exprToGen, gen } from '../shared/gen'
 import type { Cell, XFile } from '../shared/excelGen'
+
+/** exceljs, loaded when a file is first written / read (it is big). */
+const excel = async () => (await import('exceljs')).default
 
 // one sandbox for every value, each expression compiled once (a big file — tens of thousands of cells)
 const sandbox = vm.createContext({ gen })
@@ -32,7 +35,7 @@ export async function fileBytes(f: XFile, format: 'xlsx' | 'csv'): Promise<Uint8
     const text = [s.header, ...s.rows.map((r) => r.map(asText))].map((r) => r.map(cell).join(';')).join('\r\n')
     return new Uint8Array(Buffer.from(`﻿${text}\r\n`, 'utf8'))
   }
-  const wb = new ExcelJS.Workbook()
+  const wb = new (await excel()).Workbook()
   for (const s of f.sheets) {
     const ws = wb.addWorksheet(s.name.slice(0, 31) || 'Лист1')
     if (s.header.length) {
@@ -63,11 +66,11 @@ export async function readTemplate(path: string): Promise<{ sheet: string; heade
     const split = (l: string) => l.split(sep).map((x) => x.replace(/^"|"$/g, '').replace(/""/g, '"'))
     return { sheet: 'Лист1', headers: split(lines[0] ?? ''), samples: lines.slice(1, 6).map(split) }
   }
-  const wb = new ExcelJS.Workbook()
+  const wb = new (await excel()).Workbook()
   await wb.xlsx.readFile(path)
   const ws = wb.worksheets.find((w) => w.actualRowCount > 0) ?? wb.worksheets[0]
   if (!ws) throw new Error('В файле нет листов')
-  const text = (v: ExcelJS.CellValue): string => {
+  const text = (v: CellValue): string => {
     if (v === null || v === undefined) return ''
     if (v instanceof Date) return dmy(v)
     if (typeof v === 'object') {
@@ -82,7 +85,7 @@ export async function readTemplate(path: string): Promise<{ sheet: string; heade
   const rows: string[][] = []
   ws.eachRow({ includeEmpty: false }, (row) => {
     if (rows.length >= 6) return
-    const vals = (row.values as ExcelJS.CellValue[]).slice(1)
+    const vals = (row.values as CellValue[]).slice(1)
     rows.push(vals.map(text))
   })
   const headers = rows[0] ?? []

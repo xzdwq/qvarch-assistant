@@ -1,11 +1,11 @@
-import { shallowRef, watch } from 'vue'
+import { computed, shallowRef, watch } from 'vue'
 import { agentsCalled, chainAfter, type Caller } from '@shared/agent/trigger'
 import type { TraceLine } from '@shared/agent/agentLoop'
 import type { TurnAnswer } from '@shared/agent/turn'
 import { ATTACH_MAX, attachBytes, authorName, CHAT_TEXT_MAX, mentionable, mentionsIn, replyOf, type ChatAttach, type ChatMessage, type ChatRoom } from '@shared/transport/chat'
 import { docTurnOf } from '@shared/agent/docAi'
 import { leftOverText } from '@shared/agent/openTurn'
-import { joinsTurn, type AgentStepNote } from '@shared/agent/steer'
+import { joinsTurn, roomWorking, type AgentAtWork, type AgentStepNote } from '@shared/agent/steer'
 import { addDocTurn } from '@nb/workspace/docAiStore'
 import { useTransport } from './transport'
 import { isRecord, readStored, writeStored } from './storedRef'
@@ -19,8 +19,9 @@ import { resolveWiki } from '@shared/vault'
 import { docPaths } from '@nb/workspace/sharedDocs'
 import { files } from './notebook'
 import { chatMe, chatRooms, isHeld, messagesOf, onRoomMessage, postMessage, roomOf, showRoom, tellAgentWorking } from './chat'
-import { renameChat } from './chatActions'
-import { wantsTitle } from '@shared/agent/chatTitle'
+import { forkChat, renameChat } from './chatActions'
+import { forkReportText, forkTaskText } from '@shared/agent/forkWork'
+import { questionTitle, wantsTitle } from '@shared/agent/chatTitle'
 
 /**
  * This person's agents at work in the chats: a message calling one (by its owner, or by anyone where the chat allows)
@@ -33,6 +34,8 @@ interface Job {
   caller: Caller
   /** A harness turn: what it is told besides; its answer goes back to the harness (not into the chat). */
   harness?: { system: string; checks?: Array<{ path: string; block: string }>; done: (a: TurnAnswer) => void }
+  /** Work sent into a fork: the chat it came from — its result goes back there (and this turn sends no forks). */
+  reportTo?: string
 }
 /**
  * The harness running in a room takes the person's messages there (an answer to its question, a hint meanwhile): the
@@ -47,10 +50,21 @@ export const routeToHarness = (fn: typeof harnessTakes) => void (harnessTakes = 
 export function harnessTurn(agent: string, room: ChatRoom, message: ChatMessage, caller: Caller, system: string, checks: Array<{ path: string; block: string }> = []): Promise<TurnAnswer> {
   return new Promise((done) => enqueue(agent, { room, message, caller, harness: { system, checks, done } }))
 }
-/** The agents' turns going on now: room → the agent and its turn (one may be stopped). */
-export const agentWork = shallowRef(new Map<string, { agent: string; name: string; turn: string; caller: Caller }>())
-/** What each room's turn is doing now (room → its last step told: a tool, a wait for a yes, thinking). */
+/** The agents' turns going on now, by turn (several agents may work in one room at once; each may be stopped). */
+export const agentWork = shallowRef(new Map<string, AgentAtWork>())
+/** What each turn is doing now (its last step told: a tool, a wait for a yes, thinking), by turn. */
 export const agentSteps = shallowRef(new Map<string, AgentStepNote>())
+/** The turns going on in a room. */
+export const workIn = (room: string): AgentAtWork[] => [...agentWork.value.values()].filter((w) => w.room === room)
+/** A room's agents at work as one line (none — no turn there). */
+export const workingIn = (room: string) => roomWorking(workIn(room), agentSteps.value)
+/** The rooms some agent of this person works in now. */
+export const roomsAtWork = computed(() => new Set([...agentWork.value.values()].map((w) => w.room)))
+const without = <T>(m: ReadonlyMap<string, T>, key: string) => {
+  const n = new Map(m)
+  n.delete(key)
+  return n
+}
 /** The last message written to a turn going on, by the turn (it did not reach the model — its own turn answers it). */
 const steered = new Map<string, Job>()
 const queues = new Map<string, { running: boolean; jobs: Job[] }>()
@@ -76,8 +90,8 @@ function consider(m: ChatMessage): void {
  * the turn takes news; else (or too late) — a turn of its own after this one.
  */
 async function steerOrEnqueue(agent: string, job: Job): Promise<void> {
-  const w = agentWork.value.get(job.room.id)
-  if (w && joinsTurn(w, { agent, caller: job.caller }) && (await window.qa.agentSteer(w.turn, authorName(job.message), job.message.text).catch(() => false))) {
+  const w = workIn(job.room.id).find((x) => joinsTurn(x, { agent, caller: job.caller }))
+  if (w && (await window.qa.agentSteer(w.turn, authorName(job.message), job.message.text).catch(() => false))) {
     steered.set(w.turn, job)
     return
   }
@@ -126,9 +140,14 @@ async function catchUp(rooms: readonly ChatRoom[]): Promise<void> {
     for (const [agent, job] of late) enqueue(agent, job)
   }
 }
+/**
+ * A turn in line: one line per agent and chat — its turns in a chat one after another, its chats side by side (an
+ * agent's work in two chats, a fork's work, go on at once).
+ */
 function enqueue(agent: string, job: Job): void {
-  const q = queues.get(agent) ?? { running: false, jobs: [] }
-  queues.set(agent, q)
+  const key = `${agent}\u0000${job.room.id}`
+  const q = queues.get(key) ?? { running: false, jobs: [] }
+  queues.set(key, q)
   q.jobs.push(job)
   if (!q.running) void drain(agent, q)
 }
@@ -151,7 +170,7 @@ async function runTurn(agent: string, job: Job): Promise<void> {
   if (!profile) return job.harness?.done({ text: '', trace: [], error: 'Этого ИИ больше нет в настройках' })
   const room = roomOf(job.room.id) ?? job.room
   const turn = crypto.randomUUID()
-  agentWork.value = new Map(agentWork.value).set(room.id, { agent, name: profile.name, turn, caller: job.caller })
+  agentWork.value = new Map(agentWork.value).set(turn, { room: room.id, agent, name: profile.name, turn, caller: job.caller, since: Date.now() })
   const tell = () => tellAgentWorking(room.id, { id: agent, name: profile.name })
   tell()
   const ticker = setInterval(tell, TYPING_EVERY)
@@ -159,7 +178,7 @@ async function runTurn(agent: string, job: Job): Promise<void> {
   let answer: TurnAnswer
   let docPath: string | undefined
   try {
-    const req = await turnRequestFor({ turn, room, message: job.message, profile, caller: job.caller })
+    const req = { ...(await turnRequestFor({ turn, room, message: job.message, profile, caller: job.caller })), ...(job.reportTo ? { forked: true } : {}) }
     docPath = req.doc?.path
     // (the document's hidden values known to the main process before the model is given it)
     if (docPath) await noteRunsLoaded(docPath)
@@ -169,14 +188,8 @@ async function runTurn(agent: string, job: Job): Promise<void> {
     answer = { text: '', trace: [], error: e instanceof Error ? e.message : String(e) }
   } finally {
     clearInterval(ticker)
-    const w = new Map(agentWork.value)
-    if (w.get(room.id)?.turn === turn) w.delete(room.id)
-    agentWork.value = w
-    if (agentSteps.value.get(room.id)?.turn === turn) {
-      const s = new Map(agentSteps.value)
-      s.delete(room.id)
-      agentSteps.value = s
-    }
+    agentWork.value = without(agentWork.value, turn)
+    if (agentSteps.value.has(turn)) agentSteps.value = without(agentSteps.value, turn)
   }
   // a message written meanwhile that its model never read — answered by a turn of its own, after this one
   const late = steered.get(turn)
@@ -192,6 +205,8 @@ async function runTurn(agent: string, job: Job): Promise<void> {
     ).catch(() => undefined)
   if (job.harness) return job.harness.done(answer)
   await post({ id: agent, name }, room, job.message, { ...answer, text: withPlaces(answer.text, placesOf(wrote.places)) })
+  // (a fork's work done: its result back where it was sent from)
+  if (job.reportTo && roomOf(job.reportTo)) await reportFork(job.reportTo, agent, nameIn(job.reportTo, agent, profile.name), forkReportText(roomOf(room.id) ?? room, answer).slice(0, CHAT_TEXT_MAX))
   if (job.caller === 'owner' && !answer.error && !answer.stopped && answer.text.trim()) nameRoom(room.id, profile.id, job.message.text, answer.text)
 }
 /** The rooms being named now (one naming at a time: two agents answering at once ask once). */
@@ -203,6 +218,9 @@ function nameRoom(room: string, profile: string, question: string, answer: strin
   naming.add(room)
   void window.qa
     .agentTitle(profile, question, answer)
+    .catch(() => '')
+    // (no model's name: the question's first words — a chat never stays «Новый чат» after its first answer)
+    .then((t) => t || questionTitle(question))
     .then((title) => {
       const now = roomOf(room)
       return title && now && wantsTitle(now.title) ? renameChat(room, title) : undefined
@@ -244,10 +262,40 @@ function traceAttach(trace: TraceLine[]): ChatAttach | undefined {
   return undefined
 }
 
-/** The agent working in a room stopped (its answer — what it had). */
+/**
+ * A room's agents stopped: every turn going on there (each answers what it had) and the turns still waiting in line
+ * for it dropped (a harness's — told it was stopped, so its run does not go on behind the person's back).
+ */
 export function stopAgentIn(room: string): void {
-  const w = agentWork.value.get(room)
-  if (w) window.qa.agentStop(w.turn)
+  for (const w of workIn(room)) window.qa.agentStop(w.turn)
+  for (const q of queues.values()) {
+    const gone = q.jobs.filter((j) => j.room.id === room)
+    if (!gone.length) continue
+    q.jobs = q.jobs.filter((j) => j.room.id !== room)
+    for (const j of gone) j.harness?.done({ text: '', trace: [], error: 'Остановлено', stopped: true })
+  }
+}
+/**
+ * An agent's work sent into a fork of its chat (its tool `chat_fork`): the fork made (one's own, the same folder), the
+ * task its first message, a turn of the agent there — at once, beside the turn that sent it. The fork's link.
+ */
+export async function sendToFork(o: { room: string; agent: string; task: string; title?: string }): Promise<{ id: string; title: string }> {
+  const from = roomOf(o.room)
+  const profile = profileOfAgentId(o.agent)
+  if (!from || !profile) throw new Error('Чата или ИИ больше нет')
+  const fork = await forkChat(o.room)
+  const title = o.title?.trim()
+  if (title) await renameChat(fork.id, title).catch(() => undefined)
+  const agent = { id: o.agent, name: nameIn(fork.id, o.agent, profile.name) }
+  const message = await postMessage(fork.id, { text: forkTaskText(o.task, from.title), agent })
+  enqueue(o.agent, { room: roomOf(fork.id) ?? fork, message, caller: 'owner', reportTo: o.room })
+  return { id: fork.id, title: roomOf(fork.id)?.title ?? fork.title }
+}
+/** A fork's result in the chat it was sent from; the agent's turn there still going — given to it as well. */
+async function reportFork(room: string, agent: string, name: string, text: string): Promise<void> {
+  await postMessage(room, { text, agent: { id: agent, name } }).catch(() => undefined)
+  const w = workIn(room).find((x) => x.agent === agent)
+  if (w) await window.qa.agentSteer(w.turn, name, text).catch(() => false)
 }
 /** Whether one of this device's agents is in a room. */
 const myAgentsIn = (room: ChatRoom) => (room.agents ?? []).filter((a) => a.owner === chatMe.value)
@@ -269,8 +317,8 @@ export function startAgents(): void {
   void tellCutTurns().catch(() => undefined)
   window.qa.onAgentStep((s) => {
     // (a step of a turn already over — not shown)
-    if (agentWork.value.get(s.room)?.turn !== s.turn) return
-    agentSteps.value = new Map(agentSteps.value).set(s.room, s)
+    if (!agentWork.value.has(s.turn)) return
+    agentSteps.value = new Map(agentSteps.value).set(s.turn, s)
   })
   onRoomMessage(consider)
   watch(chatRooms, (rooms) => {

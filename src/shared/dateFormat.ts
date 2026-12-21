@@ -4,6 +4,8 @@
  * Tokens: yyyy, yy, MMMM (месяца), MM, M, dddd (день недели), dd, d, HH, H, mm; anything else is said as it is.
  */
 
+import { pad2 } from './timeText'
+
 /** A date: its day `YYYY-MM-DD`, its time `HH:mm` (none — a day only). */
 export interface DateValue {
   day: string
@@ -17,7 +19,6 @@ export const TIME_SUFFIX = ' HH:mm'
 
 const MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря']
 const WEEKDAYS = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота']
-const pad = (n: number) => String(n).padStart(2, '0')
 
 /** What a date's parts are while it is read. */
 interface Parts {
@@ -35,16 +36,16 @@ interface Token {
 }
 const TOKENS: Record<string, Token> = {
   yyyy: { re: '(\\d{4})', put: (d) => String(d.getFullYear()), take: (s, p) => void (p.y = Number(s)) },
-  yy: { re: '(\\d{2})', put: (d) => pad(d.getFullYear() % 100), take: (s, p) => void (p.y = 2000 + Number(s)) },
+  yy: { re: '(\\d{2})', put: (d) => pad2(d.getFullYear() % 100), take: (s, p) => void (p.y = 2000 + Number(s)) },
   MMMM: { re: `(${MONTHS.join('|')})`, put: (d) => MONTHS[d.getMonth()], take: (s, p) => void (p.m = MONTHS.indexOf(s.toLowerCase()) + 1) },
-  MM: { re: '(\\d{2})', put: (d) => pad(d.getMonth() + 1), take: (s, p) => void (p.m = Number(s)) },
+  MM: { re: '(\\d{2})', put: (d) => pad2(d.getMonth() + 1), take: (s, p) => void (p.m = Number(s)) },
   M: { re: '(\\d{1,2})', put: (d) => String(d.getMonth() + 1), take: (s, p) => void (p.m = Number(s)) },
   dddd: { re: `(${WEEKDAYS.join('|')})`, put: (d) => WEEKDAYS[d.getDay()], take: () => undefined },
-  dd: { re: '(\\d{2})', put: (d) => pad(d.getDate()), take: (s, p) => void (p.d = Number(s)) },
+  dd: { re: '(\\d{2})', put: (d) => pad2(d.getDate()), take: (s, p) => void (p.d = Number(s)) },
   d: { re: '(\\d{1,2})', put: (d) => String(d.getDate()), take: (s, p) => void (p.d = Number(s)) },
-  HH: { re: '(\\d{2})', put: (d) => pad(d.getHours()), take: (s, p) => void (p.h = Number(s)) },
+  HH: { re: '(\\d{2})', put: (d) => pad2(d.getHours()), take: (s, p) => void (p.h = Number(s)) },
   H: { re: '(\\d{1,2})', put: (d) => String(d.getHours()), take: (s, p) => void (p.h = Number(s)) },
-  mm: { re: '(\\d{2})', put: (d) => pad(d.getMinutes()), take: (s, p) => void (p.min = Number(s)) },
+  mm: { re: '(\\d{2})', put: (d) => pad2(d.getMinutes()), take: (s, p) => void (p.min = Number(s)) },
 }
 /** Longer tokens first (`MMMM` before `MM` before `M`). */
 const TOKEN_NAMES = Object.keys(TOKENS).sort((a, b) => b.length - a.length)
@@ -99,10 +100,10 @@ function valueOf(fmt: string, groups: string[]): DateValue | undefined {
   if (p.y === undefined || !p.m || !p.d) return undefined
   const at = new Date(p.y, p.m - 1, p.d)
   if (at.getMonth() !== p.m - 1 || at.getDate() !== p.d) return undefined
-  const day = `${p.y}-${pad(p.m)}-${pad(p.d)}`
+  const day = `${p.y}-${pad2(p.m)}-${pad2(p.d)}`
   if (p.h === undefined) return { day }
   if (p.h > 23 || (p.min ?? 0) > 59) return undefined
-  return { day, time: `${pad(p.h)}:${pad(p.min ?? 0)}` }
+  return { day, time: `${pad2(p.h)}:${pad2(p.min ?? 0)}` }
 }
 /** A whole text read by the format (none — it is not a date of it). */
 export function parseDate(text: string, fmt: string): DateValue | undefined {

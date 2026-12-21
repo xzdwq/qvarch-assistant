@@ -1,3 +1,6 @@
+import { shortId } from './id'
+import { clockText, pad2 } from './timeText'
+
 /**
  * Терминал: shells (PowerShell) that live while the app lives, a line over each with the place (clickable path),
  * the git branch, the node / npm / pnpm versions, and command presets with `{{ js }}` inserts.
@@ -112,7 +115,7 @@ export function cleanTermConfigPatch(v: unknown): Partial<TermConfig> {
  */
 export const lineClearKey = (s: Pick<TermSession, 'ssh'>) => (s.ssh ? '\x15' : '\x1b')
 
-export const presetId = () => Math.random().toString(36).slice(2, 10)
+export const presetId = () => shortId()
 
 /** A text as one PowerShell argument: in single quotes, the quotes inside doubled (PowerShell takes ‘ ’ ‚ ‛ as quotes too). */
 export const psQuote = (text: unknown) => `'${String(text ?? '').replace(/['‘’‚‛]/g, '$&$&')}'`
@@ -144,7 +147,6 @@ export interface BuiltinVar {
   /** How the value is shown next to the variable (else as it goes into a command). */
   show?: (v: unknown) => string
 }
-const pad2 = (n: number) => String(n).padStart(2, '0')
 const branchOf = (f: BuiltinVarFacts) => f.info?.branch ?? ''
 /** The built-in variables, in the order they are listed. */
 export const BUILTIN_VARS: readonly BuiltinVar[] = [
@@ -154,7 +156,7 @@ export const BUILTIN_VARS: readonly BuiltinVar[] = [
   { name: 'cwd', desc: 'полный путь папки, где сейчас оболочка', resolve: (f) => f.cwd },
   { name: 'dir', desc: 'имя этой папки', resolve: (f) => f.dir },
   { name: 'date', desc: 'сегодняшняя дата, ГГГГ-ММ-ДД', resolve: ({ now }) => `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}` },
-  { name: 'time', desc: 'время сейчас, ЧЧ:ММ', resolve: ({ now }) => `${pad2(now.getHours())}:${pad2(now.getMinutes())}` },
+  { name: 'time', desc: 'время сейчас, ЧЧ:ММ', resolve: ({ now }) => clockText(now.getTime()) },
   { name: 'now', desc: 'дата и время (объект Date — для формул)', resolve: (f) => f.now, show: (v) => (v as Date).toLocaleString('ru-RU') },
   { name: 'user', desc: 'имя пользователя Windows', resolve: (f) => f.user },
   { name: 'node', desc: 'версия node в этой оболочке', resolve: (f) => f.info?.node ?? '' },

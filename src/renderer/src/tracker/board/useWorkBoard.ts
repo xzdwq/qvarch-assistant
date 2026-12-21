@@ -1,6 +1,5 @@
 import { computed, inject, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch, type InjectionKey, type Ref } from 'vue'
 import { remoteError } from '../../../../shared/remoteError'
-import type { TaskRef } from '@shared/jira'
 import type { PublicSettings, Selection } from '@shared/types'
 import type QuickAdd from '../../components/QuickAdd.vue'
 import type Timeline from '../../components/Timeline.vue'
@@ -37,7 +36,7 @@ function createWorkBoard(props: WorkBoardProps, quick: Ref<QuickAddInstance | un
   const reload = async (): Promise<void> => void (await Promise.all([range.reload(), chosen.reload()]))
   const now = useNow(5_000)
   const isToday = computed(() => day.value === todayKey.value)
-  const empty = (d: string): RangeDay => ({ day: d, entries: [], notes: [], dayTasks: [] })
+  const empty = (d: string): RangeDay => ({ day: d, entries: [], notes: [] })
   const cur = computed(() => days.value.find((d) => d.day === day.value) ?? empty(day.value))
   const err = ref('')
   const fail = (e: unknown) => (err.value = remoteError(e))
@@ -78,12 +77,6 @@ function createWorkBoard(props: WorkBoardProps, quick: Ref<QuickAddInstance | un
     },
     { immediate: true },
   )
-
-  /** A task joins the day's task list (once). */
-  async function addTaskToDay(d: string, t: TaskRef): Promise<void> {
-    const list = d === day.value ? cur.value.dayTasks : ((await window.qa.getDay(d)).dayTasks ?? [])
-    if (!list.some((x) => x.key === t.key)) await window.qa.setDayTasks(d, [...list, { key: t.key, summary: t.summary }])
-  }
 
   // ---------- the quick line ----------
   /** N or / anywhere in the section (not while typing) — to the quick line. */
@@ -131,7 +124,6 @@ function createWorkBoard(props: WorkBoardProps, quick: Ref<QuickAddInstance | un
     streamFollow,
     openId,
     hoverId,
-    addTaskToDay,
     quick,
     tlRef,
     following,

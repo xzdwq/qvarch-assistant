@@ -51,17 +51,5 @@ export function trimEnded(list: readonly Transfer[], keep = 200): Transfer[] {
   return list.filter((t) => !drop.has(t.id))
 }
 
-/** A size for people: 0 Б, 1,5 КБ, 12 МБ, 3,4 ГБ. */
-export function sizeText(n: number): string {
-  const units = ['Б', 'КБ', 'МБ', 'ГБ', 'ТБ']
-  let v = n
-  let i = 0
-  while (v >= 1024 && i < units.length - 1) {
-    v /= 1024
-    i++
-  }
-  return `${i && v < 10 ? v.toFixed(1).replace('.', ',') : Math.round(v)} ${units[i]}`
-}
-
 /** The temporary name a file is written under until it arrives whole. */
 export const partName = (path: string) => `${path}.part`

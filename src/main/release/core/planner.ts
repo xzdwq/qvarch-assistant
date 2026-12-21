@@ -6,8 +6,7 @@
  * - candidates — conflict causes and forgotten branches;
  * - refContentMatcher — "is this content already in that ref".
  */
-export { MAX_COMMITS_PER_BRANCH, MAX_CONTEXT_COMMITS } from './planLimits';
-export { mapWithConcurrency } from './concurrency';
+export { MAX_COMMITS_PER_BRANCH } from './planLimits';
 export type { DevFirstParentShas, ExtraBaseRef } from './branchOwnCommits';
 export { computeMainStatusForBranches, getBranchCommits } from './branchStatus';
 export { buildPlanItems, findAnchorCommit, findContextCommits, type SkippedBranch } from './planItems';

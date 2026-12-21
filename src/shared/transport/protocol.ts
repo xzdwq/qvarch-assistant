@@ -1,6 +1,7 @@
 import type { ChatAddMode, ChatAttach, ChatHistoryItem, ChatMessage, ChatRoom, CommentAnchor } from './chat'
 import type { Space, SpaceKind, SpaceRole } from './space'
 import type { PeerSel } from './places'
+import { isRecord } from '../guards'
 
 /** The HTTP path of a space's media files: `/media/<space>/<rel>`; the pass — in this header. */
 export const MEDIA_PATH = '/media/'
@@ -199,7 +200,6 @@ export type ClientFrame =
   | { t: 'req'; id: number; m: string; p: unknown }
   | { t: 'ping' }
 
-const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x)
 const str = (x: unknown): x is string => typeof x === 'string'
 const int = (x: unknown): x is number => Number.isSafeInteger(x)
 
@@ -211,7 +211,7 @@ const CLIENT_SHAPES: { [K in ClientFrame['t']]: (o: Record<string, unknown>) => 
 }
 const SERVER_SHAPES: { [K in ServerFrame['t']]: (o: Record<string, unknown>) => boolean } = {
   hello: (o) => int(o.v) && str(o.nonce),
-  ready: (o) => isObj(o.device) && str(o.device.id),
+  ready: (o) => isRecord(o.device) && str(o.device.id),
   fail: (o) => str(o.code) && str(o.message),
   res: (o) => int(o.id),
   ev: (o) => str(o.e),
@@ -225,7 +225,7 @@ function parse<F extends { t: string }>(raw: string, shapes: Record<string, (o: 
   } catch {
     return null
   }
-  if (!isObj(o) || !str(o.t) || !Object.hasOwn(shapes, o.t)) return null
+  if (!isRecord(o) || !str(o.t) || !Object.hasOwn(shapes, o.t)) return null
   return shapes[o.t](o) ? (o as unknown as F) : null
 }
 /** A frame from the app as the server reads it (null — not a frame). */

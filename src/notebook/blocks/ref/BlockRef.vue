@@ -12,6 +12,7 @@ import { TEXT_VALUE_SOURCES } from '@nb/domain/blockInfo'
 import { doc, setText } from '@nb/workspace/noteDocs'
 import { savesOf, withSaveBlock } from '../save/modelNotes'
 import Icon from '@renderer/components/Icon.vue'
+import { clockText } from '@shared/timeText'
 
 /**
  * A value of the note's context shown live (```json ref=login.body): it changes when its block runs again. In a loop —
@@ -61,7 +62,7 @@ watch(
   { immediate: true },
 )
 const res = computed(() => (parts.value.info.watch || !growing.value ? now.value : (settled.value ?? { ok: false })))
-const from = computed(() => (item.value ? new Date(item.value.at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : ''))
+const from = computed(() => (item.value ? clockText(item.value.at, { seconds: true }) : ''))
 const clearable = computed(() => !!item.value && !TEXT_VALUE_SOURCES.has(item.value.from))
 const clear = () => clearValue(props.path, root.value)
 /** The variable kept as a file each run already (a «Сохранить в файл» block of the note); put one at the note's end. */

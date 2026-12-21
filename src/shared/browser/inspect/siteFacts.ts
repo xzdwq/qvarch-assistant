@@ -1,3 +1,4 @@
+import { baseDomain, urlHostname } from '../../url'
 import { rateVital, VITALS, type ProblemLevel } from './constants'
 import type { InspectReq, SiteFact, SiteProblem, VitalValue } from './types'
 
@@ -57,20 +58,12 @@ const TEXTUAL = /javascript|css|json|html|xml|svg|text\//i
 
 export const kb = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} МБ` : `${Math.max(1, Math.round(n / 1024))} КБ`)
 const lower = (o: Record<string, string> = {}) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k.toLowerCase(), v]))
-const hostOf = (u: string) => {
-  try {
-    return new URL(u).hostname
-  } catch {
-    return ''
-  }
-}
 /** The answer came from a cache on the way (a CDN's HIT, Age > 0). */
 export function cacheHit(headers: Record<string, string> = {}): boolean {
   const h = lower(headers)
   return /hit/i.test(`${h['x-cache'] ?? ''} ${h['cf-cache-status'] ?? ''} ${h['x-vercel-cache'] ?? ''}`) || Number(h.age ?? 0) > 0
 }
 /** A host's site (its last two labels: shop.example.com → example.com). */
-const siteOf = (host: string) => host.split('.').slice(-2).join('.')
 
 /** The facts about the site and what is wrong with it. */
 export function siteFacts(s: SiteInput): { facts: SiteFact[]; problems: SiteProblem[] } {
@@ -113,8 +106,8 @@ export function siteFacts(s: SiteInput): { facts: SiteFact[]; problems: SiteProb
   const js = by.get('JS')?.bytes ?? 0
   if (js > 3 * 1024 * 1024) problem('high', `JavaScript весит ${kb(js)}`, 'Столько кода браузер долго скачивает и разбирает: дробите сборку, грузите по требованию')
   else if (js > 1024 * 1024) problem('mid', `JavaScript весит ${kb(js)}`, 'Больше 1 МБ кода — заметная задержка на слабых устройствах')
-  const own = siteOf(hostOf(s.url))
-  const third = [...new Set(all.map((r) => hostOf(r.url)).filter((x) => x && siteOf(x) !== own))]
+  const own = baseDomain(urlHostname(s.url))
+  const third = [...new Set(all.map((r) => urlHostname(r.url)).filter((x) => x && baseDomain(x) !== own))]
   if (third.length) fact('Ресурсы', 'Сторонние домены', `${third.length}: ${third.slice(0, 8).join(', ')}${third.length > 8 ? '…' : ''}`)
   if (third.length > 20) problem('info', `Сторонних доменов: ${third.length}`, 'Каждый — своё соединение и чужой код на странице')
   const failed = all.filter((r) => r.failed || (r.status ?? 0) >= 400)

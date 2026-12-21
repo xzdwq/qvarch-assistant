@@ -1,7 +1,8 @@
-import { computed, reactive, shallowRef, watch } from 'vue'
+import { computed, reactive, shallowRef } from 'vue'
 import type { ITheme } from '@xterm/xterm'
 import type { TermAlert, TermSession } from '@shared/terminal'
 import { cssColor } from './cssColor'
+import { storeLater } from './storedRef'
 
 /** The shells (their state comes from the main process), shared by the section and the status bar. */
 const sessions = shallowRef<TermSession[]>([])
@@ -67,17 +68,7 @@ function readLayout(): TermLayout {
   }
 }
 export const termLayout = reactive<TermLayout>(readLayout())
-watch(
-  termLayout,
-  () => {
-    try {
-      localStorage.setItem(KEY, JSON.stringify(termLayout))
-    } catch {
-      // not remembered — fine
-    }
-  },
-  { deep: true },
-)
+storeLater(KEY, termLayout)
 // (the terminal's popped panel is a window of its own with the same storage: the tabs laid out there come here too)
 window.addEventListener('storage', (e) => {
   if (e.key !== KEY || !e.newValue) return

@@ -15,7 +15,7 @@ export const AI_TITLE_MAX = 60
 /** The chat still has the name it was made with (or none): its AI may name it. */
 export const wantsTitle = (title: string): boolean => !title.trim() || MADE_WITH.includes(title.trim())
 
-export const TITLE_SYSTEM = 'Ты придумываешь короткое название чата по его началу. Отвечай только названием: 2–6 слов, без кавычек и точки в конце.'
+export const TITLE_SYSTEM = 'Ты придумываешь короткое название чата по его началу. Отвечай только названием: одно подходящее по смыслу эмодзи, пробел и 2–5 слов, без кавычек и точки в конце.'
 /** What the model is asked (the question and the answer cut: a name needs only the gist). */
 export const titlePrompt = (question: string, answer: string): string => `Вопрос:\n${question.slice(0, 1500)}\n\nОтвет:\n${answer.slice(0, 1500)}\n\nНазвание чата:`
 
@@ -33,4 +33,16 @@ export function cleanTitle(raw: string): string {
     .replace(/[.。]+$/, '')
     .trim()
   return bare.length > AI_TITLE_MAX ? `${bare.slice(0, AI_TITLE_MAX - 1).trimEnd()}…` : bare
+}
+
+const QUESTION_WORDS = 6
+/** A name from the question itself (no model to ask, or it said nothing): its first words, mentions and links left out. */
+export function questionTitle(question: string): string {
+  const words = question
+    .replace(/\[\[([^\]|#]+)[^\]]*\]\]/g, '$1')
+    .replace(/(^|\s)@\S+/g, ' ')
+    .replace(/https?:\/\/\S+/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean)
+  return cleanTitle(words.slice(0, QUESTION_WORDS).join(' ').replace(/[,:;!?]+$/, ''))
 }

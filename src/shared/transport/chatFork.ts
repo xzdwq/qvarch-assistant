@@ -7,6 +7,21 @@ import type { LocalChat } from './localChat'
  * (their name first); a file is named, not copied (the new chat has none of the old one's files).
  */
 
+/** Where a chat came from: a branch — its main conversation, a fork — its original (gone — named so). */
+export interface ChatOrigin {
+  id: string
+  kind: 'branch' | 'fork'
+  title: string
+  /** In words, for a hint: «Ветка разговора», «Форк чата». */
+  what: string
+}
+export function chatOrigin(r: { parent?: string; forkOf?: string }, titleOf: (id: string) => string | undefined): ChatOrigin | undefined {
+  const id = r.parent ?? r.forkOf
+  if (!id) return undefined
+  const kind = r.parent ? 'branch' : 'fork'
+  return { id, kind, title: titleOf(id) ?? 'чат недоступен', what: kind === 'branch' ? 'Ветка разговора' : 'Форк чата' }
+}
+
 /** A fork's title. */
 export const forkTitle = (title: string): string => `${title.trim() || 'Чат'} · форк`.slice(0, TITLE_MAX)
 

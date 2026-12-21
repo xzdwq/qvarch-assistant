@@ -24,8 +24,4 @@ export const fileRefusal = (f: File): string | undefined => (f.size > CHAT_FILE_
 /** A file that is a note / a folder of a notebook (it goes into this one in a click). */
 export const isNotesFile = (f: ChatFile) => f.name.toLowerCase().endsWith(`.${BUNDLE_EXT}`)
 /** A file's size in words. */
-export function sizeText(n: number): string {
-  if (n < 1024) return `${n} Б`
-  if (n < 1024 * 1024) return `${Math.round(n / 1024)} КБ`
-  return `${(n / 1024 / 1024).toFixed(1)} МБ`
-}
+export { sizeText } from '@shared/sizeText'

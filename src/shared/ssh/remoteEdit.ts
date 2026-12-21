@@ -1,3 +1,5 @@
+import { pad2 } from '../timeText'
+
 /** A server's text file opened in the explorer's editor: what may be opened, how it is highlighted, its backup's name. */
 
 /** A file larger than this is not opened for editing (it is brought over and opened by Windows instead). */
@@ -5,10 +7,9 @@ export const TEXT_EDIT_MAX = 5 * 1024 * 1024
 /** How much of a file is looked at to tell text from binary. */
 export const TEXT_SNIFF = 8192
 
-const pad = (n: number) => String(n).padStart(2, '0')
 /** The backup's path: next to the file, `name.backup-YYYY-MM-DD_HH-MM-SS`. */
 export function backupPath(path: string, now: Date): string {
-  return `${path}.backup-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`
+  return `${path}.backup-${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}_${pad2(now.getHours())}-${pad2(now.getMinutes())}-${pad2(now.getSeconds())}`
 }
 
 /** A file's start is text: no zero byte, valid UTF-8 (a letter cut at the sample's end is fine). */

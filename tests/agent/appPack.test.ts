@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { buildPack, type PackInput } from '../../src/shared/agent/contextPack'
 import { turnScope } from '../../src/shared/agent/turn'
+import { areasAtHand } from '../../src/shared/agent/toolPolicy'
+import { withChatLine } from '../../src/shared/agent/chatDoc'
 
 const input = (over: Partial<PackInput> = {}): PackInput => ({
   agentName: 'ИИ',
@@ -45,5 +47,35 @@ describe('agent: what a turn may do by who called it and from where', () => {
   })
   it('the owner in a document chat: the document is the context; may still go places and ask for risky steps', () => {
     expect(turnScope('owner', 'doc')).toEqual({ app: false, focusNote: false, navigate: true, risky: true })
+  })
+})
+
+describe('agent: the rules of the areas at hand only', () => {
+  it('no document: no area’s rules at the start — only the way to the tools', () => {
+    const p = buildPack(input({ surface: 'app', areas: areasAtHand(false) }))
+    expect(p.system).toContain('tools_find')
+    expect(p.system).not.toContain('browser_check')
+    expect(p.system).not.toContain('pw_check')
+    expect(p.system).not.toContain('db_connections')
+    expect(p.system).not.toContain('Компоненты:')
+  })
+  it('a document at hand: the notebook’s rules and its components', () => {
+    const p = buildPack(input({ areas: areasAtHand(true) }))
+    expect(p.system).toContain('pw_check')
+    expect(p.system).toContain('note_components')
+  })
+  it('the areas at hand: the notebook with a document, nothing else', () => {
+    expect(areasAtHand(true)).toEqual(['notebook'])
+    expect(areasAtHand(false)).toEqual([])
+  })
+})
+
+describe('a chat’s document holds the chat’s link', () => {
+  it('put once, at the end', () => {
+    const room = { id: 'room-1', title: 'Проект' }
+    const once = withChatLine('# Проект\n', room)
+    expect(once).toBe('# Проект\n\nЧат: [Проект](qvarch://chat/room-1)\n')
+    expect(withChatLine(once, room)).toBe(once)
+    expect(withChatLine('', room)).toBe('Чат: [Проект](qvarch://chat/room-1)\n')
   })
 })

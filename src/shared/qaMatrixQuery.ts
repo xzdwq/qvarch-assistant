@@ -1,3 +1,4 @@
+import { cutText } from './cutText'
 import { foundIn } from './fuzz/verdict'
 import type { MatrixCase, MatrixVerdict } from './qaMatrix'
 
@@ -56,7 +57,7 @@ export interface QueryVerdict extends MatrixVerdict {
   found?: number
 }
 
-const short = (s: string, n = 160) => (s.length > n ? `${s.slice(0, n)}…` : s)
+const short = (s: string, n = 160) => cutText(s, n)
 function json(s?: string): unknown {
   try {
     return s ? (JSON.parse(s) as unknown) : undefined

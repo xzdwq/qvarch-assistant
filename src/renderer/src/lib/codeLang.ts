@@ -1,4 +1,5 @@
 import type { Extension } from '@codemirror/state'
+import { escapeText } from '@shared/html'
 import type { StreamParser } from '@codemirror/language'
 import { formatCode } from './codeblocks'
 
@@ -127,8 +128,7 @@ function formatXml(xml: string, indent = 2): string {
   const err = doc.querySelector('parsererror')
   if (err) throw new Error((err.textContent ?? 'не XML').split('\n')[0].trim().slice(0, 160))
   const pad = (n: number) => ' '.repeat(n * indent)
-  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-  const attr = (s: string) => esc(s).replace(/"/g, '&quot;')
+  const attr = (s: string) => escapeText(s).replace(/"/g, '&quot;')
   const out: string[] = []
   const decl = /^<\?xml[^?]*\?>/.exec(xml.trim())
   if (decl) out.push(decl[0])
@@ -139,14 +139,14 @@ function formatXml(xml: string, indent = 2): string {
         const attrs = [...el.attributes].map((a) => ` ${a.name}="${attr(a.value)}"`).join('')
         const kids = [...el.childNodes].filter((c) => !(c.nodeType === Node.TEXT_NODE && !c.textContent?.trim()))
         if (!kids.length) return void out.push(`${pad(d)}<${el.tagName}${attrs}/>`)
-        if (kids.length === 1 && kids[0].nodeType === Node.TEXT_NODE) return void out.push(`${pad(d)}<${el.tagName}${attrs}>${esc(kids[0].textContent!.trim())}</${el.tagName}>`)
+        if (kids.length === 1 && kids[0].nodeType === Node.TEXT_NODE) return void out.push(`${pad(d)}<${el.tagName}${attrs}>${escapeText(kids[0].textContent!.trim())}</${el.tagName}>`)
         out.push(`${pad(d)}<${el.tagName}${attrs}>`)
         for (const c of kids) walk(c, d + 1)
         out.push(`${pad(d)}</${el.tagName}>`)
         return
       }
       case Node.TEXT_NODE:
-        return void out.push(pad(d) + esc(n.textContent!.trim()))
+        return void out.push(pad(d) + escapeText(n.textContent!.trim()))
       case Node.CDATA_SECTION_NODE:
         return void out.push(`${pad(d)}<![CDATA[${n.textContent}]]>`)
       case Node.COMMENT_NODE:

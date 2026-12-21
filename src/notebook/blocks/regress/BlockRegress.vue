@@ -2,6 +2,8 @@
 import FoldHead from '../../ui/FoldHead.vue'
 import { useBlockFold } from '../../ui/blockFold'
 import { computed, onMounted, ref, watch } from 'vue'
+import { shortId } from '@shared/id'
+import { durationText } from '@shared/timeText'
 import { parseRegress, regressMd, runSum, unstable, type RegressCfg, type RegressRun } from '@shared/regress'
 import type { VaultNode } from '@shared/vault'
 import { noteRun } from '@nb/engine'
@@ -26,7 +28,7 @@ function save(p: Partial<RegressCfg>): void {
   props.onChange?.(regressMd(cfg.value))
 }
 // an old block without its id: one given (its runs are kept under it)
-onMounted(() => !cfg.value.id && save({ id: Math.random().toString(36).slice(2, 10) }))
+onMounted(() => !cfg.value.id && save({ id: shortId() }))
 const key = computed(() => `regress-${cfg.value.id ?? 'x'}`)
 
 // ---------- the folder: its tests counted before running ----------
@@ -58,7 +60,7 @@ watch(
   () => (pickedAt.value = undefined),
 )
 const fmt = (t: number) => new Date(t).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
-const dur = (ms?: number) => (ms === undefined ? '' : ms < 1000 ? `${ms} мс` : ms < 60000 ? `${(ms / 1000).toFixed(1)} с` : `${Math.floor(ms / 60000)} мин ${Math.round((ms % 60000) / 1000)} с`)
+const dur = (ms?: number) => durationText(ms, { minutes: true })
 const noteName = (p: string) => p.split('/').pop()!.replace(/\.md$/i, '')
 </script>
 

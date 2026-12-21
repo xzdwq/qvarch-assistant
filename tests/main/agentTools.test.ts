@@ -13,9 +13,9 @@ describe('what an agent is told of the app', () => {
     expect(work).toContain('```work')
     expect(work).toContain('last-week')
   })
-  it('the prompt names the components and how links are written', () => {
-    const p = buildPack({ agentName: 'ИИ', owner: 'o', instructions: '', links: [], folder: [], messages: [{ name: 'o', text: 'q' }], question: 0, budget: 50_000, tools: true, components: '- Работа (work)' })
-    expect(p.system).toContain('- Работа (work)')
+  it('the prompt says how components are found (the notebook at hand) and how links are written', () => {
+    const p = buildPack({ agentName: 'ИИ', owner: 'o', instructions: '', links: [], folder: [], messages: [{ name: 'o', text: 'q' }], question: 0, budget: 50_000, tools: true, areas: ['notebook'] })
+    expect(p.system).toContain('note_components')
     expect(p.system).toContain('qvarch://jira/KEY-1')
   })
 })

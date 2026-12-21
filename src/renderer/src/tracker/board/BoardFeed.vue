@@ -19,7 +19,7 @@ import AttrChips from '../../components/AttrChips.vue'
 
 /** The chosen day as a feed (done → now → ahead, free gaps in between) — or the period's sheet. */
 const emit = defineEmits<{ openDay: [day: string] }>()
-const { settings, day, weekStart, weekEnd, weekTitle, reload, now, isToday, cur, fail, flash, flashFor, top, feedTab, feedOrder, openId, hoverId, addTaskToDay, quick } = useWorkBoard()
+const { settings, day, weekStart, weekEnd, weekTitle, reload, now, isToday, cur, fail, flash, flashFor, top, feedTab, feedOrder, openId, hoverId, quick } = useWorkBoard()
 
 /** «Запись» on an event: started / stopped from its row too. */
 const rec = useRecording()
@@ -36,7 +36,6 @@ const fillGap = (r: { start: Ms; end: Ms }) => quick.value?.focus(`${formatHM(r.
 async function giveTask(e: Entry, t: TaskRef | null): Promise<void> {
   try {
     await window.qa.setEntryTask(day.value, e.id, t)
-    if (t) await addTaskToDay(day.value, t)
     await reload()
   } catch (x) {
     fail(x)

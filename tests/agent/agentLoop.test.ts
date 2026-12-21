@@ -24,6 +24,26 @@ describe('agent loop: the tools of each step', () => {
   })
 })
 
+describe('agent loop: stopped', () => {
+  it('the call going on is not waited for, the calls left are not made', async () => {
+    const s = fakeSession([{ text: 'смотрю', calls: [call('a'), call('b')] }])
+    const ac = new AbortController()
+    const made: string[] = []
+    const out = await runAgentLoop({
+      session: s,
+      signal: ac.signal,
+      callTool: (c) => {
+        made.push(c.id)
+        ac.abort()
+        return new Promise<string>(() => undefined)
+      },
+    })
+    expect(made).toEqual(['a'])
+    expect(out).toMatchObject({ text: 'смотрю', note: 'Остановлено' })
+    expect(s.told).toEqual([])
+  })
+})
+
 describe('agent loop: told anew before each answer', () => {
   it("adds what is new to the step's last result; nothing new — the results as they are", async () => {
     const s = fakeSession([

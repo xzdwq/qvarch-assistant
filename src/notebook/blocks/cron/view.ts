@@ -1,5 +1,5 @@
+import { lazyView } from '@renderer/lib/lazyView'
 import { blockView } from '../../ui/blockView'
-import BlockCron from './BlockCron.vue'
 
 /** The notes' schedules (this note's new one, every one listed). */
-export const cronView = blockView(BlockCron, ['path'])
+export const cronView = blockView(lazyView(() => import('./BlockCron.vue')), ['path'])

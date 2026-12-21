@@ -77,19 +77,3 @@ export interface BrowserHost {
   uaOverride(ua?: string, mobile?: boolean): { userAgent: string; userAgentMetadata?: UaMetadata }
 }
 
-/** An http(s) page's origin, or '' (any other address). */
-export function originOf(url: string): string {
-  try {
-    const o = new URL(url).origin
-    return /^https?:/.test(o) ? o : ''
-  } catch {
-    return ''
-  }
-}
-export function safeHost(url: string): string {
-  try {
-    return new URL(url).host
-  } catch {
-    return ''
-  }
-}

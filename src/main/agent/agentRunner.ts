@@ -2,7 +2,7 @@ import { runAgentLoop, type ModelSession, type ModelTrace, type ToolSpec, type T
 import type { HistoryCompact } from './historyCompact'
 import { buildPack, type Pack, type PackInput } from '../../shared/agent/contextPack'
 import { appContextText, SECTION_BRIEF, type AppContextSnapshot } from '../../shared/agent/appContext'
-import { inArea } from '../../shared/agent/toolPolicy'
+import { areasAtHand, inArea } from '../../shared/agent/toolPolicy'
 import { clipText } from '../../shared/agent/clip'
 import { TurnPlace } from './turnPlace'
 import { withApproval } from './approval'
@@ -18,15 +18,16 @@ import type { AppContext } from '../app/appContext'
 import type { McpHost } from '../ipc/mcpIpc'
 import type { McpTool } from '../mcp'
 import { qvarchTools } from '../mcpTools'
-import { componentsBrief } from '../../notebook/blocks/catalog'
 import type { AgentStore } from './agentStore'
 import { TurnTrajectory } from './turnTrajectory'
 import type { TurnLogStore } from './turnLogStore'
-import { claudeCodeTurn, claudeVersion } from './claudeCode'
+import { ClaudePlainSession, claudeCodeTurn, claudeVersion } from './claudeCode'
 import { anthropicError, anthropicModels, AnthropicSession } from './sessions/anthropicSession'
 import { harnessTurn, type RemoteTool } from './sessions/harnessSession'
 import { openAiModels, OpenAiSession } from './sessions/openaiSession'
 import { turnTools } from './turnTools'
+import { tellApprovalWaits } from './approvalNotice'
+import { placeTools } from '../tools/placeTools'
 import { modelMask } from './modelMask'
 import { guidesReadTool, HarnessTurn, harnessGuarded } from './harnessTools'
 import type { OpenTurns } from './openTurns'
@@ -41,6 +42,8 @@ const TITLE_WAIT_MS = 30_000
 
 /** What a turn of one protocol is given. */
 interface TurnRun {
+  /** The folders of the computer the chat was given (its owner's call only). */
+  places: string[]
   profile: AgentProfile
   key?: string
   pack: Pack
@@ -131,7 +134,9 @@ const RUNNERS: Record<AgentProtocol, ProtocolRunner> = {
       }))
       const open = host.mcp.openTurn(() => traced)
       try {
-        return await claudeCodeTurn({ system: r.pack.system, prompt: r.pack.prompt, model: r.profile.model || undefined, project: r.profile.project, env: parseEnvLines(r.profile.env), mcp: { url: open.url, token: open.token }, signal: r.signal })
+        // (the chat's folders first: it works in the first one; the profile's project besides)
+        const [project, ...dirs] = [...r.places, ...(r.profile.project ? [r.profile.project] : [])]
+        return await claudeCodeTurn({ system: r.pack.system, prompt: r.pack.prompt, model: r.profile.model || undefined, project, dirs, env: parseEnvLines(r.profile.env), mcp: { url: open.url, token: open.token }, signal: r.signal })
       } finally {
         open.close()
       }
@@ -141,6 +146,7 @@ const RUNNERS: Record<AgentProtocol, ProtocolRunner> = {
       await claudeVersion()
       return ['sonnet', 'opus', 'haiku']
     },
+    plain: (p, _key, system, prompt) => new ClaudePlainSession({ system, prompt, model: p.model || undefined, env: parseEnvLines(p.env) }),
     error: () => undefined,
   },
   anthropic: {
@@ -266,6 +272,8 @@ export class AgentRunner {
         return 'path' in r ? r.path : notePathOf(p)
       }
       const place = new TurnPlace(req, () => this.host.toolCtx.ui<AppContextSnapshot>('where', {}))
+      // the chat's folders of the computer: read by its owner's calls only (another person never reads the owner's disk)
+      const places = req.caller === 'owner' ? (req.places ?? []) : []
       const own = turnTools({
         req,
         profile,
@@ -277,20 +285,24 @@ export class AgentRunner {
         mkdir: (dir, name) => vault.create(dir, 'folder', name),
         ui,
         loaded: place.loaded,
+        catalog: () => place.catalog,
       })
       // (every answer the model reads masked — the turn's own tools too, not only the app's)
       const ask = this.host.toolCtx.ui
       const tellStep = this.stepNote(req)
       const waitYes = async (r: ApprovalRequest) => {
         tellStep({ waiting: true })
+        const unsay = tellApprovalWaits(this.app, r)
         try {
           return await ask<ApprovalAnswer>('approve', { ...r })
         } finally {
+          unsay()
           tellStep({})
         }
       }
       const asked = { turn: req.turn, room: req.room, agentName: req.agentName, signal: ac.signal, ask: waitYes, drop: (turn: string) => void ask('approveGone', { turn }).catch(() => undefined), mayAsk: turnScope(req.caller, req.surface).risky }
-      const tools = this.stepsSaid(req.turn, tellStep, withApproval(touchedBy(touches, req.doc?.path ?? '', traj.timed(modelMask.tools([...(req.harness?.checks?.length ? harnessGuarded(own, req.harness.checks, runNote) : own), ...inArea('core', [guidesReadTool(this.guides), ...(harness?.tools() ?? [])])]))), asked))
+      const tools = this.stepsSaid(req.turn, tellStep, withApproval(touchedBy(touches, req.doc?.path ?? '', traj.timed(modelMask.tools([...(req.harness?.checks?.length ? harnessGuarded(own, req.harness.checks, runNote) : own), ...inArea('core', [guidesReadTool(this.guides), ...(harness?.tools() ?? []), ...(places.length ? placeTools(places) : [])])]))), asked))
+      place.catalog = tools
       // (a long discussion: its older part summed up by the agent's model, the summary kept for the next turns)
       const budget = AGENT_PROVIDERS[profile.provider].budget
       const plain = runner.plain
@@ -298,10 +310,10 @@ export class AgentRunner {
         this.compact && plain
           ? await this.compact.talk(`${req.room}:${profile.id}`, req.messages, req.question, budget, (s, p) => plain(profile, this.store.key(profile.id), modelMask.text(s), modelMask.text(p)), ac.signal)
           : { messages: req.messages, question: req.question }
-      const pack = masked(buildPack({ agentName: req.agentName, owner: req.owner, instructions: profile.instructions, doc: req.doc, links: req.links, folder: req.folder, ...talk, budget, tools: !runner.ownTools, components: componentsBrief(), ...(req.memory ? { memory: req.memory } : {}), ...(req.harness ? { harness: req.harness.system } : {}), ...appPack(req, this.guides()) }))
+      const pack = masked(buildPack({ agentName: req.agentName, owner: req.owner, instructions: profile.instructions, doc: req.doc, links: req.links, folder: req.folder, places, ...talk, budget, tools: !runner.ownTools, areas: areasAtHand(!!req.doc), ...(req.memory ? { memory: req.memory } : {}), ...(req.harness ? { harness: req.harness.system } : {}), ...appPack(req, this.guides()) }))
       given = { system: pack.system, prompt: pack.prompt }
       traj.given(pack, Date.now() - t0, req.messages[req.question]?.text ?? '', { memory: !!req.memory?.memory, links: req.links.length, messages: req.messages.length })
-      const out = await runner.turn({ profile, key: this.store.key(profile.id), pack, tools, signal: ac.signal, onTrace: (t) => void trace.push(t), onModel: (m) => traj.model(m), onRemoteTool: (t) => traj.remote(t), session: `qvarch-${req.room}-${profile.id}`, beforeAnswer: async () => [takeSteer(steers), await place.news()].filter(Boolean).join('\n\n') || undefined, toolsNow: place.toolsNow(tools) }, this.host)
+      const out = await runner.turn({ profile, key: this.store.key(profile.id), pack, tools, places, signal: ac.signal, onTrace: (t) => void trace.push(t), onModel: (m) => traj.model(m), onRemoteTool: (t) => traj.remote(t), session: `qvarch-${req.room}-${profile.id}`, beforeAnswer: async () => [takeSteer(steers), await place.news()].filter(Boolean).join('\n\n') || undefined, toolsNow: place.toolsNow(tools) }, this.host)
       const said = harness ? harness.ended(out.text) : { text: out.text }
       return answer({ text: said.text, ...(out.note ? { note: out.note } : {}), ...(said.harness ? { harness: said.harness } : {}), ...(out.usage ? { usage: out.usage } : {}) })
     } catch (e) {

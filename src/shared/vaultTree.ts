@@ -1,6 +1,23 @@
 import type { VaultNode } from './vault'
+import { SPACE_LINK_FILE } from './transport/space'
 
 /** The vault's tree as both sides read it: a node by its path, the orders it is sorted in, the rows it is shown as. */
+
+/** Names in natural order (numbers by value), one collator for every sort (`localeCompare` builds one per call). */
+const NAMES = new Intl.Collator('ru', { numeric: true })
+/** The tree's own order: folders first, then by name. */
+export const compareTreeNodes = (a: VaultNode, b: VaultNode): number => (a.dir !== b.dir ? (a.dir ? -1 : 1) : NAMES.compare(a.name, b.name))
+
+/**
+ * Can a change of this vault path (relative, "/") change the tree: not a temp file, not in a dot folder; a dot file
+ * only when it is a folder's shared-space link (the tree shows the space).
+ */
+export function treeShowsPath(rel: string): boolean {
+  if (!rel || rel.endsWith('.tmp')) return false
+  const parts = rel.split('/')
+  const last = parts.pop()!
+  return parts.every((p) => !p.startsWith('.')) && (!last.startsWith('.') || last === SPACE_LINK_FILE)
+}
 
 /** The node at `path` (anywhere in the tree). */
 export function findNode(tree: VaultNode[], path: string): VaultNode | undefined {
@@ -22,8 +39,8 @@ export const SORTS: Array<{ id: SortMode; label: string }> = [
   { id: 'ctime-old', label: 'Созданные — старые сверху' },
 ]
 const BY: Record<SortMode, (a: VaultNode, b: VaultNode) => number> = {
-  name: (a, b) => a.name.localeCompare(b.name, 'ru', { numeric: true }),
-  'name-desc': (a, b) => b.name.localeCompare(a.name, 'ru', { numeric: true }),
+  name: (a, b) => NAMES.compare(a.name, b.name),
+  'name-desc': (a, b) => NAMES.compare(b.name, a.name),
   mtime: (a, b) => b.mtime - a.mtime,
   'mtime-old': (a, b) => a.mtime - b.mtime,
   ctime: (a, b) => b.ctime - a.ctime,

@@ -1,3 +1,4 @@
+import { baseDomain, urlHostname } from '../../url'
 import { taskWhere } from './actionLog'
 import type { ActionGroup, MonitorSample } from './types'
 
@@ -50,22 +51,14 @@ export interface HostShare {
   ms: number
   bytes: number
 }
-const hostOf = (u: string) => {
-  try {
-    return new URL(u).hostname
-  } catch {
-    return ''
-  }
-}
-const siteOf = (h: string) => h.split('.').slice(-2).join('.')
 /** The domains of a span, the busiest first (scripts with no address — «[без адреса]»). */
 export function rangeHosts(groups: ActionGroup[], from: number, to: number, pageUrl: string): HostShare[] {
-  const own = siteOf(hostOf(pageUrl))
+  const own = baseDomain(urlHostname(pageUrl))
   const m = new Map<string, HostShare>()
-  const at = (host: string) => m.get(host) ?? m.set(host, { host, first: !!host && siteOf(host) === own, ms: 0, bytes: 0 }).get(host)!
+  const at = (host: string) => m.get(host) ?? m.set(host, { host, first: !!host && baseDomain(host) === own, ms: 0, bytes: 0 }).get(host)!
   for (const g of groups) {
-    for (const t of g.tasks) for (const i of t.items) if (i.at >= from && i.at <= to) at(hostOf(i.src ?? '') || '[без адреса]').ms += i.ms
-    for (const r of g.reqs) if (r.start >= from && r.start <= to) at(hostOf(r.url) || '[без адреса]').bytes += r.size ?? 0
+    for (const t of g.tasks) for (const i of t.items) if (i.at >= from && i.at <= to) at(urlHostname(i.src ?? '') || '[без адреса]').ms += i.ms
+    for (const r of g.reqs) if (r.start >= from && r.start <= to) at(urlHostname(r.url) || '[без адреса]').bytes += r.size ?? 0
   }
   return [...m.values()].sort((a, b) => b.ms - a.ms || b.bytes - a.bytes)
 }

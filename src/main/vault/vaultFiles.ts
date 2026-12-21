@@ -12,8 +12,8 @@ const sideOf = (file: string) => `${file}.tmp`
 export class VaultFiles {
   /** path → text and mtime. */
   private cache = new Map<string, { mtime: number; text: string }>()
-  /** path → the text we wrote. */
-  private own = new Map<string, string>()
+  /** path → the text we wrote, with the file's time and size right after. */
+  private own = new Map<string, { text: string; mtime: number; size: number }>()
 
   constructor(readonly root: string) {}
 
@@ -43,7 +43,8 @@ export class VaultFiles {
   write(rel: string, text: string): void {
     const file = this.abs(rel)
     mkdirSync(dirname(file), { recursive: true })
-    this.own.set(rel, text)
+    // (no stamp until written: a check meanwhile compares the text)
+    this.own.set(rel, { text, mtime: -1, size: -1 })
     // in place: a temp file + rename would make a new file each time — and lose its creation date. The new text is
     // kept whole beside it first (itself written whole): a write cut short in place is put right on the next read
     const side = sideOf(file)
@@ -51,7 +52,9 @@ export class VaultFiles {
     renameSync(`${side}.part.tmp`, side)
     writeFileSync(file, text, 'utf8')
     rmSync(side, { force: true })
-    this.cache.set(rel, { mtime: statSync(file).mtimeMs, text })
+    const st = statSync(file)
+    this.own.set(rel, { text, mtime: st.mtimeMs, size: st.size })
+    this.cache.set(rel, { mtime: st.mtimeMs, text })
   }
   /** A save that did not finish (the app or the computer went down): the note gets the text that was being saved. */
   private recover(file: string): void {
@@ -69,16 +72,29 @@ export class VaultFiles {
   forget(rel: string): void {
     this.cache.delete(rel)
   }
-  /** Is the file on disk what we wrote ourselves (then a change seen there is our own save)? */
+  /**
+   * Is the file on disk what we wrote ourselves (then a change seen there is our own save)? Its time and size as we
+   * left them — yes without reading it; else its text is compared.
+   */
   isOwnText(rel: string): boolean {
     const mine = this.own.get(rel)
     if (mine === undefined) return false
     try {
-      return readFileSync(this.abs(rel), 'utf8') === mine
+      const file = this.abs(rel)
+      const st = statSync(file)
+      if (st.mtimeMs === mine.mtime && st.size === mine.size) return true
+      return readFileSync(file, 'utf8') === mine.text
     } catch {
       // gone — a change
       return false
     }
+  }
+  /** Is the file on disk, by its time and size, just as our last save left it (no reading)? */
+  isOwnSave(rel: string): boolean {
+    const mine = this.own.get(rel)
+    if (mine === undefined) return false
+    const st = statSync(this.abs(rel), { throwIfNoEntry: false })
+    return !!st && st.mtimeMs === mine.mtime && st.size === mine.size
   }
 
   /** A free file in `dir`: `want + ext`, else `want 2 + ext`, `want 3 + ext`… */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canAiEdit, parseDayTime } from '../../src/shared/tracker/aiBlocks'
+import { canAiEdit, parseDayKey, parseDayTime } from '../../src/shared/tracker/aiBlocks'
 
 describe('parseDayTime', () => {
   it('a day and HH:MM — local time', () => {
@@ -15,6 +15,17 @@ describe('parseDayTime', () => {
     expect(() => parseDayTime('2026-12-19', 'утро')).toThrow('HH:MM')
     expect(() => parseDayTime('19.12.2026', '10:00')).toThrow('YYYY-MM-DD')
     expect(() => parseDayTime('2026-02-30', '10:00')).toThrow('YYYY-MM-DD')
+  })
+})
+
+describe('parseDayKey', () => {
+  it('a real YYYY-MM-DD day — itself, trimmed', () => {
+    expect(parseDayKey(' 2026-12-19 ')).toBe('2026-12-19')
+    expect(parseDayKey('2028-02-29')).toBe('2028-02-29')
+  })
+  it('words, other formats and impossible dates — an error', () => {
+    for (const bad of ['tomorrow', 'today', '2026-12-1', '19.12.2026', '2026-02-29', '2026-13-01', '2026-00-10', ''])
+      expect(() => parseDayKey(bad)).toThrow('YYYY-MM-DD')
   })
 })
 

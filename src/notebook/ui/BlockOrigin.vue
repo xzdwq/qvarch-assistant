@@ -4,6 +4,7 @@
  * line over it. Only in shared notes, only for components put in by «@» (their origin is kept in the document).
  */
 import { computed } from 'vue'
+import { clockText } from '@shared/timeText'
 import { sharedTick, spaceOfPath } from '@nb/workspace/sharedDocs'
 import { originsIn } from '@nb/workspace/sharedPlaces'
 
@@ -23,7 +24,7 @@ const when = computed(() => {
   const o = origin.value
   if (!o) return ''
   const d = new Date(o.at)
-  const time = d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
+  const time = clockText(o.at)
   const today = new Date().toDateString() === d.toDateString()
   const yesterday = new Date(Date.now() - DAY_MS).toDateString() === d.toDateString()
   return today ? time : yesterday ? `вчера, ${time}` : `${d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })}, ${time}`

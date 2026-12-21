@@ -1,4 +1,4 @@
-import { Client, type ClientChannel, type ConnectConfig, type SFTPWrapper } from 'ssh2'
+import type { Client, ClientChannel, ConnectConfig, SFTPWrapper } from 'ssh2'
 import type { BrowserWindow } from 'electron'
 import { SSH_NEEDS_PASSWORD } from '../../shared/ssh/api'
 import { checkHostKey } from './hostKeys'
@@ -8,6 +8,8 @@ import type { SshSessionStore } from './sessionStore'
 const IDLE_MS = 10 * 60_000
 const READY_MS = 20_000
 const KEEPALIVE_MS = 20_000
+/** ssh2, loaded with the first connection (nothing needs it at the app's start). */
+const ssh2 = async () => await import('ssh2')
 
 interface Conn {
   client: Client
@@ -54,6 +56,8 @@ export class SshConnections {
 
   /** The session's connection, made now or the one there (a password sent — tried, and kept when it fits and `save`). */
   async connect(id: string, password?: string, save = false): Promise<Client> {
+    // (loaded before the map is read: no await between the check and the new connection kept)
+    const { Client } = await ssh2()
     const had = this.conns.get(id)
     if (had && password === undefined) {
       await had.ready

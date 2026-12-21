@@ -20,7 +20,7 @@ import { useRecording } from '../tracker/entry/useRecording'
 const props = defineProps<{ settings: PublicSettings; focus?: { day: string; entryId?: string; n: number } }>()
 const emit = defineEmits<{ openDay: [day: string, entryId?: string] }>()
 const quick = ref<InstanceType<typeof QuickAdd>>()
-const { day, now, err, fail, reload, flashFor, addTaskToDay, openId, onQuickRange } = provideWorkBoard(props, quick)
+const { day, now, err, fail, reload, flashFor, openId, onQuickRange } = provideWorkBoard(props, quick)
 const rec = useRecording()
 /** «Запись» begun: today shown, its event opened — kind, text, task are edited there while it goes on. */
 async function onRecord(r: { kind: string; label: string }): Promise<void> {
@@ -37,12 +37,11 @@ async function onRecord(r: { kind: string; label: string }): Promise<void> {
 }
 
 const placeQ = (q: Quick) => placeQuick(q, now.value, todayKey.value)
-/** The quick line's record: saved, its task joins the day, the day shown and the new block lit. */
+/** The quick line's record: saved, the day shown and the new block lit. */
 async function onQuick(q: QuickDraft): Promise<void> {
   err.value = ''
   try {
     const e = await window.qa.saveEntry(q.day, { start: q.start, end: q.end, kind: q.kind, label: q.label, ...(q.description ? { description: q.description } : {}), ...(q.attrs ? { attrs: q.attrs } : {}), task: q.task ? { key: q.task.key, summary: q.task.summary } : undefined, source: 'manual' }, { overlap: true })
-    if (q.task) await addTaskToDay(q.day, q.task)
     day.value = q.day
     await reload()
     flashFor(e.id, 1600)

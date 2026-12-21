@@ -1,5 +1,6 @@
 import type { DeviceInfo } from './protocol'
 import { isEmoji } from '../emoji'
+import { clockText, minSecText, pad2 } from '../timeText'
 import { isUuid } from './ids'
 
 /** A message of a room: `seq` — its place in the room (the server gives them in a row, from 1). */
@@ -169,7 +170,7 @@ export const attachWord = (a: ChatAttach): string => {
   }
 }
 /** A length in seconds as «m:ss». */
-export const clockSec = (s: number): string => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+export const clockSec = minSecText
 
 /** The members a text mentions (`@Имя` — a member's name, the longest one that fits), each once. */
 export function mentionsIn(text: string, members: readonly DeviceInfo[]): string[] {
@@ -233,17 +234,15 @@ export const CHAT_TITLE = 'Чат'
 export const TITLE_MAX = 120
 /** A new chat's title when none is typed: the note it is made in and when (`Заметка · 24.10.2026 19:12`). */
 export function chatTitleOf(note: string, at: Date): string {
-  const p = (n: number) => String(n).padStart(2, '0')
-  const when = `${p(at.getDate())}.${p(at.getMonth() + 1)}.${at.getFullYear()} ${p(at.getHours())}:${p(at.getMinutes())}`
+  const when = `${pad2(at.getDate())}.${pad2(at.getMonth() + 1)}.${at.getFullYear()} ${clockText(at.getTime())}`
   const name = note.trim() || CHAT_TITLE
   return `${name.slice(0, TITLE_MAX - when.length - 3)} · ${when}`
 }
 /** When a chat was made, short (made today — its time; this year — day and month; else with the year) and whole. */
 export function chatMadeOn(at: number, now: Date): { short: string; full: string } {
   const d = new Date(at)
-  const p = (n: number) => String(n).padStart(2, '0')
-  const time = `${p(d.getHours())}:${p(d.getMinutes())}`
-  const day = `${p(d.getDate())}.${p(d.getMonth() + 1)}`
+  const time = clockText(at)
+  const day = `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}`
   const full = `${day}.${d.getFullYear()} ${time}`
   const short = d.toDateString() === now.toDateString() ? time : d.getFullYear() === now.getFullYear() ? day : `${day}.${String(d.getFullYear()).slice(2)}`
   return { short, full }

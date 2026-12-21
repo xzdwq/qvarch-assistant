@@ -42,6 +42,7 @@ const LINKED: Record<LinkKind, (l: NoteLinkRef) => Seen> = {
   event: (l) => ({ kind: 'event', op: 'read', ref: l.target, label: ('label' in l && l.label) || 'событие' }),
   doc: (l) => ({ kind: 'note', op: 'read', ref: l.target, label: ('label' in l && l.label) || 'общая заметка' }),
   web: (l) => ({ kind: 'web', op: 'read', ref: l.target, label: cut(l.target.replace(/^https?:\/\//, ''), 40) }),
+  chat: (l) => ({ kind: 'chat', op: 'read', ref: l.target, label: ('label' in l && l.label) || 'чат' }),
 }
 const jiraKey = (k: string): Seen[] => (k ? [{ kind: 'jira', op: 'read', ref: `qvarch://jira/${k}`, label: k }] : [])
 

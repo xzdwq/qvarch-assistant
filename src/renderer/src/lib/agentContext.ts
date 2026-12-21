@@ -2,9 +2,12 @@ import { attachForAgent } from '@shared/agent/attachLine'
 import type { AgentProfileView } from '@shared/agent/profiles'
 import { turnScope, type TurnRequest, type TurnSurface } from '@shared/agent/turn'
 import { openNotePath, snapshotNow } from './agent/appContextSources'
+import { placeOf, places } from './agent/places'
+import { docOf } from './agent/roomDocs'
+import { turnPlaces } from '@shared/agent/places'
 import type { Caller } from '@shared/agent/trigger'
 import { durText, parseNoteLink, periodText } from '@shared/noteEvents'
-import { linksIn, type LinkKind, type NoteLinkRef } from '@shared/notebook/links'
+import { linksIn, parseChatLink, type LinkKind, type NoteLinkRef } from '@shared/notebook/links'
 import { authorName, isChatFile, type ChatAttach, type ChatFile, type ChatMessage, type ChatRoom } from '@shared/transport/chat'
 import { voiceTextOf } from './voiceText'
 import type { RefCard } from '@shared/transport/refCards'
@@ -14,7 +17,7 @@ import { docAiFor } from '@nb/workspace/docAiStore'
 import { sharedDocOf } from '@shared/transport/space'
 import { refCardOf } from '@nb/workspace/sharedRefs'
 import { dirOf, docs, files, loadTree, noteName } from './notebook'
-import { showRoom, talkOf } from './chat'
+import { roomOf, showRoom, talkOf } from './chat'
 import { eventOf, eventsNow, issueOf } from './noteEvents'
 import { useTransport } from './transport'
 import { agentIdOfProfile } from './agents'
@@ -72,6 +75,11 @@ const SAYS: Record<LinkKind, (l: NoteLinkRef, note: string | undefined) => Said>
     return { says: path ? `общая заметка «${path}»` : 'общая заметка (нет доступа)' }
   },
   web: (l) => ({ says: `внешняя ссылка ${l.target}` }),
+  chat: (l) => {
+    const id = parseChatLink(l.target)
+    const r = id ? roomOf(id) : undefined
+    return { says: r ? `чат «${r.title}» (link_read — его сообщения)` : 'чат (нет доступа)' }
+  },
 }
 
 const FOLDER_MAX = 40
@@ -88,15 +96,19 @@ async function voiceLine(room: string, a: ChatAttach): Promise<string> {
   }
 }
 
+const placesOf = (list: string[]) => (list.length ? { places: list } : {})
 export async function turnRequestFor(o: { turn: string; room: ChatRoom; message: ChatMessage; profile: AgentProfileView; caller: Caller }): Promise<TurnRequest> {
   if (!files.value.length) await loadTree()
   await showRoom(o.room.id).catch(() => undefined)
   const home = await noteOfRoom(o.room)
-  // a chat in no note is the app's chat (the agent panel): its owner's open note becomes its document, it is told
-  // where the owner is — never for someone else's call
+  // a chat in no note is the app's chat (the agent panel): its document — the one given to it, else the note open
+  // while the owner is in the notebook (elsewhere a note open there is not what the talk is about); it is told where
+  // the owner is — never for someone else's call
   const surface: TurnSurface = home ? 'doc' : 'app'
   const scope = turnScope(o.caller, surface)
-  const path = home ?? (scope.focusNote ? openNotePath() : undefined)
+  const own = scope.focusNote ? docOf(o.room.id) : undefined
+  const given = own && files.value.includes(own) ? own : undefined
+  const path = home ?? given ?? (scope.focusNote && snapshotNow().section === 'notebook' ? openNotePath() : undefined)
   const text = path ? await textOf(path).catch(() => undefined) : undefined
   // (with the ones written with no server: they wait to go, the agent reads them)
   const loaded = talkOf(o.room.id)
@@ -129,5 +141,7 @@ export async function turnRequestFor(o: { turn: string; room: ChatRoom; message:
     question,
     surface,
     ...(scope.app ? { app: snapshotNow() } : {}),
+    // (the chat's folder of the computer and the pinned ones the message names: read by the owner's calls only — main checks it again)
+    ...(o.caller === 'owner' ? placesOf(turnPlaces(placeOf(o.room.id), places.value, o.message.text)) : {}),
   }
 }

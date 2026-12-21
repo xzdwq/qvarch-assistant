@@ -1,3 +1,4 @@
+import { pad2 } from './timeText'
 import { isTabular } from './valueGrid'
 
 /**
@@ -67,10 +68,9 @@ export const isEmptyValue = (v: unknown): boolean =>
 export const filePart = (s: string): string => s.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').replace(/\s+/g, ' ').trim().slice(0, 80) || '_'
 /** What every file of one document's variable starts with (its older files found by it). */
 export const valueFileStem = (note: string, name: string): string => `${filePart(note)} - ${filePart(name)} - `
-const two = (n: number) => String(n).padStart(2, '0')
 /** «документ - переменная - 30.10.26 17-05-03.xlsx» (a colon is not taken by Windows — the time by dashes). */
 export function valueFileName(note: string, name: string, at: Date, ext: ValueFileFormat, partial = false): string {
-  const when = `${two(at.getDate())}.${two(at.getMonth() + 1)}.${two(at.getFullYear() % 100)} ${two(at.getHours())}-${two(at.getMinutes())}-${two(at.getSeconds())}`
+  const when = `${pad2(at.getDate())}.${pad2(at.getMonth() + 1)}.${pad2(at.getFullYear() % 100)} ${pad2(at.getHours())}-${pad2(at.getMinutes())}-${pad2(at.getSeconds())}`
   return `${valueFileStem(note, name)}${when}${partial ? ' (частично)' : ''}.${ext}`
 }
 /** files=N read: a positive whole number, capped; anything else — none (all kept). */

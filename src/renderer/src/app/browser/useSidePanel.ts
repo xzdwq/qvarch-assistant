@@ -1,10 +1,11 @@
 import { computed, ref, watch } from 'vue'
 import { checkProblems } from '../../lib/browser'
 
+import { askedPanel } from '../../lib/browserPanelAsk'
+import type { PanelMode } from '@shared/browser/sidePanel'
+
+export { PANEL_MODES, type PanelMode } from '@shared/browser/sidePanel'
 const REC = 'qa.browser.rec'
-/** What the side panel shows: «Проверка», the recording, «Карта API», the extensions, the inspector, the history, the passwords. */
-export const PANEL_MODES = ['rec', 'extensions', 'check', 'map', 'inspect', 'history', 'passwords'] as const
-export type PanelMode = (typeof PANEL_MODES)[number]
 
 /** The side panel at the right: open or not and its width (remembered, dragged), its mode, «Проверка»'s news. */
 export function useSidePanel() {
@@ -46,6 +47,16 @@ export function useSidePanel() {
     panelMode.value = mode
     recOpen.value = true
   }
+  // (asked from elsewhere — an agent's check, its inspector: opened now, or as the browser is first shown)
+  watch(
+    askedPanel,
+    (a) => {
+      if (!a) return
+      showPanel(a.mode)
+      askedPanel.value = undefined
+    },
+    { immediate: true },
+  )
   /** A mode's own button (the history, the passwords): the panel opened on it; on it already — hidden. */
   function togglePanel(mode: PanelMode): void {
     if (panelShows(mode)) recOpen.value = false

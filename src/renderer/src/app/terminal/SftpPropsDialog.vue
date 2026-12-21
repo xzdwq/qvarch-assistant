@@ -6,7 +6,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import type { RemoteKind } from '@shared/ssh/remoteFiles'
 import type { DirSummary, RemoteProps } from '@shared/ssh/remoteProps'
-import { sizeText } from '@shared/ssh/transfers'
+import { sizeText } from '@shared/sizeText'
 import { remoteError } from '@shared/remoteError'
 import Icon from '../../components/Icon.vue'
 import { sudoAsk } from '../../lib/ssh'

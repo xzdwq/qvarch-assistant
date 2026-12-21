@@ -1,11 +1,8 @@
+import { clockText, pad2 } from './timeText'
 import type { Entry, Ms, WorkSchedule } from './types'
 
 export const MINUTE = 60_000
 export const HOUR = 60 * MINUTE
-
-export function pad2(n: number): string {
-  return n < 10 ? `0${n}` : String(n)
-}
 
 /** Local-time day key, YYYY-MM-DD. */
 export function dayKey(ms: Ms): string {
@@ -34,10 +31,8 @@ export function atTime(day: string, hm: string): Ms {
   return dayStart(day) + (h || 0) * HOUR + (m || 0) * MINUTE
 }
 
-export function formatHM(ms: Ms): string {
-  const d = new Date(ms)
-  return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`
-}
+/** Local `HH:MM` of a moment (the tracker's name for `clockText`). */
+export const formatHM = (ms: Ms): string => clockText(ms)
 
 /** 3_900_000 → "1ч 05м", 300_000 → "5м". */
 export function formatDuration(ms: number): string {

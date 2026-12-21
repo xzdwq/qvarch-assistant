@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { prettyBody } from '@shared/browser/recordingView'
+import { clockText } from '@shared/timeText'
 import { useBrowserView } from './browserViewContext'
 
 /** A recorded request opened under its row: its headers and body sent, the answer's headers and body. */
 const { focus, focusTab } = useBrowserView().recording
-const hms = (t: number) => new Date(t).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+const hms = (t: number) => clockText(t, { seconds: true })
 </script>
 
 <template>

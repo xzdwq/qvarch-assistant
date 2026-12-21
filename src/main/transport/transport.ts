@@ -59,7 +59,7 @@ export class Transport {
     this.media = new SharedMedia(app.vault, ask, passes, base, (l) => this.log.write(l))
     this.results = new SharedResults(passes, base)
     const roomPasses = new SpacePasses(async (room) => (await (this.client?.request('chat.fileTicket', { room }) ?? Promise.reject(new Error('Сервер не подключён')))).ticket)
-    this.states = new SharedStates(app.store.root, app.vault.root)
+    this.states = new SharedStates(app.store.root, app.vault.root, () => app.vault.treeChanged())
     this.files = new ChatFiles(roomPasses, base, join(app.store.root, 'chat-files'))
   }
   /** A shared note's media in step with the server (the files fetched — returned). */

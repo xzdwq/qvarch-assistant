@@ -1,14 +1,9 @@
 import { computed, reactive, ref, watch, type ComputedRef } from 'vue'
 import type { BrowserEvents, BrowserTab, PasswordInfo, PwAnswer } from '@shared/browser'
 import { hostOf } from '../../lib/browser'
+import { urlOrigin } from '@shared/url'
 
-export const originOf = (url?: string) => {
-  try {
-    return new URL(url ?? '').origin
-  } catch {
-    return ''
-  }
-}
+export const originOf = (url?: string) => urlOrigin(url ?? '')
 
 /**
  * Saved passwords: the bar's offer to keep a login a page sent, the key in the address line (this site's logins),

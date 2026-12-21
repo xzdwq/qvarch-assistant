@@ -1,12 +1,13 @@
 <script setup lang="ts">
 /** The reactions' notices over the panes (and why the reactions are paused): to the shell, close one or all. */
+import { clockText } from '@shared/timeText'
 import Icon from '../../components/Icon.vue'
 import { useTermView } from './termViewContext'
 
 const { alerts, watchError, prefs, shells } = useTermView()
 const { sideTab } = prefs
 const { reveal } = shells
-const hms = (t: number) => new Date(t).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+const hms = (t: number) => clockText(t, { seconds: true })
 const dismiss = (id?: string) => void window.qa.termDismiss(id)
 </script>
 

@@ -1,5 +1,5 @@
+import { lazyView } from '@renderer/lib/lazyView'
 import { blockView } from '../../ui/blockView'
-import BlockRegress from './BlockRegress.vue'
 
 /** A folder's tests run one after another. */
-export const regressView = blockView(BlockRegress, ['src', 'path', 'onChange'])
+export const regressView = blockView(lazyView(() => import('./BlockRegress.vue')), ['src', 'path', 'onChange'])

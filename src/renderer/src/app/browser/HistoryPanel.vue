@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { clockText } from '@shared/timeText'
 import Icon from '../../components/Icon.vue'
 import { hostOf } from '../../lib/browser'
 import { useBrowserView } from './browserViewContext'
@@ -9,9 +10,8 @@ import { useBrowserView } from './browserViewContext'
  * a closed tab is taken out of its list); forgotten one by one, by day or by period; kept or not. Narrow — the sites' names hidden.
  */
 const { bSettings, visits, closedFound, reopenClosed, histQ, histLimit, histFound, histDays, histGo, histDel, histDelDay, histClear, setHistoryOn } = useBrowserView().history
-const hhmm = (t: number) => new Date(t).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
 /** A closed tab's time: today — the time, earlier — the day too. */
-const closedAt = (t: number) => (new Date(t).toDateString() === new Date().toDateString() ? hhmm(t) : new Date(t).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }))
+const closedAt = (t: number) => (new Date(t).toDateString() === new Date().toDateString() ? clockText(t) : new Date(t).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }))
 const search = ref<HTMLInputElement>()
 onMounted(() => search.value?.focus())
 const row = 'tw:group/hrow tw:grid tw:grid-cols-[44px_minmax(0,1fr)_minmax(0,max-content)_24px] tw:@max-[420px]/hist:grid-cols-[44px_minmax(0,1fr)_24px] tw:items-center tw:gap-10 tw:h-30 tw:px-6 tw:rounded-r2 tw:cursor-pointer tw:hover:bg-white/6'
@@ -47,7 +47,7 @@ const day = 'tw:group/hday tw:sticky tw:top-0 tw:z-1 tw:flex tw:items-center tw:
       <template v-for="d in histDays" :key="d.k">
         <div :class="day"><span class="tw:first-letter:uppercase">{{ d.title }}</span><span class="tw:text-muted tw:font-data tw:text-[11px] tw:font-normal">{{ d.total }}</span><button :class="del" class="tw:ml-auto tw:group-hover/hday:opacity-100" title="Удалить этот день из истории" @click="histDelDay(d.k, d.title)"><Icon name="trash" :size="12" /></button></div>
         <div v-for="v in d.items" :key="v.id" :class="row" :title="v.url" @click="histGo(v)">
-          <span :class="time">{{ hhmm(v.at) }}</span>
+          <span :class="time">{{ clockText(v.at) }}</span>
           <span class="tw:truncate tw:text-text tw:text-[12.5px]">{{ v.title || v.url }}</span>
           <span :class="host">{{ hostOf(v.url) }}</span>
           <button :class="del" class="tw:group-hover/hrow:opacity-100" title="Удалить из истории" @click.stop="histDel([v.id])"><Icon name="x" :size="12" /></button>

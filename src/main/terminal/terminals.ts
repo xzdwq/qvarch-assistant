@@ -2,7 +2,6 @@ import { withEnv } from '../../shared/agent/agentEnv'
 import { appEnvVars } from '../app/appEnvironment'
 import { existsSync, readdirSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
-import * as pty from '@lydell/node-pty'
 import { presetId, type TermAlert, type TermConfig, type TermSession } from '../../shared/terminal'
 import { readProjectInfo, ToolVersions } from './projectInfo'
 import type { PresetNotes } from './presetNotes'
@@ -28,6 +27,10 @@ const SEND_MS = 16
 const PWSH7 = 'C:\\Program Files\\PowerShell\\7\\pwsh.exe'
 /** A shell whose console did not connect in time is started again so many times. */
 const SPAWN_RETRIES = 2
+
+type PtyLib = typeof import('@lydell/node-pty')
+/** node-pty (native), loaded with the first shell (nothing needs it at the app's start). */
+const loadPty = async (): Promise<PtyLib> => await import('@lydell/node-pty')
 
 /** One shell: its public state, its pseudo-console and what is known of the command going on. */
 interface Session {
@@ -110,14 +113,15 @@ export class Terminals {
    */
   async create(cwd?: string): Promise<TermSession> {
     const dir = this.folderFor(cwd)
-    const env = withEnv(await windowsShellEnv(shellEnv(process.env)), appEnvVars()) as Record<string, string>
+    const [vars, pty] = await Promise.all([windowsShellEnv(shellEnv(process.env)), loadPty()])
+    const env = withEnv(vars, appEnvVars()) as Record<string, string>
     const used = new Set(this.list().map((s) => s.title))
     let n = 1
     while (used.has(`pwsh ${n}`)) n++
     const id = presetId()
     const ses = { s: { id, title: `pwsh ${n}`, busy: false, info: { cwd: dir } }, buf: '', carry: '', out: '', sent: 0, scan: newScanState() } as Session
     this.sessions.set(id, ses)
-    this.spawn(ses, dir, env, 0)
+    this.spawn(pty, ses, dir, env, 0)
     void this.refresh(ses, dir, [])
     this.changed()
     return ses.s
@@ -170,12 +174,13 @@ export class Terminals {
       return
     }
     const dir = this.folderFor(ses.s.info.cwd)
-    const env = withEnv(await windowsShellEnv(shellEnv(process.env)), appEnvVars()) as Record<string, string>
+    const [vars, pty] = await Promise.all([windowsShellEnv(shellEnv(process.env)), loadPty()])
+    const env = withEnv(vars, appEnvVars()) as Record<string, string>
     if (this.sessions.get(id) !== ses || ses.s.exited === undefined) return
     Object.assign(ses.s, { exited: undefined, failed: undefined, busy: false })
     Object.assign(ses, { carry: '', hid: undefined, hook: undefined, running: false, interrupted: false, startedAt: undefined })
     this.data(ses, '\r\n\x1b[2m— оболочка перезапущена —\x1b[0m\r\n')
-    this.spawn(ses, dir, env, 0)
+    this.spawn(pty, ses, dir, env, 0)
     this.changed()
   }
   /** The folder a shell starts in: the one asked for, else the last one used, else home (one that is there). */
@@ -188,7 +193,7 @@ export class Terminals {
    * The process works in the home folder and goes into `dir` by PowerShell's location (see startLocation): a folder
    * the shell was opened in stays free to delete.
    */
-  private spawn(ses: Session, dir: string, env: Record<string, string>, attempt: number): void {
+  private spawn(pty: PtyLib, ses: Session, dir: string, env: Record<string, string>, attempt: number): void {
     const args = shellArgs(this.cfg.profile, dir)
     const p = ptyProcess(pty.spawn(this.shell, args, { name: 'xterm-256color', cols: ses.cols ?? 120, rows: ses.rows ?? 30, cwd: homedir(), env }))
     ses.p = p
@@ -202,7 +207,7 @@ export class Terminals {
       if (ses.p !== p) return
       const mine = this.sessions.get(ses.s.id) === ses
       if (mine && exitCode === -1 && !said && attempt < SPAWN_RETRIES) {
-        setTimeout(() => this.sessions.get(ses.s.id) === ses && ses.p === p && this.spawn(ses, dir, env, attempt + 1), 400 * (attempt + 1))
+        setTimeout(() => this.sessions.get(ses.s.id) === ses && ses.p === p && this.spawn(pty, ses, dir, env, attempt + 1), 400 * (attempt + 1))
         return
       }
       if (exitCode === -1 && !said) this.data(ses, '\x1b[31mОболочка не запустилась: консоль не подключилась вовремя (приложение или компьютер были заняты). «Перезапустить» — ещё раз.\x1b[0m\r\n')

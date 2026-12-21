@@ -64,6 +64,16 @@ export interface ModelTrace {
   ms: number
 }
 
+/** A promise given up on when the signal stops it (what it was doing goes on unheard; its result is dropped). */
+export function untilAborted<T>(p: Promise<T>, signal: AbortSignal): Promise<T> {
+  if (signal.aborted) return Promise.reject(new Error('Остановлено'))
+  return new Promise<T>((resolve, reject) => {
+    const stop = () => reject(new Error('Остановлено'))
+    signal.addEventListener('abort', stop, { once: true })
+    p.then(resolve, reject).finally(() => signal.removeEventListener('abort', stop))
+  })
+}
+
 export async function runAgentLoop(o: {
   session: ModelSession
   callTool: (c: ToolCall) => Promise<string>
@@ -90,11 +100,14 @@ export async function runAgentLoop(o: {
     const results: ToolResult[] = []
     // (one after another: tools change notes, the order the model asked in is kept)
     for (const c of step.calls) {
+      // (stopped: the calls left are not made, the one going on is not waited for)
+      if (o.signal.aborted) return { text: said, trace, note: 'Остановлено' }
       let text: string
       let ok = true
       try {
-        text = await o.callTool(c)
+        text = await untilAborted(o.callTool(c), o.signal)
       } catch (e) {
+        if (o.signal.aborted) return { text: said, trace, note: 'Остановлено' }
         ok = false
         text = e instanceof Error ? e.message : String(e)
       }

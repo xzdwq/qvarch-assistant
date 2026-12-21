@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { SWITCH, SWITCH_ROW } from './switchClass'
 /** Settings · Outlook and Teams: the source (local Outlook / Microsoft Graph), sync and sign-in; applied at once. */
 import { computed, reactive, ref } from 'vue'
 import { useOutlook } from '../../lib/outlook'
 import { remoteError } from '../../../../shared/remoteError'
+import { clockText } from '@shared/timeText'
 import { useSettingsContext } from './settingsContext'
 
 const { initial, apply } = useSettingsContext()
@@ -41,7 +43,7 @@ const PRESENCE: Record<string, string> = {
 }
 const olSync = () => void window.qa.outlookSync()
 const olLogout = () => void window.qa.outlookLogout()
-const olSynced = computed(() => (ol.value.syncedAt ? new Date(ol.value.syncedAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : '—'))
+const olSynced = computed(() => (ol.value.syncedAt ? clockText(ol.value.syncedAt) : '—'))
 </script>
 
 <template>
@@ -72,8 +74,8 @@ const olSynced = computed(() => (ol.value.syncedAt ? new Date(ol.value.syncedAt)
         </label>
       </div>
       <div class="olopts tw:flex tw:flex-col tw:max-w-420 tw:mt-10">
-        <label class="switch tw:flex-row tw:items-center tw:justify-between tw:gap-10 tw:py-5 tw:px-0 tw:text-text tw:text-[13px] tw:cursor-pointer tw:flex"><input class="tw:appearance-none tw:flex-none tw:relative tw:w-32 tw:h-18 tw:m-0 tw:rounded-[4px] tw:bg-white/14 tw:cursor-pointer tw:[transition:background_0.2s] tw:checked:bg-accent tw:[.secret_&]:flex-1 tw:after:content-[''] tw:after:absolute tw:after:top-2 tw:after:left-2 tw:after:w-14 tw:after:h-14 tw:after:rounded-[50%] tw:after:bg-text-hi tw:after:[transition:transform_0.2s_cubic-bezier(0.32,0.72,0,1)] tw:checked:after:[transform:translateX(14px)]" v-model="olForm.meetings" type="checkbox" @change="applyOutlook" /><span class="tw:-order-1">Встречи из календаря на таймлайн</span></label>
-        <label v-if="olForm.source === 'graph'" class="switch tw:flex-row tw:items-center tw:justify-between tw:gap-10 tw:py-5 tw:px-0 tw:text-text tw:text-[13px] tw:cursor-pointer tw:flex" title="Статус «В звонке» в Teams"><input class="tw:appearance-none tw:flex-none tw:relative tw:w-32 tw:h-18 tw:m-0 tw:rounded-[4px] tw:bg-white/14 tw:cursor-pointer tw:[transition:background_0.2s] tw:checked:bg-accent tw:[.secret_&]:flex-1 tw:after:content-[''] tw:after:absolute tw:after:top-2 tw:after:left-2 tw:after:w-14 tw:after:h-14 tw:after:rounded-[50%] tw:after:bg-text-hi tw:after:[transition:transform_0.2s_cubic-bezier(0.32,0.72,0,1)] tw:checked:after:[transform:translateX(14px)]" v-model="olForm.presence" type="checkbox" @change="applyOutlook" /><span class="tw:-order-1">Статус Teams как признак созвона</span></label>
+        <label :class="SWITCH_ROW"><input :class="SWITCH" v-model="olForm.meetings" type="checkbox" @change="applyOutlook" /><span class="tw:-order-1">Встречи из календаря на таймлайн</span></label>
+        <label v-if="olForm.source === 'graph'" :class="SWITCH_ROW" title="Статус «В звонке» в Teams"><input :class="SWITCH" v-model="olForm.presence" type="checkbox" @change="applyOutlook" /><span class="tw:-order-1">Статус Teams как признак созвона</span></label>
       </div>
       <div class="jrow tw:flex tw:items-center tw:gap-12 tw:flex-wrap tw:mt-12">
         <template v-if="ol.connected">

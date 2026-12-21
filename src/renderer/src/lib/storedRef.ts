@@ -1,4 +1,5 @@
 import { ref, watch, type Ref } from 'vue'
+import { debounced } from './later'
 
 /** A JSON value from localStorage; `fallback` when missing, unreadable, not `accept`ed or storage is unavailable. */
 export function readStored<T>(key: string, fallback: T, accept: (v: unknown) => v is T = (v): v is T => v != null): T {
@@ -37,12 +38,33 @@ export function writeStoredText(key: string, value: string): void {
   }
 }
 
-/** A ref kept in localStorage under `key` (written on every change). */
-export function storedRef<T>(key: string, initial: T, deep = false): Ref<T> {
-  const r = ref(initial) as Ref<T>
+/** A stored value of the same shape as the default (a list for a list, a number for a number); no default — any. */
+const sameShape =
+  <T>(initial: T) =>
+  (v: unknown): v is T =>
+    v != null && (initial === undefined || (typeof v === typeof initial && Array.isArray(v) === Array.isArray(initial)))
+
+/**
+ * A ref kept in localStorage under `key`: starts with the value kept there (of the default's shape — else the
+ * default), written on every change.
+ */
+export function storedRef<T>(key: string, initial: T, deep = false, accept: (v: unknown) => v is T = sameShape(initial)): Ref<T> {
+  const r = ref(readStored(key, initial, accept)) as Ref<T>
   watch(r, (v) => writeStored(key, v), { deep })
   return r
 }
 
+/** How long a kept layout waits after its last change before it is written (a drag's moves — one write). */
+export const STORE_DELAY_MS = 300
+
+/**
+ * A reactive object kept in localStorage under `key`: written once its changes stop for `delay` ms (a pane dragged
+ * writes when the drag ends, not on every move); a write still pending when the window goes is made then.
+ */
+export function storeLater(key: string, source: object, delay = STORE_DELAY_MS): void {
+  const write = debounced(() => writeStored(key, source), delay)
+  watch(source, () => write(), { deep: true })
+}
+
 /** A plain object (not null, not an array) — the shape most stored settings have. */
-export const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+export { isRecord } from '@shared/guards'

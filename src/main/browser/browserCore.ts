@@ -27,7 +27,8 @@ import { PasswordVault } from './passwordVault'
 import { RequestRecorder } from './requestRecorder'
 import { ScenarioRecorder } from './scenarioRecorder'
 import { SiteCertificates } from './siteCertificates'
-import { KEEPS_AWAKE, safeHost, type Rect, type Tab } from './tab'
+import { KEEPS_AWAKE, type Rect, type Tab } from './tab'
+import { urlHost } from '../../shared/url'
 import { TabCdp } from './tabCdp'
 import { wireTab, type TabEventsHost } from './tabEvents'
 
@@ -166,7 +167,7 @@ export class BrowserCore implements TabEventsHost {
     app.on('certificate-error', (e, wc, url, error, _cert, cb, isMainFrame) => {
       const tab = this.byContents(wc)
       if (!tab) return
-      const host = safeHost(url)
+      const host = urlHost(url)
       e.preventDefault()
       if (this.certs.isTrusted(host)) return cb(true)
       // the setting: internal sites with their own / expired certificates open (the lock shows it red)

@@ -1,6 +1,7 @@
 import { Notification } from 'electron'
 import { remindAt, type Remind } from '../../shared/repeat'
 import { dayKey } from '../../shared/timeline'
+import { clockText } from '../../shared/timeText'
 import { contentsOf, type AppContext } from '../app/appContext'
 import { emit } from '../ipc/router'
 
@@ -22,7 +23,7 @@ export function checkReminders(app: AppContext): void {
       x.remind = { ...x.remind, fired: true }
       changed = true
       if (now - at > 12 * 3_600_000) return
-      const head = `Напоминание · ${new Date(start).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}`
+      const head = `Напоминание · ${clockText(start)}`
       // the island shows it too (until seen), whatever the system's notifications
       emit(contentsOf(app.windows.island?.win), 'onIslandNotice', { id: `${dk}:${open.entryId ?? title}:${at}`, title: head, text: title || 'Событие', at: now, day: dk, ...open })
       if (!Notification.isSupported()) return

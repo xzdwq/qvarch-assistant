@@ -1,5 +1,6 @@
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdir, readdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import type { WebContents } from 'electron'
 import type { BrowserTab } from '../../shared/browser/tabs'
 import type { NavAction } from '../../shared/browser/constants'
 import { parseLocator } from '../../shared/browser/locator'
@@ -11,6 +12,34 @@ import { pageActScript } from './pageFind'
 /** What a page answers an action with. */
 type ActOut = { ok: string } | { error: string }
 const NAV: Record<string, NavAction> = { back: 'back', forward: 'fwd', reload: 'reload' }
+/** How long a page is waited for at most. */
+const LOAD_WAIT_MS = 15_000
+/** How many of the agent's shots are kept on disk. */
+const SHOTS_KEPT = 50
+
+/**
+ * A page's load ended: stopped loading (done or failed), its contents gone, or — `inPage` — moved within itself (an
+ * anchor, history API: no load at all); at most `LOAD_WAIT_MS`. Every listener is taken off however it ends.
+ */
+function loadEnd(wc: WebContents, inPage: boolean): Promise<void> {
+  return new Promise<void>((done) => {
+    if (wc.isDestroyed()) return done()
+    const finish = (): void => {
+      clearTimeout(timer)
+      wc.off('did-stop-loading', finish)
+      wc.off('destroyed', finish)
+      wc.off('did-navigate-in-page', movedInPage)
+      done()
+    }
+    const movedInPage = (_e: unknown, _url: string, isMainFrame: boolean): void => {
+      if (isMainFrame) finish()
+    }
+    const timer = setTimeout(finish, LOAD_WAIT_MS)
+    wc.on('did-stop-loading', finish)
+    wc.on('destroyed', finish)
+    if (inPage) wc.on('did-navigate-in-page', movedInPage)
+  })
+}
 
 /**
  * An agent's hands in the built-in browser: the tabs, a tab taken somewhere, its page read, clicked, typed in, shot,
@@ -37,11 +66,16 @@ export class PageActions {
   /** Its page settled (loads done), up to a few seconds. */
   private async settled(t: Tab): Promise<void> {
     const wc = t.view.webContents
-    if (!wc.isLoading()) return
-    await new Promise<void>((done) => {
-      const timer = setTimeout(done, 15_000)
-      wc.once('did-stop-loading', () => (clearTimeout(timer), done()))
-    })
+    if (wc.isLoading()) await loadEnd(wc, false)
+  }
+  /**
+   * A navigation just asked for waited for: the page loaded (or failed), or moved within itself; then settled. The
+   * listeners are put on in the same tick as the navigation is asked — its events come later, none is missed.
+   */
+  private async navigated(t: Tab, wc: WebContents): Promise<void> {
+    await loadEnd(wc, true)
+    // (its view made anew meanwhile — a page restarted: that one waited for too)
+    await this.settled(t)
   }
   private async act(t: Tab, locator: string, act: 'click' | 'focus'): Promise<string> {
     await this.settled(t)
@@ -55,15 +89,26 @@ export class PageActions {
     const nav = NAV[target]
     if (nav) {
       const t = this.tab(tabId)
+      const h = t.view.webContents.navigationHistory
+      // (no page to go back / forward to: nothing happens, nothing to wait for)
+      const can: Partial<Record<NavAction, boolean>> = { back: h.canGoBack(), fwd: h.canGoForward() }
+      const moves = can[nav] ?? true
       this.browser.nav(t.t.id, nav)
-      await this.settled(t)
+      if (moves) await this.navigated(t, t.view.webContents)
       return t.t
     }
     if (!/^https?:\/\//i.test(target)) throw new Error('Только http(s) адреса')
-    const t = tabId ? this.tab(tabId) : this.browser.tabs.get(this.browser.create(target).id)!
-    if (tabId) this.browser.go(t.t.id, target)
-    await new Promise((r) => setTimeout(r, 300))
-    await this.settled(t)
+    if (tabId) {
+      const t = this.tab(tabId)
+      this.browser.go(t.t.id, target)
+      await this.navigated(t, t.view.webContents)
+      return t.t
+    }
+    const known = new Set(this.browser.tabs.keys())
+    const t = this.browser.tabs.get(this.browser.create(target).id)!
+    // (the site already open in the background is shown as it is: no navigation started)
+    if (known.has(t.t.id)) await this.settled(t)
+    else await this.navigated(t, t.view.webContents)
     return t.t
   }
   /** The page's visible text, a part from `offset`. */
@@ -92,10 +137,19 @@ export class PageActions {
     await this.settled(t)
     const img = await t.view.webContents.capturePage()
     if (img.isEmpty()) throw new Error('Страница не нарисована (вкладка не показывалась) — открой её в разделе «Браузер» (app_open)')
-    mkdirSync(this.shotsDir, { recursive: true })
+    await mkdir(this.shotsDir, { recursive: true })
     const file = join(this.shotsDir, `shot-${Date.now()}.png`)
-    writeFileSync(file, img.toPNG())
+    await writeFile(file, img.toPNG())
+    await this.dropOldShots()
     return file
+  }
+  /** Only the latest shots kept (a turn reads its own right after taking it; old ones are of no use). */
+  private async dropOldShots(): Promise<void> {
+    const names = (await readdir(this.shotsDir).catch(() => [] as string[])).filter((n) => /^shot-\d+\.png$/.test(n))
+    if (names.length <= SHOTS_KEPT) return
+    // (named by the time taken: by number — oldest first)
+    const old = names.sort((a, b) => parseInt(a.slice(5)) - parseInt(b.slice(5))).slice(0, names.length - SHOTS_KEPT)
+    await Promise.all(old.map((n) => rm(join(this.shotsDir, n), { force: true }).catch(() => undefined)))
   }
   /** A script run on the page: what it returned (as JSON). */
   async eval(js: string, tabId?: string): Promise<string> {

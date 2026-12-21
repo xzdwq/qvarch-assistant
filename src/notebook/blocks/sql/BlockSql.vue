@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useBlockFold } from '../../ui/blockFold'
 import { computed, ref, shallowRef, watch } from 'vue'
+import { durationText } from '@shared/timeText'
 import type { Extension } from '@codemirror/state'
 import { formatCode } from '@shared/codeformat'
 import { sqlTitle, withTitle, type DbSchema, type SqlTemplate } from '@shared/sql'
@@ -121,7 +122,6 @@ const open = useFold(() => `${props.path}#${key.value}#result`, true)
 const table = computed(() => run.value?.table)
 const grid = useGrid(table, () => title.value || parts.value.info.name || 'Результат', undefined, () => parts.value.info.hide)
 const { selCount, copied, exportItems } = grid
-const dur = (ms?: number) => (ms === undefined ? '' : ms < 1000 ? `${Math.round(ms)} мс` : `${(ms / 1000).toFixed(1)} с`)
 
 // ---------- the plan ----------
 const plan = computed(() => run.value?.plan)
@@ -208,7 +208,7 @@ const planItems = computed<MenuItem[]>(() => [
         <button class="fold tw:inline-grid tw:place-items-center tw:w-20 tw:h-20 tw:p-0 tw:border-0 tw:[background:none] tw:text-muted tw:hover:enabled:bg-hover tw:hover:enabled:border-border-3" :title="open ? 'Свернуть' : 'Показать'" @mousedown.prevent @click="open = !open"><Icon name="chevronRight" :size="12" :style="open ? 'transform: rotate(90deg)' : ''" /></button>
         <template v-if="table">
           <b>строк {{ table.rows.length }}{{ table.more ? '+' : '' }}</b>
-          <span class="muted tw:text-muted tw:overflow-hidden tw:text-ellipsis">{{ dur(table.ms) }} · {{ run.server }}</span>
+          <span class="muted tw:text-muted tw:overflow-hidden tw:text-ellipsis">{{ durationText(table.ms) }} · {{ run.server }}</span>
           <span v-if="table.more" class="warn tw:text-warn-fg tw:text-[12px]">прочитано не больше {{ table.rows.length }} — остальные не забирались</span>
           <span class="grow tw:flex-1"></span>
           <span v-if="copied" class="muted tw:text-muted tw:overflow-hidden tw:text-ellipsis">скопировано</span>
@@ -217,7 +217,7 @@ const planItems = computed<MenuItem[]>(() => [
         </template>
         <template v-else-if="plan">
           <b>{{ plan.analyzed ? 'План с выполнением' : 'План (без выполнения)' }}</b>
-          <span class="muted tw:text-muted tw:overflow-hidden tw:text-ellipsis">{{ plan.executionMs !== undefined ? `выполнение ${dur(plan.executionMs)}` : '' }}{{ plan.planningMs !== undefined ? ` · планирование ${dur(plan.planningMs)}` : '' }} · {{ run.server }}</span>
+          <span class="muted tw:text-muted tw:overflow-hidden tw:text-ellipsis">{{ plan.executionMs !== undefined ? `выполнение ${durationText(plan.executionMs)}` : '' }}{{ plan.planningMs !== undefined ? ` · планирование ${durationText(plan.planningMs)}` : '' }} · {{ run.server }}</span>
           <span class="grow tw:flex-1"></span>
           <button class="pill tw:inline-flex tw:flex-none tw:items-center tw:gap-4 tw:h-24 tw:py-0 tw:px-10 tw:border tw:border-border-2 tw:rounded-[12px] tw:bg-transparent tw:text-text-2 tw:text-[12px] tw:[&.on]:border-accent tw:hover:enabled:border-accent tw:[&.on]:text-text tw:hover:enabled:text-text tw:disabled:opacity-50 tw:[&.on]:overflow-hidden tw:[&.on]:text-ellipsis tw:hover:enabled:bg-hover" :class="{ on: rawOpen }" title="План так, как его отдал сервер" @click="rawOpen = !rawOpen">как есть</button>
         </template>
@@ -242,7 +242,7 @@ const planItems = computed<MenuItem[]>(() => [
                   <template v-if="x.n.act">строк {{ num(x.n.act.rows) }}<template v-if="x.n.est?.rows !== undefined"> (ожид. {{ num((x.n.est.rows ?? 0) * (x.n.act.loops ?? 1)) }})</template><template v-if="(x.n.act.loops ?? 1) > 1"> · ×{{ num(x.n.act.loops) }}</template></template>
                   <template v-else-if="x.n.est?.rows !== undefined">ожид. строк {{ num(x.n.est.rows) }}</template>
                 </span>
-                <span v-if="x.n.selfMs !== undefined" class="ms tw:flex-none tw:min-w-56 tw:text-text tw:text-right">{{ dur(x.n.selfMs) }}</span>
+                <span v-if="x.n.selfMs !== undefined" class="ms tw:flex-none tw:min-w-56 tw:text-text tw:text-right">{{ durationText(x.n.selfMs) }}</span>
               </div>
               <div v-if="x.n.selfMs !== undefined && totalMs" class="bar tw:h-3 tw:my-2 tw:mx-0 tw:bg-border"><i class="tw:block tw:h-full tw:bg-accent" :style="{ width: `${Math.min(100, (x.n.selfMs / totalMs) * 100)}%` }"></i></div>
               <div v-for="(d, j) in x.n.detail" :key="j" class="pn-d tw:pl-12 tw:overflow-hidden tw:text-muted tw:text-ellipsis tw:whitespace-nowrap">{{ d }}</div>

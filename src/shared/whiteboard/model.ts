@@ -1,3 +1,5 @@
+import { stampedId } from '../id'
+
 /**
  * A board (Блокнот → «Доска»): an endless sheet for schemes, notes and process sketches, stored as a `.qboard`
  * file (JSON) next to the notes. Its items: ink (pen / marker / nib), typed text, shapes and pictures, over the
@@ -129,7 +131,7 @@ export type BoardItemType = BoardItem['type']
 export type Boxed = Pick<ShapeItem, 'x' | 'y' | 'w' | 'h' | 'rot'>
 
 /** A new id (not crypto-strong — only to tell items apart). */
-export const itemId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4)
+export const itemId = stampedId
 
 export interface Board {
   v: 1

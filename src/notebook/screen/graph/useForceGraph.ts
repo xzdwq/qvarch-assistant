@@ -1,4 +1,5 @@
 import { onBeforeUnmount, onMounted, watch, type Ref } from 'vue'
+import { cutText } from '@shared/cutText'
 import ForceGraph from 'force-graph'
 import type { NotebookGraph, ViewNode } from '@shared/notebook/graph'
 import { cssColor } from '@renderer/lib/cssColor'
@@ -14,7 +15,8 @@ const placed = new Map<string, { x: number; y: number }>()
 /** Labels come in as the view is zoomed in (as Obsidian's): from this zoom, fully a bit further. */
 const LABEL_FROM = 0.75
 const LABEL_FULL = 1.35
-const cut = (s: string, n = 32) => (s.length > n ? `${s.slice(0, n)}…` : s)
+/** A node's label longer than this is cut. */
+const LABEL_MAX = 32
 const idOf = (end: string | GNode) => (typeof end === 'string' ? end : end.id)
 
 export interface ForceGraphView {
@@ -68,7 +70,7 @@ export function useForceGraph(el: Ref<HTMLElement | undefined>, view: ForceGraph
     const fs = 11 / k
     const icon = fs * 1.15
     const gap = fs * 0.35
-    const text = n.kind === 'tag' ? `#${cut(n.label)}` : cut(n.label)
+    const text = n.kind === 'tag' ? `#${cutText(n.label, LABEL_MAX)}` : cutText(n.label, LABEL_MAX)
     ctx.font = `${fs}px "Inter Variable", system-ui, sans-serif`
     ctx.textBaseline = 'middle'
     const width = icon + gap + ctx.measureText(text).width

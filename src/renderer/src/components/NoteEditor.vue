@@ -9,6 +9,7 @@ import TimeField from './TimeField.vue'
 import AudioNote from './AudioNote.vue'
 import { fmtSec, saveRecording, useRecorder } from '../lib/recorder'
 import type { Remind } from '@shared/repeat'
+import { clockText } from '@shared/timeText'
 import PopChip from './PopChip.vue'
 
 /**
@@ -52,7 +53,7 @@ const at = ref(props.note.at)
 const REMIND_MODES = {
   off: { short: () => '', remind: (): Remind | null => null },
   'at-note': { short: () => 'в момент', remind: (): Remind | null => ({ before: 0 }) },
-  at: { short: (t: number) => new Date(t).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }), remind: (t: number): Remind | null => ({ at: t }) },
+  at: { short: (t: number) => clockText(t), remind: (t: number): Remind | null => ({ at: t }) },
 } satisfies Record<string, { short: (time: number) => string; remind: (time: number) => Remind | null }>
 type RemindMode = keyof typeof REMIND_MODES
 const remindMode = ref<RemindMode>(!props.full?.remind ? 'off' : props.full.remind.at !== undefined ? 'at' : 'at-note')

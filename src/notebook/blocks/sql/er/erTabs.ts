@@ -3,6 +3,7 @@ import { erTabOf, erTabPath, viewKindOf } from '@nb/workspace/viewTabs'
 import type { Node } from '@vue-flow/core'
 import { useSqlEr, type ErMode, type SqlEr } from './useSqlEr'
 import type { ErNodeData } from './erLayout'
+import { shortId } from '@shared/id'
 
 /**
  * ER diagrams in tabs of their own: a block's diagram moved there as it is (its cards where they were dragged) — the
@@ -50,7 +51,7 @@ const openIds = () => new Set(layout.panes.flatMap((p) => p.tabs.map((t) => t.pa
 
 /** A block's diagram moved into a tab of its own (`db` — its connection, `sql` — its query); the block's panel closed. */
 export function openErTab(from: SqlEr, db: string, sql: string): void {
-  const id = Math.random().toString(36).slice(2, 10)
+  const id = shortId()
   const er = useSqlEr({ db: () => db, sql: () => sql })
   adopt(er, from)
   live.set(id, er)

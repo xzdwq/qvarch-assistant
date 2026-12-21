@@ -9,6 +9,8 @@ import { readJsonFile, writeJsonQuietly } from '../fsAtomic'
  */
 export class TurnLogStore {
   private readonly dir: string
+  /** The records on disk, oldest first: the folder scanned once, then kept up to date by the saves. */
+  private known?: Set<string>
   constructor(root: string) {
     this.dir = join(root, 'agent-turns')
   }
@@ -18,7 +20,13 @@ export class TurnLogStore {
     const ok = turnLogOf(log)
     if (!ok) return
     mkdirSync(this.dir, { recursive: true })
-    if (writeJsonQuietly(this.fileOf(ok.id), ok)) this.prune()
+    const known = this.knownFiles()
+    if (!writeJsonQuietly(this.fileOf(ok.id), ok)) return
+    // (written again — the newest now)
+    const file = `${ok.id}.json`
+    known.delete(file)
+    known.add(file)
+    this.prune(known)
   }
 
   /** A turn's record (none — this computer did not run it, or it is long gone). */
@@ -29,15 +37,31 @@ export class TurnLogStore {
 
   private fileOf = (id: string) => join(this.dir, `${id}.json`)
 
-  private prune(): void {
+  /** The records on disk by age (read from the folder on the first save only). */
+  private knownFiles(): Set<string> {
+    if (this.known) return this.known
     try {
       const files = readdirSync(this.dir).filter((f) => f.endsWith('.json'))
-      if (files.length <= TURN_LOGS_MAX) return
       const byAge = files.map((f) => ({ f, t: statSync(join(this.dir, f)).mtimeMs })).sort((a, b) => a.t - b.t)
-      for (const { f } of byAge.slice(0, files.length - TURN_LOGS_MAX)) unlinkSync(join(this.dir, f))
+      this.known = new Set(byAge.map((x) => x.f))
     } catch (e) {
-      // (a file locked for a moment: the next save tries again)
-      console.error('[agent] could not prune turn logs', e)
+      console.error('[agent] could not list turn logs', e)
+      this.known = new Set()
+    }
+    return this.known
+  }
+
+  /** Only over the limit: the oldest removed (a file locked for a moment stays known — the next save tries again). */
+  private prune(known: Set<string>): void {
+    for (const f of known) {
+      if (known.size <= TURN_LOGS_MAX) return
+      try {
+        unlinkSync(join(this.dir, f))
+        known.delete(f)
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code === 'ENOENT') known.delete(f)
+        else return console.error('[agent] could not prune turn logs', e)
+      }
     }
   }
 }

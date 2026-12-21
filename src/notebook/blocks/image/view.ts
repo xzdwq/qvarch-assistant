@@ -1,5 +1,5 @@
+import { lazyView } from '@renderer/lib/lazyView'
 import { blockView } from '../../ui/blockView'
-import BlockImage from './BlockImage.vue'
 
 /** A picture of the note. */
-export const imageView = blockView(BlockImage, ['src'])
+export const imageView = blockView(lazyView(() => import('./BlockImage.vue')), ['src'])

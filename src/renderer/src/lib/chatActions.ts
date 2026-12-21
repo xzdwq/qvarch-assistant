@@ -3,7 +3,9 @@ import { forkHistory, forkLocalChat, forkTitle } from '@shared/transport/chatFor
 import type { DeviceInfo } from '@shared/transport/protocol'
 import { chatMe, chatOnline, chatPrefs, holdRoom, isHeld, postMessage, publishLocal, renameLocal, roomOf, showKept, upsertRoom } from './chat'
 import { keepLocal, localChat } from './localChatRooms'
+import { markOwnChat, ownChatIds } from './ownChats'
 import { serverCall } from './transport'
+import { placeOf, setRoomPlace } from './agent/places'
 
 /**
  * What one does with chats besides writing: a chat of one's own made, renamed (by its maker), people added (the
@@ -44,7 +46,14 @@ export async function addPerson(room: string, device: string, as: 'branch' | 'ma
  * A chat forked: a new chat of one's own with its whole history as it is now (and one's agents in it). A chat kept
  * here — forked here; the server's — on the server (no connection — said so).
  */
+/** A fork of a chat (its history, one's agents) — in the same folder of the computer as the chat. */
 export async function forkChat(room: string): Promise<ChatRoom> {
+  const fork = await copyChat(room)
+  const place = placeOf(room)
+  if (place) setRoomPlace(fork.id, place)
+  return fork
+}
+async function copyChat(room: string): Promise<ChatRoom> {
   const src = roomOf(room)
   if (!src) throw new Error('Чата нет')
   const local = localChat(room)
@@ -66,6 +75,8 @@ export async function forkChat(room: string): Promise<ChatRoom> {
   const mine = (src.agents ?? []).filter((a) => a.owner === me)
   const r = await serverCall('chat.create', { id: crypto.randomUUID(), title: forkTitle(src.title), forkOf: room, agents: mine.map((a) => ({ id: a.id, name: a.name })), history: forkHistory(all, me, new Set(mine.map((a) => a.id))) })
   upsertRoom(r)
+  // (a fork of one's own chat is one's own too: it stays in the panel's list)
+  if (ownChatIds.value.has(room)) markOwnChat(r.id)
   return r
 }
 

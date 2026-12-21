@@ -1,5 +1,8 @@
 <script setup lang="ts">
+import { computed, type Component } from 'vue'
 import { apiMapRecs } from '@shared/browser'
+import type { ApiEndpoint } from '@shared/apiMap'
+import type { PanelMode } from './useSidePanel'
 import ApiMapPanel from '../../components/ApiMapPanel.vue'
 import CheckPanel from '../../components/CheckPanel.vue'
 import ExtensionsPanel from './extensions/ExtensionsPanel.vue'
@@ -19,6 +22,35 @@ const view = useBrowserView()
 const { byId, curId, pageShown } = view.tabs
 const { recOpen, dragRec, panelMode, checkNew } = view.side
 const { api, apiBusy, apiError, apiTried, mapSpec, findSwagger, clearApi, askToHttp } = view.swagger
+/** A panel filling the side under the tabs (its own scrolling inside). */
+const FILLED = 'hpanel tw:flex-1 tw:[&&]:min-h-0'
+/** Each mode's panel: its component, its classes, its props and listeners (for the current tab). */
+const PANELS: Record<PanelMode, () => { is: Component; class?: string; bind?: Record<string, unknown> }> = {
+  extensions: () => ({ is: ExtensionsPanel, class: FILLED, bind: { url: byId(curId.value)?.url, tabId: curId.value } }),
+  check: () => ({ is: CheckPanel, class: FILLED, bind: { tabId: curId.value } }),
+  inspect: () => ({ is: InspectPanel, class: FILLED, bind: { tabId: curId.value } }),
+  history: () => ({ is: HistoryPanel, class: 'tw:flex-1' }),
+  passwords: () => ({ is: PasswordsPanel, class: 'tw:flex-1' }),
+  map: () => ({
+    is: ApiMapPanel,
+    class: FILLED,
+    bind: {
+      url: byId(curId.value)?.url,
+      swagger: mapSpec.value,
+      api: api.value,
+      apiBusy: apiBusy.value,
+      apiError: apiError.value,
+      apiTried: apiTried.value,
+      canFind: pageShown(curId.value),
+      onFindSwagger: findSwagger,
+      onClearSwagger: clearApi,
+      onSwaggerToHttp: askToHttp,
+      onToHttp: (eps: ApiEndpoint[]) => view.recording.transferOf(apiMapRecs(eps)),
+    },
+  }),
+  rec: () => ({ is: RecordingPanel }),
+}
+const shown = computed(() => PANELS[panelMode.value]())
 /** A mode's tab (its label hidden when the panel is narrow and it is not the one shown). */
 const tabBtn = 'tw:inline-flex tw:flex-none tw:items-center tw:gap-6 tw:h-28 tw:py-0 tw:px-10 tw:whitespace-nowrap tw:border-0 tw:rounded-r2 tw:not-[&.on]:bg-transparent tw:not-[&.on]:text-muted tw:text-[12.5px] tw:[&.on]:bg-accent/18 tw:[&.on]:text-text-hi'
 </script>
@@ -37,12 +69,6 @@ const tabBtn = 'tw:inline-flex tw:flex-none tw:items-center tw:gap-6 tw:h-28 tw:
       <span class="grow tw:flex-1"></span>
       <button class="ib tw:[&:not(.ib)]:inline-flex tw:[&:not(.ib)]:flex-none tw:[&:not(.ib)]:items-center tw:[&:not(.ib)]:gap-6 tw:[&:not(.ib)]:h-28 tw:[&:not(.ib)]:py-0 tw:[&:not(.ib)]:px-10 tw:[&:not(.ib)]:whitespace-nowrap tw:[&:not(.ib)]:border-0 tw:[&:not(.ib)]:rounded-r2 tw:[&:not(.ib)]:bg-transparent tw:[&:not(.ib)]:text-muted tw:[&:not(.ib)]:text-[12.5px] tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:enabled:bg-white/7 tw:hover:enabled:text-text tw:disabled:opacity-35 tw:hover:enabled:not-[&:not(.ib)]:border-border-3" title="Скрыть" @click="recOpen = false"><Icon name="x" :size="13" /></button>
     </div>
-    <ExtensionsPanel v-if="panelMode === 'extensions'" class="hpanel tw:flex-1 tw:[&&]:min-h-0" :url="byId(curId)?.url" :tab-id="curId" />
-    <CheckPanel v-else-if="panelMode === 'check'" class="hpanel tw:flex-1 tw:[&&]:min-h-0" :tab-id="curId" />
-    <InspectPanel v-else-if="panelMode === 'inspect'" class="hpanel tw:flex-1 tw:[&&]:min-h-0" :tab-id="curId" />
-    <HistoryPanel v-else-if="panelMode === 'history'" class="tw:flex-1" />
-    <PasswordsPanel v-else-if="panelMode === 'passwords'" class="tw:flex-1" />
-    <ApiMapPanel v-else-if="panelMode === 'map'" class="hpanel tw:flex-1 tw:[&&]:min-h-0" :url="byId(curId)?.url" :swagger="mapSpec" :api="api" :api-busy="apiBusy" :api-error="apiError" :api-tried="apiTried" :can-find="pageShown(curId)" @find-swagger="findSwagger" @clear-swagger="clearApi" @swagger-to-http="askToHttp" @to-http="(eps) => view.recording.transferOf(apiMapRecs(eps))" />
-    <RecordingPanel v-else />
+    <component :is="shown.is" :key="panelMode" :class="shown.class" v-bind="shown.bind" />
   </aside>
 </template>

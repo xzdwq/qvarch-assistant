@@ -1,3 +1,4 @@
+import { shortId } from '../id'
 import type { DeviceMode } from './devices'
 
 /**
@@ -130,7 +131,7 @@ export interface BrowserSettings {
 }
 export const DEFAULT_BROWSER_SETTINGS: BrowserSettings = { history: true, ua: '', acceptBadCerts: true, sleepMin: 15, sitePermissions: true, inspectFrame: true, pageSandbox: true, switches: '' }
 
-export const browserId = () => Math.random().toString(36).slice(2, 10)
+export const browserId = () => shortId()
 /** What the address line turns into a URL: a host → https, words → a search. */
 const SEARCH_URL = 'https://www.google.com/search?q='
 /** Text the address line would search for (not open as an address). */

@@ -1,5 +1,5 @@
 import { computed } from 'vue'
-import { OWN_CHATS_KEY, ownChatRooms } from '@shared/agent/ownChats'
+import { OWN_CHATS_KEY, PINNED_CHATS_KEY, ownChatRooms, withPin } from '@shared/agent/ownChats'
 import { NEW_CHAT_TITLE } from '@shared/agent/chatTitle'
 import { chatRooms, showKept } from './chat'
 import { isLocal, makeLocal } from './localChatRooms'
@@ -23,3 +23,8 @@ export async function newOwnChat(): Promise<string> {
   markOwnChat(id)
   return id
 }
+
+/** The chats pinned in the panel's list (on this computer), the latest pinned first. */
+export const pinnedChats = storedRef<string[]>(PINNED_CHATS_KEY, [])
+export const isPinned = (id: string): boolean => pinnedChats.value.includes(id)
+export const setPinned = (id: string, on: boolean): void => void (pinnedChats.value = withPin(pinnedChats.value, id, on))

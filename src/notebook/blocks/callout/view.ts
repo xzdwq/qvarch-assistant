@@ -1,5 +1,5 @@
+import { lazyView } from '@renderer/lib/lazyView'
 import { blockView } from '../../ui/blockView'
-import BlockCallout from './BlockCallout.vue'
 
 /** A coloured callout with its text. */
-export const calloutView = blockView(BlockCallout, ['src', 'autofocus', 'onChange', 'onExit'])
+export const calloutView = blockView(lazyView(() => import('./BlockCallout.vue')), ['src', 'autofocus', 'onChange', 'onExit'])

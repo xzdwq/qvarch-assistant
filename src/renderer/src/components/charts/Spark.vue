@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { shortId } from '@shared/id'
 
 /** A tiny line of a series (a terminal's sparkline): the shape only, the area under it faded. */
 const props = withDefaults(defineProps<{ values: number[]; color?: string; w?: number; h?: number }>(), { color: 'var(--accent)', w: 84, h: 22 })
@@ -11,7 +12,7 @@ const pts = computed(() => {
   return v.map((x, i) => `${(i * step).toFixed(1)},${(props.h - 2 - (x / max) * (props.h - 4)).toFixed(1)}`).join(' ')
 })
 const area = computed(() => (pts.value ? `0,${props.h} ${pts.value} ${props.w},${props.h}` : ''))
-const id = `sp${Math.random().toString(36).slice(2, 8)}`
+const id = `sp${shortId(6)}`
 </script>
 
 <template>

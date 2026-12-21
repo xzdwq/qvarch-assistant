@@ -6,6 +6,7 @@
 import { computed, ref } from 'vue'
 import type { BrowserSettings } from '@shared/browser'
 import { hasSwitchLine, parseSwitches, SWITCH_PRESETS, switchesKey, withSwitchLine } from '@shared/browser/chromeSwitches'
+import { SWITCH, SWITCH_ROW } from './switchClass'
 
 const props = defineProps<{ settings: BrowserSettings }>()
 const emit = defineEmits<{ patch: [patch: Partial<BrowserSettings>] }>()
@@ -25,21 +26,18 @@ function saveDraft(): void {
 }
 const togglePreset = (line: string, on: boolean) => emit('patch', { switches: withSwitchLine(props.settings.switches, line, on) })
 
-const SWITCH_ROW = 'switch tw:flex-row tw:items-center tw:justify-between tw:gap-10 tw:py-5 tw:px-0 tw:text-text tw:text-[13px] tw:cursor-pointer tw:flex'
-const SWITCH_BOX =
-  "tw:appearance-none tw:flex-none tw:relative tw:w-32 tw:h-18 tw:m-0 tw:rounded-[4px] tw:bg-white/14 tw:cursor-pointer tw:[transition:background_0.2s] tw:checked:bg-accent tw:after:content-[''] tw:after:absolute tw:after:top-2 tw:after:left-2 tw:after:w-14 tw:after:h-14 tw:after:rounded-[50%] tw:after:bg-text-hi tw:after:[transition:transform_0.2s_cubic-bezier(0.32,0.72,0,1)] tw:checked:after:[transform:translateX(14px)]"
 const NOTE = 'muted small tw:mt-0 tw:mr-0 tw:mb-12 tw:ml-0 tw:text-[12px]'
 </script>
 
 <template>
   <h3 class="tw:mt-26 tw:mr-0 tw:mb-8 tw:ml-0 tw:text-[11px] tw:font-data tw:font-semibold tw:tracking-[0.08em] tw:uppercase tw:text-text-2">Процессы и флаги Chromium</h3>
   <div class="tw:flex tw:flex-col tw:max-w-420 tw:mt-10">
-    <label :class="SWITCH_ROW"><input :class="SWITCH_BOX" type="checkbox" :checked="settings.pageSandbox" @change="emit('patch', { pageSandbox: ($event.target as HTMLInputElement).checked })" /><span class="tw:-order-1">Страницы в песочнице</span></label>
+    <label :class="SWITCH_ROW"><input :class="SWITCH" type="checkbox" :checked="settings.pageSandbox" @change="emit('patch', { pageSandbox: ($event.target as HTMLInputElement).checked })" /><span class="tw:-order-1">Страницы в песочнице</span></label>
   </div>
   <p :class="NOTE">Песочница Chromium отделяет сайт от компьютера. Если антивирус или контроль приложений не дают её процессу запуститься (страница сразу «падает»), выключите: страницы будут работать как само окно приложения. Действует для страниц, открытых после переключения; уже открытые — после «Перезапустить» или перезапуска приложения.</p>
   <div class="tw:flex tw:flex-col tw:max-w-420">
     <label v-for="p in SWITCH_PRESETS" :key="p.line" :class="SWITCH_ROW" :title="`${p.hint}\n${p.line}`">
-      <input :class="SWITCH_BOX" type="checkbox" :checked="hasSwitchLine(settings.switches, p.line)" @change="togglePreset(p.line, ($event.target as HTMLInputElement).checked)" />
+      <input :class="SWITCH" type="checkbox" :checked="hasSwitchLine(settings.switches, p.line)" @change="togglePreset(p.line, ($event.target as HTMLInputElement).checked)" />
       <span class="tw:-order-1 tw:min-w-0 tw:truncate">{{ p.title }}</span>
     </label>
   </div>

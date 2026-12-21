@@ -26,6 +26,16 @@ describe('SQLite store', () => {
     expect(db.tasks().map((t) => t.title)).toEqual(['Проверить миграции'])
   })
 
+  it('finds only own tasks without a number', () => {
+    const db = new Db(':memory:')
+    db.putTask({ id: 't1', key: 'Q-1', title: 'С номером', status: 'todo', created: 1 })
+    db.putTask({ id: 't2', title: 'Без номера', status: 'todo', created: 2 })
+    db.putTask({ id: 't3', key: '', title: 'Пустой номер', status: 'todo', created: 3 })
+    expect(db.tasksWithoutKey().map((t) => t.id).sort()).toEqual(['t2', 't3'])
+    // the statements are prepared once and reused
+    expect(db.tasksWithoutKey()).toHaveLength(2)
+  })
+
   it('drops the index of an earlier version', () => {
     const db = new Db(':memory:')
     expect(db.db.prepare("SELECT name FROM sqlite_master WHERE name = 'search'").get()).toBeUndefined()

@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { writeAtomic } from './fsAtomic'
 import { join } from 'node:path'
 import type { ClipState } from '../shared/clip'
+import { shortId } from '../shared/id'
 
 /**
  * The clipboard's history: every text copied (anywhere in Windows), newest first, the last 1000. It is kept
@@ -113,7 +114,7 @@ export class ClipLog {
     if (i >= 0) {
       const [x] = items.splice(i, 1)
       items.unshift({ ...x, at: Date.now(), count: x.count + 1 })
-    } else items.unshift({ id: Math.random().toString(36).slice(2, 10) + Date.now().toString(36), text, at: Date.now(), count: 1 })
+    } else items.unshift({ id: shortId() + Date.now().toString(36), text, at: Date.now(), count: 1 })
     if (items.length > MAX) items.length = MAX
     this.changed()
   }

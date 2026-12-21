@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useDraft } from '../lib/drafts'
+import { urlHost } from '@shared/url'
 import { avgMs, compareSpec, errCount, searchMatch, searchText, searchWords, statusLine, type ApiEndpoint } from '@shared/apiMap'
 import type { ApiOp, ApiSpec } from '@shared/openapi'
 import { apiMapHosts, apiMapTick, checkState } from '../lib/browser'
@@ -39,17 +40,10 @@ watch(
   (u) => u && (view.value = 'swagger'),
 )
 
-const hostOf = (u?: string) => {
-  try {
-    return u ? new URL(u).host : ''
-  } catch {
-    return ''
-  }
-}
 // ---------- the site ----------
 const host = ref('')
 /** The tab's site (an http page's). */
-const tabHost = computed(() => (/^https?:/i.test(props.url ?? '') ? hostOf(props.url) : ''))
+const tabHost = computed(() => (/^https?:/i.test(props.url ?? '') ? urlHost(props.url ?? '') : ''))
 // the tab's site — another tab, another page: its map (empty yet — said so, not another site's map shown)
 watch(
   tabHost,

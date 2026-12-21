@@ -149,7 +149,7 @@ export class Store {
         d.entries = un.entries
         this.dirty.add(day)
       }
-      const legacy = d as DayData & { calendar?: unknown; aiSummary?: unknown; plan?: unknown }
+      const legacy = d as DayData & { calendar?: unknown; aiSummary?: unknown; plan?: unknown; dayTasks?: unknown }
       // data of removed integrations
       if (legacy.calendar || legacy.aiSummary) {
         delete legacy.calendar
@@ -160,6 +160,11 @@ export class Store {
       // the day plan is gone: its blocks drop out when the day is saved next
       if ('plan' in legacy) {
         delete legacy.plan
+        this.dirty.add(day)
+      }
+      // the day's task list is gone (the tasks taken show as blocks)
+      if ('dayTasks' in legacy) {
+        delete legacy.dayTasks
         this.dirty.add(day)
       }
       this.days.set(day, d)
@@ -174,7 +179,19 @@ export class Store {
 
   markDirty(day: string): void {
     this.dirty.add(day)
+    this.revs.set(day, ++this.rev)
     for (const cb of this.dirtyListeners) cb(day)
+  }
+  /** Revisions of the days changed in this run (from the start time: not taken for an earlier run's). */
+  private rev = Date.now()
+  private revs = new Map<string, number>()
+  /** A day's revision: another one — the day changed (each edit goes through markDirty). */
+  revisionOf(day: string): number {
+    return this.revs.get(day) ?? 0
+  }
+  /** The revision of all the days: another one — some day changed. */
+  get revision(): number {
+    return this.rev
   }
   /** Told of every changed day (each edit goes through markDirty). */
   onDirty(cb: (day: string) => void): void {
@@ -265,8 +282,8 @@ export class Store {
   }
   /** Older own tasks got no number: they get theirs once, in the order they were made. */
   private numberTasks(): void {
-    const all = this.db.tasks()
-    for (const t of all.filter((x) => !x.key).sort((a, b) => a.created - b.created)) this.putTask(t)
+    // (only the unnumbered are read: none after the first start)
+    for (const t of this.db.tasksWithoutKey().sort((a, b) => a.created - b.created)) this.putTask(t)
   }
   /** The last own task number given out (meta.json) — numbers are never reused. */
   private lastTaskNo(): number {

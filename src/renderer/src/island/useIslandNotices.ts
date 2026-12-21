@@ -13,15 +13,18 @@ export function useIslandNotices(hooks: { busy: () => boolean; closeOthers: () =
   const open = ref(false)
   let timer: ReturnType<typeof setTimeout> | undefined
 
-  onBeforeUnmount(
-    window.qa.onIslandNotice((n) => {
-      list.value = withNotice(list.value, n)
-      if (open.value || hooks.busy()) return
-      open.value = true
-      clearTimeout(timer)
-      timer = setTimeout(() => (open.value = false), SHOWN_MS)
-    }),
-  )
+  const off = window.qa.onIslandNotice((n) => {
+    list.value = withNotice(list.value, n)
+    if (open.value || hooks.busy()) return
+    open.value = true
+    clearTimeout(timer)
+    timer = setTimeout(() => (open.value = false), SHOWN_MS)
+  })
+  // (the reminder's timer goes with the island too)
+  onBeforeUnmount(() => {
+    off()
+    clearTimeout(timer)
+  })
   /** Shown by hand (stays until closed). */
   function show(): void {
     hooks.closeOthers()

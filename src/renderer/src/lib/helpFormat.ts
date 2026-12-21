@@ -1,3 +1,5 @@
+import { escapeHtml } from '@shared/html'
+
 /** A section of «Инструкция» and how its text is written (HTML made from the code's own lists). */
 
 /** The help's groups, in the order the list shows them. */
@@ -9,6 +11,5 @@ export interface HelpSection {
   icon: string
   html: string
 }
-export const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 /** Terms and what each is. */
-export const list = (items: Array<[string, string]>) => `<dl>${items.map(([t, d]) => `<dt>${esc(t)}</dt><dd>${esc(d)}</dd>`).join('')}</dl>`
+export const list = (items: Array<[string, string]>) => `<dl>${items.map(([t, d]) => `<dt>${escapeHtml(t)}</dt><dd>${escapeHtml(d)}</dd>`).join('')}</dl>`

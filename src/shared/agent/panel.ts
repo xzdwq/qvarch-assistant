@@ -15,3 +15,6 @@ export function clampPanelWidth(w: number, room: number): number {
   const most = Math.min(PANEL_WIDTH.max, room - SECTIONS_KEEP)
   return Math.max(PANEL_WIDTH.min, Math.min(w, most))
 }
+
+/** The panel's key: Ctrl+J (Cmd+J) — shown or hidden from anywhere, the typing put into it. */
+export const isPanelKey = (e: { ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean; code: string }): boolean => (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.code === 'KeyJ'

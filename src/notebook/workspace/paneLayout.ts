@@ -1,7 +1,8 @@
-import { reactive, watch } from 'vue'
+import { reactive } from 'vue'
 import type { SortMode } from '@shared/vaultTree'
 import { doc, save } from './noteDocs'
 import { isViewTab } from './viewTabs'
+import { storeLater } from '@renderer/lib/storedRef'
 
 /**
  * The notebook's panes and tabs, and the screen's layout (the side's width and tab, the tree's open folders and
@@ -56,17 +57,7 @@ function readLayout(): Layout {
   }
 }
 export const layout = reactive<Layout>(readLayout())
-watch(
-  layout,
-  () => {
-    try {
-      localStorage.setItem(KEY, JSON.stringify(layout))
-    } catch {
-      // not remembered — fine
-    }
-  },
-  { deep: true },
-)
+storeLater(KEY, layout)
 export const curPane = () => layout.panes[layout.cur] ?? layout.panes[0]
 const activePath = () => curPane()?.active
 const newPaneId = () => `p${Date.now()}`

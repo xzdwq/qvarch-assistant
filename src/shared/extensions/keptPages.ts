@@ -1,3 +1,4 @@
+import { webOrigin } from '../url'
 import { keepsPage, type BrowserExtension } from './model'
 
 /**
@@ -27,14 +28,7 @@ export interface KeptPlan {
 }
 
 /** An http(s) address's origin ('' — none). */
-const originOf = (url: string | undefined): string => {
-  try {
-    const o = new URL(url ?? '').origin
-    return /^https?:/.test(o) ? o : ''
-  } catch {
-    return ''
-  }
-}
+const originOf = (url: string | undefined): string => webOrigin(url ?? '')
 const sameSite = (a: string | undefined, b: string | undefined) => !!originOf(a) && originOf(a) === originOf(b)
 
 /** What to do now; `urls` — the address each kept page was opened at. */

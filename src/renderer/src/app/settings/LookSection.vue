@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { SWITCH, SWITCH_ROW } from './switchClass'
 /** Settings · the look (contrast, accent, rounding, digits font) and the menu (the bar and «Инструменты» — MenuPlaces). */
 import { computed } from 'vue'
 import { CONTRAST_LABELS, CONTRASTS, DEFAULT_THEME, type Theme } from '@shared/theme'
@@ -51,7 +52,7 @@ function setTheme(p: Partial<Theme>): void {
         </div>
         <div class="lrow tw:flex tw:items-center tw:gap-14 tw:min-h-30">
           <span class="ll tw:flex-none tw:w-170 tw:text-text-2">Цифры и время</span>
-          <label class="switch tw:flex-row tw:items-center tw:justify-between tw:gap-10 tw:py-5 tw:px-0 tw:text-text tw:text-[13px] tw:cursor-pointer tw:flex"><input class="tw:appearance-none tw:flex-none tw:relative tw:w-32 tw:h-18 tw:m-0 tw:rounded-[4px] tw:bg-white/14 tw:cursor-pointer tw:[transition:background_0.2s] tw:checked:bg-accent tw:[.secret_&]:flex-1 tw:after:content-[''] tw:after:absolute tw:after:top-2 tw:after:left-2 tw:after:w-14 tw:after:h-14 tw:after:rounded-[50%] tw:after:bg-text-hi tw:after:[transition:transform_0.2s_cubic-bezier(0.32,0.72,0,1)] tw:checked:after:[transform:translateX(14px)]" v-model="ui.theme.mono" type="checkbox" @change="applyUi" /><span class="tw:-order-1">Моноширинным шрифтом</span></label>
+          <label :class="SWITCH_ROW"><input :class="SWITCH" v-model="ui.theme.mono" type="checkbox" @change="applyUi" /><span class="tw:-order-1">Моноширинным шрифтом</span></label>
         </div>
         <div class="tprev tw:border tw:border-border-2 tw:rounded-r3 tw:bg-panel tw:overflow-hidden">
           <div class="tp-head tw:flex tw:items-center tw:justify-between tw:py-7 tw:px-12 tw:border-b tw:border-b-border tw:[box-shadow:inset_0_2px_0_var(--accent)] tw:font-data tw:text-[10.5px] tw:tracking-[0.08em] tw:text-text-2"><span>ПРИМЕР ПАНЕЛИ</span><i class="tp-led tw:w-7 tw:h-7 tw:rounded-[50%] tw:bg-up"></i></div>

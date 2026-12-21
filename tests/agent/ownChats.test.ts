@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ownChatRooms } from '../../src/shared/agent/ownChats'
+import { chatGroups, inPanelOrder, ownChatRooms, withPin } from '../../src/shared/agent/ownChats'
 import { APP_SECTIONS, isAppSection } from '../../src/shared/appSections'
 import type { ChatMessage, ChatRoom } from '../../src/shared/transport/chat'
 
@@ -33,5 +33,36 @@ describe('app sections', () => {
     expect(isAppSection('settings')).toBe(true)
     expect(isAppSection('nope')).toBe(false)
     expect(isAppSection(3)).toBe(false)
+  })
+})
+
+describe('agent: the panel order', () => {
+  const rows = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id }))
+  const rank = (r: { id: string }) => ({ d: 0, e: 1 })[r.id] ?? 2
+  it('waiting, then at work, then pinned (latest pinned first), then the rest in their order', () => {
+    expect(inPanelOrder(rows, rank, ['c', 'b']).map((r) => r.id)).toEqual(['d', 'e', 'c', 'b', 'a'])
+  })
+  it('nothing pinned, nothing going on — the order as it was', () => {
+    expect(inPanelOrder(rows, () => 2, []).map((r) => r.id)).toEqual(['a', 'b', 'c', 'd', 'e'])
+  })
+})
+
+describe('agent: pinning', () => {
+  it('pinned — first; again — moved first; unpinned — gone', () => {
+    expect(withPin(['a'], 'b', true)).toEqual(['b', 'a'])
+    expect(withPin(['b', 'a'], 'a', true)).toEqual(['a', 'b'])
+    expect(withPin(['b', 'a'], 'b', false)).toEqual(['a'])
+  })
+})
+
+describe('the panel’s chats by project', () => {
+  it('groups in the order of their first row, the keyless last; none keyed — no heads', () => {
+    const rows = [{ id: 'a', p: 'web' }, { id: 'b', p: '' }, { id: 'c', p: 'api' }, { id: 'd', p: 'web' }]
+    expect(chatGroups(rows, (r) => r.p, 'Без папки')).toEqual([
+      { head: 'web', rows: [rows[0], rows[3]] },
+      { head: 'api', rows: [rows[2]] },
+      { head: 'Без папки', rows: [rows[1]] },
+    ])
+    expect(chatGroups([rows[1]], (r) => r.p, 'Без папки')).toEqual([{ head: '', rows: [rows[1]] }])
   })
 })

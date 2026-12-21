@@ -19,7 +19,6 @@ export const NETWORK_PRESETS = [
   { id: 'slow3g', title: 'Медленный 3G', short: '3G', profile: { latency: 2000, downKbps: 400, upKbps: 400, offline: false } },
   { id: 'offline', title: 'Офлайн', short: 'офлайн', profile: { latency: 0, downKbps: 0, upKbps: 0, offline: true } },
 ] as const satisfies ReadonlyArray<{ id: string; title: string; short: string; profile: NetworkProfile }>
-export type NetworkPresetId = (typeof NETWORK_PRESETS)[number]['id']
 
 const presetOf = (id: string) => NETWORK_PRESETS.find((p) => p.id === id.toLowerCase())
 const same = (a: NetworkProfile, b: NetworkProfile) => a.latency === b.latency && a.downKbps === b.downKbps && a.upKbps === b.upKbps && a.offline === b.offline

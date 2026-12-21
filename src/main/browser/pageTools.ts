@@ -3,7 +3,8 @@ import { basename, extname, join } from 'node:path'
 import type { BrowserEmit } from '../../shared/browser'
 import type { PageRuler } from '../../shared/browser/pageChannels'
 import { toPage } from '../ipc/browserPageIpc'
-import { originOf, type BrowserHost, type Tab } from './tab'
+import type { BrowserHost, Tab } from './tab'
+import { webOrigin } from '../../shared/url'
 import { pagesSandboxed } from './processOptions'
 
 /** A page's own tools: saved to disk, its site's data dropped, its localStorage read, its rulers. */
@@ -49,7 +50,7 @@ export async function readLocalStorage(ses: Session, tabs: Map<string, Tab>, ori
   for (const origin of [...new Set(origins)]) {
     if (!/^https?:\/\//i.test(origin)) continue
     try {
-      const tab = [...tabs.values()].find((t) => !t.asleep && originOf(t.view.webContents.getURL()) === origin)
+      const tab = [...tabs.values()].find((t) => !t.asleep && webOrigin(t.view.webContents.getURL()) === origin)
       let items: Array<{ name: string; value: string }>
       if (tab) items = await read(tab.view.webContents)
       else {

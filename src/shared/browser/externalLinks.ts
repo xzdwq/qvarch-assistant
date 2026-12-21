@@ -1,3 +1,5 @@
+import { urlOrigin } from '../url'
+
 /**
  * Links a page hands to another application (mailto:, tel:, an app's own scheme): what makes a link external, and the
  * sites the person let open such links without asking again (by site and scheme, as Chrome remembers it).
@@ -38,10 +40,6 @@ export function cleanExternalMemory(raw: unknown): ExternalMemory {
 }
 /** The site a page is on (what a permission is kept for): its origin; none for a page without one. */
 export function siteOf(url: string): string | undefined {
-  try {
-    const o = new URL(url).origin
-    return o === 'null' ? undefined : o
-  } catch {
-    return undefined
-  }
+  const o = urlOrigin(url)
+  return o && o !== 'null' ? o : undefined
 }

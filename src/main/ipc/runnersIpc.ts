@@ -1,7 +1,9 @@
 import { rmSync } from 'node:fs'
 import type { WebContents } from 'electron'
 import type { EmitBatch } from '../../notebook/domain/emits'
-import type { QaApi, PwResult, PwStep, PwTarget } from '../../shared/api'
+import type { QaApi } from '../../shared/api'
+import type { PwResult, PwTarget } from '../../shared/runner/pwJob'
+import { handleMessage, type EmitMessage, type LoopWorkerMessage, type PwWorkerMessage } from '../../shared/runner/workerMessages'
 import { PW_BROWSERS } from '../../notebook/domain/blockInfo'
 import { LOOP_MAX, LOOP_MAX_LIMIT, LOOP_PARALLEL_LIMIT, type LoopResult } from '../../notebook/domain/loop'
 import type { AppContext } from '../app/appContext'
@@ -21,7 +23,7 @@ import { registerShellIpc } from './shellIpc'
 type CodeResult = Awaited<ReturnType<QaApi['runCode']>>
 const str = (v: unknown) => String(v ?? '')
 /** A run's emit() batch (any runner's process sends them the same way). */
-const isEmit = (m: unknown): m is { type: 'emit'; batch: EmitBatch } => !!m && (m as { type?: unknown }).type === 'emit'
+const isEmit = (m: unknown): m is EmitMessage => !!m && (m as { type?: unknown }).type === 'emit'
 /** The batch on to the window that runs the note (sent before the run's end: the same channel keeps the order). */
 const passEmit = (to: WebContents, runId: string, batch: EmitBatch) => void (!to.isDestroyed() && emit(to, 'onRunEmit', runId, batch))
 
@@ -73,15 +75,16 @@ export function registerRunnersIpc(app: AppContext): (reason: string) => void {
       timeoutSec: sec,
       timeoutError: `Остановлено: цикл дольше ${sec} с (timeout=… в начале цикла — дать больше)`,
       owner: e.sender,
-      onMessage: (raw, run) => {
-        const m = raw as { type: 'pass'; n: number; vars: Record<string, unknown> } | { type: 'end'; result: LoopResult }
-        if (isEmit(raw)) passEmit(e.sender, id, raw.batch)
-        else if (m?.type === 'pass') {
-          if (!e.sender.isDestroyed()) emit(e.sender, 'onLoopPass', id, m.n, m.vars)
-          // (no window to run the pass — the loop has nothing to go on with)
-          else run.finish({ ok: false, error: 'Окно закрыто', logs: [], passes: 0, ms: 0 })
-        } else if (m?.type === 'end') run.finish(m.result)
-      },
+      onMessage: (raw, run) =>
+        handleMessage<LoopWorkerMessage>(raw, {
+          emit: (m) => passEmit(e.sender, id, m.batch),
+          pass: (m) => {
+            if (!e.sender.isDestroyed()) emit(e.sender, 'onLoopPass', id, m.n, m.vars)
+            // (no window to run the pass — the loop has nothing to go on with)
+            else run.finish({ ok: false, error: 'Окно закрыто', logs: [], passes: 0, ms: 0 })
+          },
+          end: (m) => run.finish(m.result),
+        }),
       exitError: (c) => (c ? `Процесс цикла завершился (код ${c}) — возможно, не хватило памяти (предел 512 МБ)` : 'Процесс цикла завершился'),
     })
   })
@@ -187,25 +190,26 @@ export function registerRunnersIpc(app: AppContext): (reason: string) => void {
       timeoutSec: sec,
       timeoutError: `Остановлено: дольше ${sec} с (timeout=… в строке блока — дать больше)`,
       owner: e.sender,
-      onMessage: (raw, run) => {
-        const m = raw as { type: 'progress'; steps?: PwStep[] } | { type: 'done'; result?: PwResult }
-        if (isEmit(raw)) passEmit(e.sender, id, raw.batch)
-        else if (m?.type === 'progress') emit(e.sender, 'onPwProgress', id, m.steps ?? [])
-        else if (m?.type === 'done' && m.result) {
-          const r = m.result as PwResult & { cookies?: unknown }
-          const got = r.cookies
-          // the cookies never go further (not to the window, not into the saved runs)
-          delete r.cookies
-          if (!cookies || !got) return run.finish(r)
-          void cookiesBack(cookies, got).then(
-            (n) => {
-              if (n) r.logs = [...r.logs, { level: 'info', text: `Вход сохранён в Браузер: обновлено cookie — ${n}` }]
-              run.finish(r)
-            },
-            () => run.finish(r),
-          )
-        }
-      },
+      onMessage: (raw, run) =>
+        handleMessage<PwWorkerMessage>(raw, {
+          emit: (m) => passEmit(e.sender, id, m.batch),
+          progress: (m) => emit(e.sender, 'onPwProgress', id, m.steps ?? []),
+          done: (m) => {
+            if (!m.result) return
+            const r = m.result as PwResult & { cookies?: unknown }
+            const got = r.cookies
+            // the cookies never go further (not to the window, not into the saved runs)
+            delete r.cookies
+            if (!cookies || !got) return run.finish(r)
+            void cookiesBack(cookies, got).then(
+              (n) => {
+                if (n) r.logs = [...r.logs, { level: 'info', text: `Вход сохранён в Браузер: обновлено cookie — ${n}` }]
+                run.finish(r)
+              },
+              () => run.finish(r),
+            )
+          },
+        }),
       exitError: (c) => (c ? `Процесс Playwright завершился (код ${c})` : 'Процесс Playwright завершился'),
     }).finally(() => {
       void sweepPwLeftovers()

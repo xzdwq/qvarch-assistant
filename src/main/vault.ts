@@ -1,22 +1,21 @@
 import { shell } from 'electron'
 import { existsSync, mkdirSync, renameSync, statSync } from 'node:fs'
 import { basename, extname, join, sep } from 'node:path'
-import { audiosOf, filesOf, imagesOf, type VaultEntryKind, type VaultHit, type VaultNode } from '../shared/vault'
+import { audiosOf, imagesOf, type VaultEntryKind, type VaultHit, type VaultNode } from '../shared/vault'
 import { findNode } from '../shared/vaultTree'
 import { BOARD_EXT } from '../shared/whiteboard'
 import type { DocBundle, PlacedDoc } from '../shared/docBundle'
 import type { AgentLines } from '../shared/notebook/agentLines'
 import { NO_DOC_AI, type DocAi } from '../shared/agent/docAi'
-import { metaHits } from '../shared/agent/docAiSearch'
 import { cleanName, VaultFiles } from './vault/vaultFiles'
 import { VaultMeta } from './vault/vaultMeta'
 import { VaultRuns } from './vault/vaultRuns'
 import { VaultMedia } from './vault/vaultMedia'
 import { VaultBundles } from './vault/vaultBundle'
 import { VaultWatcher } from './vault/vaultWatcher'
-import { readVaultTree } from './vault/vaultTree'
+import { readVaultTree, VaultTreeCache } from './vault/vaultTree'
 import { VaultFacts } from './vault/vaultFacts'
-import { eventMentions, searchNotes } from './vault/vaultSearch'
+import { VaultLookup } from './vault/vaultLookup'
 import { VaultGraph } from './vault/vaultGraph'
 import type { GraphReason, NotebookGraph, RelatedNote } from '../shared/notebook/graph'
 import type { KbHit } from './vault/graphStore'
@@ -53,6 +52,10 @@ export class Vault {
   private facts = new VaultFacts()
   /** The notes' graph (tags, links, what their components work with), kept up to date in the background. */
   private graph: VaultGraph
+  /** The tree kept between the changes of what it shows. */
+  private trees: VaultTreeCache
+  /** The read-only lookups: the search, the event mentions, the notes that have a text. */
+  private lookup: VaultLookup
 
   constructor(dataRoot: string, listen: VaultListeners) {
     this.root = join(dataRoot, 'vault')
@@ -60,9 +63,18 @@ export class Vault {
     this.files = new VaultFiles(this.root)
     this.meta = new VaultMeta(this.files)
     this.runs = new VaultRuns(this.files)
-    this.media = new VaultMedia(this.files, (needle) => this.usedBy(needle), (rel) => listen.onMedia([rel]))
+    this.media = new VaultMedia(this.files, (needle) => this.lookup.usedBy(needle), (rel) => listen.onMedia([rel]))
     this.bundles = new VaultBundles(this.files, this.meta, this.runs, this.media, (dir, kind, name, text) => this.create(dir, kind, name, text))
-    this.graph = new VaultGraph(dataRoot, { abs: (rel) => this.files.abs(rel), files: () => filesOf(this.tree()) })
+    // (trusted only while the watcher hears the outside changes)
+    this.trees = new VaultTreeCache(() => readVaultTree(this.files, this.meta, this.facts), () => this.watcher.active)
+    this.graph = new VaultGraph(dataRoot, { abs: (rel) => this.files.abs(rel), files: () => this.trees.files() })
+    this.lookup = new VaultLookup({
+      tree: () => this.tree(),
+      read: (p) => this.read(p),
+      graph: this.graph,
+      ownDocAi: () => this.meta.allDocAi(),
+      sharedDocAi: (doc) => this.sharedMeta(doc),
+    })
     // a note changed outside is indexed again as a saved one is
     this.watcher = new VaultWatcher(
       this.files,
@@ -71,21 +83,35 @@ export class Vault {
         listen.onChange(paths)
       },
       listen.onMedia,
+      () => this.trees.stale(),
     )
+  }
+
+  /** The tree, read again on the next ask: whatever it shows changed (the files, a mark, a shared folder's link). */
+  treeChanged(): void {
+    this.trees.stale()
+  }
+  /** A change of what the tree shows: done, then the tree read again (even when it failed half-way). */
+  private changing<T>(fn: () => T): T {
+    try {
+      return fn()
+    } finally {
+      this.trees.stale()
+    }
   }
 
   // ---------- marks ----------
   /** A colour mark (undefined — none). */
   setColor(rel: string, color?: string): void {
-    this.meta.setColor(rel, color)
+    this.changing(() => this.meta.setColor(rel, color))
   }
   /** An emoji mark (undefined — none); it can stand together with the colour. */
   setEmoji(rel: string, emoji?: string): void {
-    this.meta.setEmoji(rel, emoji)
+    this.changing(() => this.meta.setEmoji(rel, emoji))
   }
   /** A note and a board linked (b undefined — unlinked). */
   setPair(a: string, b?: string): void {
-    this.meta.setPair(a, b)
+    this.changing(() => this.meta.setPair(a, b))
   }
 
   /** The lines AI agents wrote in a personal note. */
@@ -133,6 +159,7 @@ export class Vault {
   private remapMeta(from: string, to?: string): void {
     this.runs.remap(from, to)
     this.meta.remap(from, to)
+    this.trees.stale()
     for (const fn of this.remapListeners) fn(from, to)
   }
   private readonly remapListeners = new Set<(from: string, to?: string) => void>()
@@ -143,30 +170,41 @@ export class Vault {
   }
 
   // ---------- tree and files ----------
+  /** The vault as a tree (kept between changes: read-only, shared by the callers). */
   tree(): VaultNode[] {
-    return readVaultTree(this.files, this.meta, this.facts)
+    return this.trees.get()
+  }
+  /** Every note's and board's path. */
+  filePaths(): string[] {
+    return this.trees.files()
   }
   read(rel: string): string {
     return this.files.read(rel)
   }
   write(rel: string, text: string): void {
-    this.files.write(rel, text)
+    // (its time and facts are in the tree)
+    this.changing(() => this.files.write(rel, text))
     this.graph.touched(rel)
   }
 
   /** A new note / board / folder in `dir` with a free name ("Без названия", "Без названия 2", …). Returns its path. */
   create(dir: string, kind: VaultEntryKind, name?: string, text = ''): string {
-    const base = this.files.abs(dir)
-    mkdirSync(base, { recursive: true })
-    const { name: def, ext } = NEW_KIND[kind]
-    const file = this.files.freeFile(base, cleanName(name || def), ext)
-    if (kind === 'folder') mkdirSync(file)
-    else this.write(this.files.rel(file), text)
-    return this.files.rel(file)
+    return this.changing(() => {
+      const base = this.files.abs(dir)
+      mkdirSync(base, { recursive: true })
+      const { name: def, ext } = NEW_KIND[kind]
+      const file = this.files.freeFile(base, cleanName(name || def), ext)
+      if (kind === 'folder') mkdirSync(file)
+      else this.write(this.files.rel(file), text)
+      return this.files.rel(file)
+    })
   }
 
   /** Rename / move a note or folder; the new path (a free one if taken). */
   move(from: string, toDir: string, name?: string): string {
+    return this.changing(() => this.moveNow(from, toDir, name))
+  }
+  private moveNow(from: string, toDir: string, name?: string): string {
     const src = this.files.abs(from)
     if (!existsSync(src)) throw new Error('Файл не найден')
     const isDir = statSync(src).isDirectory()
@@ -215,7 +253,11 @@ export class Vault {
       const walk = (ns: VaultNode[]) => ns.forEach((n) => (n.dir ? walk(n.children ?? []) : collect(n.path)))
       walk(findNode(this.tree(), rel)?.children ?? [])
     } else collect(rel)
-    await shell.trashItem(file)
+    try {
+      await shell.trashItem(file)
+    } finally {
+      this.trees.stale()
+    }
     this.files.forgetUnder(rel)
     this.remapMeta(rel)
     this.graph.removed(rel)
@@ -236,7 +278,7 @@ export class Vault {
   // ---------- search ----------
   /** Every event mentioned in the notes (qvarch://event/<day>/<id>): its id → the notes (paths). */
   eventMentions(): Record<string, string[]> {
-    return eventMentions(this.tree(), (p) => this.read(p))
+    return this.lookup.eventMentions()
   }
   /** «Связи»: the notes linking here, and the related ones with why. */
   related(rel: string): { backlinks: string[]; related: RelatedNote[] } {
@@ -264,54 +306,13 @@ export class Vault {
   }
   /** A shared note's metadata by its document (where the shared states are kept; set once they are). */
   sharedMeta: (doc: string) => DocAi = () => NO_DOC_AI
-  /**
-   * All notes whose name or text has the query (any case), a few matching lines of each; the ones its graph finds
-   * (`#тег`, a table, a request…) — with why; the ones whose metadata has it (the AI's memory, its turns) — with where.
-   */
+  /** The notes a query finds: by name and text, by their graph, by their AI metadata (see VaultLookup.search). */
   search(q: string, limit = 60): VaultHit[] {
-    const tree = this.tree()
-    const hits = searchNotes(tree, (p) => this.read(p), q, limit)
-    const add = (path: string, more: Pick<VaultHit, 'via' | 'meta'>) => {
-      const hit = hits.find((h) => h.path === path)
-      if (hit) Object.assign(hit, more)
-      else if (hits.length < limit) hits.push({ path, name: basename(path, '.md'), inName: false, count: 0, lines: [], ...more })
-    }
-    for (const [path, via] of this.graph.search(q)) add(path, { via })
-    const own = this.meta.allDocAi()
-    const walk = (ns: VaultNode[]): void =>
-      ns.forEach((n) => {
-        if (n.dir) return walk(n.children ?? [])
-        if (n.board) return
-        const ai = n.doc ? this.sharedMeta(n.doc) : (own.get(n.path) ?? NO_DOC_AI)
-        const meta = ai.memory || ai.turns.length ? metaHits(ai, q) : []
-        if (meta.length) add(n.path, { meta })
-      })
-    walk(tree)
-    return hits
+    return this.lookup.search(q, limit)
   }
   /** The notes and boards that have this text as it is (`limit` — at most this many found). */
   notesWith(needle: string, limit = Infinity): string[] {
-    const out: string[] = []
-    const walk = (ns: VaultNode[]): void => {
-      for (const n of ns) {
-        if (out.length >= limit) return
-        if (n.dir) walk(n.children ?? [])
-        else if (this.readOr(n.path).includes(needle)) out.push(n.path)
-      }
-    }
-    walk(this.tree())
-    return out
-  }
-  private readOr(rel: string): string {
-    try {
-      return this.read(rel)
-    } catch {
-      return ''
-    }
-  }
-  /** Some note or board has this text. */
-  private usedBy(needle: string): boolean {
-    return this.notesWith(needle, 1).length > 0
+    return this.lookup.notesWith(needle, limit)
   }
 
   // ---------- audio and pictures of the notes ----------
@@ -354,7 +355,8 @@ export class Vault {
     return this.bundles.exportDoc(rel, withRuns, app)
   }
   importDoc(b: DocBundle, dir: string): PlacedDoc {
-    return this.bundles.importDoc(b, dir)
+    // (its notes are written and marked past `write`)
+    return this.changing(() => this.bundles.importDoc(b, dir))
   }
   /** A bundle's original, where it was exported from in this vault (none — not here). */
   originalOf(b: DocBundle): PlacedDoc | undefined {

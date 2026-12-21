@@ -1,5 +1,5 @@
+import { lazyView } from '@renderer/lib/lazyView'
 import { blockView } from '../../ui/blockView'
-import BlockBrowser from './BlockBrowser.vue'
 
 /** Live pages in tabs. */
-export const browserView = blockView(BlockBrowser, ['src', 'path', 'line', 'onChange'])
+export const browserView = blockView(lazyView(() => import('./BlockBrowser.vue')), ['src', 'path', 'line', 'onChange'])

@@ -1,6 +1,7 @@
 import { computed, onBeforeUnmount, ref, shallowRef, watch, type Ref } from 'vue'
 import { cutCursor, dayKey } from '@shared/timeline'
 import type { DayData, LiveStatus } from '@shared/types'
+import { RevisionGate } from '@shared/tracker/revisionGate'
 
 const empty = (day: string): DayData => ({ day, calls: [], entries: [], notes: [] })
 
@@ -22,15 +23,19 @@ export function useDay(day: Ref<string>) {
   const now = useNow()
   const isToday = computed(() => day.value === dayKey(now.value))
 
+  /** The live day's revision taken (the same again — the day did not change: its views are not recomputed). */
+  const liveRev = new RevisionGate()
   async function reload(): Promise<void> {
     const requested = day.value
     const d = await window.qa.getDay(requested)
-    if (requested === day.value) data.value = d
+    if (requested !== day.value) return
+    data.value = d
+    liveRev.reset()
   }
 
   const off = window.qa.onDayState((msg) => {
     live.value = msg.live
-    if (msg.day.day === day.value) data.value = msg.day
+    if (msg.day.day === day.value && !liveRev.seen(msg.day.day, msg.dayRev)) data.value = msg.day
   })
   onBeforeUnmount(off)
   watch(day, () => void reload(), { immediate: true })

@@ -3,6 +3,8 @@ import type { HarnessRun } from './model'
 
 /** Whether a run goes on: started, not ended, its plan not waiting for «Начать». */
 export const isHarnessGoing = (run: Pick<HarnessRun, 'phase'>): boolean => !HARNESS_ENDED.includes(run.phase) && run.phase !== 'confirm'
+/** Whether a run waits for the person: its plan to take, a question of its own. */
+export const harnessWantsPerson = (run: Pick<HarnessRun, 'phase'>): boolean => run.phase === 'help' || run.phase === 'confirm'
 
 /**
  * What each note shows of the harness in it: its newest run only — an older one (its chat replaced, another chat of the
@@ -18,7 +20,7 @@ export function harnessDocSignals(runs: Iterable<Pick<HarnessRun, 'doc' | 'phase
   }
   const m = new Map<string, AiSignal>()
   for (const [doc, run] of newest) {
-    if (run.phase === 'help' || run.phase === 'confirm') m.set(doc, 'human')
+    if (harnessWantsPerson(run)) m.set(doc, 'human')
     else if (isHarnessGoing(run)) m.set(doc, 'work')
   }
   return m

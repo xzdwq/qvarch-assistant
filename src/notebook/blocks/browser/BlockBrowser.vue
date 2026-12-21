@@ -2,6 +2,8 @@
 import FoldHead from '../../ui/FoldHead.vue'
 import { useBlockFold } from '../../ui/blockFold'
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { sizeText } from '@shared/sizeText'
+import { durationText } from '@shared/timeText'
 import { remoteError } from '../../../shared/remoteError'
 import { joinFence, splitFence } from '@nb/domain/fence'
 import { publishToNote } from '@nb/engine'
@@ -336,8 +338,8 @@ const total = computed(() => net.value.reduce((s, n) => s + (n.size ?? 0), 0))
 const sinceStart = (ts?: number) => (ts && net.value.length ? Math.max(0, ts - t0.value) * 1000 : undefined)
 const bar = (n: NetItem) => ({ left: `${((n.t0 - t0.value) / span.value) * 100}%`, width: `${Math.max(0.4, ((n.ms ?? 0) / 1000 / span.value) * 100)}%` })
 const mark = (ts?: number) => (ts ? `${((ts - t0.value) / span.value) * 100}%` : undefined)
-const ms = (v?: number) => (v === undefined ? '' : v < 1000 ? `${Math.round(v)} мс` : `${(v / 1000).toFixed(2)} с`)
-const bytes = (b?: number) => (b === undefined ? '' : b < 1024 ? `${b} Б` : b < 1024 * 1024 ? `${(b / 1024).toFixed(1)} КБ` : `${(b / 1024 / 1024).toFixed(2)} МБ`)
+const ms = (v?: number) => durationText(v, { places: 2 })
+const bytes = (b?: number) => (b === undefined ? '' : sizeText(b))
 const nameOf = (u: string) => {
   try {
     const x = new URL(u)

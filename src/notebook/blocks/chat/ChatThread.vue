@@ -39,17 +39,36 @@ const complete = computed(() => chat.isComplete(props.room))
 const me = chat.me
 const online = chat.online
 // (people and their agents: both mentioned by «@»)
+// (the same list while its people are the same: any room's change makes a new one, and every message would redraw)
+let lastMembers: Array<{ id: string; name: string }> = []
 const members = computed(() => {
   const r = chat.roomOf(props.room)
-  return r ? mentionable(r) : []
+  const now = r ? mentionable(r) : []
+  const same = now.length === lastMembers.length && now.every((m, i) => m.id === lastMembers[i].id && m.name === lastMembers[i].name)
+  return same ? lastMembers : (lastMembers = now)
 })
 
 const list = ref<HTMLElement>()
 const composer = ref<InstanceType<typeof ChatComposer>>()
 defineExpose({ focus: () => composer.value?.focus() })
-const day = (t: number) => new Date(t).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })
-/** A day's line above the first message of each day. */
-const newDay = (i: number) => i === 0 || day(messages.value[i - 1].at) !== day(messages.value[i].at)
+const dayWords = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long' })
+const day = (t: number) => dayWords.format(t)
+const dayKey = (t: number) => {
+  const d = new Date(t)
+  return d.getFullYear() * 400 + d.getMonth() * 32 + d.getDate()
+}
+/** The messages that open a day (a day's line above each): found once per feed, not per redraw. */
+const dayStarts = computed(() => {
+  const out = new Set<number>()
+  let before = NaN
+  messages.value.forEach((m, i) => {
+    const k = dayKey(m.at)
+    if (k !== before) out.add(i)
+    before = k
+  })
+  return out
+})
+const newDay = (i: number) => dayStarts.value.has(i)
 
 /** Near the bottom — a new message keeps it there; reading above — the place stays. */
 const atBottom = () => !list.value || list.value.scrollHeight - list.value.scrollTop - list.value.clientHeight < 60

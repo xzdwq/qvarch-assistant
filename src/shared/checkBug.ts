@@ -1,4 +1,6 @@
 import { kindMeta, reqLine, type CheckProblem, type CheckReq } from './check'
+import { clockText, momentText } from './timeText'
+import { urlHost } from './url'
 
 /**
  * A bug as a note: what is filled in by hand (steps, expected, actual) and what the browser found — each finding
@@ -19,14 +21,6 @@ export interface BugDraft {
   when: number
 }
 
-const fmt = (t: number) => new Date(t).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
-const hostOf = (u: string) => {
-  try {
-    return new URL(u).host
-  } catch {
-    return u
-  }
-}
 /** A body made readable: JSON indented, the rest as is; cut when long. */
 function pretty(s: string | undefined, max: number): string {
   if (!s) return ''
@@ -52,8 +46,7 @@ function httpBlock(r: CheckReq, n: number): string {
 }
 const cell = (s: string) => s.replace(/\|/g, '\\|').replace(/\n/g, ' ')
 const fmtSpan = (a: number, b: number) => {
-  const t = (x: number) => new Date(x).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
-  return b - a > 1000 ? `${fmt(a)} – ${t(b)}` : fmt(a)
+  return b - a > 1000 ? `${momentText(a)} – ${clockText(b, { seconds: true })}` : momentText(a)
 }
 /** Exactly where: the request (a spinner — the one it waits for), the message, the cell's text — never only the kind. */
 export function whereOf(p: CheckProblem): string {
@@ -82,7 +75,7 @@ export function mergeFound(list: CheckProblem[]): CheckProblem[] {
 export function bugNote(d: BugDraft): string {
   // (the title is the note's name — the notebook shows it over the text)
   const found0 = d.problems.length
-  const out: string[] = [`> [!${found0 ? 'warning' : 'info'}] Журнал · ${fmt(d.when)} · ${hostOf(d.page)}${found0 ? ` · найдено: ${found0}` : ''}`, `> Страница: ${d.page}`, '']
+  const out: string[] = [`> [!${found0 ? 'warning' : 'info'}] Журнал · ${momentText(d.when)} · ${urlHost(d.page, d.page)}${found0 ? ` · найдено: ${found0}` : ''}`, `> Страница: ${d.page}`, '']
   out.push('## Шаги', '', d.steps.trim() || `1. Открыть ${d.page}\n2. `, '')
   if (d.scenario?.length) {
     const code = d.scenario.join('\n')
@@ -120,7 +113,7 @@ export function bugNote(d: BugDraft): string {
     })
   }
   if (d.shot) out.push('## Скриншот', '', `![[${d.shot}]]`, '')
-  out.push('## История', '', `- ${fmt(d.when)} — записано из «Проверки» в браузере`, '')
+  out.push('## История', '', `- ${momentText(d.when)} — записано из «Проверки» в браузере`, '')
   return out.join('\n')
 }
 

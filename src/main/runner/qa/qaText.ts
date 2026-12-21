@@ -1,3 +1,4 @@
+import { cutText } from '../../../shared/cutText'
 import type { Exchange } from '../traffic'
 
 /** The words of the `qa` checks: counts, paths, a request's line, a step's failure. */
@@ -23,6 +24,6 @@ export const stepError = (e: unknown, sec: number) => {
   const what = /waiting for (.+)/.exec(m)?.[1]
   return /Timeout \d+ms exceeded/.test(m) && what ? `не найден или недоступен за ${sec} с: ${what.trim()}` : m.split('\n')[0]
 }
-export const short = (s: string, n = 60) => (s.length > n ? `${s.slice(0, n)}…` : s)
+export const short = (s: string, n = 60) => cutText(s, n)
 /** A request and its answer in one line: «POST /api/x → 200». */
 export const line = (x: Exchange) => `${x.method} ${pathOf(x.url)} → ${x.status === undefined ? '…' : x.status === 0 ? 'не дошёл' : x.status}`

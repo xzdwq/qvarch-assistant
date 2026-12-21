@@ -29,6 +29,8 @@ export class SharedStates {
   constructor(
     root: string,
     private readonly vaultRoot: string,
+    /** A folder's link written or removed (the notebook's tree shows a shared folder's space). */
+    private readonly onLinkChanged: () => void = () => undefined,
   ) {
     this.dir = join(root, 'shared')
   }
@@ -133,8 +135,12 @@ export class SharedStates {
   /** A folder's link kept (none — the folder is no longer shared). */
   writeLink(dir: string, link: Omit<SharedFolderLink, 'dir'> | null): void {
     const f = join(this.folder(dir), SPACE_LINK_FILE)
-    if (!link) return rmSync(f, { force: true })
-    writeFileSync(`${f}.tmp`, JSON.stringify({ space: link.space, docs: link.docs }, null, 2))
-    renameSync(`${f}.tmp`, f)
+    try {
+      if (!link) return rmSync(f, { force: true })
+      writeFileSync(`${f}.tmp`, JSON.stringify({ space: link.space, docs: link.docs }, null, 2))
+      renameSync(`${f}.tmp`, f)
+    } finally {
+      this.onLinkChanged()
+    }
   }
 }

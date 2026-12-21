@@ -35,11 +35,6 @@ export function componentCatalog(): ComponentEntry[] {
     return [{ kind: spec.kind, title: spec.title, hint: cmd?.hint ?? '', ...(sample ? { sample } : {}), ...(spec.guide ? { guide: spec.guide } : {}) }]
   })
 }
-/** The components in a line each (the agent's prompt). */
-export const componentsBrief = (): string =>
-  componentCatalog()
-    .map((c) => `- ${c.title} (${c.kind})${c.hint ? ` — ${c.hint}` : ''}`)
-    .join('\n')
 /** A component written out (one kind, or all): what it is for, how to set it, its sample. */
 export function componentsGuide(kind?: string): string {
   const list = componentCatalog().filter((c) => !kind || c.kind === kind.trim().toLowerCase())

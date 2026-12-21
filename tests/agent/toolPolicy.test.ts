@@ -11,19 +11,10 @@ const tools: ToolMeta[] = [
 ]
 
 describe('agent tools: the set of a step', () => {
-  it("the core and the section's own; the others not", () => {
-    const s = activeToolNames(tools, 'browser', new Set())
-    expect([...s].sort()).toEqual(['ext_put', 'kb_search', 'page_click', 'page_eval'])
-  })
-  it('a section loaded by the agent joins the set', () => {
-    expect(activeToolNames(tools, 'browser', new Set(['work'])).has('work_block_add')).toBe(true)
-  })
-  it('a tool with no areas is a notebook one', () => {
-    expect(activeToolNames(tools, 'notebook', new Set()).has('note_read')).toBe(true)
-    expect(activeToolNames(tools, 'work', new Set()).has('note_read')).toBe(false)
-  })
-  it('no section (a client outside the app) — every tool', () => {
-    expect(activeToolNames(tools, undefined, new Set()).size).toBe(tools.length)
+  it('only the ones always at hand until the agent loads more — by name', () => {
+    const all = [...tools, { name: 'tools_find', areas: ['core'] as const }, { name: 'link_read', areas: ['core'] as const }]
+    expect([...activeToolNames(all, new Set())].sort()).toEqual(['link_read', 'tools_find'])
+    expect([...activeToolNames(all, new Set(['page_click', 'nope']))].sort()).toEqual(['link_read', 'page_click', 'tools_find'])
   })
   it("a group of tools put in an area keeps a tool's own areas", () => {
     const g = inArea('work', [{ name: 'a' }, { name: 'b', areas: ['browser'] as const }])

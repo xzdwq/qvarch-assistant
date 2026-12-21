@@ -1,4 +1,5 @@
 import type { ConflictCause, PlanItem } from './release'
+import { clockText, pad2 } from './timeText'
 
 /**
  * How the "Релиз" section reads the plan: formatting, the summary of the chronology, the manual cherry-pick
@@ -13,8 +14,7 @@ export function formatDateTime(iso?: string | null): string {
   if (!iso) return ''
   const d = new Date(iso)
   if (isNaN(d.getTime())) return iso
-  const p = (n: number) => String(n).padStart(2, '0')
-  return `${p(d.getDate())}.${p(d.getMonth() + 1)}.${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
+  return `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}.${d.getFullYear()} ${clockText(d.getTime(), { seconds: true })}`
 }
 
 /** 999 → "999", 1500 → "1.5k", 12345 → "12k". */

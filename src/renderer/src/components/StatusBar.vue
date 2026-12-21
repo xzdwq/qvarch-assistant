@@ -2,6 +2,7 @@
 const version = __APP_VERSION__
 import { computed } from 'vue'
 import { agoShort, memoryShort } from '@shared/browser/tabStats'
+import { clockText } from '@shared/timeText'
 import { useDay } from '../lib/useDay'
 import { todayKey } from '../lib/today'
 import { termLight, useTermSessions } from '../lib/terminal'
@@ -11,6 +12,8 @@ import { useTransport } from '../lib/transport'
 import { aiWaiting, aiWorking } from '../lib/aiSignals'
 import { noteTitle, openNote } from '../lib/mentions'
 import { useTabStats } from '../lib/useTabStats'
+import { aiPulseNow } from '../lib/agent/aiPulse'
+import { agentPanelIfAny } from '../app/agent/agentPanelContext'
 import Icon from './Icon.vue'
 
 /**
@@ -26,7 +29,23 @@ const terms = useTermSessions()
 const transport = useTransport()
 const { live, now } = useDay(todayKey)
 const { stats: tab, now: tabNow } = useTabStats()
-const clock = computed(() => new Date(now.value).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' }))
+const clock = computed(() => clockText(now.value, { seconds: true }))
+const panel = agentPanelIfAny()
+/** The AI's light: every chat's (the panel there), else the notes' (a harness run in a note). */
+const pulse = computed(() => {
+  if (panel && aiPulseNow.value) return aiPulseNow.value
+  const note = aiWaiting.value[0] ?? aiWorking.value[0]
+  if (!note) return undefined
+  const waiting = !!aiWaiting.value.length
+  const notes = waiting ? aiWaiting.value : aiWorking.value
+  return { state: waiting ? 'waiting' : 'working', text: `${waiting ? 'ИИ ЖДЁТ' : 'ИИ РАБОТАЕТ'}${notes.length > 1 ? ` · ${notes.length}` : ''}`, hint: `${waiting ? 'ИИ ждёт вас' : 'ИИ работает'}: ${notes.map(noteTitle).join(', ')} — открыть`, note } as const
+})
+function openPulse(): void {
+  const p = pulse.value
+  if (!p) return
+  if ('room' in p) panel?.show(p.room)
+  else openNote(p.note)
+}
 const date = computed(() => new Date(now.value).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' }))
 </script>
 
@@ -41,14 +60,15 @@ const date = computed(() => new Date(now.value).toLocaleDateString('ru-RU', { da
     </button>
     <button v-if="recState.on" class="it term rec tw:inline-flex tw:items-center tw:gap-6 tw:flex-none tw:h-18 tw:py-0 tw:px-4 tw:border-0 tw:bg-transparent tw:[font:inherit] tw:tracking-[inherit] tw:cursor-default tw:text-down-fg tw:hover:enabled:bg-hover tw:hover:enabled:border-border-3" title="Браузер записывает запросы — открыть" @click="emit('browser')"><i class="led err blinkrec tw:animate-[Shared-blink-35_1s_steps(2)_infinite] tw:w-6 tw:h-6 tw:rounded-[50%] tw:bg-down"></i>REC · {{ recItems.length }}</button>
     <button
-      v-if="aiWaiting.length || aiWorking.length"
-      class="it tw:inline-flex tw:items-center tw:gap-6 tw:flex-none tw:h-18 tw:py-0 tw:px-4 tw:border-0 tw:bg-transparent tw:[font:inherit] tw:tracking-[inherit] tw:cursor-default tw:hover:bg-hover"
-      :class="aiWaiting.length ? 'tw:text-warn-fg' : 'tw:text-up-fg'"
-      :title="aiWaiting.length ? `ИИ ждёт вас: ${aiWaiting.map(noteTitle).join(', ')} — открыть` : `ИИ работает: ${aiWorking.map(noteTitle).join(', ')} — открыть`"
-      @click="openNote(aiWaiting[0] ?? aiWorking[0])"
+      v-if="pulse"
+      class="it ai tw:inline-flex tw:items-center tw:gap-6 tw:min-w-0 tw:max-w-[360px] tw:h-18 tw:py-0 tw:px-4 tw:border-0 tw:bg-transparent tw:[font:inherit] tw:tracking-[inherit] tw:cursor-default tw:hover:bg-hover"
+      :class="pulse.state === 'waiting' ? 'tw:text-warn-fg' : 'tw:text-up-fg'"
+      :title="pulse.hint"
+      @click="openPulse"
     >
-      <template v-if="aiWaiting.length"><Icon name="users" :size="11" class="tw:animate-[Shared-blink-35_1s_steps(2)_infinite]" />ИИ ЖДЁТ<template v-if="aiWaiting.length > 1"> · {{ aiWaiting.length }}</template></template>
-      <template v-else><i class="led tw:w-6 tw:h-6 tw:rounded-[50%] tw:bg-up tw:animate-pulse tw:[box-shadow:0_0_6px_color-mix(in_srgb,var(--up)_60%,transparent)]"></i>ИИ РАБОТАЕТ<template v-if="aiWorking.length > 1"> · {{ aiWorking.length }}</template></template>
+      <Icon v-if="pulse.state === 'waiting'" name="users" :size="11" class="tw:flex-none tw:animate-[Shared-blink-35_1s_steps(2)_infinite]" />
+      <i v-else class="led tw:flex-none tw:w-6 tw:h-6 tw:rounded-[50%] tw:bg-up tw:animate-pulse tw:[box-shadow:0_0_6px_color-mix(in_srgb,var(--up)_60%,transparent)]"></i>
+      <span class="tw:truncate">{{ pulse.text }}</span>
     </button>
     <template v-if="tab">
       <span class="sep tw:flex-none tw:w-1 tw:h-12 tw:bg-border-2"></span>

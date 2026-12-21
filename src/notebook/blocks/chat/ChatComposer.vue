@@ -20,6 +20,10 @@ import { useMentionInput } from './useMentionInput'
 import { useVoiceRecord } from './useVoiceRecord'
 import { pickedIn } from './pickedAddressees'
 import { addresseeIn, withAddressee } from '@shared/transport/chatAddressees'
+import { noteMention, type MentionItem, type MentionKind } from '@shared/agent/mentionSources'
+import { placeName } from '@shared/agent/places'
+import { places as pinnedPlaces } from '@renderer/lib/agent/places'
+import { files as noteFiles, loadTree } from '@nb/workspace/vaultTreeStore'
 
 const props = defineProps<{ room: string }>()
 const reply = defineModel<ChatReply | undefined>('reply')
@@ -35,11 +39,24 @@ const members = computed(() => {
   const r = chat.roomOf(props.room)
   return r ? callable(r, me.value) : []
 })
-const mention = useMentionInput(text, input, () => members.value, () => me.value)
 // (the AI picked at the input: every message goes to it — its `@Имя` put in front when sent; an agent called in the text wins)
 const roomAgents = computed(() => chat.roomOf(props.room)?.agents ?? [])
 /** The agents one may call here: one's own, the others' ones open to all. */
 const agents = computed(() => roomAgents.value.filter((a) => a.owner === me.value || a.open))
+/** One's own AI is here: «@» offers what it can read too — notes (by `[[link]]`) and the pinned folders. */
+const ownAgent = computed(() => agents.value.some((a) => a.owner === me.value))
+const memberItems = computed<MentionItem[]>(() => members.value.filter((d) => d.id !== me.value).map((d) => ({ kind: 'member', id: d.id, label: d.name })))
+const noteItems = computed(() => (ownAgent.value ? noteFiles.value.map(noteMention) : []))
+const placeItems = computed<MentionItem[]>(() => (ownAgent.value ? pinnedPlaces.value.map((p) => ({ kind: 'place', id: p, label: placeName(p), hint: p })) : []))
+const mention = useMentionInput(text, input, { member: () => memberItems.value, note: () => noteItems.value, place: () => placeItems.value })
+// (the notes' list read once if nobody has yet: the notebook not opened since the start)
+watch(
+  () => ownAgent.value && text.value.includes('@'),
+  (on) => void (on && !noteFiles.value.length && loadTree().catch(() => undefined)),
+)
+/** Each kind's look in the «@» list. */
+const MENTION_ICONS: Record<MentionKind, string> = { member: 'users', note: 'note', place: 'folder' }
+const mentionOpen = computed({ get: () => mention.options.value.length > 0, set: (on) => void (on || mention.dismiss()) })
 /** What is sent, addressed to the AI picked (nothing typed — as is: a mention alone is no message; files and voices take it). */
 const addressed = (t: string, alone = false) => (t.trim() || alone ? withAddressee(t, addresseeIn(pickedIn(props.room), agents.value), roomAgents.value) : t)
 
@@ -56,7 +73,29 @@ function onKey(e: KeyboardEvent): void {
   submit()
 }
 // ---------- what goes with the message: files, notes / folders of the notebook ----------
-const { drafts, refused, add: addDrafts, addNotes, remove: removeDraft, onPaste, onDragOver, onDrop } = useChatDrafts()
+const { drafts, refused, add: addDrafts, addNotes, remove: removeDraft, onPaste, onDragOver, onDrop: dropFiles } = useChatDrafts()
+/** Words put where the caret is (the input focused after). */
+function insertText(words: string): void {
+  const el = input.value
+  const at = el?.selectionStart ?? text.value.length
+  const to = el?.selectionEnd ?? at
+  const before = text.value.slice(0, at)
+  const pad = before && !/\s$/.test(before) ? ' ' : ''
+  text.value = `${before}${pad}${words}${text.value.slice(to)}`
+  void nextTick(() => {
+    const caret = at + pad.length + words.length
+    el?.focus()
+    el?.setSelectionRange(caret, caret)
+  })
+}
+/** Files dropped: sent with the message; with Alt — their paths written in instead (a reference the agent reads). */
+function onDrop(e: DragEvent): void {
+  const files = e.dataTransfer?.files
+  if (!e.altKey || !files?.length) return dropFiles(e)
+  e.preventDefault()
+  e.stopPropagation()
+  insertText([...files].map((f) => window.qa.pathForFile(f)).filter(Boolean).join(' '))
+}
 defineExpose({ onDragOver, onDrop, focus: () => input.value?.focus() })
 const sending = ref(false)
 const sendError = ref('')
@@ -173,19 +212,20 @@ const placeholder = computed(() => (harnessOn.value ? 'Цель работы · 
       </span>
       <button class="tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-24 tw:h-24 tw:p-0 tw:border-0 tw:rounded-full tw:bg-transparent tw:text-muted tw:hover:bg-hover tw:hover:text-text" title="Не отвечать" @click="reply = undefined"><Icon name="x" :size="12" /></button>
     </div>
-    <!-- «@»: the members to mention -->
-    <div v-if="mention.options.value.length" class="tw:flex tw:flex-wrap tw:gap-4">
+    <!-- «@»: members, notes, pinned folders — a menu over the input (the input keeps the typing and the keys) -->
+    <Popover v-model:open="mentionOpen" :anchor="input" :width="(el) => Math.min(el.offsetWidth, 360)" align-left :esc="false" class="tw:fixed tw:z-5000 tw:flex tw:flex-col tw:p-4 tw:border tw:border-border-2 tw:rounded-r3 tw:bg-pop tw:shadow-pop tw:overflow-y-auto" @mousedown.prevent>
       <button
         v-for="(d, k) in mention.options.value"
-        :key="d.id"
-        class="tw:inline-flex tw:items-center tw:h-24 tw:py-0 tw:px-10 tw:border tw:border-border-2 tw:rounded-full tw:bg-transparent tw:text-[12px] tw:[&.on]:border-accent tw:[&.on]:bg-accent/15"
+        :key="`${d.kind}:${d.id}`"
+        class="tw:flex tw:items-center tw:gap-8 tw:min-w-0 tw:h-28 tw:py-0 tw:px-8 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-left tw:text-[12.5px] tw:hover:bg-hover tw:[&.on]:bg-accent/15"
         :class="{ on: k === mention.pick.value }"
-        @mousedown.prevent
         @click="mention.choose(d)"
       >
-        @{{ d.name }}
+        <Icon :name="MENTION_ICONS[d.kind]" :size="13" class="tw:flex-none tw:text-muted" />
+        <span class="tw:flex-none tw:max-w-[60%] tw:truncate">{{ d.label }}</span>
+        <span v-if="d.hint" class="tw:min-w-0 tw:truncate tw:text-dim tw:text-[11px]">{{ d.hint }}</span>
       </button>
-    </div>
+    </Popover>
     <!-- what goes with the message: pictures as pictures, files and notes / folders by name -->
     <div v-if="drafts.length" class="tw:flex tw:flex-wrap tw:gap-6">
       <span v-for="(d, k) in drafts" :key="k" class="tw:relative tw:inline-flex tw:items-center tw:gap-6 tw:h-56 tw:max-w-220 tw:border tw:border-border-2 tw:rounded-[12px] tw:bg-bg/60 tw:overflow-hidden" :class="draftPicture(d) ? 'tw:p-0' : 'tw:pl-10 tw:pr-24'" :title="d.kind === 'notes' ? `${d.rel}${d.withRuns ? ' · с результатами запусков' : ''}` : undefined">

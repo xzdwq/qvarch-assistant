@@ -7,6 +7,7 @@
  */
 
 import type { QaMark } from './browser/constants'
+import { cutText } from './cutText'
 
 /** What a field is (looked at in the page before the tries). */
 export interface FieldInfo {
@@ -177,17 +178,16 @@ export interface MatrixVerdict {
   /** Why / what was said / what went. */
   detail: string
 }
-const short = (s: string, n = 80) => (s.length > n ? `${s.slice(0, n)}…` : s)
 const errText = (res?: string) => {
   if (!res) return ''
   try {
     const j = JSON.parse(res) as Record<string, unknown>
     const m = j.message ?? j.error ?? j.detail ?? j.title ?? (Array.isArray(j.errors) ? (j.errors as Array<Record<string, unknown>>).map((e) => e.message ?? e).join('; ') : undefined)
-    if (m) return short(Array.isArray(m) ? m.join('; ') : String(m), 160)
+    if (m) return cutText(Array.isArray(m) ? m.join('; ') : String(m), 160)
   } catch {
     // not JSON
   }
-  return short(res.replace(/\s+/g, ' ').trim(), 160)
+  return cutText(res.replace(/\s+/g, ' ').trim(), 160)
 }
 export function judge(c: MatrixCase, required: boolean, obs: MatrixObs): MatrixVerdict {
   const hint = obs.hints.join(' · ')
@@ -196,7 +196,7 @@ export function judge(c: MatrixCase, required: boolean, obs: MatrixObs): MatrixV
   const good = obs.muts.filter((m) => (m.status ?? 0) >= 200 && (m.status ?? 0) < 300)
   const bad4 = obs.muts.find((m) => (m.status ?? 0) >= 400)
   // (what went and what was stored are columns of their own; the field's look — only when nothing tells more)
-  const shown = obs.shown !== undefined && obs.shown !== c.value && obs.stored === undefined ? `в поле стало «${short(obs.shown, 40)}»` : ''
+  const shown = obs.shown !== undefined && obs.shown !== c.value && obs.stored === undefined ? `в поле стало «${cutText(obs.shown, 40)}»` : ''
   if (good.length && !bad4) {
     const sentEmpty = obs.sent?.has && (obs.sent.value === null || obs.sent.value === '') && c.value.trim() !== ''
     if (c.empty && required) return { state: 'warn', result: 'Принято', detail: 'пустое значение принято, а поле обязательное' }
@@ -211,12 +211,12 @@ export function judge(c: MatrixCase, required: boolean, obs: MatrixObs): MatrixV
   if (bad4) {
     const said = errText(bad4.res)
     if (!hint) return { state: 'warn', result: `Сервер отказал (${bad4.status})`, detail: `форма об этом не сказала${said ? `; сервер: ${said}` : ''}` }
-    return { state: 'ok', result: `Сервер отказал (${bad4.status})`, detail: `на форме: ${short(hint, 120)}${said ? `; сервер: ${said}` : ''}` }
+    return { state: 'ok', result: `Сервер отказал (${bad4.status})`, detail: `на форме: ${cutText(hint, 120)}${said ? `; сервер: ${said}` : ''}` }
   }
   // nothing sent
   if (obs.error && REFUSED_BY_INPUT.test(obs.error)) return { state: 'ok', result: 'Поле не принимает', detail: 'такое значение в поле не ввести (браузер не даёт)' }
-  if (hint) return { state: 'ok', result: 'Форма не пустила', detail: short(hint, 160) }
+  if (hint) return { state: 'ok', result: 'Форма не пустила', detail: cutText(hint, 160) }
   // the scenario stopped short (not the form refusing, not the field): the try never got to its save — failed
-  if (obs.error) return { state: 'fail', result: 'Сценарий не прошёл', detail: `шаг не выполнился: ${short(obs.error.split('\n')[0], 160)}` }
+  if (obs.error) return { state: 'fail', result: 'Сценарий не прошёл', detail: `шаг не выполнился: ${cutText(obs.error.split('\n')[0], 160)}` }
   return { state: 'warn', result: 'Не сохранилось', detail: `запрос не ушёл, и форма ничего не сказала${shown ? `; ${shown}` : ''}` }
 }

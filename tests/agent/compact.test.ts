@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { COMPACT_KEEP_RECENT, compactSplit, summaryPrompt } from '../../src/shared/agent/compact'
+import { COMPACT_KEEP_RECENT, compactSplit, keepRecentSummaries, summaryPrompt } from '../../src/shared/agent/compact'
 import { buildPack, type PackMessage } from '../../src/shared/agent/contextPack'
 
 const msgs = (n: number, size = 10): PackMessage[] => Array.from({ length: n }, (_, i) => ({ name: i % 2 ? 'ИИ' : 'Я', text: `${i}:`.padEnd(size, 'x'), seq: i + 1 }))
@@ -45,5 +45,14 @@ describe('buildPack with a summary', () => {
     const talk = p.prompt.slice(p.prompt.indexOf('Обсуждение:'))
     expect(talk.indexOf('## Цель')).toBeGreaterThan(0)
     expect(talk.indexOf('## Цель')).toBeLessThan(talk.indexOf('0:'))
+  })
+})
+
+describe('keepRecentSummaries', () => {
+  it('within the limit — the same object; past it — the latest written stay, ones without a time go first', () => {
+    const all = { a: { at: 3 }, b: {}, c: { at: 1 }, d: { at: 5 } }
+    expect(keepRecentSummaries(all, 4)).toBe(all)
+    expect(Object.keys(keepRecentSummaries(all, 2)).sort()).toEqual(['a', 'd'])
+    expect(Object.keys(keepRecentSummaries(all, 3)).sort()).toEqual(['a', 'c', 'd'])
   })
 })

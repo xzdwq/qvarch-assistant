@@ -2,6 +2,7 @@ import type { TaskRef } from '../jira'
 import type { Quick } from '../quickadd'
 import { REPEAT_RULES, type Remind, type RepeatRule } from '../repeat'
 import { dayStart } from '../timeline'
+import { clockText } from '../timeText'
 import type { Ms } from '../types'
 
 /**
@@ -27,7 +28,7 @@ export function remindModeOf(r: Remind | undefined): RemindMode {
 /** The reminder chip's short label ('' — off). */
 export function remindShort(mode: RemindMode, at: Ms): string {
   if (mode === 'off') return ''
-  if (mode === 'at') return new Date(at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
+  if (mode === 'at') return clockText(at)
   const n = Number(mode.slice(1))
   return n === 0 ? 'в начале' : n < 60 ? `за ${n}м` : `за ${n / 60}ч`
 }

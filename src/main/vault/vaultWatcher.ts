@@ -1,6 +1,7 @@
 import { watch, type FSWatcher } from 'node:fs'
 import { sep } from 'node:path'
 import { IMAGE_REL } from '../../shared/vault'
+import { treeShowsPath } from '../../shared/vaultTree'
 import { AUDIO_REL } from './vaultMedia'
 import type { VaultFiles } from './vaultFiles'
 
@@ -20,7 +21,14 @@ export class VaultWatcher {
     private onChange: (paths: string[]) => void,
     /** A picture / a recording put into the vault outside the app (its dot folder is watched for that only). */
     private onMedia: (rels: string[]) => void = () => undefined,
+    /** Something the tree shows changed on disk (told at once, not our own save). */
+    private onTree: () => void = () => undefined,
   ) {}
+
+  /** Outside changes are heard (a tree kept between them can be trusted). */
+  get active(): boolean {
+    return !!this.watcher
+  }
 
   start(): void {
     try {
@@ -28,6 +36,7 @@ export class VaultWatcher {
         if (!name) return
         const rel = String(name).split(sep).join('/')
         if (isMediaRel(rel)) return this.onMedia([rel])
+        if (treeShowsPath(rel) && !this.files.isOwnSave(rel)) this.onTree()
         if (rel.split('/').some((p) => p.startsWith('.')) || rel.endsWith('.tmp')) return
         this.pending.add(rel)
         clearTimeout(this.timer)

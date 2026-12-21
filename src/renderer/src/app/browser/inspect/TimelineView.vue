@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { niceMax, stackPaths } from '@shared/browser/inspect/chartPaths'
-import { ANIM_COST_WORDS, REQ_CAT_WORDS, reqCat, TASK_KINDS, TASK_WORDS, type AnimCost, type TaskKind } from '@shared/browser/inspect/constants'
+import { ANIM_COST_COLORS, ANIM_COST_WORDS, ANIM_COSTS, REQ_CAT_WORDS, reqCat, TASK_KINDS, TASK_WORDS, type TaskKind } from '@shared/browser/inspect/constants'
 import { ms } from '@shared/browser/inspect/inspectReport'
 import { kb } from '@shared/browser/inspect/siteFacts'
 import { packLanes, taskLabel } from '@shared/browser/inspect/timeline'
@@ -56,7 +56,6 @@ const reqs = computed(() => {
   const lanes = packLanes(list.map((r) => ({ start: r.start, end: r.end ?? props.to })), 8)
   return list.map((r, k) => ({ r, lane: lanes[k] }))
 })
-const COST_COLOR: Record<AnimCost, string> = { composite: 'var(--up)', paint: 'var(--warn)', layout: 'var(--down)' }
 const anims = computed(() => {
   const list = props.groups.flatMap((g) => g.anims).filter((a) => inRange(a.at, a.end ?? props.to)).sort((a, b) => a.at - b.at)
   const lanes = packLanes(list.map((a) => ({ start: a.at, end: a.end ?? props.to })), 4)
@@ -109,7 +108,7 @@ const NAME = 'tw:w-74 tw:flex-none tw:truncate tw:text-[11px] tw:text-muted'
     <div v-if="anims.length" class="tw:flex tw:gap-6">
       <span :class="NAME">Анимации</span>
       <div :class="ROW" class="tw:flex-1" :style="{ height: `${lanesOf(anims) * LANE}px` }">
-        <i v-for="x in anims" :key="x.a.id" class="tw:absolute tw:h-7 tw:rounded-[2px] tw:opacity-80" :style="{ ...box(x.a.at, x.a.end ?? to), top: `${x.lane * LANE}px`, background: COST_COLOR[x.a.cost] }" :title="`${x.a.kind === 'transition' ? 'Переход' : 'Анимация'} ${x.a.name}${x.a.infinite ? ' (бесконечная)' : ''}\n${x.a.target}\nсвойства: ${x.a.props.join(', ') || '—'}\n${ANIM_COST_WORDS[x.a.cost]}${x.a.end ? ' · ' + ms(x.a.end - x.a.at) : ' · идёт'}`"></i>
+        <i v-for="x in anims" :key="x.a.id" class="tw:absolute tw:h-7 tw:rounded-[2px] tw:opacity-80" :style="{ ...box(x.a.at, x.a.end ?? to), top: `${x.lane * LANE}px`, background: ANIM_COST_COLORS[x.a.cost] }" :title="`${x.a.kind === 'transition' ? 'Переход' : 'Анимация'} ${x.a.name}${x.a.infinite ? ' (бесконечная)' : ''}\n${x.a.target}\nсвойства: ${x.a.props.join(', ') || '—'}\n${ANIM_COST_WORDS[x.a.cost]}${x.a.end ? ' · ' + ms(x.a.end - x.a.at) : ' · идёт'}`"></i>
       </div>
     </div>
     <div v-if="scrolls.length" class="tw:flex tw:gap-6">
@@ -126,7 +125,7 @@ const NAME = 'tw:w-74 tw:flex-none tw:truncate tw:text-[11px] tw:text-muted'
     </div>
     <div v-if="items.length || reqs.length || anims.length" class="tw:flex tw:flex-wrap tw:gap-x-10 tw:gap-y-2 tw:pl-80 tw:text-[10.5px] tw:text-muted">
       <span v-for="k in TASK_KINDS.filter((k) => items.some((x) => x.i.kind === k))" :key="k" class="tw:whitespace-nowrap"><i class="tw:inline-block tw:w-8 tw:h-8 tw:mr-3 tw:rounded-[2px]" :style="{ background: TASK_COLOR[k] }"></i>{{ TASK_WORDS[k] }}</span>
-      <span v-for="c in (['composite', 'paint', 'layout'] as const).filter((c) => anims.some((x) => x.a.cost === c))" :key="c" class="tw:whitespace-nowrap"><i class="tw:inline-block tw:w-8 tw:h-8 tw:mr-3 tw:rounded-[2px]" :style="{ background: COST_COLOR[c] }"></i>анимация: {{ ANIM_COST_WORDS[c] }}</span>
+      <span v-for="c in ANIM_COSTS.filter((c) => anims.some((x) => x.a.cost === c))" :key="c" class="tw:whitespace-nowrap"><i class="tw:inline-block tw:w-8 tw:h-8 tw:mr-3 tw:rounded-[2px]" :style="{ background: ANIM_COST_COLORS[c] }"></i>анимация: {{ ANIM_COST_WORDS[c] }}</span>
     </div>
   </div>
 </template>

@@ -1,5 +1,6 @@
 import { reactive, ref, shallowRef } from 'vue'
 import type { HttpDoc, HttpRunResult } from '@shared/http'
+import { shortId } from '@shared/id'
 
 /**
  * The HTTP runs, kept apart from the section: a chain runs in the main process and goes on while other things
@@ -35,7 +36,7 @@ function start(): void {
 export async function startChain(folderId: string, ids: string[], doc: HttpDoc, stopOn: string): Promise<void> {
   start()
   if (chainRun.value?.running) return
-  const runId = Math.random().toString(36).slice(2)
+  const runId = shortId(11)
   for (const id of ids) results.delete(id)
   chainRun.value = { runId, folderId, ids, done: 0, running: true }
   let stopped: string | undefined

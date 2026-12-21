@@ -7,6 +7,7 @@
  */
 import { computed, nextTick, ref } from 'vue'
 import { TITLE_MAX, type ChatRoom } from '@shared/transport/chat'
+import { chatOrigin } from '@shared/transport/chatFork'
 import { useEscLayer } from '@renderer/lib/usePopover'
 import type { DeviceInfo } from '@shared/transport/protocol'
 import { remoteError } from '@shared/remoteError'
@@ -18,7 +19,7 @@ import ChatSettingsMenu from './ChatSettingsMenu.vue'
 
 /** `folded` — only this head is shown (its `unread` count beside the title); not given — it does not fold (the feed). */
 const props = withDefaults(defineProps<{ room: ChatRoom; folded?: boolean; unread?: number }>(), { folded: undefined, unread: 0 })
-const emit = defineEmits<{ switched: [room: string]; fold: [on: boolean] }>()
+const emit = defineEmits<{ switched: [room: string]; fold: [on: boolean]; /** Its origin asked for (the host decides where it opens). */ origin: [room: string] }>()
 const mineToName = computed(() => props.room.createdBy === chatMe.value)
 /** A chat of people (not a shared note's, not a comment): people may be added to it. */
 const addable = computed(() => !props.room.space && !props.room.doc)
@@ -77,7 +78,8 @@ async function add(d: DeviceInfo, as: 'branch' | 'main'): Promise<void> {
     fail(e)
   }
 }
-const parentTitle = computed(() => (props.room.parent ? roomOf(props.room.parent)?.title : undefined))
+/** A branch's main conversation, a fork's original: a click opens it. */
+const origin = computed(() => chatOrigin(props.room, (id) => roomOf(id)?.title))
 </script>
 
 <template>
@@ -92,7 +94,9 @@ const parentTitle = computed(() => (props.room.parent ? roomOf(props.room.parent
       <b class="tw:min-w-0 tw:overflow-hidden tw:text-ellipsis tw:text-text-hi">{{ room.title }}</b>
       <button v-if="mineToName" class="tw:inline-flex tw:flex-none tw:w-22 tw:h-22 tw:p-0 tw:items-center tw:justify-center tw:border-0 tw:rounded-full tw:bg-transparent tw:text-muted tw:hover:enabled:text-text" :disabled="!live" :title="live ? 'Переименовать' : 'Нужен сервер'" @click="startNaming"><Icon name="pencil" :size="12" /></button>
     </template>
-    <span v-if="parentTitle" class="tw:flex-none tw:px-6 tw:rounded-full tw:bg-white/8 tw:text-muted tw:text-[11px]" :title="`Ветка разговора «${parentTitle}»`">↳ {{ parentTitle }}</span>
+    <button v-if="origin" class="tw:inline-flex tw:flex-none tw:items-center tw:gap-4 tw:max-w-160 tw:h-20 tw:px-6 tw:border-0 tw:rounded-full tw:bg-white/8 tw:text-muted tw:text-[11px] tw:hover:text-text" :title="`${origin.what} от «${origin.title}» — открыть`" @click="emit('origin', origin.id)">
+      <Icon :name="origin.kind" :size="11" class="tw:flex-none" /><span class="tw:min-w-0 tw:truncate">{{ origin.title }}</span>
+    </button>
     <span class="tw:min-w-0 tw:overflow-hidden tw:text-ellipsis tw:text-muted">{{ room.members.map((m) => m.name).join(', ') }}</span>
     <span class="tw:flex-1"></span>
     <ChatSettingsMenu :room="room" :live="live" :local="local" />

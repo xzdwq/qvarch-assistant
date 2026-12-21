@@ -5,6 +5,7 @@ import { readJsonFile, writeJsonAtomic } from '../fsAtomic'
 import { join } from 'node:path'
 import { DB_DEFAULTS, connName, sqlTemplates, type DbConn, type DbSchema, type ErSchema, type SqlMode, type SqlRun, type SqlRunOut, type SqlTemplate } from '../../shared/sql'
 import type { Vault } from '../vault'
+import { shortId } from '../../shared/id'
 
 /**
  * «Базы данных»: the connections (data/databases.json; a password encrypted by Windows, never in a note, never back
@@ -69,7 +70,7 @@ export class SqlStore {
     if (list.some((x) => x.name === name && x.id !== c.id)) throw new Error(`Подключение «${name}» уже есть`)
     const old = list.find((x) => x.id === c.id)
     const { password, hasPassword: _h, ...rest } = c
-    const next: Stored = { ...rest, name, id: c.id || Math.random().toString(36).slice(2, 10) }
+    const next: Stored = { ...rest, name, id: c.id || shortId() }
     if (password === undefined) {
       if (old?.enc) next.enc = old.enc
       if (old?.plain) next.plain = old.plain

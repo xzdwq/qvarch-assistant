@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { commentMarks, setCommentMarks } from '@nb/editor/comments'
+import { mirrorToEditor } from '@nb/editor/mirrorToEditor'
 import { peerCursors, setPeerCursors, setPeerSlots } from '@nb/editor/peerCursors'
 import { componentOrigins } from '@nb/editor/components/componentOrigins'
 import { lineAuthors, setLineAuthors } from '@nb/editor/lineAuthors'
@@ -229,35 +230,13 @@ watch(
   (ro) => view?.dispatch({ effects: readOnly.reconfigure(EditorState.readOnly.of(ro)) }),
 )
 // a shared note's comments: their open ones' places marked (they move with anyone's edits)
-const commentPlaces = computed(() =>
-  props.path ? commentsOf(props.path).flatMap((c) => (c.at && !c.at.gone && !c.room.resolved ? [{ room: c.room.id, from: c.at.from, to: c.at.to }] : [])) : [],
-)
-watch(
-  () => JSON.stringify(commentPlaces.value),
-  () => view?.dispatch({ effects: setCommentMarks.of(commentPlaces.value) }),
-)
-onMounted(() => view?.dispatch({ effects: setCommentMarks.of(commentPlaces.value) }))
+mirrorToEditor(getView, () => (props.path ? commentsOf(props.path).flatMap((c) => (c.at && !c.at.gone && !c.room.resolved ? [{ room: c.room.id, from: c.at.from, to: c.at.to }] : [])) : []), setCommentMarks)
 // a shared note's other participants: their cursors where they are now (they follow everyone's edits)
-const peerPlaces = computed(() => (props.path ? peerCursorsIn(props.path) : []))
-watch(
-  () => JSON.stringify(peerPlaces.value),
-  () => view?.dispatch({ effects: setPeerCursors.of(peerPlaces.value) }),
-)
-onMounted(() => view?.dispatch({ effects: setPeerCursors.of(peerPlaces.value) }))
+mirrorToEditor(getView, () => (props.path ? peerCursorsIn(props.path) : []), setPeerCursors)
 // the members' colours (each their own, by the order they joined)
-const peerSlots = computed(() => (props.path ? peerSlotsOf(props.path) : new Map<string, number>()))
-watch(
-  () => JSON.stringify([...peerSlots.value]),
-  () => view?.dispatch({ effects: setPeerSlots.of(peerSlots.value) }),
-)
-onMounted(() => view?.dispatch({ effects: setPeerSlots.of(peerSlots.value) }))
+mirrorToEditor(getView, () => (props.path ? peerSlotsOf(props.path) : new Map<string, number>()), setPeerSlots)
 // who changed each line last (a person's colour, an AI agent's mark — by the line numbers)
-const authors = computed(() => (props.path ? lineAuthorsOf(props.path) : new Map()))
-watch(
-  () => JSON.stringify([...authors.value]),
-  () => view?.dispatch({ effects: setLineAuthors.of(authors.value) }),
-)
-onMounted(() => view?.dispatch({ effects: setLineAuthors.of(authors.value) }))
+mirrorToEditor(getView, () => (props.path ? lineAuthorsOf(props.path) : new Map()), setLineAuthors)
 /** A place of this note shown (a comment's «к тексту»): selected and scrolled to. */
 function onGoto(e: Event): void {
   const d = (e as CustomEvent<{ path: string; from: number; to: number }>).detail

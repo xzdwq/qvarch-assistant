@@ -1,17 +1,19 @@
 import { appContextText, sameContext, type AppContextSnapshot } from '../../shared/agent/appContext'
 import type { ToolSpec } from '../../shared/agent/agentLoop'
-import { activeToolNames, type ToolArea } from '../../shared/agent/toolPolicy'
+import { activeToolNames } from '../../shared/agent/toolPolicy'
 import { turnScope, type TurnRequest } from '../../shared/agent/turn'
 import type { McpTool } from '../mcp'
 
 /**
- * Where a turn's owner is as the turn goes (an app chat, its owner's call): told to the agent when it changes, and the
- * tools of each step by it — the core, the section's own, the areas the agent loaded. A document's chat (or someone
- * else's call) — told nothing anew, every tool it may use.
+ * Where a turn's owner is as the turn goes (an app chat, its owner's call): told to the agent when it changes. The
+ * tools of each step: the ones always at hand and the ones the agent found and loaded (`tools_find` → `tools_load`)
+ * — the rest cost the model nothing until wanted.
  */
 export class TurnPlace {
-  /** The areas whose tools the agent loaded (`tools_load`). */
-  readonly loaded = new Set<ToolArea>()
+  /** The tools the agent loaded (`tools_load`). */
+  readonly loaded = new Set<string>()
+  /** Every tool of the turn (set once they are made). */
+  catalog: readonly McpTool[] = []
   private now: AppContextSnapshot | undefined
   private readonly follows: boolean
 
@@ -32,11 +34,10 @@ export class TurnPlace {
     return appContextText(now)
   }
 
-  /** The tools of the next step (none — the ones the session was made with: all). */
-  toolsNow(tools: readonly McpTool[]): (() => ToolSpec[]) | undefined {
-    if (!this.follows) return undefined
+  /** The tools of the next step. */
+  toolsNow(tools: readonly McpTool[]): () => ToolSpec[] {
     return () => {
-      const on = activeToolNames(tools, this.now?.section, this.loaded)
+      const on = activeToolNames(tools, this.loaded)
       return tools.filter((t) => on.has(t.name)).map((t) => ({ name: t.name, description: t.description, schema: t.inputSchema }))
     }
   }

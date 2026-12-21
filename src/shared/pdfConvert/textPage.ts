@@ -1,3 +1,5 @@
+import { escapeHtml } from '../html'
+
 /**
  * A text file as a printable page: its bytes read in their encoding (a BOM — UTF-8 / UTF-16; else UTF-8 when it is
  * valid, else Windows-1251), the text put into an HTML page of A4 (escaped, the lines kept, long ones wrapped).
@@ -16,7 +18,6 @@ export function decodeText(bytes: Uint8Array): string {
   }
 }
 
-const escapeHtml = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
 /** The page that prints the text (monospace; the paper and margins are the print's). */
 export function textPageHtml(text: string, title: string): string {

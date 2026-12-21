@@ -143,8 +143,6 @@ export interface DayData {
   autoLunch?: string
   /** Outlook meetings whose block the user deleted — not brought back by the sync. */
   outlookDismissed?: string[]
-  /** «Моя работа»: the tasks taken for the day (Jira and own), in the user's order. */
-  dayTasks?: Array<{ key: string; summary: string }>
 }
 
 export interface WorkSchedule {
@@ -275,6 +273,10 @@ export interface Selection {
 
 export interface DayStateMessage {
   day: DayData
+  /** The day's revision: the same — the day did not change since a message with it (a window may skip it). */
+  dayRev: number
+  /** The revision of all the days: the same — no day changed (totals over the days need no reload). */
+  daysRev: number
   live: LiveStatus
   selection: Selection | null
 }

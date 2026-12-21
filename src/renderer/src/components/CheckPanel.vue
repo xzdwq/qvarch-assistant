@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useDraft } from '../lib/drafts'
+import { clockText } from '@shared/timeText'
 import { CHECK_KINDS, CHECK_SEVS, CHECK_STEPS, kindMeta, reqLine, type CheckKind, type CheckProblem, type CheckSev } from '@shared/check'
 import { bugFileName, bugNote, stepsFromPw } from '@shared/checkBug'
 import { checkSteps, pwRec, stopPwRec, watchPwRec } from '../lib/pwrec'
@@ -50,7 +51,7 @@ watch(checkProblems, (l) => {
   if ([...picked.value].some((id) => !ids.has(id))) picked.value = new Set([...picked.value].filter((id) => ids.has(id)))
 })
 
-const time = (t: number) => new Date(t).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+const time = (t: number) => clockText(t, { seconds: true })
 const where = (u: string) => {
   try {
     const x = new URL(u)

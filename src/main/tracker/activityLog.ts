@@ -5,6 +5,8 @@ import { dayEnd, dayStart } from '../../shared/timeline'
 
 /** The same note / run written down at most once in this time. */
 const SAME_REF_MS = 5 * 60_000
+/** How many recent refs are remembered before the stale ones are swept. */
+const LAST_REFS_MAX = 500
 const TITLE_MAX = 300
 
 /**
@@ -46,6 +48,8 @@ export class ActivityLog {
       const key = `${source}\n${ref}`
       if (at - (this.lastRef.get(key) ?? -Infinity) < SAME_REF_MS) return
       this.lastRef.set(key, at)
+      // (only the last few minutes matter: the older ones dropped once there are many)
+      if (this.lastRef.size > LAST_REFS_MAX) for (const [k, t] of this.lastRef) if (at - t >= SAME_REF_MS) this.lastRef.delete(k)
     }
     try {
       this.db.prepare('INSERT INTO events (at, source, title, ref) VALUES (?, ?, ?, ?)').run(at, source, title.trim().slice(0, TITLE_MAX), ref ?? null)

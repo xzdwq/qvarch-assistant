@@ -1,7 +1,7 @@
 import { blockSpec, isRunnableKind, runnableSpec, type RunnableKind } from '../blocks/specs'
 import type { BlockInfo } from '../domain/blockInfo'
 import { fencedBlocksOf } from '../domain/noteBlocks'
-import { cutText, indentText, momentText, tookText } from './reportText'
+import { cutText, indentText, momentText, STATE_MARK, tookText } from './reportText'
 import { BLOCK_RUNNERS } from './runners'
 import { hiddenMask, runForModel } from './hiddenValues'
 import { noteRun } from './runStore'
@@ -10,7 +10,6 @@ import type { LoopRun, PassRun, RunState } from './runTypes'
 /** Run reports to copy, for a person: a chat, a Jira comment, an e-mail. */
 
 /** A run's state as the report's mark (an expected failure — a warning). */
-const STATE_MARK: Record<RunState, string> = { run: '⏳', ok: '✅', error: '❌' }
 const stateMark = (state: RunState, soft = false) => (state === 'error' && soft ? '⚠️' : STATE_MARK[state])
 
 /**

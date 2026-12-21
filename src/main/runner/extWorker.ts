@@ -22,6 +22,9 @@ let storage: Record<string, unknown> = {}
 let lastAsk = 0
 let lastHandler = 0
 let handlersSaid = false
+/** How long the background's code may run at start: its synchronous part, and with its top-level awaits. */
+const START_SYNC_MS = 10_000
+const START_ASYNC_MS = 30_000
 
 /** A line of its console. */
 const log = (level: LogLevel) => (...a: unknown[]) => post({ type: 'log', level, text: a.map(show).join(' ').slice(0, 20_000) })
@@ -146,13 +149,21 @@ async function start(m: Extract<ToWorker, { type: 'start' }>): Promise<void> {
   storage = { ...m.storage }
   const console = { log: log('log'), info: log('log'), debug: log('log'), warn: log('warn'), error: log('error') }
   const ctx = vm.createContext({ ext, console, setTimeout, setInterval, clearTimeout, clearInterval, queueMicrotask, fetch, Headers, Request, Response, AbortController, URL, URLSearchParams, TextEncoder, TextDecoder, structuredClone, atob, btoa, crypto: webcrypto })
+  let timer: ReturnType<typeof setTimeout> | undefined
   try {
     const run = new vm.Script(`(async () => {\n${m.ext.code}\n})()`, { filename: `${m.ext.name || 'расширение'} (фон).js`, lineOffset: -1 })
-    await (run.runInContext(ctx, { timeout: 10_000 }) as Promise<unknown>)
+    // (the vm's timeout bounds only its synchronous part: a top-level await that never settles is bounded here)
+    const started = run.runInContext(ctx, { timeout: START_SYNC_MS }) as Promise<unknown>
+    const hung = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`Фон не запустился за ${START_ASYNC_MS / 1000} с: его код ждёт обещание, которое не выполняется`)), START_ASYNC_MS)
+    })
+    await Promise.race([started, hung])
     sayHandlers()
     post({ type: 'ready' })
   } catch (e) {
     post({ type: 'failed', error: e instanceof Error ? (e.stack ?? e.message) : String(e) })
+  } finally {
+    clearTimeout(timer)
   }
 }
 

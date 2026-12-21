@@ -75,6 +75,8 @@ const LINK_EDGES: Record<NoteLinkRef['kind'], (l: NoteLinkRef, line: number) => 
     return host ? { type: 'mentions', kind: 'host', name: host, label: host, line } : undefined
   },
   file: () => undefined,
+  // (a chat is no note: the graph keeps the notes' ties)
+  chat: () => undefined,
 }
 
 /** The note's text taken apart: its prose (fences blanked, lines kept) and its fenced blocks. */

@@ -1,7 +1,7 @@
 import { computed, shallowRef, watch } from 'vue'
 import type { AiSignal } from '@shared/agent/harness/constants'
 import { noteOfRoom } from './agentContext'
-import { agentWork } from './agentTurns'
+import { roomsAtWork } from './agentTurns'
 import { roomOf } from './chat'
 import { harnessDocSignals } from '@shared/agent/harness/docSignals'
 import { harnessRuns } from './harness/harnessDriver'
@@ -15,7 +15,7 @@ import { harnessRuns } from './harness/harnessDriver'
 /** The note of each room an agent works in (found once per room). */
 const roomDocs = shallowRef(new Map<string, string>())
 watch(
-  () => [...agentWork.value.keys()],
+  () => [...roomsAtWork.value],
   (rooms) => {
     for (const id of rooms) {
       const room = roomOf(id)
@@ -28,7 +28,7 @@ watch(
 /** Each note's signal: its newest harness run's (the person's turn outweighs the work), then the agents' turns. */
 const aiSignals = computed(() => {
   const m: Map<string, AiSignal> = harnessDocSignals(harnessRuns.value)
-  for (const room of agentWork.value.keys()) {
+  for (const room of roomsAtWork.value) {
     const doc = roomDocs.value.get(room)
     if (doc && !m.has(doc)) m.set(doc, 'work')
   }

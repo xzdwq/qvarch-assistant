@@ -99,5 +99,3 @@ export function useIslandMenu(
 
   return { menu, menuKind, menuBounds, onTrackContext, openEntryMenu, deleteFromMenu, mergeSelected, onMenuPick }
 }
-
-export type IslandMenu = ReturnType<typeof useIslandMenu>

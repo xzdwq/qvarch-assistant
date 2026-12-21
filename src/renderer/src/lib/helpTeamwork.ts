@@ -1,8 +1,8 @@
 import { buildPack } from '@shared/agent/contextPack'
 import { AGENT_PROVIDER_IDS, AGENT_PROVIDERS } from '@shared/agent/providers'
-import { componentsBrief } from '@nb/blocks/catalog'
 import { ROLE_LABEL, SPACE_ROLES } from '@shared/transport/space'
-import { esc, list, type HelpSection } from './helpFormat'
+import { escapeHtml } from '@shared/html'
+import { list, type HelpSection } from './helpFormat'
 
 /**
  * «Инструкция»: the chats, the work together on shared notes, the AI agents (and MCP). The providers' list and the
@@ -24,7 +24,7 @@ const sample = buildPack({
   question: 1,
   budget: 120_000,
   tools: true,
-  components: componentsBrief(),
+  areas: ['notebook'],
 })
 
 export const TEAM_HELP: HelpSection[] = [
@@ -102,7 +102,7 @@ ${list(AGENT_PROVIDER_IDS.map((id) => [AGENT_PROVIDERS[id].title, AGENT_PROVIDER
 <li>Claude Code получает системную часть файлом (<code>--append-system-prompt-file</code>), запрос — на вход; модели по ключу — как system и первое сообщение. Инструменты передаются отдельно.</li>
 </ul>
 <p>Так выглядит промпт для примера обсуждения:</p>
-<pre>${esc(sample.system)}</pre>
-<pre>${esc(sample.prompt)}</pre>`,
+<pre>${escapeHtml(sample.system)}</pre>
+<pre>${escapeHtml(sample.prompt)}</pre>`,
   },
 ]

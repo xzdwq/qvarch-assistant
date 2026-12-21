@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { dispatchBrowserEvent } from '@shared/browser'
+import { clockText } from '@shared/timeText'
 import type { ExtLogLine } from '@shared/extensions/workerProtocol'
 import { EXT_UI } from './extUi'
 
@@ -39,7 +40,7 @@ function clear(): void {
   lines.value = []
   void window.qa.extensions('clearLog', props.extId)
 }
-const time = (at: number) => new Date(at).toLocaleTimeString('ru-RU')
+const time = (at: number) => clockText(at, { seconds: true })
 </script>
 
 <template>

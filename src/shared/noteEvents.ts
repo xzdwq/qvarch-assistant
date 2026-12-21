@@ -3,6 +3,7 @@
  * own address — readable in any Markdown viewer, shown in the notebook as a live chip (its kind, title, when,
  * done / going on / ahead). `@` in a note opens the list of events to pick from.
  */
+import { clockText } from './timeText'
 import type { EntryAttrs } from './tracker/attributes'
 import type { Entry } from './types'
 
@@ -104,13 +105,12 @@ export function pickGroups(all: EventRef[], query: string, now: number, todayKey
   }
 }
 
-const hm = (t: number) => new Date(t).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
 const dm = (t: number, withYear: boolean) => new Date(t).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', ...(withYear ? { year: 'numeric' } : {}) }).replace(/\.$/, '')
 /** «18 окт, 15:00–16:00» (the other day's end — with its date). */
 export function periodText(e: Pick<EventRef, 'start' | 'end'>, now: number): string {
   const y = new Date(e.start).getFullYear() !== new Date(now).getFullYear()
   const sameDay = new Date(e.start).toDateString() === new Date(e.end).toDateString()
-  return `${dm(e.start, y)}, ${hm(e.start)}–${sameDay ? hm(e.end) : `${dm(e.end, y)} ${hm(e.end)}`}`
+  return `${dm(e.start, y)}, ${clockText(e.start)}–${sameDay ? clockText(e.end) : `${dm(e.end, y)} ${clockText(e.end)}`}`
 }
 /** How long, «1 ч 30 мин». */
 export function durText(ms: number): string {

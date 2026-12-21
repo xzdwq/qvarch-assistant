@@ -1,4 +1,5 @@
-import { httpId, kv, newRequest, type HttpFolder, type HttpKV, type HttpRequest } from '../http'
+import { HTTP_METHODS, httpId, kv, newRequest, type HttpFolder, type HttpKV, type HttpMethod, type HttpRequest } from '../http'
+import { clockText } from '../timeText'
 import { DROP_HEADERS, hostKey, linkable, parseBody, pathText, SECRET_HEADER } from './recordedRequest'
 import { accessor, type LinkUse, type RecLink } from './recordingLinks'
 import type { RecFull } from './recording'
@@ -42,7 +43,7 @@ export function recordingToHttp(items: RecFull[], links: RecLink[], o: ToHttpOpt
     const hk = hostKey(u.host)
     hosts.set(u.host, (hosts.get(u.host) ?? 0) + 1)
     const req = newRequest(`${i + 1} ${u.pathname}${u.search}`.slice(0, 140))
-    req.method = (['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'QUERY', 'HEAD', 'OPTIONS'].includes(r.method) ? r.method : 'GET') as HttpRequest['method']
+    req.method = (HTTP_METHODS as readonly string[]).includes(r.method) ? (r.method as HttpMethod) : 'GET'
     const uses = (where: LinkUse['where'], key: string) => on.find((l) => l.uses.some((x) => x.to === i && x.where === where && x.key === key))
     // the address: {{base_host}} + the path (a segment from an answer → {{var}}); the query → params
     const segs = u.pathname.split('/').map((seg, k) => {
@@ -115,7 +116,6 @@ export function recordingToHttp(items: RecFull[], links: RecLink[], o: ToHttpOpt
   for (const l of on) if (!vars.some((v) => v.key === l.varName)) setVar(l.varName, l.value, o.secrets && l.uses.some((u) => u.where === 'header' && SECRET_HEADER.test(u.key)))
   const main = [...hosts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'запись'
   const t = new Date(items[0]?.at ?? Date.now())
-  const pad = (n: number) => String(n).padStart(2, '0')
-  const folder: HttpFolder = { id: httpId(), type: 'folder', name: `${main} ${pad(t.getHours())}:${pad(t.getMinutes())}:${pad(t.getSeconds())}`, open: true, children: reqs }
+  const folder: HttpFolder = { id: httpId(), type: 'folder', name: `${main} ${clockText(t.getTime(), { seconds: true })}`, open: true, children: reqs }
   return { folder, vars }
 }

@@ -1,4 +1,5 @@
-import { keyTotals } from '../../shared/board'
+import { dayKeyTotals, sumTotals } from '../../shared/board'
+import { DayMemo } from '../../shared/tracker/dayMemo'
 import { dayEventRefs, type EventRef } from '../../shared/noteEvents'
 import { clipEntries, dayKey } from '../../shared/timeline'
 import type { AppContext } from '../app/appContext'
@@ -33,19 +34,29 @@ export function registerHistoryIpc(app: AppContext, activity: Activity): void {
       .filter((d) => d >= from && d <= to)
       .map((day) => {
         const d = store.day(day)
-        return { day, entries: d.entries, notes: d.notes, dayTasks: d.dayTasks ?? [] }
+        return { day, entries: d.entries, notes: d.notes }
       }),
   )
-  /** A day as far as it happened: today's planned (future) blocks are not time spent yet. */
-  const spentDay = (day: string) => {
+  // per-day parts of the task totals, worked out again only for a changed day (asked on every day's change)
+  const totals = new DayMemo((day) => {
     const d = store.day(day)
-    return day === dayKey(Date.now()) ? { ...d, entries: clipEntries(d.entries, Date.now()) } : d
-  }
-  handle('jiraTracked', () => keyTotals(store.listDays().map(spentDay)))
+    // a day as far as it happened: today's planned (future) blocks are not time spent yet
+    return dayKeyTotals(day === dayKey(Date.now()) ? { entries: clipEntries(d.entries, Date.now()) } : d)
+  })
+  const worked = new DayMemo((day) => store.day(day).entries.flatMap((e) => (e.task?.key ? [{ key: e.task.key, at: { day, id: e.id, start: e.start, end: e.end } }] : [])))
+  store.onDirty((day) => {
+    totals.drop(day)
+    worked.drop(day)
+  })
+  handle('jiraTracked', () => {
+    const today = dayKey(Date.now())
+    return sumTotals(store.listDays().map((day) => totals.get(day, day === today)))
+  })
   /** Every block of every day linked to a task (the planned ones too) — when a task was / will be worked on. */
   handle('jiraWorked', () => {
+    const today = dayKey(Date.now())
     const out: Record<string, Array<{ day: string; id: string; start: number; end: number }>> = {}
-    for (const day of store.listDays()) for (const e of store.day(day).entries) if (e.task?.key) (out[e.task.key] ??= []).push({ day, id: e.id, start: e.start, end: e.end })
+    for (const day of store.listDays()) for (const { key, at } of worked.get(day, day === today)) (out[key] ??= []).push(at)
     return out
   })
   handle('getCombo', () => activity.currentCombo())

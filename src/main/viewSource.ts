@@ -3,8 +3,9 @@
  * goes black). The source is fetched with the site's cookies and drawn as a page: line numbers, HTML coloured,
  * the links of href / src open their own source, «Переносить строки» works.
  */
+import { escapeHtml } from '../shared/html'
+
 export const SOURCE_SCHEME = 'qa-source'
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
 /** A token's class in the page's stylesheet: tag, attribute name / value, punctuation, comment, doctype. */
 type TokenClass = 't' | 'an' | 'av' | 'p' | 'c' | 'd'
@@ -17,8 +18,8 @@ function paint(src: string, base: string, html: boolean): string[] {
     parts.forEach((p, i) => {
       if (i) out.push('\n')
       if (!p) return
-      const inner = esc(p)
-      out.push(href ? `<a class="${cls ?? ''}" href="${esc(href)}">${inner}</a>` : cls ? `<span class="${cls}">${inner}</span>` : inner)
+      const inner = escapeHtml(p)
+      out.push(href ? `<a class="${cls ?? ''}" href="${escapeHtml(href)}">${inner}</a>` : cls ? `<span class="${cls}">${inner}</span>` : inner)
     })
   }
   if (!html) {
@@ -85,7 +86,7 @@ export async function sourcePage(target: string, fetcher: (url: string) => Promi
   const html = /html|xml/i.test(type) || /^\s*<(!doctype|html|\?xml)/i.test(text)
   const lines = paint(text, target, html)
   const rows = lines.map((l, i) => `<tr><td class="n">${i + 1}</td><td class="l">${l || ' '}</td></tr>`).join('')
-  const page = `<!doctype html><html><head><meta charset="utf-8"><title>view-source:${esc(target)}</title><style>
+  const page = `<!doctype html><html><head><meta charset="utf-8"><title>view-source:${escapeHtml(target)}</title><style>
   :root{color-scheme:dark;
     --src-bg:#0d1117;--src-fg:#c9d1d9;--src-bar-bg:#161b22;--src-bar-line:#30363d;--src-bar-fg:#adb7c6;--src-muted:#6e7681;
     --src-line-no:#566173;--src-gutter-line:#21262d;
@@ -100,7 +101,7 @@ export async function sourcePage(target: string, fetcher: (url: string) => Promi
   body.wrap td.l{white-space:pre-wrap;word-break:break-all}
   .t{color:var(--src-tag)}.an{color:var(--src-attr-name)}.av{color:var(--src-attr-value)}.p{color:var(--src-punct)}.c{color:var(--src-comment);font-style:italic}.d{color:var(--src-doctype)}
   a{text-decoration:none}a:hover{text-decoration:underline}
-  </style></head><body><div class="bar"><label><input type="checkbox" id="w">Переносить строки</label><span>${lines.length} строк · ${esc(type || 'text')}</span></div>
+  </style></head><body><div class="bar"><label><input type="checkbox" id="w">Переносить строки</label><span>${lines.length} строк · ${escapeHtml(type || 'text')}</span></div>
   <table>${rows}</table>
   <script>
   const w=document.getElementById('w');

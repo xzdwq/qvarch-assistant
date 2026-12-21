@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useBlockFold } from '../../ui/blockFold'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { durationText } from '@shared/timeText'
 import ValueView from '../../ui/ValueView.vue'
 import { useFold } from '@renderer/lib/foldState'
 import { doc, save, setText } from '@nb/workspace/noteDocs'
@@ -246,7 +247,6 @@ async function rec(): Promise<void> {
   }
 }
 const allure = () => window.qa.pwAllure(props.path, key.value)
-const msText = (ms?: number) => (ms === undefined ? '' : ms < 1000 ? `${Math.round(ms)} мс` : `${(ms / 1000).toFixed(1)} с`)
 </script>
 
 <template>
@@ -358,7 +358,7 @@ const msText = (ms?: number) => (ms === undefined ? '' : ms < 1000 ? `${Math.rou
         <i v-if="s.state === 'run'" class="spin tw:w-10 tw:h-10 tw:border-2 tw:border-accent tw:[&&]:border-r-transparent tw:rounded-[50%] tw:animate-[Shared-spin_0.8s_linear_infinite]"></i>
         <Icon v-else :name="s.state === 'ok' ? 'check' : 'x'" :size="12" />
         <span class="sn tw:flex-1 tw:min-w-0 tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap">{{ s.name }}</span>
-        <span class="sm tw:flex-none tw:text-muted tw:font-data tw:text-[11px]">{{ msText(s.ms) }}</span>
+        <span class="sm tw:flex-none tw:text-muted tw:font-data tw:text-[11px]">{{ durationText(s.ms) }}</span>
       </div>
     </div>
 

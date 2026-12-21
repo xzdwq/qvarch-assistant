@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ISLAND_DRAWERS } from '@shared/tracker/islandGeometry'
+import { clockText } from '@shared/timeText'
 import Icon from '../../components/Icon.vue'
 import { useIsland } from '../islandState'
 
@@ -7,7 +8,6 @@ import { useIsland } from '../islandState'
 const { notices } = useIsland()
 const { open, list } = notices
 const height = `${ISLAND_DRAWERS.notice.h - 8}px`
-const hm = (t: number) => new Date(t).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
 </script>
 
 <template>
@@ -33,7 +33,7 @@ const hm = (t: number) => new Date(t).toLocaleTimeString('ru-RU', { hour: '2-dig
       >
         <span class="tw:flex tw:flex-col tw:min-w-0 tw:flex-1">
           <b class="tw:text-[12px] tw:text-text tw:truncate">{{ n.text }}</b>
-          <span class="tw:text-muted tw:text-[11px]">{{ n.title }} · пришло в {{ hm(n.at) }}</span>
+          <span class="tw:text-muted tw:text-[11px]">{{ n.title }} · пришло в {{ clockText(n.at) }}</span>
         </span>
         <Icon name="external" :size="12" class="tw:flex-none tw:text-muted" />
       </button>

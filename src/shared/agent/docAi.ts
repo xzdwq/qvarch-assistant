@@ -1,4 +1,5 @@
 import type { TraceLine } from './agentLoop'
+import { plural } from '../browser/historyDays'
 import { docRunsOf, type DocRun } from './docRuns'
 import { isTouch, TOUCHES_MAX, type Touch } from './touches'
 import { keptSteps, TRAJ_KINDS, TRAJ_TURNS_KEPT, type TrajStep } from './trajectory'
@@ -109,6 +110,14 @@ export function toolsOf(trace: readonly TraceLine[]): Record<string, number> {
   const out: Record<string, number> = {}
   for (const t of trace) out[t.tool] = (out[t.tool] ?? 0) + 1
   return out
+}
+/** A trace in one line: how many steps, the tools (most used first, `name ×n`), how many failed. */
+export function traceSummary(trace: readonly TraceLine[]): { count: string; tools: string; failed: number } {
+  const n = trace.length
+  const tools = Object.entries(toolsOf(trace))
+    .sort((a, b) => b[1] - a[1])
+    .map(([name, k]) => (k > 1 ? `${name} ×${k}` : name))
+  return { count: `${n} ${plural(n, 'шаг', 'шага', 'шагов')}`, tools: tools.join(', '), failed: trace.filter((t) => !t.ok).length }
 }
 /** The lines a write changed: the new text's lines not in the old one (each counted as often as it is new). */
 export function linesChanged(before: string, after: string): number {

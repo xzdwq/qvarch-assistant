@@ -5,6 +5,7 @@
  * per file of a set.
  */
 import type { QaMark } from './browser/constants'
+import { cutText } from './cutText'
 
 export interface TestFile {
   name: string
@@ -58,7 +59,7 @@ export interface FileObs {
 }
 /** Words of an error (a notification may also say «Загружено 10 строк» — that is no refusal). */
 export const ERROR_WORDS = /ошиб|не удалось|неверн|некоррект|недопуст|обязател|превыш|не найден|отклон|запрещ|error|fail|invalid|denied|not allowed|too large|required/i
-const cut = (s: string, n = 140) => (s.length > n ? `${s.slice(0, n)}…` : s)
+const cut = (s: string) => cutText(s, 140)
 /** The server's words in an answer (message / error / errors[]), else its text, short. */
 export function answerText(res?: string): string {
   if (!res) return ''

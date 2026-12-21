@@ -8,6 +8,7 @@ import { TableFiles } from '../tableFiles/tableFiles'
 import { ValueFiles } from '../valueFiles'
 import { VALUE_FILE_METHODS } from '../../shared/valueFiles'
 import { handle, handleDispatch, listen } from './router'
+import { listPlace } from '../agent/placeFiles'
 
 /**
  * Files the person saves and keeps: the PDF signing's drawings (data/signatures, PNG), «save as» of a picture / a PDF
@@ -32,6 +33,23 @@ export function registerFilesIpc(app: AppContext): void {
     if (file) writeFileSync(file, Buffer.from(bytes))
     return file
   }
+
+  // ---------- the agent panel's places: folders of the computer ----------
+  handle('placeList', (_e, path) => listPlace(path))
+  handle('placePick', async () => {
+    const main = app.windows.main
+    const opts: Electron.OpenDialogOptions = { title: 'Папка для чатов с ИИ', properties: ['openDirectory'] }
+    const r = main ? await dialog.showOpenDialog(main, opts) : await dialog.showOpenDialog(opts)
+    return r.canceled ? undefined : r.filePaths[0]
+  })
+  // (a folder opened in Explorer; a file — shown in its folder, never run: a program is not started from here)
+  handle('placeOpen', async (_e, path) => {
+    if (!existsSync(path)) throw new Error(`Нет такого пути: ${path}`)
+    if (statSync(path).isDirectory()) {
+      const err = await shell.openPath(path)
+      if (err) throw new Error(err)
+    } else shell.showItemInFolder(path)
+  })
 
   // ---------- PDF signing: the drawings ----------
   const sigDir = join(app.store.root, 'signatures')

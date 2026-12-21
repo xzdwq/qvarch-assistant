@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { durationText } from '@shared/timeText'
 import { isName } from '@nb/domain/blockInfo'
 import type { BlockRun } from '@nb/engine'
 import { sendsUnrun, type ShotKind } from '@nb/engine/chatAttach'
@@ -50,7 +51,6 @@ const ago = (t: number) => {
   const s = Math.round((Date.now() - t) / 1000)
   return s < 60 ? 'только что' : s < 3600 ? `${Math.round(s / 60)} мин назад` : new Date(t).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 }
-const msText = (ms?: number) => (ms === undefined ? '' : ms < 1000 ? `${Math.round(ms)} мс` : `${(ms / 1000).toFixed(1)} с`)
 </script>
 
 <template>
@@ -69,7 +69,7 @@ const msText = (ms?: number) => (ms === undefined ? '' : ms < 1000 ? `${Math.rou
     <slot />
     <span class="grow tw:flex-1"></span>
     <span v-if="run?.state === 'run'" class="rs run tw:inline-flex tw:items-center tw:gap-5 tw:overflow-hidden tw:text-ellipsis tw:text-accent-fg"><i class="tw:w-8 tw:h-8 tw:rounded-[50%] tw:bg-accent tw:animate-[Shared-blink-30_0.9s_infinite]"></i>выполняется…</span>
-    <span v-else-if="run?.state === 'ok'" class="rs ok tw:inline-flex tw:items-center tw:gap-5 tw:overflow-hidden tw:text-ellipsis tw:text-up-fg" :title="new Date(run.at).toLocaleString('ru-RU')"><Icon name="check" :size="12" />{{ msText(run.ms) }} · {{ ago(run.at) }}<template v-if="run.by"> · {{ run.by }}</template></span>
+    <span v-else-if="run?.state === 'ok'" class="rs ok tw:inline-flex tw:items-center tw:gap-5 tw:overflow-hidden tw:text-ellipsis tw:text-up-fg" :title="new Date(run.at).toLocaleString('ru-RU')"><Icon name="check" :size="12" />{{ durationText(run.ms) }} · {{ ago(run.at) }}<template v-if="run.by"> · {{ run.by }}</template></span>
     <span v-else-if="run?.state === 'error'" class="rs err tw:inline-flex tw:items-center tw:gap-5 tw:overflow-hidden tw:text-ellipsis tw:text-down-fg" :title="run.error">ошибка · {{ ago(run.at) }}<template v-if="run.by"> · {{ run.by }}</template></span>
     <button v-if="report && run && run.state !== 'run'" class="rc tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-26 tw:h-26 tw:p-0 tw:border tw:border-border-2 tw:rounded-[6px] tw:bg-transparent tw:text-muted tw:hover:not-[&.ok]:text-text tw:[&.ok]:border-(--run-copied) tw:[&.ok]:text-(--run-copied) tw:hover:enabled:bg-hover tw:hover:enabled:not-[&.ok]:border-border-3" :class="{ ok: copied }" title="Скопировать отчёт: что проверено, шаги, результат, ошибка — готовым текстом (в чат, Jira, письмо)" @mousedown.prevent @click="copyReport"><Icon :name="copied ? 'check' : 'clipboard'" :size="12" /></button>
     <BlockSettingsButton v-if="settings" :settings="settings" />

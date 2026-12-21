@@ -1,3 +1,5 @@
+import { clampNum } from './guards'
+
 /**
  * A pen tablet driven by Qvarch itself (XP-Pen Deco family — the vendor HID interface): the pen moves the mouse
  * on the chosen monitor, on all of them or only inside the Qvarch window; the tip clicks past a pressure
@@ -137,27 +139,26 @@ function cleanTarget(t: Partial<TabletTarget> | undefined): TabletTarget {
 
 export function clampPrefs(p: Partial<TabletPrefs>): TabletPrefs {
   const d = DEFAULT_TABLET
-  const num = (v: unknown, lo: number, hi: number, def: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : def)
   const btn = (v: unknown, def: TabletButton): TabletButton => (isOneOf(TABLET_BUTTONS, v) ? v : def)
-  const pmin = num(p.pmin, 0, 0.5, d.pmin)
+  const pmin = clampNum(p.pmin, 0, 0.5, d.pmin)
   return {
     enabled: !!p.enabled,
     target: cleanTarget(p.target),
     fallback: typeof p.fallback === 'string' ? p.fallback : '',
     keepAspect: p.keepAspect ?? d.keepAspect,
     rotation: isOneOf(TABLET_ROTATIONS, p.rotation) ? p.rotation : 0,
-    click: num(p.click, 0.005, 0.6, d.click),
+    click: clampNum(p.click, 0.005, 0.6, d.click),
     pmin,
-    pmax: Math.max(pmin + 0.05, num(p.pmax, 0.1, 1, d.pmax)),
-    curve: num(p.curve, -1, 1, d.curve),
+    pmax: Math.max(pmin + 0.05, clampNum(p.pmax, 0.1, 1, d.pmax)),
+    curve: clampNum(p.curve, -1, 1, d.curve),
     tilt: p.tilt ?? d.tilt,
-    streamline: num(p.streamline, 0, 0.95, d.streamline),
-    smoothing: num(p.smoothing, 0, 1, d.smoothing),
-    thinning: num(p.thinning, 0, 0.9, d.thinning),
+    streamline: clampNum(p.streamline, 0, 0.95, d.streamline),
+    smoothing: clampNum(p.smoothing, 0, 1, d.smoothing),
+    thinning: clampNum(p.thinning, 0, 0.9, d.thinning),
     button1: btn(p.button1, d.button1),
     button2: btn(p.button2, d.button2),
     keys: Array.from({ length: 8 }, (_, i) => (Array.isArray(p.keys) && typeof p.keys[i] === 'string' && (p.keys[i] === '' || comboToVk(p.keys[i]) !== undefined) ? p.keys[i] : d.keys[i])),
-    hopMs: Math.round(num(p.hopMs, HOP_MS_RANGE.min, HOP_MS_RANGE.max, d.hopMs)),
+    hopMs: Math.round(clampNum(p.hopMs, HOP_MS_RANGE.min, HOP_MS_RANGE.max, d.hopMs)),
   }
 }
 

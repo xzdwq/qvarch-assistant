@@ -1,4 +1,5 @@
 import { inspectProbeExpression } from '../../../shared/browser/inspect/pageScripts'
+import { urlHostname } from '../../../shared/url'
 import { navTiming, type RawNavEntry } from '../../../shared/browser/inspect/perfMonitor'
 import { htmlText, renderInfo, type RenderMark } from '../../../shared/browser/inspect/renderMode'
 import { cacheHit, siteFacts, type PageCounts, type SiteCookie, type SiteInput } from '../../../shared/browser/inspect/siteFacts'
@@ -86,7 +87,7 @@ export class SitePassport {
         html: (html ?? '').slice(0, MAX_HTML),
         text: probe.text,
         scriptSrc: [...new Set([...probe.scriptSrc, ...reqs.filter((r) => r.type === 'Script').map((r) => r.url)])].slice(0, 500),
-        xhr: [...new Set(reqs.filter((r) => r.type === 'XHR' || r.type === 'Fetch').map((r) => hostOf(r.url)).filter(Boolean))],
+        xhr: [...new Set(reqs.filter((r) => r.type === 'XHR' || r.type === 'Fetch').map((r) => urlHostname(r.url)).filter(Boolean))],
         headers,
         cookies: Object.fromEntries(siteCookies.map((c) => [c.name, c.value])),
         meta: probe.meta,
@@ -124,12 +125,5 @@ export class SitePassport {
     } catch {
       return undefined
     }
-  }
-}
-const hostOf = (u: string) => {
-  try {
-    return new URL(u).hostname
-  } catch {
-    return ''
   }
 }

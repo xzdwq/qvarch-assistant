@@ -1,3 +1,5 @@
+import { urlHostname } from '../url'
+
 /**
  * The built-in browser as Google Chrome everywhere — its User-Agent, the Client Hints its requests carry (Sec-CH-UA…)
  * and what a page's script reads (navigator.userAgentData) all saying the same: Chrome of this version on this system.
@@ -86,15 +88,8 @@ const ALWAYS = new Set(['sec-ch-ua', 'sec-ch-ua-mobile', 'sec-ch-ua-platform'])
 export const AS_FIREFOX: readonly string[] = ['accounts.google.com']
 /** Firefox's User-Agent on Windows (a version of these days: an old one is refused as unsupported). */
 export const FIREFOX_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:146.0) Gecko/20100101 Firefox/146.0'
-const hostOf = (url: string) => {
-  try {
-    return new URL(url).hostname.toLowerCase()
-  } catch {
-    return ''
-  }
-}
 /** A page / a request of a host met as Firefox. */
-export const asFirefox = (url: string): boolean => AS_FIREFOX.includes(hostOf(url))
+export const asFirefox = (url: string): boolean => AS_FIREFOX.includes(urlHostname(url))
 /**
  * What a Firefox page's script has not (navigator.userAgentData, window.chrome) taken away before the page's own
  * scripts run — on those hosts only (it is run in every document of the page; the others keep everything).

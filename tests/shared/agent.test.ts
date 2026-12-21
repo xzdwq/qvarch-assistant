@@ -6,7 +6,7 @@ import { agentIdOf, cleanProfile, defaultAgentName, inFolders } from '../../src/
 import { agentsCalled, CHAIN_MAX } from '../../src/shared/agent/trigger'
 import { mayUse } from '../../src/shared/agent/turn'
 import { attachForAgent } from '../../src/shared/agent/attachLine'
-import { linksIn, sectionOf } from '../../src/shared/notebook/links'
+import { linksIn, sectionOf, withSection } from '../../src/shared/notebook/links'
 import { authorName, mentionable, mentionsIn, type ChatMessage, type ChatRoom } from '../../src/shared/transport/chat'
 
 const ME = 'dev-me'
@@ -47,6 +47,22 @@ describe('links of a note', () => {
     const text = '# A\nx\n## B\ny\n### C\nz\n## D\nw'
     expect(sectionOf(text, 'b')).toBe('## B\ny\n### C\nz')
     expect(sectionOf(text, 'нет')).toBeUndefined()
+  })
+  it('a `# comment` inside a code fence is not a heading', () => {
+    const text = '## Run\n```bash\n# install\nnpm i\n```\nafter\n## Next\nz'
+    expect(sectionOf(text, 'run')).toBe('## Run\n```bash\n# install\nnpm i\n```\nafter')
+    expect(sectionOf(text, 'install')).toBeUndefined()
+    const tilde = '# Top\n~~~py\n# not\n```\n# still not\n~~~\n# Other'
+    expect(sectionOf(tilde, 'top')).toBe('# Top\n~~~py\n# not\n```\n# still not\n~~~')
+  })
+  it('a section written anew keeps its level, its neighbours and `$` in the text', () => {
+    const text = '# A\nx\n### Result\nold\n```sh\n# c\n```\n\n## B\ny'
+    const r = withSection(text, 'result', "SELECT $$ body $$; $& $' $1")
+    expect(r.updated).toBe(true)
+    expect(r.text).toBe("# A\nx\n### Result\nSELECT $$ body $$; $& $' $1\n\n## B\ny")
+    const added = withSection('# A\nx\n\n', 'New', ' $$t$$ ')
+    expect(added).toEqual({ text: '# A\nx\n\n## New\n$$t$$\n', updated: false })
+    expect(withSection('## Last\nold', 'Last', 'new').text).toBe('## Last\nnew\n')
   })
 })
 

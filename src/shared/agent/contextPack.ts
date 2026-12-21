@@ -1,6 +1,8 @@
 import { LINK_GUIDE } from '../notebook/links'
 import { PRIVATE_BLOCKS } from '../notebook/kbChunks'
 import { memoryForAgent, type DocMemory } from './docAi'
+import { areaRulesFor } from './areaRules'
+import type { ToolArea } from './toolPolicy'
 
 /**
  * What an agent is given for a turn: the note the chat is in, what the note links to, what lies beside it, and the
@@ -40,8 +42,6 @@ export interface PackInput {
   budget: number
   /** The agent can call tools (else it answers from the pack alone). */
   tools: boolean
-  /** The app's components, a line each (what it may put in a note). */
-  components?: string
   /** The document's AI memory (with a document only), and whether the agent may change it. */
   memory?: { memory?: DocMemory; writable: boolean }
   /** A harness turn: its rules, protocol and where the work stands (after the owner's instructions). */
@@ -56,7 +56,17 @@ export interface PackInput {
   guides?: string
   /** The older discussion summed up (`compact`): the messages given are those after it. */
   summary?: string
+  /** Folders of the owner's computer given to the chat (read with fs_*; Claude Code works there). */
+  places?: readonly string[]
+  /** The areas at hand (the person's section, the notebook with a document): their rules are said, the rest — not. */
+  areas?: readonly ToolArea[]
 }
+
+/** What the agent is told of the chat's folders of the computer. */
+export const placesText = (places: readonly string[], tools: boolean): string =>
+  places.length
+    ? `Папки компьютера, открытые этому чату${tools ? ' (только чтение: fs_list — содержимое, fs_find — поиск по имени, fs_read — файл по частям)' : ''}:\n${places.map((p) => `- ${p}`).join('\n')}\nВне них файлы компьютера недоступны. Ссылаясь на файл, пиши его путь целиком.`
+    : ''
 export interface Pack {
   system: string
   prompt: string
@@ -99,24 +109,19 @@ const appRole = (p: PackInput): string[] => [
   `Ты — «${p.agentName}», ассистент приложения Qvarch у ${p.owner}: выполняешь его поручения в любом разделе приложения, сам переходишь туда, где работа (app_open), и действуешь инструментами раздела.`,
   'Разговор идёт в отдельном чате, вне документов. Ответь на отмеченное сообщение по существу: сделай работу, а в ответе дай итог и ссылки на то, что сделал.',
   p.app ?? '',
-  p.sections ? `Разделы (инструменты раздела подключает tools_load):\n${p.sections}` : '',
+  p.sections ? `Разделы приложения:\n${p.sections}` : '',
   p.guides ? `Инструкции к типовым задачам (читай нужную перед работой — harness_guides_read):\n${p.guides}` : '',
-  'Где искать знания: kb_search даёт ссылки на места в заметках, kb_read читает место по ссылке, kb_related — связанные заметки. Не читай всё подряд — только нужное.',
 ].filter(Boolean)
 
 export function buildPack(p: PackInput): Pack {
   const system = [
     ...(p.surface === 'app' ? appRole(p) : docRole(p)),
+    placesText(p.places ?? [], p.tools),
     p.tools
       ? [
-          'Ты работаешь внутри приложения Qvarch и свободно пользуешься его инструментами: дочитывай документ и ссылки (doc_read, link_read), ищи в базе знаний (kb_search → kb_read по ссылке, kb_related — связанное), смотри задачи Jira (jira_issue) и работу (work_today, work_period).',
-          'Длинный результат пиши в документ (doc_section — свой раздел, doc_edit — точечно, «прилинкуй / добавь в документ» — тоже сюда; в отдельную заметку — только если просят), а в ответе дай итог и ссылку на место: [[Документ#Раздел]].',
-          'Работа — в текущем документе. Заметки по ссылкам — контекст: читай и выполняй их (note_run меняет только результаты, не текст), но не правь. Нужны их значения — блок ```values name=<имя> с from: [[Заметка]] в текущем документе (выполнит её и даст {{ имя.значение }}). Пример оттуда надо подстроить под задачу — скопируй его блоки в текущий документ и меняй копию. Чужую заметку меняй, только если задача об этом или без этого нельзя, и скажи в ответе, что и зачем изменил. Новые заметки — только для результата, который просили; черновики и проверки догадок — в разделе текущего документа, лишнее потом убери.',
-          'Документ — заметка Markdown с компонентами приложения. Где компонент подходит, вставляй его, а не самодельную замену: например, итоги и аналитика работы за период — компонент work. Как писать каждый — note_components.',
-          'Автотесты Playwright: как писать и готовые проверки (сохранение, перезагрузка, дубли, вёрстка, нагрузка, матрица полей, перебор запроса, смена контекста) — qvarch_guide, навешивать — pw_check. Перебор значений в поле (матрица ввода) — готовая проверка pw_check kind=matrix, её значения — pw_check_values; перебор параметров запроса — kind=fuzz и тоже pw_check_values. Свой массив вариантов с циклом вместо них не пиши. Основа теста — сценарий, который пользователь записал сам: его локаторы не меняй без нужды. Не знаешь селекторов (пишешь шаги с нуля, локатор не находится) — сам посмотри страницу (page_look: адрес из компонента «Браузер» в документе или из теста) и бери локаторы оттуда, не выдумывай.',
-          'Базы данных: блок ```sql db=<имя> — имя подключения бери только из db_connections (не выдумывай и не создавай), поля таблицы — из db_schema (тот же источник, что ER-диаграмма), перечисляй поля явно вместо select *, проверь запрос db_query, а вставив блок — выполни его (note_run).',
-          'Серверы и команды: блок оболочки (```powershell / ```bash run, по SSH — ssh=<id> из ssh_sessions). На сервере без явного разрешения пользователя в этом разговоре — только чтение и проверки; любое изменение — сначала спроси. Как писать — qvarch_guide.',
-          p.components ? `Компоненты:\n${p.components}` : '',
+          'Инструменты приложения — по задаче, когда о ней просят: tools_find (слова задачи → имена и строка описания) → tools_load (нужные: описание, параметры, правила) → вызов. Под разговор без дела не подключай. Ссылки из сообщений — link_read.',
+          'Блокнот — документация проектов и работы: у чата бывает документ — итоги и описание пиши туда.',
+          ...areaRulesFor(p.areas ?? []),
           `Ссылки пиши так, чтобы приложение их открывало:\n${Object.values(LINK_GUIDE)
             .map((s) => `- ${s}`)
             .join('\n')}`,

@@ -33,6 +33,30 @@ export interface AgentWorking {
   tool?: string
   waiting?: boolean
 }
+/** One agent's turn going on in a room (several agents may work in one room at once, each its own turn). */
+export interface AgentAtWork {
+  room: string
+  agent: string
+  name: string
+  turn: string
+  caller: Caller
+  /** When the turn started (shown as a time, not a ticking count). */
+  since?: number
+}
+/** One turn's line (the panel's «at work» list): what it does now. */
+export const turnStatusText = (step: Pick<AgentStepNote, 'tool' | 'waiting'> | undefined): string => (step?.waiting ? 'ждёт подтверждения' : step?.tool ? `вызывает ${step.tool}…` : 'думает…')
+/**
+ * A room's agents at work as one line: their names; waiting for a yes when any one waits (the person is needed);
+ * else the tool of the first one calling one.
+ */
+export function roomWorking(works: readonly AgentAtWork[], steps: ReadonlyMap<string, Pick<AgentStepNote, 'tool' | 'waiting'>>): AgentWorking | undefined {
+  if (!works.length) return undefined
+  const name = [...new Set(works.map((w) => w.name))].join(', ')
+  const notes = works.map((w) => steps.get(w.turn)).filter((s) => !!s)
+  if (notes.some((s) => s.waiting)) return { name, waiting: true }
+  const tool = notes.find((s) => s.tool)?.tool
+  return tool ? { name, tool } : { name }
+}
 /** The line over the chat's input while an agent works. */
 export const agentStatusText = (w: AgentWorking): string => (w.waiting ? `${w.name} ждёт подтверждения` : w.tool ? `${w.name} вызывает ${w.tool}…` : `${w.name} думает…`)
 

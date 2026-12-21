@@ -4,11 +4,9 @@
  * src/notebook/workspace/; this is their one entry for the renderer.
  */
 export { tree, files, loadTree } from '@nb/workspace/vaultTreeStore'
-export { type Doc, docs, doc, setText, save, saveAll, isDirty } from '@nb/workspace/noteDocs'
+export { docs, doc, setText, save, saveAll } from '@nb/workspace/noteDocs'
 export { takeImages, hasImages, draggedImageUrl } from '@nb/workspace/noteMedia'
-export { transcribing, transcribeError, cancelTranscribe, TranscribeCancelled, transcribe } from '@nb/workspace/transcription'
-export { type Tab, type Pane, layout, curPane, openFile, closeTab, closeEverywhere, toggleSplit, swapTab, splitWith, moveTab } from '@nb/workspace/paneLayout'
-export { remap, onOutside, dropAudio, putTranscript } from '@nb/workspace/noteSync'
+export { transcribing } from '@nb/workspace/transcription'
+export { layout, openFile, closeTab } from '@nb/workspace/paneLayout'
+export { onOutside } from '@nb/workspace/noteSync'
 export { noteName, dirOf } from '@nb/domain/notePaths'
-export { type SortMode, SORTS, sortNodes } from '@shared/vaultTree'
-export { fixDuration } from './recorder'

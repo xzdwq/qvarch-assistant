@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
 import { INSPECT_MARK as C } from '../../shared/browser/pageMarks'
+import { escapeHtml } from '../../shared/html'
 import { hex, type ElementInfo } from './inspectInfo'
 
 /**
@@ -30,25 +31,24 @@ const STYLE = `
   .hint { margin-top: 6px; padding-top: 5px; border-top: 1px solid ${C.cardLine}; color: ${C.muted}; font-size: 11px }
   .lbl { position: fixed; padding: 1px 6px; border-radius: 3px; background: ${C.shown}; color: #fff; font: 11px/1.5 Consolas, monospace; pointer-events: none; white-space: nowrap }
 `
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] ?? c)
 const box = (v: number[]) => (v.every((n) => n === v[0]) ? `${v[0]}` : v[1] === v[3] && v[0] === v[2] ? `${v[0]} ${v[1]}` : v.join(' '))
-const swatch = (c: string) => `<i class="sw" style="background:${esc(c)}"></i>${esc(hex(c))}`
+const swatch = (c: string) => `<i class="sw" style="background:${escapeHtml(c)}"></i>${escapeHtml(hex(c))}`
 const CONTRAST_CLASS: Record<string, string> = { AAA: 'good', AA: 'good', 'AA крупный': 'warn', мало: 'bad' }
 
 /** The card's rows for an element: only what tells something (no «static», no zero box). */
 function cardHtml(i: ElementInfo, pinned: boolean): string {
   const row = (label: string, html: string) => `<div class="r"><b>${label}</b><span>${html}</span></div>`
   const rows: string[] = []
-  if (i.font) rows.push(row('Шрифт', esc(`${i.font.size} / ${i.font.lineHeight} · ${i.font.weight} · ${i.font.family}`)))
-  if (i.font) rows.push(row('Цвет', `${swatch(i.color)}${i.contrast ? ` · контраст <span class="${CONTRAST_CLASS[i.contrast.level]}">${i.contrast.ratio} ${esc(i.contrast.level)}</span>` : ''}`))
+  if (i.font) rows.push(row('Шрифт', escapeHtml(`${i.font.size} / ${i.font.lineHeight} · ${i.font.weight} · ${i.font.family}`)))
+  if (i.font) rows.push(row('Цвет', `${swatch(i.color)}${i.contrast ? ` · контраст <span class="${CONTRAST_CLASS[i.contrast.level]}">${i.contrast.ratio} ${escapeHtml(i.contrast.level)}</span>` : ''}`))
   if (!/rgba\(0, 0, 0, 0\)/.test(i.background)) rows.push(row('Фон', swatch(i.background)))
-  rows.push(row('Блок', esc([i.display, i.layout, i.position !== 'static' ? i.position : '', i.zIndex ? `z ${i.zIndex}` : '', i.opacity ? `opacity ${i.opacity}` : '', i.overflow ? `overflow ${i.overflow}` : ''].filter(Boolean).join(' · '))))
+  rows.push(row('Блок', escapeHtml([i.display, i.layout, i.position !== 'static' ? i.position : '', i.zIndex ? `z ${i.zIndex}` : '', i.opacity ? `opacity ${i.opacity}` : '', i.overflow ? `overflow ${i.overflow}` : ''].filter(Boolean).join(' · '))))
   const spaces = [i.margin.some(Boolean) ? `margin ${box(i.margin)}` : '', i.border.some(Boolean) ? `рамка ${box(i.border)}` : '', i.padding.some(Boolean) ? `padding ${box(i.padding)}` : '', i.radius !== '0px' ? `скругл. ${i.radius}` : '']
-  if (spaces.some(Boolean)) rows.push(row('Отступы', esc(spaces.filter(Boolean).join(' · '))))
-  if (i.role || i.name) rows.push(row('Доступность', `${esc(i.role ?? '—')}${i.name ? ` «${esc(i.name)}»` : ''}${i.focusable ? ' · фокус ✓' : ''}`))
-  rows.push(row('Дерево', `детей ${i.children}${i.matches > 1 ? ` · таких же (${esc(i.sig)}) ${i.matches}` : ''}`))
-  const name = `<span class="tag">${esc(i.tag)}</span>${i.id ? `<span class="id">#${esc(i.id)}</span>` : ''}${i.classes.length ? `<span class="cls">.${esc(i.classes.join('.'))}</span>` : ''}`
-  return `<div class="h"><span class="n">${name}</span><span class="dim">${i.width} × ${i.height}</span></div>${i.component ? `<div class="comp">⚛ ${esc(i.component)}</div>` : ''}${rows.join('')}<div class="hint">${pinned ? 'Закреплён · Esc — снять' : 'Alt+клик — закрепить'} · Alt+↑ родитель · Alt+↓ ребёнок · ПКМ — меню</div>`
+  if (spaces.some(Boolean)) rows.push(row('Отступы', escapeHtml(spaces.filter(Boolean).join(' · '))))
+  if (i.role || i.name) rows.push(row('Доступность', `${escapeHtml(i.role ?? '—')}${i.name ? ` «${escapeHtml(i.name)}»` : ''}${i.focusable ? ' · фокус ✓' : ''}`))
+  rows.push(row('Дерево', `детей ${i.children}${i.matches > 1 ? ` · таких же (${escapeHtml(i.sig)}) ${i.matches}` : ''}`))
+  const name = `<span class="tag">${escapeHtml(i.tag)}</span>${i.id ? `<span class="id">#${escapeHtml(i.id)}</span>` : ''}${i.classes.length ? `<span class="cls">.${escapeHtml(i.classes.join('.'))}</span>` : ''}`
+  return `<div class="h"><span class="n">${name}</span><span class="dim">${i.width} × ${i.height}</span></div>${i.component ? `<div class="comp">⚛ ${escapeHtml(i.component)}</div>` : ''}${rows.join('')}<div class="hint">${pinned ? 'Закреплён · Esc — снять' : 'Alt+клик — закрепить'} · Alt+↑ родитель · Alt+↓ ребёнок · ПКМ — меню</div>`
 }
 
 type Rect = { x: number; y: number; width: number; height: number }

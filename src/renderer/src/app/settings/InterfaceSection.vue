@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { SWITCH, SWITCH_ROW } from './switchClass'
 /** Settings · the interface: what the pill, the dock and the island show; the timeline's behaviour. */
 import type { UiPrefs } from '@shared/types'
 import { uiPresetPrefs, type UiPreset } from '@shared/settingsForm'
@@ -49,7 +50,7 @@ async function applyOpacity(): Promise<void> {
       <div class="uigroups tw:grid tw:grid-cols-[repeat(auto-fit,minmax(220px,1fr))] tw:gap-12">
         <div class="uigroup tw:flex tw:flex-col tw:gap-2 tw:py-10 tw:px-12 tw:rounded-[4px] tw:bg-panel-2">
           <h4 class="tw:mt-0 tw:mr-0 tw:mb-6 tw:ml-0 tw:text-[11px] tw:font-data tw:font-semibold tw:tracking-[0.08em] tw:uppercase tw:text-text-2">Мини-остров</h4>
-          <label v-for="o in UI_PILL" :key="o.k" class="switch tw:flex-row tw:items-center tw:justify-between tw:gap-10 tw:py-5 tw:px-0 tw:text-text tw:text-[13px] tw:cursor-pointer tw:flex" :title="o.hint"><input class="tw:appearance-none tw:flex-none tw:relative tw:w-32 tw:h-18 tw:m-0 tw:rounded-[4px] tw:bg-white/14 tw:cursor-pointer tw:[transition:background_0.2s] tw:checked:bg-accent tw:[.secret_&]:flex-1 tw:after:content-[''] tw:after:absolute tw:after:top-2 tw:after:left-2 tw:after:w-14 tw:after:h-14 tw:after:rounded-[50%] tw:after:bg-text-hi tw:after:[transition:transform_0.2s_cubic-bezier(0.32,0.72,0,1)] tw:checked:after:[transform:translateX(14px)]" v-model="ui.pill[o.k]" type="checkbox" @change="applyUi" /><span class="tw:-order-1">{{ o.label }}</span></label>
+          <label v-for="o in UI_PILL" :key="o.k" :class="SWITCH_ROW" :title="o.hint"><input :class="SWITCH" v-model="ui.pill[o.k]" type="checkbox" @change="applyUi" /><span class="tw:-order-1">{{ o.label }}</span></label>
           <label class="opacity tw:flex tw:flex-col tw:gap-4 tw:mt-8 tw:text-[12px] tw:text-muted" title="Только фон свёрнутого мини-острова">
             Непрозрачность фона
             <span class="orow tw:flex tw:items-center tw:gap-10">
@@ -60,11 +61,11 @@ async function applyOpacity(): Promise<void> {
         </div>
         <div class="uigroup tw:flex tw:flex-col tw:gap-2 tw:py-10 tw:px-12 tw:rounded-[4px] tw:bg-panel-2">
           <h4 class="tw:mt-0 tw:mr-0 tw:mb-6 tw:ml-0 tw:text-[11px] tw:font-data tw:font-semibold tw:tracking-[0.08em] tw:uppercase tw:text-text-2">У края экрана</h4>
-          <label v-for="o in UI_DOCK" :key="o.k" class="switch tw:flex-row tw:items-center tw:justify-between tw:gap-10 tw:py-5 tw:px-0 tw:text-text tw:text-[13px] tw:cursor-pointer tw:flex"><input class="tw:appearance-none tw:flex-none tw:relative tw:w-32 tw:h-18 tw:m-0 tw:rounded-[4px] tw:bg-white/14 tw:cursor-pointer tw:[transition:background_0.2s] tw:checked:bg-accent tw:[.secret_&]:flex-1 tw:after:content-[''] tw:after:absolute tw:after:top-2 tw:after:left-2 tw:after:w-14 tw:after:h-14 tw:after:rounded-[50%] tw:after:bg-text-hi tw:after:[transition:transform_0.2s_cubic-bezier(0.32,0.72,0,1)] tw:checked:after:[transform:translateX(14px)]" v-model="ui.dock[o.k]" type="checkbox" @change="applyUi" /><span class="tw:-order-1">{{ o.label }}</span></label>
+          <label v-for="o in UI_DOCK" :key="o.k" :class="SWITCH_ROW"><input :class="SWITCH" v-model="ui.dock[o.k]" type="checkbox" @change="applyUi" /><span class="tw:-order-1">{{ o.label }}</span></label>
         </div>
         <div class="uigroup tw:flex tw:flex-col tw:gap-2 tw:py-10 tw:px-12 tw:rounded-[4px] tw:bg-panel-2">
           <h4 class="tw:mt-0 tw:mr-0 tw:mb-6 tw:ml-0 tw:text-[11px] tw:font-data tw:font-semibold tw:tracking-[0.08em] tw:uppercase tw:text-text-2">Остров</h4>
-          <label v-for="o in UI_ISLAND" :key="o.k" class="switch tw:flex-row tw:items-center tw:justify-between tw:gap-10 tw:py-5 tw:px-0 tw:text-text tw:text-[13px] tw:cursor-pointer tw:flex"><input class="tw:appearance-none tw:flex-none tw:relative tw:w-32 tw:h-18 tw:m-0 tw:rounded-[4px] tw:bg-white/14 tw:cursor-pointer tw:[transition:background_0.2s] tw:checked:bg-accent tw:[.secret_&]:flex-1 tw:after:content-[''] tw:after:absolute tw:after:top-2 tw:after:left-2 tw:after:w-14 tw:after:h-14 tw:after:rounded-[50%] tw:after:bg-text-hi tw:after:[transition:transform_0.2s_cubic-bezier(0.32,0.72,0,1)] tw:checked:after:[transform:translateX(14px)]" v-model="ui.island[o.k]" type="checkbox" @change="applyUi" /><span class="tw:-order-1">{{ o.label }}</span></label>
+          <label v-for="o in UI_ISLAND" :key="o.k" :class="SWITCH_ROW"><input :class="SWITCH" v-model="ui.island[o.k]" type="checkbox" @change="applyUi" /><span class="tw:-order-1">{{ o.label }}</span></label>
         </div>
         <div class="uigroup tw:flex tw:flex-col tw:gap-2 tw:py-10 tw:px-12 tw:rounded-[4px] tw:bg-panel-2">
           <h4 class="tw:mt-0 tw:mr-0 tw:mb-6 tw:ml-0 tw:text-[11px] tw:font-data tw:font-semibold tw:tracking-[0.08em] tw:uppercase tw:text-text-2">Таймлайн</h4>

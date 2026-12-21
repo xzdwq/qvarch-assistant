@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /** The transfers of a session: each one's progress and speed, cancel; the ended ones cleared; a download clicked — shown in Windows' Explorer. */
 import { computed } from 'vue'
-import { sizeText, transferEnded, transferSpeed, type Transfer } from '@shared/ssh/transfers'
+import { transferEnded, transferSpeed, type Transfer } from '@shared/ssh/transfers'
+import { sizeText } from '@shared/sizeText'
 import Icon from '../../components/Icon.vue'
 import { useSshTransfers } from '../../lib/ssh'
 

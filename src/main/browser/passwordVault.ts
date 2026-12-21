@@ -7,7 +7,8 @@ import type { PageLogin } from '../../shared/browser/pageChannels'
 import { toPage } from '../ipc/browserPageIpc'
 import { isNoteGuest } from '../noteBrowser'
 import { isBrowserPopup } from './popupWindows'
-import { originOf, type BrowserHost } from './tab'
+import type { BrowserHost } from './tab'
+import { webOrigin } from '../../shared/url'
 
 interface Saved {
   id: string
@@ -45,7 +46,7 @@ export class PasswordVault {
   /** A page's sign-in form was sent: offer to keep it (the origin is the page's own, never what it says). */
   onSubmit(wc: WebContents, raw: unknown): void {
     const c = raw as { username?: unknown; password?: unknown } | undefined
-    const origin = originOf(wc.getURL())
+    const origin = webOrigin(wc.getURL())
     const password = String(c?.password ?? '')
     const username = String(c?.username ?? '').slice(0, 200)
     if (!this.isBrowserPage(wc) || !origin || !password || password.length > 500 || this.pw.never.includes(origin)) return
@@ -75,7 +76,7 @@ export class PasswordVault {
   /** A sign-in form on a browser page: its site's saved login, if any (the newest used). */
   loginFor(wc: WebContents): PageLogin | null {
     if (!this.mayFill(wc)) return null
-    const origin = originOf(wc.getURL())
+    const origin = webOrigin(wc.getURL())
     const hit = this.pw.list.filter((x) => x.origin === origin).sort((a, b) => (b.used ?? b.saved) - (a.used ?? a.saved))[0]
     if (!hit) return null
     hit.used = Date.now()
@@ -129,20 +130,20 @@ export class PasswordVault {
   fill(tabId: string, id: string): void {
     const t = this.host.tabs.get(tabId)
     const s = this.pw.list.find((x) => x.id === id)
-    if (!t || !s || originOf(t.view.webContents.getURL()) !== s.origin) return
+    if (!t || !s || webOrigin(t.view.webContents.getURL()) !== s.origin) return
     s.used = Date.now()
     toPage(t.view.webContents, 'pwFill', { username: s.username, password: s.password })
   }
   /** The saved logins of a page's site — without the passwords (a note's browser offers them to type in). */
   loginsOf(wc: WebContents): PasswordInfo[] {
-    const origin = originOf(wc.getURL())
+    const origin = webOrigin(wc.getURL())
     if (!this.mayFill(wc) || !origin) return []
     return this.passwords().filter((x) => x.origin === origin)
   }
   /** A saved login typed into a page's sign-in form (the page must be that site). */
   fillPage(wc: WebContents, id: string): void {
     const s = this.pw.list.find((x) => x.id === id)
-    if (!s || !this.mayFill(wc) || originOf(wc.getURL()) !== s.origin) return
+    if (!s || !this.mayFill(wc) || webOrigin(wc.getURL()) !== s.origin) return
     s.used = Date.now()
     toPage(wc, 'pwFill', { username: s.username, password: s.password })
   }

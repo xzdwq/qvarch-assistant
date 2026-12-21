@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { readJsonFile, writeJsonAtomic } from '../fsAtomic'
-import { compactSplit, summaryPrompt } from '../../shared/agent/compact'
+import { compactSplit, keepRecentSummaries, summaryPrompt } from '../../shared/agent/compact'
 import type { PackMessage } from '../../shared/agent/contextPack'
 import type { ModelSession } from '../../shared/agent/agentLoop'
 
@@ -8,6 +8,8 @@ import type { ModelSession } from '../../shared/agent/agentLoop'
 interface RoomSummary {
   upto: number
   text: string
+  /** When written (the oldest dropped past the limit); none — written before it was kept. */
+  at?: number
 }
 /** The discussion as a turn gives it: its summary (if any) and the messages after it, the question's index in them. */
 export interface CompactedTalk {
@@ -25,6 +27,7 @@ const SUMMARY_SYSTEM = 'Ты сжимаешь историю обсуждени�
  */
 export class HistoryCompact {
   private readonly file: string
+  private cache?: Record<string, RoomSummary>
   constructor(root: string) {
     this.file = join(root, 'agent-summaries.json')
   }
@@ -34,8 +37,7 @@ export class HistoryCompact {
    * model session of the agent's profile made with the given system and prompt.
    */
   async talk(key: string, messages: PackMessage[], question: number, budget: number, session: (system: string, prompt: string) => ModelSession, signal: AbortSignal): Promise<CompactedTalk> {
-    const all = this.read()
-    let kept = all[key]
+    let kept = this.read()[key]
     const split = compactSplit(messages, question, budget, kept?.upto)
     if (split) {
       try {
@@ -43,8 +45,9 @@ export class HistoryCompact {
         const text = step.text.trim()
         const upto = split.summarize.at(-1)?.seq
         if (text && upto !== undefined) {
-          kept = { upto, text }
-          this.write({ ...this.read(), [key]: kept })
+          kept = { upto, text, at: Date.now() }
+          // (read again after the model's call: another discussion's summary written meanwhile is kept)
+          this.write(keepRecentSummaries({ ...this.read(), [key]: kept }))
         }
       } catch (e) {
         if (signal.aborted) throw e
@@ -55,11 +58,15 @@ export class HistoryCompact {
     return { messages: after, question: after.indexOf(messages[question]), summary: kept.text }
   }
 
+  /** The summaries: the file read once, then kept in memory (this is its only writer). */
   private read(): Record<string, RoomSummary> {
+    if (this.cache) return this.cache
     const d = readJsonFile<unknown>(this.file)
-    return d && typeof d === 'object' && !Array.isArray(d) ? (d as Record<string, RoomSummary>) : {}
+    this.cache = d && typeof d === 'object' && !Array.isArray(d) ? (d as Record<string, RoomSummary>) : {}
+    return this.cache
   }
   private write(d: Record<string, RoomSummary>): void {
-    writeJsonAtomic(this.file, d, 2)
+    this.cache = d
+    writeJsonAtomic(this.file, d)
   }
 }

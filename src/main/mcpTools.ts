@@ -1,4 +1,7 @@
-import type { Entry, DayData, KindDef, LocalTask } from '../shared/types'
+import type { ApiEndpoint } from '../shared/apiMap/model'
+import type { ApiMapHost } from '../shared/browser/api'
+import type { Entry, DayData, KindDef, LocalTask, WorkSchedule } from '../shared/types'
+import type { CheckProblem, CheckSettings, CheckState } from '../shared/check'
 import type { ActivityEvent } from '../shared/tracker/activity'
 import type { JiraIssue } from '../shared/jira'
 import type { VaultNode } from '../shared/vault'
@@ -18,6 +21,10 @@ import { inArea } from '../shared/agent/toolPolicy'
 import type { PageActions } from './browser/pageActions'
 import type { ExtensionsApi } from '../shared/extensions/api'
 import { browserTools } from './tools/browserTools'
+import { httpTools } from './tools/httpTools'
+import { termTools } from './tools/termTools'
+import { releaseTools } from './tools/releaseTools'
+import type { Terminals } from './terminal'
 import { extensionTools } from './tools/extensionTools'
 import type { ExportFormat } from '../shared/notebook/noteExport'
 import type { LinkCardData } from '../shared/notebook/linkCards'
@@ -43,8 +50,8 @@ export interface ToolCtx {
   tasks: () => LocalTask[]
   /** An own task saved (new — the next Q-n). */
   saveTask: (t: LocalTask) => LocalTask
-  /** The tasks taken for a day (the whole list). */
-  setDayTasks: (day: string, tasks: Array<{ key: string; summary: string }>) => void
+  /** The working hours (the day's plan fits them). */
+  schedule: () => WorkSchedule
   openInBrowser: (url: string) => void
   /** The agent's hands in the built-in browser (opened first when it is not yet). */
   page: () => Promise<PageActions>
@@ -52,6 +59,10 @@ export interface ToolCtx {
   extensions: () => Promise<ExtensionsApi>
   /** A page of the built-in browser looked at (what may be acted on, with locators): the address given, else the one shown. */
   lookAtPage: (url?: string) => Promise<string>
+  /** The built-in browser's «Проверка» (opened first when it is not yet). */
+  browserCheck: () => Promise<{ state: () => CheckState; list: () => CheckProblem[]; set: (p: Partial<CheckSettings>) => CheckState; clear: () => void }>
+  /** The built-in browser's API map (opened first when it is not yet). */
+  apiMap: () => Promise<{ hosts: () => ApiMapHost[]; list: (host: string) => ApiEndpoint[] }>
   /** The built-in browser's inspector report of a page (its inspector turned on when off). */
   inspectPage: (url?: string) => Promise<string>
   /** The app's window does it (the notes live there): read, write, create, run, report, refresh. */
@@ -60,6 +71,8 @@ export interface ToolCtx {
   kinds: () => KindDef[]
   /** The notes run on a schedule. */
   crons: CronSchedule
+  /** The app's terminals (none — not made yet). */
+  terminals: () => Terminals | undefined
   /** The saved SSH sessions (no passwords). */
   sshSessions: () => SshSession[]
   /** The databases: the connections (no passwords), a connection's tables and columns, a trial read-only query. */
@@ -82,10 +95,13 @@ export const qvarchTools = (c: ToolCtx): McpTool[] =>
     ...inArea('notebook', knowledgeTools(c)),
     ...inArea('notebook', runTools(c)),
     ...inArea('browser', browserTools(c)),
+    ...inArea('http', httpTools(c)),
     ...inArea('browser', extensionTools(c)),
     ...inArea('tools', cronTools(c)),
     ...inArea('work', workTools(c)),
     ...inArea('work', workPlanTools(c)),
     ...inArea('terminal', shellTools(c)),
+    ...inArea('terminal', termTools(c)),
+    ...inArea('release', releaseTools()),
     ...inArea('terminal', dbTools(c)),
   ])

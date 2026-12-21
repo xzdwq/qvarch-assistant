@@ -1,5 +1,6 @@
 import { computed, shallowRef, watch } from 'vue'
 import { currentPreset, readPresetStore, type PresetStore } from '@nb/commands/notePresets'
+import { shortId } from '@shared/id'
 
 /**
  * The note templates of this app (the panel at the notes' left) and the current one — remembered between runs.
@@ -24,4 +25,4 @@ watch(presetStore, (s) => {
 /** The current template (none — no templates yet). */
 export const shownPreset = computed(() => currentPreset(presetStore.value))
 /** A new id of a template or an item. */
-export const newPresetId = () => Math.random().toString(36).slice(2, 10)
+export const newPresetId = () => shortId()

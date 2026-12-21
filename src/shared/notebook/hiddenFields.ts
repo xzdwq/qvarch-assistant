@@ -63,6 +63,7 @@ function jsonOf(s: string): { value: unknown; pretty: boolean } | undefined {
     return undefined
   }
 }
+/** An object or an array (unlike `isRecord`: an array's items are walked by their indexes as keys). */
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object'
 
 /** Every value under it masked (the keys kept; null stays — it tells nothing). */
@@ -85,10 +86,6 @@ export function maskValue(v: unknown, patterns: readonly string[], mark = HIDDEN
     if (j) return JSON.stringify(maskValue(j.value, patterns, mark, fields), null, j.pretty ? 2 : undefined)
   }
   return v
-}
-/** A text masked as a value is (JSON — its hidden fields; another text — whole, when the whole value is hidden). */
-export function maskText(text: string, patterns: readonly string[], mark = HIDDEN_FOR_MODEL): string {
-  return String(maskValue(text, patterns, mark))
 }
 
 /**

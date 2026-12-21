@@ -73,7 +73,8 @@ export class AppContext {
       this.broadcastPending = false
       // a marker following «now» left on a previous day is stale (a closed one on any day is a choice — kept)
       if (this.selection && this.selection.end === undefined && this.selection.day !== dayKey(Date.now())) this.selection = null
-      const msg: DayStateMessage = { day: this.store.day(dayKey(Date.now())), live: this.live(), selection: this.selection }
+      const today = dayKey(Date.now())
+      const msg: DayStateMessage = { day: this.store.day(today), dayRev: this.store.revisionOf(today), daysRev: this.store.revision, live: this.live(), selection: this.selection }
       this.emitToAll('onDayState', msg)
     }, 250)
   }

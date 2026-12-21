@@ -8,12 +8,21 @@ import { docs, files, loadTree, openFile, save, setText } from './notebook'
 import { MemoryChanged, setDocMemory } from '@nb/workspace/docAiStore'
 import { saveAll } from '@nb/workspace/noteDocs'
 import { agentByOf, agentWrote, agentWroteMemory } from './agentWrites'
-import { isHeld, postMessage, roomOf } from './chat'
+import { isHeld, postMessage, roomOf, showRoom, talkOf } from './chat'
+import { parseChatLink } from '@shared/notebook/links'
+import { authorName } from '@shared/transport/chat'
 import { itemReport, noteRunsLoaded as runsLoaded, noteTextOf as textOf } from './noteRunAccess'
 import { serveOps } from './serveOps'
 import { snapshotNow } from './agent/appContextSources'
 import { navigateTo, type NavTarget } from './agent/navigate'
 import { askApproval, dropApprovals } from './agent/approvals'
+import { askBrowserPanel } from './browserPanelAsk'
+import { httpOps } from './agent/httpOps'
+import { addTab, termLayout } from './terminal'
+import { showDockQuietly } from './termDock'
+import { sendToFork } from './agentTurns'
+import { renameChat } from './chatActions'
+import { isPanelMode } from '@shared/browser/sidePanel'
 import { doneOrWaiting, waitWords } from './runWaitWords'
 
 /**
@@ -22,6 +31,8 @@ import { doneOrWaiting, waitWords } from './runWaitWords'
  */
 /** How long the results asked for wait for a run of the note going on. */
 const RESULTS_WAIT_MS = 5 * 60_000
+/** Most messages a chat's link gives the agent. */
+const CHAT_READ_MAX = 200
 
 /** The note's values in a line each — a hiding block's masked, every hidden text of the notes too. */
 function vars(path: string, text: string): string {
@@ -175,6 +186,43 @@ const OPS: Record<string, (a: Record<string, unknown>) => Promise<unknown>> = {
   /** An agent shows the window at a section (and what it opens there): where it is then. */
   async navigate(a) {
     return navigateTo(String(a.section), (a.target ?? {}) as NavTarget)
+  },
+  /** A chat by its link (the owner's turns only — main checks): its title and latest messages, a line each. */
+  async chatRead(a) {
+    const id = parseChatLink(String(a.url ?? ''))
+    const r = id ? roomOf(id) : undefined
+    if (!id || !r) return 'Такого чата нет среди ваших (или нет доступа)'
+    await showRoom(id).catch(() => undefined)
+    const count = Math.min(CHAT_READ_MAX, Math.max(1, Number(a.count) || 40))
+    const lines = talkOf(id)
+      .slice(-count)
+      .map((m) => `${authorName(m)}: ${m.text}`)
+    return `Чат «${r.title}»${r.agents?.length ? ` · ИИ: ${r.agents.map((x) => x.name).join(', ')}` : ''}\n${lines.join('\n') || '(сообщений нет)'}`
+  },
+  /** An agent's work sent into a fork of its chat (`chat_fork`): the fork. */
+  async forkWork(a) {
+    return sendToFork({ room: String(a.room), agent: String(a.agent), task: String(a.task), ...(typeof a.title === 'string' ? { title: a.title } : {}) })
+  },
+  /** The agent's chat renamed (`chat_rename`). */
+  async chatRename(a) {
+    await renameChat(String(a.room), String(a.title))
+    return true
+  },
+  /** A terminal an agent runs a command in: its tab picked, the terminal on screen (`term_run`). */
+  async termShow(a) {
+    const id = String(a.id)
+    const pane = termLayout.panes.findIndex((p) => p.tabs.includes(id))
+    addTab(pane < 0 ? termLayout.cur : pane, id)
+    showDockQuietly()
+    return true
+  },
+  // the HTTP section's collection (`http_*`)
+  ...httpOps,
+  /** A side panel of the browser shown (the check, the inspector): the section stays as it is. */
+  async browserPanel(a) {
+    if (!isPanelMode(a.mode)) throw new Error(`Нет панели «${String(a.mode)}»`)
+    askBrowserPanel(a.mode)
+    return true
   },
   /** An agent's risky step: waits for the person's answer on its card in the chat. */
   async approve(a) {

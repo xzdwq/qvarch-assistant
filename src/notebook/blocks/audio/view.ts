@@ -1,5 +1,5 @@
+import { lazyView } from '@renderer/lib/lazyView'
 import { blockView } from '../../ui/blockView'
-import BlockAudio from './BlockAudio.vue'
 
 /** A recording: its player, transcription, deletion. */
-export const audioView = blockView(BlockAudio, ['src', 'onTranscribe', 'onDropAudio'])
+export const audioView = blockView(lazyView(() => import('./BlockAudio.vue')), ['src', 'onTranscribe', 'onDropAudio'])

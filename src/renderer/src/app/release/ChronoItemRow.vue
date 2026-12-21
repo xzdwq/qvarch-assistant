@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PlanItem } from '@shared/release'
+import type { DryRunStatus, PlanItem } from '@shared/release'
 import { compactCount, conflictAnalysisPending, conflictBlockers, formatDateTime, overlapBranchNames, shortSha, uniqueConflictCauses } from '@shared/releaseView'
 import { colors, rs } from '../../lib/releaseStore'
 import ConflictFileBlock from './ConflictFileBlock.vue'
@@ -9,6 +9,14 @@ import { openLink, setSelected, toggleItem } from './releaseActions'
 /** A plan item of the chronology: its box and lane, the commit with its badges, a conflict's explanation and hints, date, author. */
 defineProps<{ item: PlanItem }>()
 const colorFor = colors.colorFor
+/** The dry run's badge by its status: its marker class and colours, its words (untested — none). */
+const DRY_RUN_BADGES: Record<DryRunStatus, { look: string; text: (item: PlanItem) => string } | undefined> = {
+  untested: undefined,
+  ok: { look: 'ok tw:[background:var(--c-green)] tw:text-black', text: () => 'конфликтов нет' },
+  empty: { look: 'inmain tw:[background:var(--c-purple)] tw:text-black', text: () => 'уже применено (пустой cherry-pick)' },
+  conflict: { look: 'conflict tw:[background:var(--c-red)] tw:text-text-hi', text: (item) => `⚠ конфликт (${item.dryRunConflictFiles.length} файл(ов))` },
+  conditional: { look: 'cond tw:[background:var(--c-yellow)] tw:text-black', text: (item) => `? возможен конфликт (${item.dryRunConflictFiles.length} файл(ов))` },
+}
 </script>
 
 <template>
@@ -28,10 +36,7 @@ const colorFor = colors.colorFor
       </div>
       <div>
         <span v-if="item.applied" class="badge applied tw:inline-block tw:mt-2 tw:mr-4 tw:mb-0 tw:ml-0 tw:py-1 tw:px-6 tw:rounded-r2 tw:text-[11px] tw:[background:var(--c-blue)] tw:text-text-hi">применён</span>
-        <span v-if="item.dryRunStatus === 'ok'" class="badge ok tw:inline-block tw:mt-2 tw:mr-4 tw:mb-0 tw:ml-0 tw:py-1 tw:px-6 tw:rounded-r2 tw:text-[11px] tw:[background:var(--c-green)] tw:text-black">конфликтов нет</span>
-        <span v-else-if="item.dryRunStatus === 'empty'" class="badge inmain tw:inline-block tw:mt-2 tw:mr-4 tw:mb-0 tw:ml-0 tw:py-1 tw:px-6 tw:rounded-r2 tw:text-[11px] tw:[background:var(--c-purple)] tw:text-black">уже применено (пустой cherry-pick)</span>
-        <span v-else-if="item.dryRunStatus === 'conflict'" class="badge conflict tw:inline-block tw:mt-2 tw:mr-4 tw:mb-0 tw:ml-0 tw:py-1 tw:px-6 tw:rounded-r2 tw:text-[11px] tw:[background:var(--c-red)] tw:text-text-hi">⚠ конфликт ({{ item.dryRunConflictFiles.length }} файл(ов))</span>
-        <span v-else-if="item.dryRunStatus === 'conditional'" class="badge cond tw:inline-block tw:mt-2 tw:mr-4 tw:mb-0 tw:ml-0 tw:py-1 tw:px-6 tw:rounded-r2 tw:text-[11px] tw:[background:var(--c-yellow)] tw:text-black">? возможен конфликт ({{ item.dryRunConflictFiles.length }} файл(ов))</span>
+        <span v-if="DRY_RUN_BADGES[item.dryRunStatus]" :class="['badge tw:inline-block tw:mt-2 tw:mr-4 tw:mb-0 tw:ml-0 tw:py-1 tw:px-6 tw:rounded-r2 tw:text-[11px]', DRY_RUN_BADGES[item.dryRunStatus]!.look]">{{ DRY_RUN_BADGES[item.dryRunStatus]!.text(item) }}</span>
         <span v-if="item.overlapsWith?.length" class="badge overlap tw:inline-block tw:mt-2 tw:mr-4 tw:mb-0 tw:ml-0 tw:py-1 tw:px-6 tw:rounded-r2 tw:text-[11px] tw:[background:var(--c-orange)] tw:text-black">пересекается с: {{ overlapBranchNames(item, shaToBranch) }}</span>
         <span v-if="item.alreadyInMain" class="badge inmain tw:inline-block tw:mt-2 tw:mr-4 tw:mb-0 tw:ml-0 tw:py-1 tw:px-6 tw:rounded-r2 tw:text-[11px] tw:[background:var(--c-purple)] tw:text-black">уже в {{ rs.mainBranch }}</span>
       </div>

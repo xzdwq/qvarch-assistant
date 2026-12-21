@@ -270,8 +270,9 @@ async function deliver(o: Outgoing): Promise<void> {
     const r = roomOf(o.room)
     const mentions = o.mentions ?? (r ? mentionsIn(o.text, mentionable(r)) : [])
     const reply = replySeqFor(o.reply, sentSeqs)
+    // (kept here whole: an agent's answer stays the agent's, with its steps)
     const m = isHeld(o.room)
-      ? await postToLocal(o.room, meInfo(), { text: o.text, ...(mentions.length ? { mentions } : {}), ...(o.reply ? { reply: o.reply } : {}) })
+      ? await postToLocal(o.room, meInfo(), { text: o.text, ...(o.agent ? { agent: o.agent } : {}), ...(o.chain ? { chain: o.chain } : {}), ...(mentions.length ? { mentions } : {}), ...(o.attach ? { attach: o.attach } : {}), ...(o.reply ? { reply: o.reply } : {}) })
       : await serverCall('chat.send', {
           room: o.room,
           text: o.text,
@@ -345,7 +346,11 @@ function edited(m: ChatMessage): void {
 function received(m: ChatMessage): void {
   if (messages.value.has(m.room)) setMessages(m.room, mergeMessages(messages.value.get(m.room)!, [m]))
   const r = roomOf(m.room)
-  if (!r) return void loadRooms().catch(() => undefined)
+  // (a room not known yet: fetched, then the message is told all the same — an agent called in it answers)
+  if (!r)
+    return void loadRooms()
+      .then(() => roomOf(m.room) && listeners.forEach((fn) => fn(m)))
+      .catch(() => undefined)
   setRoom(roomWithMessage(r, m, chatMe.value))
   if ((m.author.id !== chatMe.value || m.agent) && typing.value.has(m.room)) {
     const t = new Map(typing.value)
@@ -369,25 +374,33 @@ const EVENTS: ServerEventHandlers = {
 async function resync(): Promise<void> {
   try {
     await loadRooms()
-    const loaded = [...messages.value.keys()].filter((id) => roomOf(id) && !isHeld(id))
-    messages.value = new Map([...messages.value].filter(([id]) => isHeld(id)))
-    for (const id of loaded) await loadLatest(id)
+    // (the rooms gone meanwhile lose their messages; the others' are replaced only once their latest came — a room
+    // that fails keeps what it showed, and the rest are fetched anyway)
+    messages.value = new Map([...messages.value].filter(([id]) => isHeld(id) || roomOf(id)))
+    const loaded = [...messages.value.keys()].filter((id) => !isHeld(id))
+    await Promise.allSettled(loaded.map(loadLatest))
     for (const id of watched.keys()) void markRead(id)
-    for (const o of outbox.value) deliverInLine(o)
   } catch {
     // the next connection tries again
+  } finally {
+    // (what waits to go goes whatever the fetching did)
+    if (chatOnline.value) for (const o of outbox.value) deliverInLine(o)
   }
 }
 
 let started = false
 /** The window's chat subscriptions (once, from the app's start: a notification may open a chat any time). */
+let panelOpens: ((room: string) => boolean) | undefined
+/** The chat panel takes the chats it shows when one is asked to open (true — it did). */
+export const openChatsInPanel = (fn: (room: string) => boolean): void => void (panelOpens = fn)
 export function startChat(): void {
   if (started) return
   started = true
   void window.qa.getSettings().then((s) => (chatPrefs.value = s.chat))
   window.qa.onSettings((s) => (chatPrefs.value = s.chat))
   onServerEvents(EVENTS)
-  window.qa.onChatOpen((room) => void openChat(room).catch(() => undefined))
+  // (a chat the panel shows — one's own, in no note — opens there; else — in its note)
+  window.qa.onChatOpen((room) => void (panelOpens?.(room) || openChat(room).catch(() => undefined)))
   void showLocals().then(() => outbox.value.filter((o) => isHeld(o.room)).forEach(deliverInLine))
   startChatCache({ rooms: chatRooms, messages, kept: (id) => !isHeld(id), fresh: () => serverRooms, show: showCached })
   watch(chatOnline, (on) => on && void resync(), { immediate: true })

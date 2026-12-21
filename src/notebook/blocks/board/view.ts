@@ -1,5 +1,5 @@
+import { lazyView } from '@renderer/lib/lazyView'
 import { blockView } from '../../ui/blockView'
-import BlockBoard from './BlockBoard.vue'
 
 /** A board shown live. */
-export const boardView = blockView(BlockBoard, ['src', 'onChange'])
+export const boardView = blockView(lazyView(() => import('./BlockBoard.vue')), ['src', 'onChange'])

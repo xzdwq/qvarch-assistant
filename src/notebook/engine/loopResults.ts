@@ -1,4 +1,5 @@
 import { asGrid, type GridData } from '../../shared/gridData'
+import { isRecord } from '../../shared/guards'
 import type { RunnableKind } from '../blocks/specs'
 import { isPlainValue } from './reports'
 import { BLOCK_RUNNERS } from './runners'
@@ -36,7 +37,6 @@ export function accGrid(kind: RunnableKind, passes: PassRun[], key: string, name
   }
   return asGrid(rows)
 }
-const isRecord = (x: unknown): x is Record<string, unknown> => x !== null && typeof x === 'object' && !Array.isArray(x)
 /** A pass's value as rows: a list of records — a row each, a record — one row, anything else — one «значение» cell. */
 const valueRows = (v: unknown): object[] => (Array.isArray(v) && v.every(isRecord) ? v : isRecord(v) ? [v] : [{ значение: v }])
 /** Every pass's text (a template's) one after another — a blank line between. */

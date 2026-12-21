@@ -1,4 +1,5 @@
 import type { CommitInfo, PlanItem } from '@shared/release'
+import { escapeHtml } from '@shared/html'
 import { cssColor } from './cssColor'
 
 /**
@@ -89,9 +90,8 @@ const curve = (x0: number, y0: number, x1: number, y1: number) => {
   const ym = (y0 + y1) / 2
   return `M ${x0},${y0} C ${x0},${ym} ${x1},${ym} ${x1},${y1}`
 }
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
 function dot(x: number, y: number, color: string, branch: string | null): string {
-  const data = branch ? ` data-branch="${esc(branch)}"` : ''
+  const data = branch ? ` data-branch="${escapeHtml(branch)}"` : ''
   return `<circle cx="${x}" cy="${y}" r="${DOT_R + 2}" class="rh"${data} /><circle cx="${x}" cy="${y}" r="${DOT_R}" fill="${color}"${data} />`
 }
 
@@ -125,7 +125,7 @@ export function drawRail(rail: Rail, merged: Row[], centers: number[], height: n
     if (r.start === null) continue
     const x = laneX(lane)
     const color = colorFor(b)
-    const data = ` data-branch="${esc(b)}"`
+    const data = ` data-branch="${escapeHtml(b)}"`
     const merged_ = r.mergedAtRow !== null
     const absorbed = !merged_ && r.absorbedAtRow !== null
     const vertEnd = merged_ ? Math.max(r.start, r.mergedAtRow! - 1) : absorbed ? r.absorbedAtRow! : total - 1

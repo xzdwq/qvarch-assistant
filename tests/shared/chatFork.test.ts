@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ChatMessage } from '../../src/shared/transport/chat'
-import { forkHistory, forkLocalChat, forkTitle } from '../../src/shared/transport/chatFork'
+import { chatOrigin, forkHistory, forkLocalChat, forkTitle } from '../../src/shared/transport/chatFork'
 import { roomOfLocal } from '../../src/shared/transport/localChat'
 
 const me = { id: 'me', name: 'Я' }
@@ -41,5 +41,18 @@ describe('a chat forked', () => {
     expect(c).toMatchObject({ id: 'new', title: 'Мой · форк', forkOf: 'src', readSeq: 2 })
     expect(c.messages.map((m) => [m.room, m.seq, m.text])).toEqual([['new', 1, 't1'], ['new', 2, 't2']])
     expect(roomOfLocal(c, me).forkOf).toBe('src')
+  })
+})
+
+describe('chat origin', () => {
+  const titles: Record<string, string> = { main: 'Главный', src: 'Исходный' }
+  const titleOf = (id: string) => titles[id]
+  it('a branch points to its main conversation, a fork to its original', () => {
+    expect(chatOrigin({ parent: 'main' }, titleOf)).toMatchObject({ id: 'main', kind: 'branch', title: 'Главный' })
+    expect(chatOrigin({ forkOf: 'src' }, titleOf)).toMatchObject({ id: 'src', kind: 'fork', title: 'Исходный' })
+  })
+  it('an origin gone is named so; no origin — none', () => {
+    expect(chatOrigin({ forkOf: 'gone' }, titleOf)?.title).toBe('чат недоступен')
+    expect(chatOrigin({}, titleOf)).toBeUndefined()
   })
 })

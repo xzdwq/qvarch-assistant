@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { exprToGen, genLabel, genToExpr, GEN_KINDS, sampleOf, unquote } from '@shared/gen'
+import { exprToGen, genDefaults, genLabel, genToExpr, GEN_KINDS, sampleOf, switchedArgs, unquote } from '@shared/gen'
 import { readMatrix, writeMatrix, type MxField } from '@shared/qaChecks'
 import { casesFor, FIELD_KINDS, kindOf, type FieldKind } from '@shared/qaMatrix'
 import Icon from '@renderer/components/Icon.vue'
@@ -70,16 +70,14 @@ function addSet(x: F, kind: FieldKind): void {
   save()
 }
 
-const argsDef = (gid: string) => GEN_KINDS.find((g) => g.id === gid)!.params.map((p) => p.def)
 function add(x: F, gid: string): void {
-  const args = argsDef(gid)
+  const args = genDefaults(gid)
   x.rows.push({ label: genLabel(gid, args), gid, args, bad: false })
   save()
 }
 function setGen(r: Row, gid: string): void {
   const auto = !r.label.trim() || r.label === genLabel(r.gid, r.args)
-  // a value written by hand goes on as an expression (and back)
-  const args = gid === 'code' ? [genToExpr(r.gid, r.args)] : r.gid === 'code' ? argsDef(gid) : gid === r.gid ? r.args : argsDef(gid)
+  const args = switchedArgs({ id: r.gid, args: r.args }, gid)
   r.gid = gid
   r.args = args
   if (auto) r.label = genLabel(gid, args)

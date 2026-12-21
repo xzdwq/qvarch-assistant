@@ -17,13 +17,26 @@ export function nextTaskKey(tasks: Array<Pick<LocalTask, 'key'>>, lastUsed = 0):
   return `${OWN_PREFIX}${n + 1}`
 }
 
+/** One day's time per task key (parallel blocks of one task counted once). */
+export function dayKeyTotals(d: Pick<DayData, 'entries'>): Record<string, number> {
+  const by = new Map<string, Entry[]>()
+  for (const e of d.entries) {
+    const k = cardKey(e)
+    const list = by.get(k)
+    if (list) list.push(e)
+    else by.set(k, [e])
+  }
+  const out: Record<string, number> = {}
+  for (const [k, list] of by) out[k] = unionMs(list)
+  return out
+}
+/** Totals per key added up (days' totals into one). */
+export function sumTotals(parts: Iterable<Record<string, number>>): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const p of parts) for (const k in p) out[k] = (out[k] ?? 0) + p[k]
+  return out
+}
 /** All-time totals per task key. */
 export function keyTotals(days: Array<Pick<DayData, 'entries'>>): Record<string, number> {
-  const out: Record<string, number> = {}
-  for (const d of days) {
-    const by = new Map<string, Entry[]>()
-    for (const e of d.entries) by.set(cardKey(e), [...(by.get(cardKey(e)) ?? []), e])
-    for (const [k, list] of by) out[k] = (out[k] ?? 0) + unionMs(list)
-  }
-  return out
+  return sumTotals(days.map(dayKeyTotals))
 }

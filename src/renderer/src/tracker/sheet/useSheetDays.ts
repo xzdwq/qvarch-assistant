@@ -1,5 +1,6 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import type { RangeDay } from '@shared/report'
+import { RevisionGate } from '@shared/tracker/revisionGate'
 import { kinds } from '../../lib/palette'
 import { readStored, storedRef } from '../../lib/storedRef'
 
@@ -10,11 +11,15 @@ import { readStored, storedRef } from '../../lib/storedRef'
 export function useSheetDays(cols: Ref<string[]>, suffix: string) {
   const days = ref<RangeDay[]>([])
   const busy = ref(false)
+  /** The live day's revision taken (the same again — nothing changed). */
+  const liveRev = new RevisionGate()
   async function load(): Promise<void> {
     const from = cols.value[0]
     const r = await window.qa.rangeDays(from, cols.value[cols.value.length - 1])
     // a reply for a period left meanwhile is dropped
-    if (from === cols.value[0]) days.value = r
+    if (from !== cols.value[0]) return
+    days.value = r
+    liveRev.reset()
   }
   watch(cols, () => void load(), { immediate: true })
   const onFocus = () => void load()
@@ -23,9 +28,8 @@ export function useSheetDays(cols: Ref<string[]>, suffix: string) {
   const dayOf = (d: string) => days.value.find((x) => x.day === d)
   const offDay = window.qa.onDayState((msg) => {
     const d = msg.day
-    if (!cols.value.includes(d.day)) return
+    if (!cols.value.includes(d.day) || liveRev.seen(d.day, msg.dayRev)) return
     const cur = dayOf(d.day)
-    if (cur && cur.entries === d.entries) return
     const next = { day: d.day, entries: d.entries }
     days.value = cur ? days.value.map((x) => (x.day === d.day ? next : x)) : [...days.value, next]
   })

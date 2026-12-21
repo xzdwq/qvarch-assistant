@@ -1,10 +1,12 @@
+import { clockText } from '../../shared/timeText'
+
 /** What the notes screen says about a note or the vault, in words (pure: dates, counts, whether a note runs). */
 
 /** "15 окт 2026, 21:12" — under a file's name in the tree ('' — no date). */
 export function shortDate(ms: number): string {
   if (!ms) return ''
   const d = new Date(ms)
-  return `${d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' }).replace(' г.', '')}, ${d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}`
+  return `${d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' }).replace(' г.', '')}, ${clockText(ms)}`
 }
 /** "15 октября 2026 г., 21:12" — the note's creation under its title ('' — no date). */
 export function longDate(ms: number | undefined): string {

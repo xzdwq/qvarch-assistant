@@ -5,6 +5,7 @@ import { noteVarNames } from '@nb/domain/tableVars'
 import { apiMapHosts, tabs as browserTabs } from '@renderer/lib/browser'
 import { dbConns, loadConns } from '@renderer/lib/sqlDb'
 import { dateFormat } from '@renderer/lib/dateFormats'
+import { shortId } from '@shared/id'
 
 /**
  * What an «@» command may ask of the editor: the note, its values, the app's state (connections, the browser's site).
@@ -38,7 +39,7 @@ export function commandContext(view: EditorView, notePath: string, query: string
     },
     now: () => new Date(),
     dateFormat: () => dateFormat.value,
-    newId: () => Math.random().toString(36).slice(2, 10),
+    newId: () => shortId(),
   }
 }
 /** The database connections loaded (a new query block takes the first one). */

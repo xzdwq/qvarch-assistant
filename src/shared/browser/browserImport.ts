@@ -1,3 +1,5 @@
+import { parseDelimited } from '../tableData/delimited'
+import { webOrigin } from '../url'
 import { browserId, type Bookmark } from './tabs'
 
 /**
@@ -71,33 +73,6 @@ export function newBookmarksOnly(imported: Bookmark, existing: readonly Bookmark
   return { folder, added: folder ? countLinks([folder]) : 0, skipped }
 }
 
-/** A CSV's rows (quotes, "" inside them, line breaks inside them). */
-export function parseCsv(text: string): string[][] {
-  const rows: string[][] = []
-  let row: string[] = []
-  let cell = ''
-  let quoted = false
-  const s = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text
-  for (let i = 0; i < s.length; i++) {
-    const c = s[i]
-    if (quoted) {
-      if (c === '"' && s[i + 1] === '"') (cell += '"'), i++
-      else if (c === '"') quoted = false
-      else cell += c
-    } else if (c === '"') quoted = true
-    else if (c === ',') row.push(cell), (cell = '')
-    else if (c === '\n' || c === '\r') {
-      if (c === '\r' && s[i + 1] === '\n') i++
-      row.push(cell)
-      if (row.some((x) => x !== '')) rows.push(row)
-      ;(row = []), (cell = '')
-    } else cell += c
-  }
-  row.push(cell)
-  if (row.some((x) => x !== '')) rows.push(row)
-  return rows
-}
-
 /** A login from an exported file: the site's origin, the name, the password. */
 export interface ImportedLogin {
   origin: string
@@ -111,7 +86,8 @@ const LOGIN_COLUMNS = { url: ['url', 'origin', 'website', 'hostname'], username:
  * without a password left out. None of the columns — an error said.
  */
 export function passwordsCsv(text: string): { logins: ImportedLogin[]; skipped: number } {
-  const [head, ...rows] = parseCsv(text)
+  // (a blank line is no login — not counted as skipped)
+  const [head, ...rows] = parseDelimited(text, ',').rows.filter((r) => r.some((x) => x !== ''))
   const names = (head ?? []).map((h) => h.trim().toLowerCase())
   const col = (k: keyof typeof LOGIN_COLUMNS) => names.findIndex((h) => (LOGIN_COLUMNS[k] as readonly string[]).includes(h))
   const [u, n, p] = [col('url'), col('username'), col('password')]
@@ -119,7 +95,7 @@ export function passwordsCsv(text: string): { logins: ImportedLogin[]; skipped: 
   const logins: ImportedLogin[] = []
   let skipped = 0
   for (const r of rows) {
-    const origin = originOfUrl(r[u] ?? '')
+    const origin = webOrigin((r[u] ?? '').trim())
     const password = r[p] ?? ''
     if (!origin || !password || password.length > 500) {
       skipped++
@@ -128,12 +104,4 @@ export function passwordsCsv(text: string): { logins: ImportedLogin[]; skipped: 
     logins.push({ origin, username: (n >= 0 ? (r[n] ?? '') : '').slice(0, 200), password })
   }
   return { logins, skipped }
-}
-function originOfUrl(url: string): string {
-  try {
-    const o = new URL(url.trim()).origin
-    return /^https?:/.test(o) ? o : ''
-  } catch {
-    return ''
-  }
 }

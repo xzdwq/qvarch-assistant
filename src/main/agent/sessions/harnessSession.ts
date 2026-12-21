@@ -85,13 +85,17 @@ export async function harnessTurn(o: HarnessTurn): Promise<{ text: string }> {
       }
     }
   }
-  while (!done) {
-    const { value, done: ended } = await reader.read()
-    if (ended) break
-    take(sse.push(decoder.decode(value, { stream: true })))
+  try {
+    while (!done) {
+      const { value, done: ended } = await reader.read()
+      if (ended) break
+      take(sse.push(decoder.decode(value, { stream: true })))
+    }
+    take(sse.end())
+  } finally {
+    // (an error event thrown mid-stream too: the connection let go, not left open)
+    void reader.cancel().catch(() => undefined)
   }
-  take(sse.end())
-  void reader.cancel().catch(() => undefined)
   // (a tool told begun and never ended — kept as it was)
   for (const list of begun.values()) for (const b of list) o.onTool({ name: b.name, args: b.args, at: b.at, ms: Date.now() - t0 - b.at })
   return { text: text.trim() }

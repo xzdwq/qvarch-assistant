@@ -1,4 +1,5 @@
 import { HTTP_METHODS, httpId, kv, newRequest, type HttpAuth, type HttpBody, type HttpFolder, type HttpKV, type HttpMethod, type HttpNode, type HttpRequest } from './http'
+import { isRecord } from './guards'
 
 /**
  * A Postman file into the HTTP section: a collection (v2.0 / v2.1 — its folders, requests with their params, headers,
@@ -15,7 +16,6 @@ export interface PostmanImport {
 }
 
 type Obj = Record<string, unknown>
-const isObj = (x: unknown): x is Obj => !!x && typeof x === 'object' && !Array.isArray(x)
 const arr = (x: unknown): unknown[] => (Array.isArray(x) ? x : [])
 const str = (x: unknown): string => (typeof x === 'string' ? x : typeof x === 'number' || typeof x === 'boolean' ? String(x) : '')
 /** A Postman text: a string or lines (`exec`, `description`). */
@@ -28,13 +28,13 @@ const decode = (s: string): string => {
   }
 }
 /** Postman's `{key, value, disabled}` rows. */
-const rowsOf = (x: unknown): HttpKV[] => arr(x).filter(isObj).filter((r) => str(r.key)).map((r) => kv(str(r.key), str(r.value), r.disabled !== true))
+const rowsOf = (x: unknown): HttpKV[] => arr(x).filter(isRecord).filter((r) => str(r.key)).map((r) => kv(str(r.key), str(r.value), r.disabled !== true))
 
 /** A Postman file read: a collection or an environment; anything else — an error in words. */
 export function postmanImport(json: unknown): PostmanImport {
-  if (!isObj(json)) throw new Error('Это не файл Postman (нужен JSON коллекции или окружения)')
+  if (!isRecord(json)) throw new Error('Это не файл Postman (нужен JSON коллекции или окружения)')
   if (Array.isArray(json.values)) return environmentOf(json)
-  if (isObj(json.info) && Array.isArray(json.item)) return collectionOf(json)
+  if (isRecord(json.info) && Array.isArray(json.item)) return collectionOf(json)
   if (Array.isArray(json.collections)) throw new Error('Это полная выгрузка Postman — экспортируйте коллекцию отдельно (Export → Collection v2.1)')
   if (Array.isArray(json.requests)) throw new Error('Коллекция в старом формате Postman v1 — экспортируйте её заново как Collection v2.1')
   throw new Error('Не похоже на коллекцию или окружение Postman')
@@ -42,7 +42,7 @@ export function postmanImport(json: unknown): PostmanImport {
 
 function environmentOf(env: Obj): PostmanImport {
   const vars = arr(env.values)
-    .filter(isObj)
+    .filter(isRecord)
     .filter((v) => str(v.key))
     .map((v) => ({ ...kv(str(v.key), str(v.value), v.enabled !== false), ...(v.type === 'secret' ? { secret: true } : {}) }))
   return { vars, notes: [] }
@@ -66,7 +66,7 @@ function collectionOf(c: Obj): PostmanImport {
   if (hasScripts(c.event)) notes.add('скрипты коллекции не перенесены (pm.*)')
   const folder: HttpFolder = { id: httpId(), type: 'folder', name: str(info.name) || 'Postman', open: true, children: nodesOf(c.item, auth, notes) }
   const vars = arr(c.variable)
-    .filter(isObj)
+    .filter(isRecord)
     .filter((v) => str(v.key))
     .map((v) => ({ ...kv(str(v.key), str(v.value), v.disabled !== true), ...(v.type === 'secret' ? { secret: true } : {}) }))
   return { folder, vars, notes: notes.list() }
@@ -74,7 +74,7 @@ function collectionOf(c: Obj): PostmanImport {
 
 function nodesOf(items: unknown, auth: Auth, notes: Notes): HttpNode[] {
   return arr(items)
-    .filter(isObj)
+    .filter(isRecord)
     .map((it): HttpNode => {
       if (Array.isArray(it.item)) {
         if (hasScripts(it.event)) notes.add('скрипты папок не перенесены (pm.*)')
@@ -86,7 +86,7 @@ function nodesOf(items: unknown, auth: Auth, notes: Notes): HttpNode[] {
 
 function requestOf(it: Obj, inherited: Auth, notes: Notes): HttpRequest {
   // (v2.0: a request may be its address alone)
-  const r: Obj = isObj(it.request) ? it.request : { url: str(it.request), method: 'GET' }
+  const r: Obj = isRecord(it.request) ? it.request : { url: str(it.request), method: 'GET' }
   const req = newRequest(str(it.name) || 'Запрос')
   const method = str(r.method).toUpperCase() || 'GET'
   if ((HTTP_METHODS as readonly string[]).includes(method)) req.method = method as HttpMethod
@@ -120,17 +120,17 @@ const headerLines = (s: string): HttpKV[] =>
  * has none (a port's `:8080` is not one: a path's variable follows a «/»).
  */
 export function urlOf(u: unknown): { url: string; params: HttpKV[] } {
-  const raw = isObj(u) ? str(u.raw) || joinUrl(u) : str(u)
+  const raw = isRecord(u) ? str(u.raw) || joinUrl(u) : str(u)
   const at = raw.indexOf('?')
   const base = at < 0 ? raw : raw.slice(0, at)
-  const pathVars = isObj(u) ? arr(u.variable).filter(isObj) : []
+  const pathVars = isRecord(u) ? arr(u.variable).filter(isRecord) : []
   const url = base.replace(/\/:([A-Za-z_][\w-]*)/g, (_, name: string) => {
     const v = str(pathVars.find((x) => str(x.key) === name)?.value)
     return `/${v || `{{${name}}}`}`
   })
   const params =
-    isObj(u) && Array.isArray(u.query)
-      ? u.query.filter(isObj).filter((q) => str(q.key)).map((q) => kv(decode(str(q.key)), decode(str(q.value)), q.disabled !== true))
+    isRecord(u) && Array.isArray(u.query)
+      ? u.query.filter(isRecord).filter((q) => str(q.key)).map((q) => kv(decode(str(q.key)), decode(str(q.value)), q.disabled !== true))
       : at < 0
         ? []
         : raw
@@ -146,7 +146,7 @@ export function urlOf(u: unknown): { url: string; params: HttpKV[] } {
 /** An address put together from its parts (an object without `raw`). */
 function joinUrl(u: Obj): string {
   const host = Array.isArray(u.host) ? u.host.map(str).join('.') : str(u.host)
-  const path = Array.isArray(u.path) ? u.path.map((p) => (isObj(p) ? str(p.value) : str(p))).join('/') : str(u.path)
+  const path = Array.isArray(u.path) ? u.path.map((p) => (isRecord(p) ? str(p.value) : str(p))).join('/') : str(u.path)
   const port = str(u.port)
   return `${u.protocol ? `${str(u.protocol)}://` : ''}${host}${port ? `:${port}` : ''}${path ? `/${path}` : ''}`
 }
@@ -160,14 +160,14 @@ const formFile = (r: Obj) => kv(str(r.key), `«файл: ${lines(r.src) || 'не
 const BODIES: Record<string, (b: Obj, notes: Notes) => HttpBody | undefined> = {
   raw: (b) => {
     const text = str(b.raw)
-    const lang = isObj(b.options) && isObj(b.options.raw) ? str(b.options.raw.language) : ''
+    const lang = isRecord(b.options) && isRecord(b.options.raw) ? str(b.options.raw.language) : ''
     if (lang === 'json' || (!lang && /^\s*[[{]/.test(text))) return textBody('json', text)
     return textBody('raw', text, Object.hasOwn(RAW_TYPES, lang) ? RAW_TYPES[lang] : 'text/plain')
   },
   urlencoded: (b) => ({ mode: 'urlencoded', text: '', rawType: 'text/plain', rows: rowsOf(b.urlencoded) }),
   formdata: (b, notes) => {
     const rows = arr(b.formdata)
-      .filter(isObj)
+      .filter(isRecord)
       .filter((r) => str(r.key))
       .map((r) => {
         if (r.type !== 'file') return kv(str(r.key), str(r.value), r.disabled !== true)
@@ -177,7 +177,7 @@ const BODIES: Record<string, (b: Obj, notes: Notes) => HttpBody | undefined> = {
     return { mode: 'form', text: '', rawType: 'text/plain', rows }
   },
   graphql: (b) => {
-    const g = isObj(b.graphql) ? b.graphql : {}
+    const g = isRecord(b.graphql) ? b.graphql : {}
     let variables: unknown = undefined
     try {
       variables = str(g.variables).trim() ? JSON.parse(str(g.variables)) : undefined
@@ -192,7 +192,7 @@ const BODIES: Record<string, (b: Obj, notes: Notes) => HttpBody | undefined> = {
   },
 }
 function bodyOf(b: unknown, notes: Notes): HttpBody | undefined {
-  if (!isObj(b) || !str(b.mode) || b.disabled === true) return undefined
+  if (!isRecord(b) || !str(b.mode) || b.disabled === true) return undefined
   const make = Object.hasOwn(BODIES, str(b.mode)) ? BODIES[str(b.mode)] : undefined
   if (!make) {
     notes.add(`тело «${str(b.mode)}» не перенесено`)
@@ -211,8 +211,8 @@ interface Auth {
 const NO_AUTH: Auth = { auth: { type: 'none', token: '', user: '', pass: '' }, headers: [], params: [] }
 /** A Postman auth's fields: v2.1 — `[{key, value}]`, v2.0 — `{key: value}`. */
 function fieldsOf(x: unknown): Record<string, string> {
-  if (isObj(x)) return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, str(v)]))
-  return Object.fromEntries(arr(x).filter(isObj).map((f) => [str(f.key), str(f.value)]))
+  if (isRecord(x)) return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, str(v)]))
+  return Object.fromEntries(arr(x).filter(isRecord).map((f) => [str(f.key), str(f.value)]))
 }
 const auth = (a: Partial<HttpAuth>): Auth => ({ ...NO_AUTH, auth: { ...NO_AUTH.auth, ...a } })
 /** Each Postman auth type: the auth here (undefined — not carried). */
@@ -230,7 +230,7 @@ const AUTHS: Record<string, (f: Record<string, string>, inherited: Auth) => Auth
 }
 function authOf(a: unknown, inherited: Auth, notes: Notes): Auth {
   // none set — the folder's / the collection's
-  if (!isObj(a) || !str(a.type)) return inherited
+  if (!isRecord(a) || !str(a.type)) return inherited
   const type = str(a.type)
   const made = Object.hasOwn(AUTHS, type) ? AUTHS[type](fieldsOf(a[type]), inherited) : undefined
   if (made) return made
@@ -241,8 +241,8 @@ function authOf(a: unknown, inherited: Auth, notes: Notes): Auth {
 // ---------- the scripts ----------
 const scriptOf = (events: unknown, listen: string): string =>
   arr(events)
-    .filter(isObj)
-    .filter((e) => e.listen === listen && isObj(e.script))
+    .filter(isRecord)
+    .filter((e) => e.listen === listen && isRecord(e.script))
     .map((e) => lines((e.script as Obj).exec))
     .join('\n')
     .trim()

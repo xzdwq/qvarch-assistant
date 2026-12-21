@@ -62,16 +62,6 @@ export interface HookStatus {
   note?: string
 }
 
-export const newHook = (id: string, site: string): BrowserHook => ({
-  id,
-  name: site ? `Хук ${site}` : 'Новый хук',
-  site,
-  on: true,
-  css: '',
-  js: '',
-  search: { on: false, query: '', regex: false, types: ['fetch', 'document'], maxMb: 20 },
-})
-
 /** Whether an address belongs to a hook's site. */
 export function siteMatch(pattern: string, url: string): boolean {
   const p = pattern.trim()

@@ -4,7 +4,8 @@ import { cleanFolder, cleanSessionInput, sessionTree, type SshSession } from '..
 import { baseRemote, joinRemote, localSafeName, normRemote, parentRemote, remoteCrumbs } from '../../src/shared/ssh/remotePath'
 import { hostKeyVerdict, hostToken, keysOf, keyTypeOfBlob, knownHostLine } from '../../src/shared/ssh/knownHosts'
 import { kindOfMode, rightsOf, sortEntries, type RemoteEntry } from '../../src/shared/ssh/remoteFiles'
-import { partName, sizeText, transfersToStart, transferSpeed, trimEnded, type Transfer } from '../../src/shared/ssh/transfers'
+import { sizeText } from '../../src/shared/sizeText'
+import { partName, transfersToStart, transferSpeed, trimEnded, type Transfer } from '../../src/shared/ssh/transfers'
 
 const hmac = (salt: string, data: string) => createHmac('sha1', Buffer.from(salt, 'base64')).update(data).digest('base64')
 

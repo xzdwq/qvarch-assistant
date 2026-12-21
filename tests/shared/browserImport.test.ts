@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { chromiumBookmarks, countLinks, newBookmarksOnly, parseCsv, passwordsCsv } from '../../src/shared/browser/browserImport'
+import { chromiumBookmarks, countLinks, newBookmarksOnly, passwordsCsv } from '../../src/shared/browser/browserImport'
+import { parseDelimited } from '../../src/shared/tableData/delimited'
 
 const file = JSON.stringify({
   roots: {
@@ -24,7 +25,7 @@ describe('moving in from another browser', () => {
     expect(newBookmarksOnly(f, [{ id: '1', title: 'a', url: 'https://a.example/' }, { id: '2', title: 'b', url: 'https://b.example/x' }, { id: '3', title: 'c', url: 'https://c.example/' }]).folder).toBeUndefined()
   })
   it('reads a CSV: quotes, "" inside, a line break inside a cell, a byte-order mark', () => {
-    expect(parseCsv('﻿a,b\r\n"x, y","say ""hi"""\n"multi\nline",z\n')).toEqual([
+    expect(parseDelimited('﻿a,b\r\n"x, y","say ""hi"""\n"multi\nline",z\n', ',').rows).toEqual([
       ['a', 'b'],
       ['x, y', 'say "hi"'],
       ['multi\nline', 'z'],
@@ -36,5 +37,7 @@ describe('moving in from another browser', () => {
     const firefox = '"url","username","password","httpRealm"\n"https://f.example","u","p",""\n'
     expect(passwordsCsv(firefox).logins).toEqual([{ origin: 'https://f.example', username: 'u', password: 'p' }])
     expect(() => passwordsCsv('a,b\n1,2')).toThrow(/столбцы url и password/)
+    // blank lines and \r\n: no row, nothing skipped; a short row's missing cells — empty
+    expect(passwordsCsv('url,password,username\r\n\r\nhttps://s.example/x,p1\r\n\r\n')).toEqual({ logins: [{ origin: 'https://s.example', username: '', password: 'p1' }], skipped: 0 })
   })
 })

@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue'
 import { splitTitle } from '@shared/timeline'
+import { clockText } from '@shared/timeText'
 import type { Entry, Ms } from '@shared/types'
 import { VOICE_PENDING } from '@shared/voice'
 import { plainTask, type TaskRef } from '@shared/jira'
@@ -139,8 +140,7 @@ export function useEntryActions(props: EntryEditorProps, emit: EntryEditorEmit, 
   /** A copy made (right after, or on the date and times picked in «Копия»): said where; the event itself stays. */
   const copiedTo = ref('')
   function onCopied(c: Entry, day: string): void {
-    const hm = (x: Ms) => new Date(x).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
-    copiedTo.value = `${new Date(`${day}T12:00:00`).toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'short' })} ${hm(c.start)}–${hm(c.end)}`
+    copiedTo.value = `${new Date(`${day}T12:00:00`).toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'short' })} ${clockText(c.start)}–${clockText(c.end)}`
     emit('copied', c, day)
   }
 

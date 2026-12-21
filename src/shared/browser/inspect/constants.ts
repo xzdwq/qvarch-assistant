@@ -76,6 +76,8 @@ export const taskKind = (invokerType: string): TaskKind => TASK_OF[invokerType] 
 export const ANIM_COSTS = ['composite', 'paint', 'layout'] as const
 export type AnimCost = (typeof ANIM_COSTS)[number]
 export const ANIM_COST_WORDS: Record<AnimCost, string> = { composite: 'композитор (дёшево)', paint: 'перерисовка', layout: 'раскладка (дорого)' }
+/** A cost's colour beside its word (the theme's own: cheap — up, dear — down). */
+export const ANIM_COST_COLORS: Record<AnimCost, string> = { composite: 'var(--up)', paint: 'var(--warn)', layout: 'var(--down)' }
 /** The properties whose change lays the page out again / paints it again (the rest of the common ones — the compositor's). */
 export const LAYOUT_PROPS = /^(width|height|min-|max-|top|left|right|bottom|inset|margin|padding|border(-\w+)?-width|font-size|line-height|letter-spacing|flex|grid|gap|display|position)/
 export const PAINT_PROPS = /^(color|background|border(-\w+)?-(color|style|radius)|border-radius|box-shadow|outline|text-shadow|text-decoration|fill|stroke|visibility|clip-path|mask)/

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import { dayKey } from '../../shared/timeline'
-import { canAiEdit, parseDayTime } from '../../shared/tracker/aiBlocks'
+import { dayKey, dayStart, scheduleRanges } from '../../shared/timeline'
+import { PLAN_BLOCK_MIN, planSpan, planTaskBlocks } from '../../shared/tracker/taskPlan'
+import { canAiEdit, parseDayKey, parseDayTime } from '../../shared/tracker/aiBlocks'
 import { ACTIVITY_SOURCE_LABEL, activityByHour, pulseByHour } from '../../shared/tracker/activity'
 import { hhmm, placeBlock } from '../../shared/tracker/freeSlots'
 import type { Entry, LocalTask } from '../../shared/types'
@@ -19,7 +20,7 @@ const blockProps = {
 
 /**
  * «Моя работа» for the AI: blocks placed on the free time of a day (its own drafts — changed only until the person
- * touches them), own tasks made and listed, the tasks taken for a day.
+ * touches them), own tasks made and listed, tasks taken into work (their blocks).
  */
 export function workPlanTools(c: ToolCtx): McpTool[] {
   /** A task key as a block / the day refers to it: the Jira task's or the own task's title. */
@@ -36,7 +37,11 @@ export function workPlanTools(c: ToolCtx): McpTool[] {
     if (!kinds.some((k) => k.id === id)) throw new Error(`Нет вида «${id}» — есть: ${kinds.map((k) => `${k.id} (${k.label})`).join(', ')}`)
     return id
   }
-  const dayOf = (v: unknown) => opt(v) ?? dayKey(Date.now())
+  // (a day the model names is validated: a day keyed «tomorrow» must not be written)
+  const dayOf = (v: unknown) => {
+    const day = opt(v)
+    return day ? parseDayKey(day) : dayKey(Date.now())
+  }
   const said = (e: Entry) => `${e.id}: ${hhmm(e.start)}–${hhmm(e.end)} «${e.label}»${e.task ? ` [${e.task.key}]` : ''}`
 
   return [
@@ -133,16 +138,28 @@ export function workPlanTools(c: ToolCtx): McpTool[] {
       },
     },
     {
-      name: 'day_tasks_set',
+      name: 'work_take',
       access: 'write',
-      description: 'Задачи, взятые на день (весь список по порядку; Jira-ключи и свои Q-n). Пустой список — снять все.',
-      inputSchema: { type: 'object', properties: { ...dayArg, keys: { type: 'array', items: { type: 'string' } } }, required: ['keys'] },
+      description: `Взять задачи в работу на день (Jira-ключи и свои Q-n, по порядку): каждой, которой ещё нет на таймлайне дня, ставится плашка-черновик в ближайшее свободное рабочее время (сегодня — с текущего момента), minutes — её длина (по умолчанию ${PLAN_BLOCK_MIN}). Сами задачи в Jira не меняются.`,
+      inputSchema: { type: 'object', properties: { ...dayArg, keys: { type: 'array', items: { type: 'string' } }, minutes: { type: 'number' } }, required: ['keys'] },
       run: async (a) => {
         const day = dayOf(a.day)
         const keys = Array.isArray(a.keys) ? a.keys.map(String).filter((k) => k.trim()) : []
+        if (!keys.length) throw new Error('Нужны ключи задач (keys)')
         const tasks = keys.map(taskOf)
-        c.setDayTasks(day, tasks)
-        return `${day}: ${tasks.map((t) => `${t.key} «${t.summary}»`).join(', ') || 'задач нет'}`
+        const hours = scheduleRanges(day, c.schedule())
+        const minutes = typeof a.minutes === 'number' ? Math.min(480, Math.max(15, Math.round(a.minutes))) : PLAN_BLOCK_MIN
+        const plan = planTaskBlocks(c.day(day).entries, tasks.map((t) => t.key), planSpan(dayStart(day), hours, Date.now()), hours.lunch, minutes)
+        const made = plan.placed.map((p) => {
+          const task = tasks.find((t) => t.key === p.key)!
+          return c.saveEntry(day, { start: p.start, end: p.end, kind: 'task', label: task.summary || task.key, task, source: 'ai', aiDraft: true }, { overlap: true })
+        })
+        return [
+          made.length ? `${day}, плашки: ${made.map(said).join('; ')}` : plan.noTime.length ? '' : `${day}: все эти задачи уже на таймлайне`,
+          plan.noTime.length ? `Без плашки (свободного рабочего времени не осталось): ${plan.noTime.join(', ')} — время можно дать work_block_add` : '',
+        ]
+          .filter(Boolean)
+          .join('\n')
       },
     },
   ]

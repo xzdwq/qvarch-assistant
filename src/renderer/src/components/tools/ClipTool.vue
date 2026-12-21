@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
 import type { ClipItem, ClipState } from '@shared/clip'
 import { dayKey, shiftDay } from '@shared/timeline'
+import { clockText } from '@shared/timeText'
 import { todayKey } from '../../lib/today'
 import { useFlash } from '../../lib/useFlash'
 import Icon from '../Icon.vue'
@@ -26,7 +27,6 @@ const groups = computed(() => {
   for (const x of shown.value) m.set(dayKey(x.at), [...(m.get(dayKey(x.at)) ?? []), x])
   return [...m].map(([k, items]) => ({ k, name: dayName(k), items }))
 })
-const hm = (t: number) => new Date(t).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
 const open = ref(new Set<string>())
 const long = (t: string) => t.length > 280 || t.split('\n').length > 4
 function toggle(id: string): void {
@@ -61,7 +61,7 @@ function clearAll(): void {
       <template v-for="g in groups" :key="g.k">
         <div class="day tw:sticky tw:top-0 tw:z-1 tw:pt-12 tw:pr-0 tw:pb-6 tw:pl-0 tw:bg-bg tw:text-text-hi tw:text-[12.5px] tw:font-semibold tw:first-letter:uppercase">{{ g.name }}</div>
         <div v-for="x in g.items" :key="x.id" class="it tw:group/it tw:relative tw:grid tw:grid-cols-[46px_minmax(0,1fr)_auto] tw:gap-10 tw:items-start tw:py-7 tw:px-8 tw:rounded-r2 tw:cursor-pointer tw:hover:not-[&.done]:bg-hover tw:[&.done]:bg-up/8" :class="{ done: copied === x.id }" title="Клик — скопировать снова" @click="copy(x)">
-          <span class="tm tw:pt-1 tw:text-muted tw:font-data tw:text-[11.5px]">{{ hm(x.at) }}</span>
+          <span class="tm tw:pt-1 tw:text-muted tw:font-data tw:text-[11.5px]">{{ clockText(x.at) }}</span>
           <pre class="tx tw:m-0 tw:overflow-hidden tw:text-text tw:font-data tw:text-[12.5px] tw:leading-[1.5] tw:whitespace-pre-wrap tw:[word-break:break-word] tw:[&.clip]:max-h-[6em] tw:[&.clip]:[-webkit-mask-image:linear-gradient(#000_60%,transparent)] tw:[&.clip]:mask-[linear-gradient(#000_60%,transparent)]" :class="{ clip: long(x.text) && !open.has(x.id) }">{{ x.text }}</pre>
           <span class="acts tw:flex tw:items-center tw:gap-2" @click.stop>
             <b v-if="x.count > 1" class="cnt tw:py-0 tw:px-6 tw:text-muted tw:font-data tw:text-[11px] tw:font-medium" :title="`Копировали ${x.count} раз`">×{{ x.count }}</b>

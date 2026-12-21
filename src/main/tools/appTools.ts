@@ -2,6 +2,7 @@ import { appContextText, type AppContextSnapshot } from '../../shared/agent/appC
 import { APP_SECTIONS, APP_SECTION_LABEL } from '../../shared/appSections'
 import type { McpTool } from '../mcp'
 import type { ToolCtx } from '../mcpTools'
+import { chatUrl } from '../../shared/notebook/links'
 import { opt, str } from './toolArgs'
 
 const SECTIONS_SAID = APP_SECTIONS.map((s) => `${s} — ${APP_SECTION_LABEL[s]}`).join(', ')
@@ -36,6 +37,18 @@ export function appTools(c: ToolCtx): McpTool[] {
         if (url && !/^https?:\/\//i.test(url)) throw new Error('Только http(s) адреса')
         const target = Object.fromEntries(['note', 'tabId', 'day', 'request'].map((k) => [k, opt(t[k])?.slice(0, 400)]).concat([['url', url]]).filter(([, v]) => v))
         return appContextText(await c.ui<AppContextSnapshot>('navigate', { section, target }))
+      },
+    },
+    {
+      name: 'chat_read',
+      // (another chat's talk — the owner's only)
+      access: 'run',
+      description: 'Чат Qvarch по ссылке qvarch://chat/<id> (или id): название, ИИ в нём и последние сообщения. Так открываются ссылки на чаты, которые присылает пользователь.',
+      inputSchema: { type: 'object', properties: { url: { type: 'string' }, count: { type: 'number', description: 'сколько последних сообщений, по умолчанию 40' } }, required: ['url'] },
+      run: async (a) => {
+        const raw = str(a.url, 'url', 200).trim()
+        const url = /^[\w-]{4,64}$/.test(raw) ? chatUrl(raw) : raw
+        return c.ui<string>('chatRead', { url, ...(typeof a.count === 'number' ? { count: a.count } : {}) })
       },
     },
   ]

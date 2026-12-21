@@ -14,6 +14,7 @@ import Icon from './Icon.vue'
 import Popover from './Popover.vue'
 import TaskSearch from './TaskSearch.vue'
 import TimeRange from './TimeRange.vue'
+import { shortId } from '@shared/id'
 
 /**
  * One field to add anything to the work: a past piece of time or a plan. Its first line is understood as it is typed
@@ -88,7 +89,7 @@ const { summaryOf, sug, active, sugOpen, updateSug, pickSug, onSugKey } = useQui
 async function pickAttr(a: AttrPick): Promise<void> {
   let option = a.option
   if (a.create) {
-    const r = withOption(attrDefs.value, a.attr, a.label, () => `o${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`)
+    const r = withOption(attrDefs.value, a.attr, a.label, () => `o${Date.now().toString(36)}${shortId(3)}`)
     option = r.option
     if (option) await window.qa.updateSettings({ attributes: JSON.parse(JSON.stringify(r.defs)) as typeof r.defs })
   }

@@ -1,3 +1,5 @@
+import { pad2 } from './timeText'
+
 /**
  * `gen` — test values made on the spot (in Playwright scenarios and in the field matrix): a string of a length,
  * a uuid, an e-mail, a number in a range, a date some days off, a value by a pattern, a JSON object… Each call — a
@@ -12,7 +14,6 @@ const ALPHABETS: Record<string, string> = {
   hex: '0123456789abcdef',
 }
 const WORDS = ['тест', 'данные', 'проверка', 'значение', 'поле', 'запись', 'пример', 'строка', 'объект', 'список', 'новый', 'основной', 'test', 'sample', 'value']
-const two = (n: number) => String(n).padStart(2, '0')
 
 export const gen = {
   /** A string of exactly `n` characters: alphabet 'ru' | 'en' | 'mixed' | 'digits' | 'hex' or your own characters. */
@@ -72,11 +73,11 @@ export const gen = {
     if (format === 'iso') return d.toISOString()
     return format
       .replace('yyyy', String(d.getFullYear()))
-      .replace('MM', two(d.getMonth() + 1))
-      .replace('dd', two(d.getDate()))
-      .replace('HH', two(d.getHours()))
-      .replace('mm', two(d.getMinutes()))
-      .replace('ss', two(d.getSeconds()))
+      .replace('MM', pad2(d.getMonth() + 1))
+      .replace('dd', pad2(d.getDate()))
+      .replace('HH', pad2(d.getHours()))
+      .replace('mm', pad2(d.getMinutes()))
+      .replace('ss', pad2(d.getSeconds()))
   },
   /** A value not met before: prefix-<time><random> (a name that must be unique). */
   unique(prefix = 'test'): string {
@@ -267,6 +268,17 @@ export function genToExpr(id: string, args: string[]): string {
   // the trailing ones left as they are by default dropped: gen.text(255), not gen.text(255, 'ru')
   while (parts.length > 1 && parts[parts.length - 1] === lit(k.params[parts.length - 1], k.params[parts.length - 1].def)) parts.pop()
   return `gen.${k.call}(${parts.join(', ')})`
+}
+
+/** A generator's parameters as they are by default. */
+export const genDefaults = (id: string): string[] => genKindOf(id)?.params.map((p) => p.def) ?? []
+/**
+ * The parameters when the generator `from` is switched to `to`: to code — the value's expression (a value written by
+ * hand goes on as an expression); from code or to another kind — the new kind's defaults; the same kind — kept.
+ */
+export function switchedArgs(from: { id: string; args: string[] }, to: string, expr = genToExpr(from.id, from.args)): string[] {
+  if (to === 'code') return [expr]
+  return to === from.id && from.id !== 'code' ? from.args : genDefaults(to)
 }
 
 type LabelOf = (k: GenKind, args: string[]) => string

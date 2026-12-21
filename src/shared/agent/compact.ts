@@ -27,6 +27,20 @@ export function compactSplit(messages: readonly PackMessage[], question: number,
   return { summarize, keep: messages.slice(cut, question + 1) }
 }
 
+/** How many discussions' summaries are kept (the ones touched longest ago dropped first). */
+export const SUMMARIES_KEPT = 300
+
+/**
+ * The summaries kept to `max`: the most recently written stay (`at` — when; none — an old file's, oldest of all).
+ * Within the limit — the same object.
+ */
+export function keepRecentSummaries<T extends { at?: number }>(all: Record<string, T>, max = SUMMARIES_KEPT): Record<string, T> {
+  const keys = Object.keys(all)
+  if (keys.length <= max) return all
+  const recent = keys.sort((a, b) => (all[b].at ?? 0) - (all[a].at ?? 0)).slice(0, max)
+  return Object.fromEntries(recent.map((k) => [k, all[k]]))
+}
+
 /** The headings the summary keeps (the model fills each). */
 const SUMMARY_HEADINGS = ['Цель', 'Ограничения', 'Сделано', 'В работе', 'Решения', 'Дальше', 'Затронутые документы и ссылки'] as const
 

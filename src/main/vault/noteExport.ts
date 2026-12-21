@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { extname, join } from 'node:path'
 import { Marked } from 'marked'
 import { EXPORT_FORMAT_INFO, exportMarkdown, exportPage, type ExportFormat } from '../../shared/notebook/noteExport'
-import { filesOf, resolveWiki } from '../../shared/vault'
+import { resolveWiki } from '../../shared/vault'
 import type { Vault } from '../vault'
 
 /**
@@ -20,7 +20,7 @@ const md = new Marked({ gfm: true, breaks: true, async: false })
 
 /** The note as a whole page (its HTML). */
 export function noteExportHtml(vault: Vault, rel: string): string {
-  const files = filesOf(vault.tree())
+  const files = vault.filePaths()
   const html = md.parse(
     exportMarkdown(vault.read(rel), {
       noteText: (name) => {

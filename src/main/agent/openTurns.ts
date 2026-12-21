@@ -20,10 +20,13 @@ export class OpenTurns {
     this.open.set(t.turn, { ...t })
     this.save()
   }
-  /** The step a turn is about to take (said before the tool runs: the app may close during it). */
+  /**
+   * The step a turn is about to take (said before the tool runs: the app may close during it). Written synchronously —
+   * the record must be on disk before the tool starts; the same tool again changes nothing on disk, so not rewritten.
+   */
   step(turn: string, tool: string): void {
     const t = this.open.get(turn)
-    if (!t) return
+    if (!t || t.tool === tool) return
     t.tool = tool
     this.save()
   }

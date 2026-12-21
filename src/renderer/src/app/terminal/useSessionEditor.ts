@@ -55,4 +55,3 @@ export function useSessionEditor() {
   }
   return { editing, error, addSession, editSession, copySession, saveSession, deleteSession }
 }
-export type SessionEditor = ReturnType<typeof useSessionEditor>

@@ -244,4 +244,3 @@ export function useSftpPanels(shells: TermShells, editor: SftpEditor) {
   }
   return { explorers, width, hidden, explorerOf, go, refresh, up, home, followTerminal, setSync, open, openInWindows, edit, picked, select, download, upload, pickUpload, drop, startNaming, finishNaming, remove, forget }
 }
-export type SftpPanels = ReturnType<typeof useSftpPanels>

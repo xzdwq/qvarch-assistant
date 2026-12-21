@@ -1,17 +1,11 @@
 import { computed, ref, shallowRef, watch, type ComputedRef } from 'vue'
 import type { BrowserTab } from '@shared/browser'
+import { urlOrigin } from '@shared/url'
 import { readSpec, serverOf, specToHttp, type ApiSpec } from '@shared/openapi'
 import { load as yamlLoad } from 'js-yaml'
 import { firstRequestOf, importToHttp } from '../../lib/httpImport'
 
 const API_OPTS = 'qa.browser.apiOpts'
-const originOf = (url?: string) => {
-  try {
-    return new URL(url ?? '').origin
-  } catch {
-    return ''
-  }
-}
 
 /**
  * The site's Swagger / OpenAPI (found from the tab's page): its operations for «Карта API», the picked ones carried
@@ -48,7 +42,7 @@ export function useSwaggerSearch(deps: { curId: ComputedRef<string | undefined>;
       } catch {
         spec = yamlLoad(r.text)
       }
-      api.value = { url: r.url, spec, info: readSpec(spec), origin: originOf(deps.byId(id)?.url) }
+      api.value = { url: r.url, spec, info: readSpec(spec), origin: urlOrigin(deps.byId(id)?.url ?? '') }
       apiPicked.value = new Set()
     } catch (e) {
       apiError.value = e instanceof Error ? e.message : String(e)

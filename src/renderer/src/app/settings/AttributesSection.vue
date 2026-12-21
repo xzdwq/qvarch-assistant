@@ -10,6 +10,7 @@ import Icon from '../../components/Icon.vue'
 import { attrDefs } from '../../lib/attributes'
 import { cssHex } from '../../lib/cssColor'
 import { useSettingsContext } from './settingsContext'
+import { shortId } from '@shared/id'
 
 const { apply } = useSettingsContext()
 /** The list being edited (a copy: saved on every change). */
@@ -19,7 +20,7 @@ function clone(v: AttrDef[]): AttrDef[] {
   return JSON.parse(JSON.stringify(v)) as AttrDef[]
 }
 const commit = () => void apply({ attributes: clone(list.value.filter((a) => a.name.trim())) })
-const newId = (p: string) => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`
+const newId = (p: string) => `${p}${Date.now().toString(36)}${shortId(3)}`
 /** The colours new attributes take in turn (the kinds' palette, in theme CSS). */
 const NEW_COLOR_VARS = Array.from({ length: 10 }, (_, i) => `--new-kind-${i + 1}` as const)
 

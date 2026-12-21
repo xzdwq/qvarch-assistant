@@ -4,13 +4,15 @@ import type { AgentProfile } from '../../shared/agent/profiles'
 import { mayUse, turnScope, type TurnRequest } from '../../shared/agent/turn'
 import { clipText } from '../../shared/agent/clip'
 import { offsetArg } from '../tools/toolArgs'
-import { AREA_BRIEF, filterForScope, inArea, TOOL_AREAS, type ToolArea } from '../../shared/agent/toolPolicy'
-import { linksIn, sectionOf, type NoteLinkRef } from '../../shared/notebook/links'
+import { filterForScope, inArea, TOOL_AREAS } from '../../shared/agent/toolPolicy'
+import { findTools, loadedText, toolsToLoad } from '../../shared/agent/toolFinder'
+import { linksIn, sectionOf, withSection, type NoteLinkRef } from '../../shared/notebook/links'
 import { sharedDocOf } from '../../shared/transport/space'
 import { filesOf, resolveWiki, type VaultNode } from '../../shared/vault'
 import type { GraphReason, RelatedNote } from '../../shared/notebook/graph'
 import type { KbHit } from '../vault/graphStore'
 import { kbTools } from '../tools/kbTools'
+import { chatTools } from './chatTools'
 import { applyEdits, editsOf, TEXT_EDIT_PROPS, TEXT_EDITS_PROP } from '../../shared/agent/textEdits'
 import type { McpTool } from '../mcp'
 import { noteArg } from '../tools/toolArgs'
@@ -34,8 +36,10 @@ export interface TurnToolsCtx {
   mkdir: (dir: string, name: string) => string
   /** The window does it (the notes live there): read, write, refresh. */
   ui: <T>(op: string, args: Record<string, unknown>) => Promise<T>
-  /** The areas whose tools the agent loaded this turn (`tools_load`). */
-  loaded?: Set<ToolArea>
+  /** The tools the agent loaded this turn (`tools_load`). */
+  loaded?: Set<string>
+  /** Every tool of the turn (what `tools_find` looks through). */
+  catalog?: () => readonly McpTool[]
 }
 
 const str = (v: unknown, name: string, max = 200_000): string => {
@@ -74,6 +78,9 @@ export function turnTools(c: TurnToolsCtx): McpTool[] {
         return known?.full ?? known?.says ?? 'Нет данных'
       case 'file':
         return `Файл ${l.target} (содержимое файлов-картинок и записей не читается)`
+      case 'chat':
+        // (another chat of the owner's: read for the owner's own turns only — never for someone else's call)
+        return c.req.caller === 'owner' ? cut(await c.ui<string>('chatRead', { url: l.target })) : 'Чужие чаты владельца по чужой просьбе не читаются'
       case 'web':
         return `Внешняя ссылка ${l.target}${c.req.caller === 'owner' ? ' — открыть можно через browser_open' : ''}`
     }
@@ -126,11 +133,10 @@ export function turnTools(c: TurnToolsCtx): McpTool[] {
         const heading = str(a.heading, 'heading', 200).replace(/^#+\s*/, '').trim()
         const body = str(a.text, 'text')
         const { path, text } = await docToWrite()
-        const old = sectionOf(text, heading)
-        const block = `## ${heading}\n${body.trim()}\n`
-        const next = old ? text.replace(old, block.trimEnd()) : `${text.replace(/\n*$/, '')}\n\n${block}`
+        // (spliced by lines: no `$` patterns of String.replace, code fences and the heading's level respected)
+        const { text: next, updated } = withSection(text, heading, body)
         await c.ui('write', { path, text: next })
-        return `${old ? 'Обновлён' : 'Добавлен'} раздел «${heading}» в ${path} — ссылка на него: [[${noteTitle(path)}#${heading}]]`
+        return `${updated ? 'Обновлён' : 'Добавлен'} раздел «${heading}» в ${path} — ссылка на него: [[${noteTitle(path)}#${heading}]]`
       },
     },
     {
@@ -187,20 +193,25 @@ export function turnTools(c: TurnToolsCtx): McpTool[] {
       },
     },
     {
+      name: 'tools_find',
+      access: 'read',
+      description: 'Найти инструменты приложения под задачу: query — слова задачи (или area — все инструменты области); без параметров — области. Даёт имя и строку описания; подключить нужные — tools_load.',
+      inputSchema: { type: 'object', properties: { query: { type: 'string' }, area: { type: 'string', enum: [...TOOL_AREAS] } } },
+      run: async (a) => findTools(c.catalog?.() ?? [], { query: typeof a.query === 'string' ? a.query : undefined, area: typeof a.area === 'string' ? a.area : undefined }, c.loaded ?? new Set()),
+    },
+    {
       name: 'tools_load',
       access: 'read',
-      description: `Подключить инструменты раздела (с этого шага до конца хода). Разделы: ${TOOL_AREAS.filter((a) => a !== 'core')
-        .map((a) => `${a} — ${AREA_BRIEF[a]}`)
-        .join('; ')}.`,
-      inputSchema: { type: 'object', properties: { area: { type: 'string', enum: TOOL_AREAS.filter((a) => a !== 'core') } }, required: ['area'] },
+      description: 'Подключить инструменты по именам (из tools_find; или area — все инструменты области): их полное описание, параметры и правила; вызывать — со следующего шага. Подключай только нужные.',
+      inputSchema: { type: 'object', properties: { names: { type: 'array', items: { type: 'string' } }, area: { type: 'string', enum: [...TOOL_AREAS] } } },
       run: async (a) => {
-        const area = TOOL_AREAS.find((x) => x === a.area)
-        if (!area || area === 'core') throw new Error(`Нет раздела «${String(a.area)}»`)
-        c.loaded?.add(area)
-        const names = c.base.filter((t) => (t.areas ?? ['notebook']).includes(area)).map((t) => t.name)
-        return `Подключены: ${names.join(', ') || 'нет инструментов'}`
+        const names = Array.isArray(a.names) ? a.names.map(String) : typeof a.names === 'string' ? [a.names] : []
+        const got = toolsToLoad(c.catalog?.() ?? [], { names, area: typeof a.area === 'string' ? a.area : undefined })
+        for (const t of got.tools) c.loaded?.add(t.name)
+        return loadedText(got.tools, got.unknown)
       },
     },
   ]
-  return filterForScope([...inArea('core', own), ...c.base], turnScope(c.req.caller, c.req.surface)).filter((t) => mayUse(c.req.caller, t.access))
+  // (a chat with no document has no document tools)
+  return filterForScope([...inArea('core', [...own.filter((t) => doc || !t.name.startsWith('doc_')), ...chatTools(c.req, c.ui)]), ...c.base], turnScope(c.req.caller, c.req.surface)).filter((t) => mayUse(c.req.caller, t.access))
 }

@@ -7,6 +7,7 @@ import type { WebContents } from 'electron'
 import { clixmlText, launchLocal, launchRemote, launchRemoteTty, remoteKillTree, shellKindOf, takePidMark, valuesPrefix, type ShellKind, type ShellTools } from '../../shared/shell/shells'
 import { OutputCollector, stripAnsi, type ShellValue } from '../../shared/shell/output'
 import { PromptWatch } from '../../shared/shell/promptWatch'
+import { handleMessage, type ShellWorkerMessage } from '../../shared/runner/workerMessages'
 import type { ProcessSupervisor } from '../process/processSupervisor'
 import { shellEnv } from '../terminal/shellIntegration'
 import { windowsShellEnv } from '../terminal/windowsEnv'
@@ -32,8 +33,6 @@ export interface ShellRunResult {
   error?: string
   ms: number
 }
-/** The worker's messages (see runner/shellWorker.ts). */
-type WorkerOut = { type: 'pid'; pid: number } | { type: 'out'; stream: 'out' | 'err'; chunk: string } | { type: 'end'; exitCode: number } | { type: 'error'; message: string }
 type Feed = (stream: 'out' | 'err', chunk: string) => void
 
 /** Live output goes to the window at most this often, at most this much a stream at a time (it keeps 64 KB). */
@@ -119,15 +118,16 @@ export class ShellRuns {
       timeoutSec: sec,
       timeoutError: `Остановлено: дольше ${sec} с (timeout=… в строке блока — дать больше)`,
       owner,
-      onMessage: (raw, run) => {
-        const m = raw as WorkerOut
-        if (m.type === 'pid') pid = m.pid
-        else if (m.type === 'out') feed(m.stream, m.chunk)
-        else if (m.type === 'end') {
-          byItself = true
-          run.finish(ended(m.exitCode))
-        } else run.finish({ ok: false, error: m.message, ms: 0 })
-      },
+      onMessage: (raw, run) =>
+        handleMessage<ShellWorkerMessage>(raw, {
+          pid: (m) => void (pid = m.pid),
+          out: (m) => feed(m.stream, m.chunk),
+          end: (m) => {
+            byItself = true
+            run.finish(ended(m.exitCode))
+          },
+          error: (m) => run.finish({ ok: false, error: m.message, ms: 0 }),
+        }),
       exitError: (c) => (c ? `Процесс оболочки завершился (код ${c})` : 'Процесс оболочки завершился'),
     })
     // stopped, timed out, run again, its window closed, its worker gone: what the shell started dies with it

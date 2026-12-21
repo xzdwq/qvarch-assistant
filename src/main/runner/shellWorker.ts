@@ -3,6 +3,7 @@ import { writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
+import type { ShellWorkerMessage } from '../../shared/runner/workerMessages'
 
 /**
  * A notebook shell block's script run on this PC, in a process of its own (an Electron utility process, one per run):
@@ -19,7 +20,7 @@ interface Job {
   cwd?: string
   env: Record<string, string>
 }
-type Out = { type: 'pid'; pid: number } | { type: 'out'; stream: 'out' | 'err'; chunk: string } | { type: 'end'; exitCode: number } | { type: 'error'; message: string }
+type Out = ShellWorkerMessage
 
 /** After the shell exits, its streams are read this long more (a grandchild holding them must not hold the run). */
 const DRAIN_MS = 300

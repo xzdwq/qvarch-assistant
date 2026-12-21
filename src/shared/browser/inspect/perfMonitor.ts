@@ -1,3 +1,4 @@
+import { pad2 } from '../../timeText'
 import type { MonitorSample, NavTiming } from './types'
 
 /**
@@ -66,12 +67,11 @@ export function navTiming(e: RawNavEntry, paints: { fcp?: number; lcp?: number }
   }
 }
 
-const two = (n: number) => String(n).padStart(2, '0')
 /** When an event was: the time to the millisecond; another day — its date first. */
 export function clockText(at: number, now = Date.now()): string {
   const d = new Date(at)
   const n = new Date(now)
-  const time = `${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}.${String(d.getMilliseconds()).padStart(3, '0')}`
+  const time = `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}.${String(d.getMilliseconds()).padStart(3, '0')}`
   const sameDay = d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate()
-  return sameDay ? time : `${two(d.getDate())}.${two(d.getMonth() + 1)}${d.getFullYear() === n.getFullYear() ? '' : `.${d.getFullYear()}`} ${time}`
+  return sameDay ? time : `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}${d.getFullYear() === n.getFullYear() ? '' : `.${d.getFullYear()}`} ${time}`
 }

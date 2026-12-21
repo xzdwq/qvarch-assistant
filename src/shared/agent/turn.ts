@@ -43,6 +43,10 @@ export interface TurnRequest {
   surface?: TurnSurface
   /** Where the person is in the app as the turn starts (an app chat, its owner's call only). */
   app?: AppContextSnapshot
+  /** Folders of the owner's computer the chat was given (its agent reads there; its owner's call only). */
+  places?: string[]
+  /** A fork's work (sent by `chat_fork`): it sends no forks of its own. */
+  forked?: boolean
 }
 /** Where a chat is: in a note, or in the agent panel (the app's). */
 export type TurnSurface = 'doc' | 'app'

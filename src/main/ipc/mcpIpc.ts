@@ -9,7 +9,7 @@ import type { CronSchedule } from '../cron/cronSchedule'
 import { qvarchTools, type ToolCtx } from '../mcpTools'
 import { CLAUDE_MISSING, commandOf, findClaude, viaShell } from '../agent/claudePath'
 import { saveEntry } from '../tracker/dayEdits'
-import { saveTask, setDayTasks } from '../tracker/workEdits'
+import { saveTask } from '../tracker/workEdits'
 import { dayActivity } from '../tracker/dayActivity'
 import { emit, handle, listen } from './router'
 import { WindowAsk } from './windowAsk'
@@ -18,7 +18,6 @@ import { exportNote } from '../vault/noteExport'
 import { linkPreviews } from '../browser/linkPreview'
 import { PageActions } from '../browser/pageActions'
 import type { Browser } from '../browser'
-import { waitFor } from '../../shared/agent/waitFor'
 
 /** The window's work that may take long (a note's run: its tests, its loops) — waited for up to half an hour. */
 // (`report` waits for a run of the note going on — a few minutes at most)
@@ -43,11 +42,13 @@ export function registerMcpIpc(app: AppContext, crons: CronSchedule): McpHost {
   listen('mcpReply', (_e, id, ok, value) => asker.settle(String(id), ok, value))
   /** The window asked to do something with the notes; its answer (a run may take long — tests; the rest — seconds). */
   const askWindow = <T>(op: string, args: Record<string, unknown>): Promise<T> => asker.ask<T>(op, args, LONG_OPS.has(op) ? 30 * 60_000 : 60_000)
-  /** The built-in browser (made when its section is first shown): the window shows it when there is none yet. */
+  /**
+   * The built-in browser: made at start (its IPC is registered before this host), its tabs live without the section
+   * shown — an agent's page tools never switch the person's section (only app_open / browser_open show it).
+   */
   const browserNow = async (): Promise<Browser> => {
-    if (app.browser) return app.browser
-    await askWindow('navigate', { section: 'browser' }).catch(() => undefined)
-    return waitFor(() => app.browser, { timeoutMs: 15_000, stepMs: 200, what: 'Встроенный браузер не открылся' })
+    if (!app.browser) throw new Error('Встроенный браузер недоступен')
+    return app.browser
   }
   const toolCtx: ToolCtx = {
     tree: () => app.vault.tree(),
@@ -59,7 +60,12 @@ export function registerMcpIpc(app: AppContext, crons: CronSchedule): McpHost {
     tasks: () => app.store.tasks(),
     activityDay: (d) => dayActivity(app, d),
     saveTask: (t) => saveTask(app, t),
-    setDayTasks: (d, tasks) => setDayTasks(app, d, tasks),
+    schedule: () => app.store.cfg.schedule,
+    terminals: () => app.terminals,
+    apiMap: async () => {
+      const b = await browserNow()
+      return { hosts: () => b.apiMapHosts(), list: (host) => b.apiMapList(host) }
+    },
     openInBrowser: (url) =>
       void browserNow().then((b) => {
         b.open(url)
@@ -70,6 +76,10 @@ export function registerMcpIpc(app: AppContext, crons: CronSchedule): McpHost {
     lookAtPage: async (url) => {
       if (!app.browser) throw new Error('Встроенный браузер ещё не открыт — откройте раздел «Браузер»')
       return app.browser.look(url)
+    },
+    browserCheck: async () => {
+      const b = await browserNow()
+      return { state: () => b.checkState(), list: () => b.checkList(), set: (p) => b.checkSet(p), clear: () => b.checkClear() }
     },
     inspectPage: async (url) => {
       if (!app.browser) throw new Error('Встроенный браузер ещё не открыт — откройте раздел «Браузер»')

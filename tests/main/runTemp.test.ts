@@ -16,10 +16,20 @@ describe('run processes’ temp folders', () => {
     dropRunTemp(dir)
     expect(existsSync(dir)).toBe(false)
   })
-  it('the start takes what earlier runs left', () => {
+  it('the start takes what earlier runs left', async () => {
     runTempDir('pw', root)
     runTempDir('sql', root)
-    sweepRunTemp(root)
+    await sweepRunTemp({ root })
     expect(readdirSync(root)).toEqual([])
+  })
+  it('a run started before the sweep goes keeps its folder', async () => {
+    runTempDir('old', root)
+    let go!: () => void
+    const sweep = sweepRunTemp({ root, after: new Promise<void>((ok) => (go = ok)) })
+    const fresh = runTempDir('new', root)
+    go()
+    await sweep
+    expect(readdirSync(root).map((n) => join(root, n))).toEqual([fresh])
+    dropRunTemp(fresh)
   })
 })

@@ -2,6 +2,8 @@ import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import { browserId, cleanSession, isPinned, mergeStrip, normalizeStrip, type BrowserSession, type SessionPane } from '@shared/browser'
 import { shortcutLetter } from '@shared/browser/shortcutKey'
 import { bLayout, placeTab, syncLayout, tabs, tabsLoaded, type BPane } from '../../lib/browser'
+import { debounced } from '../../lib/later'
+import { STORE_DELAY_MS } from '../../lib/storedRef'
 
 /** A pane's pinned tabs and groups as kept: by the tabs' places (the tabs get new ids on the next run). */
 function keptStrip(p: BPane): Pick<SessionPane, 'pinned' | 'groups'> {
@@ -119,11 +121,12 @@ export function useBrowserTabs(deps: { active: () => boolean; focusUrl: (pi: num
   })
   // the open tabs kept by main as they change (main hears it only after the last run's were taken, not while quitting;
   // an extension's page shown as a tab comes back as that page: main shows the one it keeps, never a second copy)
-  watch(
-    () => bLayout.panes.map((p): SessionPane => ({ urls: p.tabs.map((id) => byId(id)?.url ?? ''), active: Math.max(0, p.tabs.indexOf(p.active ?? '')), ...keptStrip(p) })),
-    (panes) => restored && void window.qa.browser('saveSession', { panes }),
-    { deep: true },
-  )
+  // (sent once the tabs stop changing — a tab dragged along the strip is one save; only what is kept counts: the
+  // split's width is not part of it)
+  const sessionPanes = (): SessionPane[] => bLayout.panes.map((p) => ({ urls: p.tabs.map((id) => byId(id)?.url ?? ''), active: Math.max(0, p.tabs.indexOf(p.active ?? '')), ...keptStrip(p) }))
+  const saveSession = debounced(() => restored && void window.qa.browser('saveSession', { panes: sessionPanes() }), STORE_DELAY_MS)
+  watch(() => JSON.stringify(sessionPanes()), () => saveSession())
+  onBeforeUnmount(() => saveSession.flush())
   function show(pi: number, id: string): void {
     bLayout.panes[pi].active = id
     bLayout.cur = pi
