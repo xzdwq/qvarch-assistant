@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chatGroups, inPanelOrder, ownChatRooms, withPin } from '../../src/shared/agent/ownChats'
+import { chatGroups, ownChatRooms, withPin } from '../../src/shared/agent/ownChats'
 import { APP_SECTIONS, isAppSection } from '../../src/shared/appSections'
 import type { ChatMessage, ChatRoom } from '../../src/shared/transport/chat'
 
@@ -33,17 +33,6 @@ describe('app sections', () => {
     expect(isAppSection('settings')).toBe(true)
     expect(isAppSection('nope')).toBe(false)
     expect(isAppSection(3)).toBe(false)
-  })
-})
-
-describe('agent: the panel order', () => {
-  const rows = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id }))
-  const rank = (r: { id: string }) => ({ d: 0, e: 1 })[r.id] ?? 2
-  it('waiting, then at work, then pinned (latest pinned first), then the rest in their order', () => {
-    expect(inPanelOrder(rows, rank, ['c', 'b']).map((r) => r.id)).toEqual(['d', 'e', 'c', 'b', 'a'])
-  })
-  it('nothing pinned, nothing going on — the order as it was', () => {
-    expect(inPanelOrder(rows, () => 2, []).map((r) => r.id)).toEqual(['a', 'b', 'c', 'd', 'e'])
   })
 })
 

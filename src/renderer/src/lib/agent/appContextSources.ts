@@ -41,5 +41,10 @@ export function snapshotNow(): AppContextSnapshot {
   if (!s || !isAppSection(s) || s === view.value) return main
   return { ...main, split: SOURCES[s](), ...(focusedArea.value === 'split' ? { at: 'split' as const } : {}) }
 }
+/** The section the person works in now (of a split window — the area last worked in). */
+export function sectionNow(): AppSection {
+  const s = split.section
+  return s && isAppSection(s) && s !== view.value && focusedArea.value === 'split' ? s : view.value
+}
 /** The note open in the notebook now (none — none open). */
 export const openNotePath = (): string | undefined => curPane()?.active

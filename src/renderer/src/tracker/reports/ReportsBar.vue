@@ -6,7 +6,10 @@ import Popover from '../../components/Popover.vue'
 import DateRangePicker from '../../components/DateRangePicker.vue'
 import { kindLabel, kinds } from '../../lib/palette'
 import { PERIODS } from '@shared/tracker/reportPeriod'
-import { reportCsv } from '@shared/tracker/reportStats'
+import { reportTable } from '@shared/tracker/reportStats'
+import MenuButton from '../../components/MenuButton.vue'
+import { tableExportItems } from '../../lib/tableExport'
+import { jiraSite } from '../../lib/noteEvents'
 import { ENTRY_ORIGINS, ORIGIN_LOOK, TASK_TYPE_LOOK, TASK_TYPES } from '@shared/tracker/constants'
 import { useReports } from './useReportsState'
 import { todayKey } from '../../lib/today'
@@ -51,15 +54,8 @@ const anyFilter = computed(() => {
 const savedEl = ref<HTMLElement>()
 const { saved, open: savedOpen, newName, saveView, applyView } = useSavedViews(st)
 
-/** The shown items as a CSV file download. */
-function exportCsv(): void {
-  const blob = new Blob([reportCsv(items.value, kindLabel, attrDefs.value)], { type: 'text/csv;charset=utf-8' })
-  const a = document.createElement('a')
-  a.href = URL.createObjectURL(blob)
-  a.download = `qvarch-${range.value[0]}_${range.value[1]}.csv`
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000)
-}
+/** The shown items exported: copied, Excel (a Jira task — a link), CSV. */
+const exportItems = tableExportItems(() => ({ name: `qvarch-${range.value[0]}_${range.value[1]}`, ...reportTable(items.value, kindLabel, attrDefs.value, jiraSite.value) }))
 </script>
 
 <template>
@@ -107,7 +103,7 @@ function exportCsv(): void {
           </form>
         </Popover>
       </div>
-      <button class="ib tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:p-0 tw:border-0 tw:rounded-[4px] tw:bg-transparent tw:text-muted tw:hover:enabled:bg-white/7 tw:hover:enabled:text-text tw:disabled:opacity-40 tw:hover:enabled:border-border-3" title="Экспорт CSV" :disabled="!items.length" @click="exportCsv"><Icon name="download" :size="14" /></button>
+      <MenuButton icon="download" title="Выгрузить: копировать, Excel (задачи Jira — ссылками), CSV" :items="exportItems" :disabled="!items.length" :width="240" />
       <button class="ib tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:p-0 tw:border-0 tw:rounded-[4px] tw:bg-transparent tw:text-muted tw:hover:enabled:bg-white/7 tw:hover:enabled:text-text tw:disabled:opacity-40 tw:hover:enabled:border-border-3" :class="{ spin: loading }" title="Обновить" @click="load"><Icon name="refresh" :size="14" /></button>
     </div>
   </div>

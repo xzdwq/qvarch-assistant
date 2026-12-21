@@ -69,6 +69,8 @@ describe('delimited text', () => {
   })
   it('writes CSV back (quoted when needed, a BOM for Excel)', () => {
     expect(rowsCsv([{ name: 'a' }, { name: 'b' }], [['1, 2', 'x"y']])).toBe('﻿a,b\r\n"1, 2","x""y"\r\n')
+    // (Excel in Russian: «;», decimal commas; a link — its text)
+    expect(rowsCsv([{ name: 'a' }, { name: 'b' }, { name: 'c' }], [[1.5, { text: 'K-1', url: 'https://x/browse/K-1' }, 'a;b']], 'semicolon')).toBe('\uFEFFa;b;c\r\n1,5;K-1;"a;b"\r\n')
   })
 })
 

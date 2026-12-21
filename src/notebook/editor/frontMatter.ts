@@ -5,6 +5,8 @@ import { moveProp, propsOf, renameProp, withFrontMatter, withProp, type PropValu
 import { MARK_LINE } from '@shared/notebook/noteEmbed'
 import NotePropsView from '../ui/NotePropsView.vue'
 import { editorHost } from './editorHost'
+import { chatMd, chatRoomOf } from '../blocks/chat/model'
+import { fencedBlocksOf } from '../domain/noteBlocks'
 
 /**
  * A note's properties (front matter, shared/notebook/noteProps) drawn as their panel in place of the YAML; «YAML» on
@@ -56,6 +58,25 @@ function rewrite(view: EditorView, make: (text: string) => string): void {
   if (next !== text) view.dispatch({ changes: leastChange(text, next), userEvent: 'input.props' })
 }
 
+/** Where a chat's block of the note starts (none — not in the note). */
+function chatBlockAt(doc: Text, room: string): number | undefined {
+  const b = fencedBlocksOf(doc.toString()).find((x) => x.kind === 'chat' && chatRoomOf(x.src) === room)
+  return b ? doc.line(b.line0 + 1).from : undefined
+}
+/** A chat of the note's properties put into the note as its component, under the properties (there already — gone to). */
+function putChat(view: EditorView, room: string, title: string): void {
+  const at = chatBlockAt(view.state.doc, room)
+  if (at !== undefined) {
+    view.dispatch({ selection: { anchor: at }, effects: EditorView.scrollIntoView(at, { y: 'center' }) })
+    view.focus()
+    return
+  }
+  const f = view.state.field(frontField)
+  if (!f || view.state.readOnly) return
+  const insert = `\n\n${chatMd(room, title)}\n`
+  view.dispatch({ changes: { from: f.to, insert }, userEvent: 'input.props', effects: EditorView.scrollIntoView(f.to + 2, { y: 'start' }) })
+}
+
 const apps = new WeakMap<HTMLElement, App>()
 class PropsWidget extends WidgetType {
   constructor(readonly yaml: string) {
@@ -75,6 +96,7 @@ class PropsWidget extends WidgetType {
           onSet: (key: string, value: PropValue | undefined) => rewrite(view, (t) => withProp(t, key, value)),
           onRename: (from: string, to: string) => rewrite(view, (t) => renameProp(t, from, to)),
           onMove: (key: string, to: number) => rewrite(view, (t) => moveProp(t, key, to)),
+          onChat: (room: string, title: string) => putChat(view, room, title),
           onRaw: () => {
             const f = view.state.field(frontField)
             view.dispatch({ effects: showRaw.of(true), selection: f ? { anchor: f.from + 4 } : undefined })

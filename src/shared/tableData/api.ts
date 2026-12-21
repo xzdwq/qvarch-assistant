@@ -5,12 +5,27 @@ import type { ClipboardTable } from './clipboardGrid'
 export interface RowsColumn {
   name: string
 }
-/** Rows saved as a file: in what format, under what name (without its extension). */
+/** A cell that is a link: its text, where it leads (Excel — a hyperlink; CSV — the text). */
+export interface TableLink {
+  text: string
+  url: string
+}
+export const isTableLink = (v: unknown): v is TableLink => typeof v === 'object' && v !== null && typeof (v as TableLink).text === 'string' && typeof (v as TableLink).url === 'string' && Object.keys(v).length === 2
+
+/** How a CSV is written: «,» with a decimal point (the standard), or «;» with a decimal comma (Excel in Russian). */
+export const CSV_DIALECTS = {
+  comma: { sep: ',', decimal: '.' },
+  semicolon: { sep: ';', decimal: ',' },
+} as const
+export type CsvDialect = keyof typeof CSV_DIALECTS
+
+/** Rows saved as a file: in what format, under what name (without its extension); a CSV — in what dialect. */
 export interface RowsExport {
   format: TableFileFormat
   name: string
   columns: RowsColumn[]
   rows: unknown[][]
+  csv?: CsvDialect
 }
 /** The formats table files are written and read in. */
 export const TABLE_FILE_FORMATS = ['xlsx', 'csv'] as const

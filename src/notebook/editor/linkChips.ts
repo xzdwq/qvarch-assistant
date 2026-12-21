@@ -1,17 +1,16 @@
 import { EditorView, WidgetType } from '@codemirror/view'
 import type { LinkChip } from '@shared/notebook/linkCards'
-import { noteLinkUrl } from '@shared/noteEvents'
 import { iconSvg } from '@renderer/components/Icon.vue'
 import { issueOf } from '@renderer/lib/noteEvents'
-import { linkInApp, openUrl } from '@renderer/lib/links'
-import { editorHost } from './editorHost'
+import { openUrl } from '@renderer/lib/links'
+import { caretInto, jiraHint, openHint, opensLink } from './linkClick'
 import { LINK_ATTR } from '@shared/notebook/linkActions'
-import { issueStatusClass, type RefCardAsk } from './eventChips'
+import { issueStatusClass, openRefCard } from './eventChips'
 
 /**
  * A link inside text drawn as a small chip: the site's icon and a short name (a Jira task — its key, summary and
- * status; an e-mail — its address). The cursor on it — its text; a click opens it (the wheel — in the app's browser);
- * the right click — its menu (contextMenu/linkMenu).
+ * status; an e-mail — its address). The cursor on it — its text: a click puts it there (to edit); Ctrl+click or the
+ * wheel's opens it (a page — in the app's browser); the right click — its menu (contextMenu/linkMenu).
  * A link alone on its line is a card instead (linkCards).
  */
 
@@ -56,8 +55,8 @@ export class LinkChipWidget extends WidgetType {
     const text = document.createElement('span')
     text.className = 'cm-lchip-t'
     box.append(ic, text)
-    box.title = c.kind === 'mail' ? `Написать: ${c.url.slice(7)}` : c.url
     const issue = c.kind === 'jira' ? issueOf(c.key) : undefined
+    box.title = c.kind === 'jira' ? jiraHint(c.key, true) : openHint(c.kind === 'mail' ? `Написать: ${c.url.slice(7)}` : c.url)
     switch (c.kind) {
       case 'jira': {
         text.textContent = c.label ?? (issue ? `${c.key} ${issue.summary}` : c.key)
@@ -84,15 +83,11 @@ export class LinkChipWidget extends WidgetType {
         break
     }
     box.onmousedown = (e) => e.preventDefault()
-    box.onclick = () => {
-      // a known task — its card; else the page (the wheel's click — setupLinks clicks with linkInApp set)
-      if (c.kind === 'jira' && issue && !linkInApp()) {
-        const r = box.getBoundingClientRect()
-        const path = view.state.facet(editorHost).notePath()
-        window.dispatchEvent(new CustomEvent<RefCardAsk>('qa:ref-card', { detail: { path, url: noteLinkUrl({ kind: 'jira', key: c.key }), x: r.left, y: r.bottom, from: box } }))
-        return
-      }
-      openUrl(c.url)
+    box.onclick = (e) => {
+      if (opensLink(e)) return openUrl(c.url, true)
+      // a Jira task: its card; any other link — its text to edit
+      if (c.kind === 'jira') return openRefCard(view, box, c.key)
+      caretInto(view, box)
     }
     return box
   }

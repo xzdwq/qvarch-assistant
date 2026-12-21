@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { dayStart, HOUR } from '../../src/shared/timeline'
 import type { ReportItem } from '../../src/shared/report'
 import type { Entry } from '../../src/shared/types'
-import { changePct, groupHead, kpiCards, reportCsv, reportInsights } from '../../src/shared/tracker/reportStats'
+import { changePct, groupHead, kpiCards, reportInsights, reportTable } from '../../src/shared/tracker/reportStats'
 import { barCaption, barSegments, chartUnit, seriesOrder, seriesScheme, yScale, yTicks } from '../../src/shared/tracker/reportChart'
 
 const look = { label: (k: string) => `L:${k}`, color: (k: string) => `C:${k}` }
@@ -43,12 +43,14 @@ describe('report totals', () => {
     expect(groupHead('ABC-1', 'task', look, () => 's').color).toBe('var(--report-task-jira)')
     expect(groupHead('2026-10-12', 'day', look, () => '').color).toBe('var(--accent)')
   })
-  it('csv: header, BOM, decimal comma, quoted text', () => {
-    const csv = reportCsv([item(days[0], 9, 10.5, { label: 'say "hi"' })], look.label)
-    const lines = csv.split('\r\n')
-    expect(csv.charCodeAt(0)).toBe(0xfeff)
-    expect(lines[1]).toContain(';1,50;')
-    expect(lines[1]).toContain('"say ""hi"""')
+  it('table: hours as numbers, a Jira task — a link and its address; an own task — its key alone', () => {
+    const t = reportTable([item(days[0], 9, 10.5, { label: 'say "hi"', task: { key: 'ABC-7', summary: 'Отчёт' } as never }), item(days[0], 11, 12, { task: { key: 'Q-3', summary: 'Своя' } as never })], look.label, [], 'https://jira.example/')
+    const col = (name: string) => t.columns.findIndex((c) => c.name === name)
+    expect(t.rows[0][col('Часы')]).toBe(1.5)
+    expect(t.rows[0][col('Задача')]).toEqual({ text: 'ABC-7', url: 'https://jira.example/browse/ABC-7' })
+    expect(t.rows[0][col('Ссылка на задачу')]).toBe('https://jira.example/browse/ABC-7')
+    expect(t.rows[1][col('Ссылка на задачу')]).toBe('')
+    expect(t.rows[0][col('Запись')]).toBe('say "hi"')
   })
 })
 

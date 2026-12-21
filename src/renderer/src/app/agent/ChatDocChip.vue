@@ -24,13 +24,16 @@ const say = (e: unknown) => emit('say', e instanceof Error ? e.message : String(
 onMounted(() => void moveOldRoomDocs((id) => roomOf(id)?.title ?? props.room.title).catch(say))
 
 const bound = computed(() => boundOf(props.room.id))
-const count = computed(() => bound.value.docs.length + bound.value.folders.length)
+/** The chat's notes: its home (the note it was made in) first, then the ones given to it. */
+const notes = computed(() => [...(bound.value.home ? [bound.value.home] : []), ...bound.value.docs])
+const count = computed(() => notes.value.length + bound.value.folders.length)
 const folderName = (p: string) => p.split('/').pop() ?? p
 /** The chip's word: the first note (or folder), «+N» for the rest. */
 const label = computed(() => {
-  const first = bound.value.docs[0] ? noteTitle(bound.value.docs[0]) : bound.value.folders[0] ? folderName(bound.value.folders[0]) : ''
+  const first = notes.value[0] ? noteTitle(notes.value[0]) : bound.value.folders[0] ? folderName(bound.value.folders[0]) : ''
   return count.value > 1 ? `${first} +${count.value - 1}` : first
 })
+const given = computed(() => bound.value.docs.length + bound.value.folders.length)
 
 /** The vault's folders (a folder offered as `path/`). */
 const folders = computed(() => {
@@ -39,7 +42,7 @@ const folders = computed(() => {
   walk(tree.value)
   return out
 })
-const options = computed(() => [...folders.value.filter((f) => !bound.value.folders.includes(f)).map((f) => `${f}/`), ...files.value.filter((f) => /\.md$/i.test(f) && !bound.value.docs.includes(f))])
+const options = computed(() => [...folders.value.filter((f) => !bound.value.folders.includes(f)).map((f) => `${f}/`), ...files.value.filter((f) => /\.md$/i.test(f) && !notes.value.includes(f))])
 
 const btn = ref<HTMLElement>()
 const open = ref(false)
@@ -83,6 +86,10 @@ const xCls = 'tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w
   <Popover v-model:open="open" :anchor="btn" :width="300" class="tw:fixed tw:z-5000 tw:p-5 tw:rounded-[4px] tw:border tw:border-white/10 tw:bg-panel-2 tw:[box-shadow:var(--shadow-menu)] tw:flex tw:flex-col" @pointerdown.stop>
     <template v-if="count">
       <div class="tw:px-6 tw:pt-2 tw:pb-4 tw:text-dim tw:text-[11px]">Документы чата</div>
+      <div v-if="bound.home" :class="rowCls" :title="`${bound.home} — чат создан в этой заметке: ИИ работает в ней, откуда бы ни писали`">
+        <button class="tw:flex tw:flex-1 tw:items-center tw:gap-6 tw:min-w-0 tw:p-0 tw:border-0 tw:bg-transparent tw:text-text tw:text-left" @click="(open = false), act(() => openNote(bound.home!))"><Icon name="chat" :size="13" class="tw:flex-none" /><span class="tw:truncate">{{ noteTitle(bound.home) }}</span></button>
+        <span class="tw:flex-none tw:pr-4 tw:text-dim tw:text-[11px]">чат здесь</span>
+      </div>
       <div v-for="d in bound.docs" :key="d" :class="rowCls" :title="d">
         <button class="tw:flex tw:flex-1 tw:items-center tw:gap-6 tw:min-w-0 tw:p-0 tw:border-0 tw:bg-transparent tw:text-text tw:text-left" @click="(open = false), act(() => openNote(d))"><Icon name="note" :size="13" class="tw:flex-none" /><span class="tw:truncate">{{ noteTitle(d) }}</span></button>
         <button :class="xCls" title="Отвязать заметку (ссылка на чат уйдёт из её свойств)" @click="act(() => unbindDoc(room.id, d))"><Icon name="x" :size="11" /></button>
@@ -95,6 +102,6 @@ const xCls = 'tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w
     </template>
     <button :class="item" @click="make"><Icon name="filePlus" :size="13" />Создать документ чата</button>
     <div class="tw:px-6 tw:py-4"><SuggestInput v-model="picking" :options="options" placeholder="Привязать заметку или папку…" @commit="pick" @cancel="open = false" /></div>
-    <button v-if="count > 1" :class="item" @click="(open = false), act(() => unbindAll(room.id))"><Icon name="x" :size="13" />Отвязать всё</button>
+    <button v-if="given > 1" :class="item" @click="(open = false), act(() => unbindAll(room.id))"><Icon name="x" :size="13" />Отвязать всё</button>
   </Popover>
 </template>

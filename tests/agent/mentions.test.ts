@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { MENTION_KIND_RULES, mentionMatches, noteMention, type MentionItem } from '../../src/shared/agent/mentionSources'
-import { turnPlaces } from '../../src/shared/agent/places'
+import { placeList, turnPlaces, withRoomPlace } from '../../src/shared/agent/places'
 
 const member = (label: string): MentionItem => ({ kind: 'member', id: label, label })
 
@@ -26,10 +26,18 @@ describe('«@» sources', () => {
 describe('turn places', () => {
   const pinned = ['C:\\work', 'D:\\docs']
   it('the chat’s folder, then the pinned ones the message names', () => {
-    expect(turnPlaces('C:\\chat', pinned, 'посмотри c:\\WORK\\src')).toEqual(['C:\\chat', 'C:\\work'])
-    expect(turnPlaces(undefined, pinned, 'ничего')).toEqual([])
+    expect(turnPlaces(['C:\\chat'], pinned, 'посмотри c:\\WORK\\src')).toEqual(['C:\\chat', 'C:\\work'])
+    expect(turnPlaces([], pinned, 'ничего')).toEqual([])
   })
-  it('a path not pinned gives nothing; the chat’s own one is not repeated', () => {
-    expect(turnPlaces('C:\\work', pinned, 'E:\\secret и C:\\work')).toEqual(['C:\\work'])
+  it('a path not pinned gives nothing; the chat’s own ones are not repeated', () => {
+    expect(turnPlaces(['C:\\work'], pinned, 'E:\\secret и C:\\work')).toEqual(['C:\\work'])
+    expect(turnPlaces(['C:\\a', 'D:\\docs'], pinned, '')).toEqual(['C:\\a', 'D:\\docs'])
+  })
+  it('a chat’s folders: an older single path read as a list; one put in once, taken out', () => {
+    expect(placeList('C:\\a')).toEqual(['C:\\a'])
+    expect(placeList(['C:\\a', 3, ''])).toEqual(['C:\\a'])
+    expect(placeList(undefined)).toEqual([])
+    expect(withRoomPlace(['C:\\a'], 'c:\\A\\', true)).toEqual(['c:\\A'])
+    expect(withRoomPlace(['C:\\a', 'D:\\b'], 'd:\\B', false)).toEqual(['C:\\a'])
   })
 })

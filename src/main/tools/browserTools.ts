@@ -22,7 +22,7 @@ export function browserTools(c: ToolCtx): McpTool[] {
     {
       name: 'browser_tabs',
       access: 'read',
-      description: 'Вкладки встроенного браузера: id, адрес, заголовок.',
+      description: 'Вкладки встроенного браузера: id, адрес, заголовок. Профиль браузера постоянный: в нём входы пользователя (cookie, localStorage) — страницы открываются под его авторизацией.',
       inputSchema: { type: 'object', properties: {} },
       run: async () => {
         const list = (await c.page()).tabs()

@@ -4,6 +4,7 @@ import type { TraceLine } from '@shared/agent/agentLoop'
 import type { TurnAnswer } from '@shared/agent/turn'
 import { ATTACH_MAX, attachBytes, authorName, CHAT_TEXT_MAX, mentionable, mentionsIn, replyOf, type ChatAttach, type ChatMessage, type ChatRoom } from '@shared/transport/chat'
 import { docTurnOf } from '@shared/agent/docAi'
+import { notesWritten } from '@shared/agent/touches'
 import { leftOverText } from '@shared/agent/openTurn'
 import { joinsTurn, roomWorking, type AgentAtWork, type AgentStepNote } from '@shared/agent/steer'
 import { addDocTurn } from '@nb/workspace/docAiStore'
@@ -197,12 +198,11 @@ async function runTurn(agent: string, job: Job): Promise<void> {
   if (late && answer.steerMissed) enqueue(agent, late)
   const wrote = takeTurnWrites(turn)
   const name = nameIn(room.id, agent, profile.name)
-  // the turn into its document's journal (what the people see of the AI's work there)
-  if (docPath)
-    void addDocTurn(
-      docPath,
-      docTurnOf({ id: turn, at: t0, ms: Date.now() - t0, agent: name, owner: chatMeName(), asker: authorName(job.message), question: job.message.text, trace: answer.trace, wrote: wrote.lines, error: answer.stopped ? undefined : answer.error, stopped: answer.stopped, memory: wrote.memory, touches: answer.touches, steps: answer.steps, usage: answer.usage }),
-    ).catch(() => undefined)
+  // the turn into the journal of its document and of every note it made or changed (what the people see of the AI's
+  // work there — a panel chat's note made during the turn too)
+  const journals = new Set([...(docPath ? [docPath] : []), ...notesWritten(answer.touches ?? []).filter((p) => files.value.includes(p))])
+  const logged = docTurnOf({ id: turn, at: t0, ms: Date.now() - t0, agent: name, owner: chatMeName(), asker: authorName(job.message), question: job.message.text, trace: answer.trace, wrote: wrote.lines, error: answer.stopped ? undefined : answer.error, stopped: answer.stopped, memory: wrote.memory, touches: answer.touches, steps: answer.steps, usage: answer.usage })
+  for (const p of journals) void addDocTurn(p, logged).catch(() => undefined)
   if (job.harness) return job.harness.done(answer)
   await post({ id: agent, name }, room, job.message, { ...answer, text: withPlaces(answer.text, placesOf(wrote.places)) })
   // (a fork's work done: its result back where it was sent from)

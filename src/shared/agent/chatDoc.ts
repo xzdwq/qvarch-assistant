@@ -56,6 +56,43 @@ export function withChatDoc(text: string, room: { id: string; title: string }): 
   return fresh ? moveProp(next, CHAT_DOCS_PROP, 0) : next
 }
 
+/** The title a list item gives its chat (`[title](…)`; the address bare — none). */
+const titleOfItem = (item: string): string | undefined => /^\[([^\]]*)\]\(/.exec(item.trim())?.[1]
+
+/** The chats a note's properties name under a title other than `titleOf` gives now (renamed since). */
+export function staleChatTitles(props: Record<string, PropValue> | undefined, titleOf: (room: string) => string | undefined): string[] {
+  const v = props?.[CHAT_DOCS_PROP]
+  const items = Array.isArray(v) ? v : typeof v === 'string' && v ? [v] : []
+  return items.flatMap((i) => {
+    const room = chatOfItem(i)
+    const now = room ? titleOf(room) : undefined
+    return room && now && chatLink(room, now) !== i.trim() && titleOfItem(i) !== undefined ? [room] : []
+  })
+}
+
+/** The note's link to a chat under the chat's title now (not there, or the same — the text as it is). */
+export function withChatTitle(text: string, room: { id: string; title: string }): string {
+  const items = itemsOf(text)
+  const fresh = chatLink(room.id, room.title)
+  if (!items.some((i) => chatOfItem(i) === room.id && i.trim() !== fresh)) return text
+  return withProp(text, CHAT_DOCS_PROP, items.map((i) => (chatOfItem(i) === room.id ? fresh : i)))
+}
+
+/**
+ * A list item from what was typed in a list of links: a link as it is; a chat's address or one's chat's title — the
+ * chat's link; a web address — its link; anything else — the text.
+ */
+export function linkItemFrom(typed: string, rooms: ReadonlyArray<{ id: string; title: string }>): string | undefined {
+  const t = typed.trim()
+  if (!t) return undefined
+  if (/^\[[^\]]*\]\([^)\s]+\)$/.test(t)) return t
+  const id = parseChatLink(t)
+  if (id) return chatLink(id, rooms.find((r) => r.id === id)?.title ?? 'чат')
+  const room = rooms.find((r) => r.title.trim() === t)
+  if (room) return chatLink(room.id, room.title)
+  return /^https?:\/\/\S+$/i.test(t) ? `[${t}](${t})` : t
+}
+
 /** The note taken from a chat: its link out of `chats` (none left — the property goes; no property left — the front matter). */
 export function withoutChatDoc(text: string, room: string): string {
   const base = withoutOldLine(text, room)

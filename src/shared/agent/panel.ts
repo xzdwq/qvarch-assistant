@@ -1,9 +1,6 @@
 /** How the agent panel is shown: over the screen, or docked on the left (the sections narrowed beside it). */
 export const AGENT_PANEL_MODES = ['popup', 'docked'] as const
 export type AgentPanelMode = (typeof AGENT_PANEL_MODES)[number]
-/** What the panel lists: every chat (the feed), or one's own (outside the notes). */
-export const AGENT_PANEL_TABS = ['feed', 'own'] as const
-export type AgentPanelTab = (typeof AGENT_PANEL_TABS)[number]
 
 /** The panel's width, px. */
 export const PANEL_WIDTH = { min: 320, initial: 420, max: 760 } as const

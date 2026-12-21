@@ -3,12 +3,23 @@ import { AI_TITLE_MAX } from '../../shared/agent/chatTitle'
 import type { TurnRequest } from '../../shared/agent/turn'
 import { CHAT_DOC_ACTIONS } from '../../shared/agent/chatDoc'
 import type { McpTool } from '../mcp'
+import type { TurnDoc } from './turnTools'
+
+/** The note of the chat's ones that `want` names (its path, or its name). */
+const boundNote = (docs: readonly string[], want: string): string | undefined => {
+  const w = want.replace(/\\/g, '/').replace(/\.md$/i, '').toLowerCase()
+  return docs.find((p) => {
+    const q = p.replace(/\.md$/i, '').toLowerCase()
+    return q === w || q.split('/').pop() === w.split('/').pop()
+  })
+}
 
 /**
  * The agent's own chat in its hands (the owner's turns only — the tools are `run`, no one else's call gets them): work
- * sent into a fork (a sub-agent's: in parallel, its result back here), the chat's name, a panel chat's document.
+ * sent into a fork (a sub-agent's: in parallel, its result back here), the chat's name, a panel chat's document (a note
+ * bound while the chat has none becomes the turn's document at once).
  */
-export function chatTools(req: TurnRequest, ui: <T>(op: string, args: Record<string, unknown>) => Promise<T>): McpTool[] {
+export function chatTools(req: TurnRequest, ui: <T>(op: string, args: Record<string, unknown>) => Promise<T>, turnDoc: TurnDoc = {}): McpTool[] {
   let forks = 0
   return [
     // (a fork's work sends no forks of its own: one level)
@@ -62,9 +73,13 @@ export function chatTools(req: TurnRequest, ui: <T>(op: string, args: Record<str
               const action = CHAT_DOC_ACTIONS.find((x) => x === a.action) ?? 'add'
               const want = typeof a.path === 'string' ? a.path.trim() : ''
               if (action !== 'clear' && !want) return 'Нужен path — заметка или папка (отвязать всё — action: clear)'
-              const has = await ui<{ docs: string[]; folders: string[] }>('chatDoc', { room: req.room, path: want, action })
-              const list = [...has.docs.map((p) => `[[${p.replace(/\.md$/i, '')}]]`), ...has.folders.map((f) => `папка «${f}»`)]
-              return list.length ? `Документы чата: ${list.join(', ')} — в контексте со следующего хода; в этом ходе пиши в них note_write / doc_edit` : 'У чата больше нет документов'
+              const has = await ui<{ home?: string; docs: string[]; folders: string[] }>('chatDoc', { room: req.room, path: want, action })
+              const list = [...(has.home ? [`[[${has.home.replace(/\.md$/i, '')}]] (чат создан в ней)`] : []), ...has.docs.map((p) => `[[${p.replace(/\.md$/i, '')}]]`), ...has.folders.map((f) => `папка «${f}»`)]
+              if (!list.length) return 'У чата больше нет документов'
+              // (a chat with no document yet: the note bound now is the turn's document at once — its tools, its memory, its journal)
+              const adopted = action === 'add' && !turnDoc.path ? boundNote(has.docs, want) : undefined
+              if (adopted) turnDoc.path = adopted
+              return `Документы чата: ${list.join(', ')} — в контексте со следующего хода.${adopted ? ` [[${adopted.replace(/\.md$/i, '')}]] — документ чата уже в этом ходе: doc_section / doc_edit пишут в него; запиши в его память (doc_memory) цель работы и договорённости.` : ' В этом ходе пиши в них note_write / doc_edit.'}`
             },
           },
         ]

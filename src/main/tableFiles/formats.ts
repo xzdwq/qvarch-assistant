@@ -1,4 +1,4 @@
-import { rowsCsv, type ImportedSheet, type RowsColumn, type TableFileFormat } from '../../shared/tableData'
+import { rowsCsv, type CsvDialect, type ImportedSheet, type RowsColumn, type TableFileFormat } from '../../shared/tableData'
 import { readDelimited } from './delimitedFile'
 import { readXlsx, rowsXlsx } from './xlsx'
 
@@ -6,7 +6,8 @@ import { readXlsx, rowsXlsx } from './xlsx'
 export interface TableFileKind {
   exts: string[]
   title: string
-  write: (columns: RowsColumn[], rows: unknown[][]) => string | Promise<Buffer>
+  /** The rows written (a CSV — in its dialect). */
+  write: (columns: RowsColumn[], rows: unknown[][], csv?: CsvDialect) => string | Promise<Buffer>
   read: (data: Buffer, name: string) => ImportedSheet[] | Promise<ImportedSheet[]>
 }
 

@@ -1,5 +1,6 @@
 import { inject, nextTick, onBeforeUnmount, onMounted, provide, ref, type InjectionKey, type Ref } from 'vue'
-import { AGENT_PANEL_MODES, AGENT_PANEL_TABS, PANEL_WIDTH, isPanelKey, type AgentPanelMode, type AgentPanelTab } from '@shared/agent/panel'
+import { AGENT_PANEL_MODES, PANEL_WIDTH, isPanelKey, type AgentPanelMode } from '@shared/agent/panel'
+import { PANEL_GROUPINGS, type PanelGrouping } from '@shared/agent/panelList'
 import { storedRef } from '@renderer/lib/storedRef'
 import { openChatsInPanel, roomOf } from '@renderer/lib/chat'
 import { onAppLink } from '@renderer/lib/links'
@@ -7,11 +8,12 @@ import { parseChatLink } from '@shared/notebook/links'
 import { ownChatIds } from '@renderer/lib/ownChats'
 import { isLocal } from '@renderer/lib/localChatRooms'
 
-/** The agent panel's state: shown or not, how, which list, which chat is open in it, how wide. */
+/** The agent panel's state: shown or not, how, its list's grouping, which chat is open in it, how wide. */
 export interface AgentPanelState {
   open: Ref<boolean>
   mode: Ref<AgentPanelMode>
-  tab: Ref<AgentPanelTab>
+  /** How its list of every chat is grouped. */
+  group: Ref<PanelGrouping>
   /** The chat open in it (none — the list). */
   room: Ref<string | undefined>
   width: Ref<number>
@@ -49,7 +51,7 @@ export function provideAgentPanel(): AgentPanelState {
   const state: AgentPanelState = {
     open,
     mode: oneOf(AGENT_PANEL_MODES, storedRef<AgentPanelMode>('qa.agent.panel.mode', 'popup'), 'popup'),
-    tab: oneOf(AGENT_PANEL_TABS, storedRef<AgentPanelTab>('qa.agent.panel.tab', 'own'), 'own'),
+    group: oneOf(PANEL_GROUPINGS, storedRef<PanelGrouping>('qa.agent.panel.group', 'places'), 'places'),
     room,
     width: storedRef('qa.agent.panel.width', PANEL_WIDTH.initial),
     toggle: () => void (open.value = !open.value),

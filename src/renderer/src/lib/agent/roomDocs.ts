@@ -1,19 +1,22 @@
-import { computed } from 'vue'
-import { chatDocIndex, withChatDoc, withoutChatDoc } from '@shared/agent/chatDoc'
+import { computed, watch } from 'vue'
+import { chatDocIndex, staleChatTitles, withChatDoc, withChatTitle, withoutChatDoc } from '@shared/agent/chatDoc'
 import type { ChatBound } from '@shared/agent/chatDocTabs'
 import { propMap, type PropValue } from '@shared/notebook/noteProps'
 import type { VaultNode } from '@shared/vault'
 import { files, loadTree, tree } from '@nb/workspace/vaultTreeStore'
 import { docs, loadedDoc, save, setText } from '@nb/workspace/noteDocs'
-import { readonlyPath } from '@nb/workspace/sharedDocs'
+import { docPaths, readonlyPath } from '@nb/workspace/sharedDocs'
+import { chatRoomsIn } from '@nb/blocks/chat/model'
 import { isRecord, readStored } from '../storedRef'
+import { roomOf } from '../chat'
 import { roomPaths } from './roomPaths'
 
 /**
  * A panel chat's documents in the notebook, many to many and both ways: a note given to a chat holds the chat's link
  * in its properties (shared/agent/chatDoc) — the chat's notes are read from the notes themselves (the tree's
  * properties, an open note's text as it is typed), so a link deleted in a note's properties takes the note from the
- * chat too. A folder holds no properties: the folders given to a chat are kept with the chat, on this computer.
+ * chat too. A folder holds no properties: the folders given to a chat are kept with the chat, on this computer. A
+ * chat made in a note (its block) has that note as its home, wherever it is opened.
  */
 
 /** Where each chat's folders are kept. */
@@ -21,35 +24,59 @@ const FOLDERS_KEY = 'qa.agent.roomFolders'
 const isFolderMap = (v: unknown): v is Record<string, string[]> => isRecord(v) && Object.values(v).every((x) => Array.isArray(x) && x.every((p) => typeof p === 'string'))
 const folderMap = roomPaths<string[]>(FOLDERS_KEY, isFolderMap)
 
-/** An open note's properties as typed, read again only when its text changed. */
-const typed = new Map<string, { text: string; props: Record<string, PropValue> }>()
-function typedProps(path: string, text: string): Record<string, PropValue> {
-  const hit = typed.get(path)
-  if (hit?.text === text) return hit.props
-  const props = propMap(text)
-  typed.set(path, { text, props })
-  return props
+/** A note as the chats see it: its properties (the chats given it) and the chats whose blocks it holds. */
+interface NoteFacts {
+  props?: Record<string, PropValue>
+  chats: readonly string[]
 }
-/** Every note with its properties: an open one's as typed, the others' as the tree read them. */
-function* notesWithProps(nodes: readonly VaultNode[]): Generator<readonly [string, Record<string, PropValue> | undefined]> {
+/** An open note's facts as typed, read again only when its text changed. */
+const typed = new Map<string, { text: string; facts: NoteFacts }>()
+function typedFacts(path: string, text: string): NoteFacts {
+  const hit = typed.get(path)
+  if (hit?.text === text) return hit.facts
+  const facts = { props: propMap(text), chats: chatRoomsIn(text) }
+  typed.set(path, { text, facts })
+  return facts
+}
+/** Every note with its facts: an open one's as typed, the others' as the tree read them. */
+function* notesWithFacts(nodes: readonly VaultNode[]): Generator<readonly [string, NoteFacts]> {
   for (const n of nodes) {
     if (n.dir) {
-      yield* notesWithProps(n.children ?? [])
+      yield* notesWithFacts(n.children ?? [])
       continue
     }
     const open = docs.get(n.path)
-    yield [n.path, open?.loaded ? typedProps(n.path, open.text) : n.props]
+    yield [n.path, open?.loaded ? typedFacts(n.path, open.text) : { props: n.props, chats: n.chats ?? [] }]
   }
 }
-/** Each chat's notes. */
-const index = computed(() => chatDocIndex(notesWithProps(tree.value)))
+/** Each chat's notes given to it, and the note each chat was made in (its block there; the first such note). */
+const index = computed(() => {
+  const notes = [...notesWithFacts(tree.value)]
+  const homes = new Map<string, string>()
+  for (const [path, f] of notes) for (const room of f.chats) if (!homes.has(room)) homes.set(room, path)
+  return { given: chatDocIndex(notes.map(([path, f]) => [path, f.props] as const)), homes }
+})
 
-/** The notes given to a chat (in the tree's order). */
-export const docsOf = (room: string): string[] => index.value.get(room) ?? []
+/**
+ * The note a chat was made in — its block there, or a shared note's comment thread — wherever the chat is opened (the
+ * panel too): it goes on working in it. The block deleted — the note is the chat's home no more.
+ */
+export function homeOf(room: string): string | undefined {
+  const doc = roomOf(room)?.doc
+  return index.value.homes.get(room) ?? (doc ? docPaths.get(doc) : undefined)
+}
+/** The notes given to a chat (in the tree's order; its home not among them). */
+export const docsOf = (room: string): string[] => {
+  const home = homeOf(room)
+  return (index.value.given.get(room) ?? []).filter((p) => p !== home)
+}
 /** The folders given to a chat that are there (deleted or moved — not listed). */
 export const foldersOf = (room: string): string[] => (folderMap.of(room) ?? []).filter((f) => isVaultFolder(f))
 /** Everything a chat is given. */
-export const boundOf = (room: string): ChatBound => ({ docs: docsOf(room), folders: foldersOf(room) })
+export function boundOf(room: string): ChatBound {
+  const home = homeOf(room)
+  return { ...(home ? { home } : {}), docs: docsOf(room), folders: foldersOf(room) }
+}
 /** The folders given to a chat that are gone (deleted, moved): told, to be taken away. */
 export const lostFoldersOf = (room: string): string[] => (folderMap.of(room) ?? []).filter((f) => !isVaultFolder(f))
 
@@ -88,6 +115,28 @@ export async function unbindAll(room: string): Promise<void> {
   folderMap.set(room, undefined)
   await Promise.all(docsOf(room).map((p) => unbindDoc(room, p)))
 }
+
+// ---------- a chat renamed: its notes' links under the new title ----------
+/** The notes whose `chats` name a chat under its old title, with those chats (one's own chats only: their titles known). */
+const staleTitles = computed(() => {
+  const out: Array<{ path: string; rooms: string[] }> = []
+  for (const [path, f] of notesWithFacts(tree.value)) {
+    const rooms = staleChatTitles(f.props, (id) => roomOf(id)?.title)
+    if (rooms.length) out.push({ path, rooms })
+  }
+  return out
+})
+/** The notes being rewritten now (a change seen again before its save — not written twice). */
+const retitling = new Set<string>()
+watch(staleTitles, (list) => {
+  for (const { path, rooms } of list) {
+    if (retitling.has(path) || readonlyPath(path)) continue
+    retitling.add(path)
+    void rewrite(path, (t) => rooms.reduce((text, id) => withChatTitle(text, { id, title: roomOf(id)?.title ?? '' }), t))
+      .catch(() => undefined)
+      .finally(() => retitling.delete(path))
+  }
+})
 
 // ---------- the one document per chat kept before (on this computer): moved into the notes once ----------
 const OLD_KEY = 'qa.agent.roomDocs'

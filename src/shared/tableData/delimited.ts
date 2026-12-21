@@ -1,13 +1,23 @@
-import type { RowsColumn } from './api'
+import { CSV_DIALECTS, isTableLink, type CsvDialect, type RowsColumn } from './api'
 import { rectangular, type CellGrid } from './cellGrid'
 
-/** Rows as CSV (RFC 4180: «,», quoted when needed; a BOM — Excel reads it as UTF-8). */
-export function rowsCsv(columns: RowsColumn[], rows: unknown[][]): string {
-  const esc = (v: unknown) => {
-    const s = v === null || v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v)
-    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+/**
+ * Rows as CSV (RFC 4180: quoted when needed; a BOM — Excel reads it as UTF-8): «,» by default, or «;» with decimal
+ * commas (as Excel in Russian opens it). A link — its text.
+ */
+export function rowsCsv(columns: RowsColumn[], rows: unknown[][], dialect: CsvDialect = 'comma'): string {
+  const d = CSV_DIALECTS[dialect]
+  const text = (v: unknown): string => {
+    if (v === null || v === undefined) return ''
+    if (isTableLink(v)) return v.text
+    if (typeof v === 'number') return String(v).replace('.', d.decimal)
+    return typeof v === 'object' ? JSON.stringify(v) : String(v)
   }
-  return `﻿${[columns.map((c) => esc(c.name)).join(','), ...rows.map((r) => r.map(esc).join(','))].join('\r\n')}\r\n`
+  const esc = (v: unknown) => {
+    const s = text(v)
+    return s.includes(d.sep) || /["\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+  }
+  return `\uFEFF${[columns.map((c) => esc(c.name)).join(d.sep), ...rows.map((r) => r.map(esc).join(d.sep))].join('\r\n')}\r\n`
 }
 
 /** The separators a delimited text may have, in the order they are tried (a tab — what spreadsheets copy). */

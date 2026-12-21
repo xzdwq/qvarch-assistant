@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * The chat with one's agents and people, from any section (the logo opens it): one's own chats or every chat (the
- * feed), and the chat picked — written in right here. Docked on the left (the sections narrowed beside it, its right
+ * The chat with one's agents and people, from any section (the logo opens it): one list of every chat (the latest
+ * updated first, grouped by folder, by section or not at all), and the chat picked — written in right here. Docked on the left (the sections narrowed beside it, its right
  * edge dragged) or over the screen (Esc puts it away when it is the last thing opened; a click elsewhere does not —
  * the agent's work stays in sight).
  */
@@ -11,7 +11,6 @@ import { chatRooms, feedRoom } from '@renderer/lib/chat'
 import { useEscLayer } from '@renderer/lib/usePopover'
 import { useFlash } from '@renderer/lib/useFlash'
 import { appZoom } from '@renderer/lib/appZoom'
-import { ownRooms } from '@renderer/lib/ownChats'
 import { chatMd } from '@nb/blocks/chat/model'
 import BlockChat from '@nb/blocks/chat/BlockChat.vue'
 import ChatRoomList from '@nb/ui/ChatRoomList.vue'
@@ -20,8 +19,9 @@ import AgentPanelHeader from './AgentPanelHeader.vue'
 import AgentPlaces from './AgentPlaces.vue'
 import AgentsAtWork from './AgentsAtWork.vue'
 import ChatDocPane from './chatDoc/ChatDocPane.vue'
-import { placeOf } from '@renderer/lib/agent/places'
-import { placeName } from '@shared/agent/places'
+import MenuButton from '@renderer/components/MenuButton.vue'
+import { PANEL_GROUPINGS, PANEL_GROUPING_LOOK } from '@shared/agent/panelList'
+import { chatBadges, lostInPanel, noneHeadOf, PANEL_GROUP_OF } from './panelRows'
 import { useAgentPanel } from './agentPanelContext'
 
 const p = useAgentPanel()
@@ -48,11 +48,10 @@ watch(
   },
   { immediate: true },
 )
-/** One's own chats by project: the folder of the computer each works in (none — «Без папки»). */
-const projectOf = (r: { id: string }) => {
-  const place = placeOf(r.id)
-  return place ? placeName(place) : ''
-}
+/** The list's grouping, picked from one button's menu. */
+const groupItems = computed(() =>
+  PANEL_GROUPINGS.map((g) => ({ label: PANEL_GROUPING_LOOK[g].label, icon: p.group.value === g ? 'check' : PANEL_GROUPING_LOOK[g].icon, run: () => (p.group.value = g) })),
+)
 const picked = computed(() => [feedRoom.value, p.room.value ?? ''].filter(Boolean))
 
 useEscLayer(
@@ -107,8 +106,24 @@ const width = computed(() => `${clampPanelWidth(dragged.value ?? p.width.value, 
         <ChatDocPane :key="`doc-${room.id}`" :room="room" @say="say" />
         <BlockChat :key="room.id" :src="src" fill />
       </div>
-      <ChatRoomList v-else-if="p.tab.value === 'own'" :group-of="projectOf" :rooms="ownRooms" :picked="picked" :acts="acts" :sections="false" :notes="false" draft-key="agentpanel:own" empty="Чатов пока нет — карандаш в заголовке" @pick="(r) => p.show(r.id)" />
-      <ChatRoomList v-else :rooms="chatRooms" :picked="picked" :acts="acts" draft-key="agentpanel:feed" empty="Чатов пока нет" @pick="(r) => p.show(r.id)" />
+      <ChatRoomList
+        v-else
+        :rooms="chatRooms"
+        :picked="picked"
+        :acts="acts"
+        :sections="false"
+        :group-of="PANEL_GROUP_OF[p.group.value]"
+        :none-head="noneHeadOf(p.group.value)"
+        :badges-of="chatBadges"
+        :lost-of="lostInPanel"
+        draft-key="agentpanel:all"
+        empty="Чатов пока нет — карандаш в заголовке"
+        @pick="(r) => p.show(r.id)"
+      >
+        <template #tools>
+          <MenuButton :icon="PANEL_GROUPING_LOOK[p.group.value].icon" :title="`Группировка: ${PANEL_GROUPING_LOOK[p.group.value].label.toLowerCase()}`" :items="groupItems" :width="180" />
+        </template>
+      </ChatRoomList>
       <AgentPlaces v-if="!room" @say="say" />
       <p v-if="said" class="tw:flex-none tw:m-0 tw:py-6 tw:px-10 tw:border-t tw:border-border tw:text-muted tw:text-[12px]">{{ said }}</p>
     </div>

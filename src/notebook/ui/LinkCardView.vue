@@ -10,9 +10,15 @@ import type { LinkCard, LinkCardData } from '@shared/notebook/linkCards'
 import Icon from '@renderer/components/Icon.vue'
 import { issueOf } from '@renderer/lib/noteEvents'
 import { linkInApp, openUrl } from '@renderer/lib/links'
+import { jiraHint, openHint, opensLink } from '../editor/linkClick'
 import { issueStatusClass, type RefCardAsk } from '../editor/eventChips'
 
-const props = defineProps<{ card: LinkCard; notePath: string }>()
+const props = defineProps<{
+  card: LinkCard
+  notePath: string
+  /** Its text shown to edit (a plain click in a note's editor; none — a click opens it). */
+  edit?: () => void
+}>()
 const root = ref<HTMLElement>()
 const issue = computed(() => (props.card.kind === 'jira' ? issueOf(props.card.key) : undefined))
 const page = ref<LinkCardData>()
@@ -37,12 +43,15 @@ const bare = computed(() => {
 const host = computed(() => bare.value.split(/[/?#]/)[0])
 
 /**
- * A click: a known task — its card; else the page. The wheel — in the app's browser: setupLinks catches it first and
- * clicks the card with that wish set (linkInApp).
+ * In a note's editor: a click — a task's card, any other link — its text to edit; Ctrl+click or the wheel's — the
+ * page in the app's browser. Elsewhere: a known task — its card, else the page (the wheel — in the app's browser:
+ * setupLinks clicks the card with linkInApp set).
  */
 function go(e: MouseEvent): void {
-  const middle = e.button === 1 || linkInApp()
-  if (props.card.kind === 'jira' && issue.value && !middle) {
+  if (props.edit && opensLink(e)) return openUrl(props.card.url, true)
+  if (props.edit && props.card.kind !== 'jira') return props.edit()
+  const middle = !props.edit && (e.button === 1 || linkInApp())
+  if (props.card.kind === 'jira' && (issue.value || props.edit) && !middle) {
     const r = root.value!.getBoundingClientRect()
     window.dispatchEvent(new CustomEvent<RefCardAsk>('qa:ref-card', { detail: { path: props.notePath, url: noteLinkUrl({ kind: 'jira', key: props.card.key }), x: r.left, y: r.bottom, from: root.value! } }))
     return
@@ -55,7 +64,7 @@ function go(e: MouseEvent): void {
   <span
     ref="root"
     class="tw:inline-flex tw:items-center tw:gap-10 tw:w-full tw:max-w-600 tw:min-w-0 tw:my-2 tw:py-7 tw:px-10 tw:border tw:border-border tw:rounded-[8px] tw:bg-panel tw:align-middle tw:cursor-pointer tw:select-none tw:hover:border-accent-line tw:[contain:inline-size]"
-    :title="card.url"
+    :title="!edit ? card.url : card.kind === 'jira' ? jiraHint(card.key, true) : openHint(card.url)"
     data-link
     @mousedown.prevent
     @click="go"

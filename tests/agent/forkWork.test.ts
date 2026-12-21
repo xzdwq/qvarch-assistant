@@ -48,4 +48,14 @@ describe('chat tools', () => {
     expect(await doc.run({ path: '' })).toContain('action: clear')
     expect(await doc.run({ action: 'clear' })).toBe('У чата больше нет документов')
   })
+  it('a note bound while the chat has no document becomes the turn’s document at once; one it has stays', async () => {
+    const ui = vi.fn(async () => ({ docs: ['Проект/Тест сайта.md'], folders: [] })) as never
+    const turnDoc: { path?: string } = {}
+    const said = await chatTools(req({ surface: 'app' }), ui, turnDoc).find((t) => t.name === 'chat_doc')!.run({ path: 'Тест сайта' })
+    expect(turnDoc.path).toBe('Проект/Тест сайта.md')
+    expect(said).toContain('doc_memory')
+    const kept = { path: 'Другое.md' }
+    await chatTools(req({ surface: 'app' }), ui, kept).find((t) => t.name === 'chat_doc')!.run({ path: 'Тест сайта' })
+    expect(kept.path).toBe('Другое.md')
+  })
 })

@@ -25,6 +25,14 @@ describe('a chat’s documents as tabs', () => {
       ['Проект/Тест 10.md', 'folder'],
     ])
   })
+  it('the note the chat was made in comes first, its links too; given again — once', () => {
+    const tabs = chatDocTabs({ home: 'Проект/План.md', docs: ['Проект/План.md', 'Корень.md'], folders: [] }, files, (p) => (p === 'Проект/План.md' ? '[[Заметки]]' : ''))
+    expect(tabs.map((t) => [t.path, t.kind])).toEqual([
+      ['Проект/План.md', 'home'],
+      ['Корень.md', 'doc'],
+      ['Другое/Заметки.md', 'link'],
+    ])
+  })
   it('a big folder — at most the limit', () => {
     const many = Array.from({ length: 50 }, (_, i) => `P/N${i}.md`)
     expect(chatDocTabs({ docs: [], folders: ['P'] }, many, text(''), 10)).toHaveLength(10)

@@ -5,7 +5,7 @@ import { chatMe, chatOnline, chatPrefs, holdRoom, isHeld, postMessage, publishLo
 import { keepLocal, localChat } from './localChatRooms'
 import { markOwnChat, ownChatIds } from './ownChats'
 import { serverCall } from './transport'
-import { placeOf, setRoomPlace } from './agent/places'
+import { placesOf, setRoomPlaces } from './agent/places'
 
 /**
  * What one does with chats besides writing: a chat of one's own made, renamed (by its maker), people added (the
@@ -46,11 +46,11 @@ export async function addPerson(room: string, device: string, as: 'branch' | 'ma
  * A chat forked: a new chat of one's own with its whole history as it is now (and one's agents in it). A chat kept
  * here — forked here; the server's — on the server (no connection — said so).
  */
-/** A fork of a chat (its history, one's agents) — in the same folder of the computer as the chat. */
+/** A fork of a chat (its history, one's agents) — in the same folders of the computer as the chat. */
 export async function forkChat(room: string): Promise<ChatRoom> {
   const fork = await copyChat(room)
-  const place = placeOf(room)
-  if (place) setRoomPlace(fork.id, place)
+  const list = placesOf(room)
+  if (list.length) setRoomPlaces(fork.id, list)
   return fork
 }
 async function copyChat(room: string): Promise<ChatRoom> {

@@ -22,8 +22,15 @@ import { noteArg } from '../tools/toolArgs'
  * the search, the discussion's earlier part, a section of the note, a folder of its work. Which of them the agent
  * gets — by who called it (its owner: all; anyone else: reading and the shared note).
  */
+/** The turn's document now: the chat's at the start, or the note bound to the chat during the turn (chat_doc). */
+export interface TurnDoc {
+  path?: string
+}
+
 export interface TurnToolsCtx {
   req: TurnRequest
+  /** The turn's document (changed by chat_doc: a panel chat's new note becomes it at once). */
+  turnDoc: TurnDoc
   profile: AgentProfile
   base: McpTool[]
   tree: () => VaultNode[]
@@ -50,7 +57,7 @@ const noteTitle = (path: string) => (path.split('/').pop() ?? path).replace(/\.m
 const cut = (s: string) => clipText(s)
 
 export function turnTools(c: TurnToolsCtx): McpTool[] {
-  const doc = c.req.doc
+  const docPath = () => c.turnDoc.path
   /** The memory's version this turn saw (its own rewrite — the next one's). */
   let memoryBase = c.req.memory?.memory?.at ?? 0
   const read = (path: string) => c.ui<string>('read', { path })
@@ -88,10 +95,11 @@ export function turnTools(c: TurnToolsCtx): McpTool[] {
 
   /** The note the chat is in, to change (someone else's call: only a shared one — the owner's own notes stay as they are). */
   async function docToWrite(): Promise<{ path: string; text: string }> {
-    if (!doc) throw new Error('Чат без документа — создай заметку (note_create)')
-    const text = await read(doc.path)
+    const path = docPath()
+    if (!path) throw new Error('Чат без документа — создай заметку (note_create) и привяжи её к чату (chat_doc)')
+    const text = await read(path)
     if (c.req.caller !== 'owner' && !sharedDocOf(text)) throw new Error('Писать в личную заметку владельца по чужой просьбе нельзя — ответь в чат')
-    return { path: doc.path, text }
+    return { path, text }
   }
 
   const own: McpTool[] = [
@@ -100,7 +108,10 @@ export function turnTools(c: TurnToolsCtx): McpTool[] {
       access: 'read',
       description: 'Текущий документ (в котором идёт обсуждение), свежий текст; длинный — частями (offset — откуда).',
       inputSchema: { type: 'object', properties: { offset: { type: 'number' } } },
-      run: async (a) => (doc ? clipText(noteForAgent(await read(doc.path)), offsetArg(a.offset)) : 'Чат без документа'),
+      run: async (a) => {
+        const path = docPath()
+        return path ? clipText(noteForAgent(await read(path)), offsetArg(a.offset)) : 'Чат без документа'
+      },
     },
     {
       name: 'link_read',
@@ -110,7 +121,7 @@ export function turnTools(c: TurnToolsCtx): McpTool[] {
       run: (a) => openLink(str(a.link, 'link', 2000)),
     },
     // the knowledge base: found by references, read by lines, related by the graph
-    ...kbTools({ profile: c.profile, tree: c.tree, kb: c.kb, graph: c.graph, related: c.related, read, docPath: doc?.path }),
+    ...kbTools({ profile: c.profile, tree: c.tree, kb: c.kb, graph: c.graph, related: c.related, read, docPath: c.req.doc?.path }),
     {
       name: 'chat_history',
       access: 'read',
@@ -213,5 +224,7 @@ export function turnTools(c: TurnToolsCtx): McpTool[] {
     },
   ]
   // (a chat with no document has no document tools)
-  return filterForScope([...inArea('core', [...own.filter((t) => doc || !t.name.startsWith('doc_')), ...chatTools(c.req, c.ui)]), ...c.base], turnScope(c.req.caller, c.req.surface)).filter((t) => mayUse(c.req.caller, t.access))
+  // (a panel chat may get its document during the turn: its document's tools are there all the same)
+  const docTools = !!c.req.doc || c.req.surface === 'app'
+  return filterForScope([...inArea('core', [...own.filter((t) => docTools || !t.name.startsWith('doc_')), ...chatTools(c.req, c.ui, c.turnDoc)]), ...c.base], turnScope(c.req.caller, c.req.surface)).filter((t) => mayUse(c.req.caller, t.access))
 }

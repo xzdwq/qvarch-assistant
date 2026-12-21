@@ -1,21 +1,25 @@
 import type { Cell, Worksheet } from 'exceljs'
-import { gridFromRanges, IMPORT_LIMITS, trimGrid, type ImportedSheet, type RowsColumn } from '../../shared/tableData'
+import { gridFromRanges, IMPORT_LIMITS, isTableLink, trimGrid, type ImportedSheet, type RowsColumn } from '../../shared/tableData'
+import { XLSX_LINK_FONT } from '../../shared/theme'
 
 /** exceljs, loaded when a file is first written / read (it is big). */
 const excel = async () => (await import('exceljs')).default
 
 /**
  * Rows as an Excel workbook: a header row (bold, frozen, a filter on it), the columns as wide as their contents
- * (within reason); numbers stay numbers, an object goes as its JSON.
+ * (within reason); numbers stay numbers, a link — a hyperlink, an object goes as its JSON.
  */
 export async function rowsXlsx(columns: RowsColumn[], rows: unknown[][]): Promise<Buffer> {
   const ExcelJS = await excel()
   const wb = new ExcelJS.Workbook()
   const ws = wb.addWorksheet('Результат', { views: [{ state: 'frozen', ySplit: 1 }] })
-  const text = (v: unknown) => (v === null || v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v))
+  const text = (v: unknown) => (v === null || v === undefined ? '' : isTableLink(v) ? v.text : typeof v === 'object' ? JSON.stringify(v) : String(v))
   ws.columns = columns.map((c, i) => ({ header: c.name, key: `c${i}`, width: Math.min(60, Math.max(10, c.name.length + 2, ...rows.slice(0, 200).map((r) => text(r[i]).length + 2))) }))
   ws.getRow(1).font = { bold: true }
-  for (const r of rows) ws.addRow(r.map((v) => (v !== null && typeof v === 'object' ? JSON.stringify(v) : v)))
+  for (const r of rows) {
+    const row = ws.addRow(r.map((v) => (isTableLink(v) ? { text: v.text, hyperlink: v.url } : v !== null && typeof v === 'object' ? JSON.stringify(v) : v)))
+    r.forEach((v, i) => isTableLink(v) && (row.getCell(i + 1).font = XLSX_LINK_FONT))
+  }
   if (columns.length) ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: columns.length } }
   return Buffer.from(await wb.xlsx.writeBuffer())
 }

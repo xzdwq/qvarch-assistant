@@ -25,9 +25,11 @@ import { ClaudePlainSession, claudeCodeTurn, claudeVersion } from './claudeCode'
 import { anthropicError, anthropicModels, AnthropicSession } from './sessions/anthropicSession'
 import { harnessTurn, type RemoteTool } from './sessions/harnessSession'
 import { openAiModels, OpenAiSession } from './sessions/openaiSession'
-import { turnTools } from './turnTools'
+import { turnTools, type TurnDoc } from './turnTools'
 import { tellApprovalWaits } from './approvalNotice'
 import { placeTools } from '../tools/placeTools'
+import { readPlaceRules } from './placeRules'
+import { CLAUDE_CODE_RULES, type AgentRuleFile } from '../../shared/agent/placeRules'
 import { modelMask } from './modelMask'
 import { guidesReadTool, HarnessTurn, harnessGuarded } from './harnessTools'
 import type { OpenTurns } from './openTurns'
@@ -75,6 +77,8 @@ interface ProtocolRunner {
   ownTools?: boolean
   /** Its loop is ours: news (a message written meanwhile, where the person is) reach the model between its steps. */
   takesNews?: boolean
+  /** The rule files of a project it reads by itself in the chat's folders (not given to it again). */
+  ownRules?: readonly AgentRuleFile[]
   /** A session of one step without tools (the long discussion summed up by the agent's own model; none — not folded). */
   plain?(p: AgentProfile, key: string | undefined, system: string, prompt: string): ModelSession
   turn(r: TurnRun, host: McpHost): Promise<{ text: string; note?: string; usage?: TurnUsage }>
@@ -92,7 +96,7 @@ const callerOf = (tools: McpTool[]) => async (c: { name: string; input: Record<s
   return clipText(await t.run(c.input))
 }
 /** The turn's tools, each call's touches kept (whatever runs them: the loop, Claude Code through MCP). */
-function touchedBy(into: Touch[], doc: string, tools: McpTool[]): McpTool[] {
+function touchedBy(into: Touch[], doc: () => string, tools: McpTool[]): McpTool[] {
   let step = 0
   return tools.map((t) => ({
     ...t,
@@ -100,10 +104,10 @@ function touchedBy(into: Touch[], doc: string, tools: McpTool[]): McpTool[] {
       const at = step++
       try {
         const out = await t.run(a)
-        into.push(...touchesOf(t.name, a, doc, true, at))
+        into.push(...touchesOf(t.name, a, doc(), true, at))
         return out
       } catch (e) {
-        into.push(...touchesOf(t.name, a, doc, false, at))
+        into.push(...touchesOf(t.name, a, doc(), false, at))
         throw e
       }
     },
@@ -123,6 +127,7 @@ const needKey = (p: AgentProfile, key?: string): string => {
 
 const RUNNERS: Record<AgentProtocol, ProtocolRunner> = {
   'claude-code': {
+    ownRules: CLAUDE_CODE_RULES,
     async turn(r, host) {
       if (!host.mcp.info().listening) throw new Error('MCP-сервер Qvarch выключен — включите его (Настройки → ИИ-агенты): через него Claude Code работает с приложением')
       // (each call of a tool is seen here: the server serves the turn's own tools)
@@ -279,8 +284,11 @@ export class AgentRunner {
       const place = new TurnPlace(req, () => this.host.toolCtx.ui<AppContextSnapshot>('where', {}))
       // the chat's folders of the computer: read by its owner's calls only (another person never reads the owner's disk)
       const places = req.caller === 'owner' ? (req.places ?? []) : []
+      // (the turn's document: the chat's, or a note bound to a panel chat during the turn)
+      const turnDoc: TurnDoc = { path: req.doc?.path }
       const own = turnTools({
         req,
+        turnDoc,
         profile,
         base: qvarchTools({ ...this.host.toolCtx, ui }),
         tree: () => vault.tree(),
@@ -306,7 +314,7 @@ export class AgentRunner {
         }
       }
       const asked = { turn: req.turn, room: req.room, agentName: req.agentName, signal: ac.signal, ask: waitYes, drop: (turn: string) => void ask('approveGone', { turn }).catch(() => undefined), mayAsk: turnScope(req.caller, req.surface).risky }
-      const tools = this.stepsSaid(req.turn, tellStep, withApproval(touchedBy(touches, req.doc?.path ?? '', traj.timed(modelMask.tools([...(req.harness?.checks?.length ? harnessGuarded(own, req.harness.checks, runNote) : own), ...inArea('core', [guidesReadTool(this.guides), ...(harness?.tools() ?? []), ...(places.length ? placeTools(places) : [])])]))), asked))
+      const tools = this.stepsSaid(req.turn, tellStep, withApproval(touchedBy(touches, () => turnDoc.path ?? '', traj.timed(modelMask.tools([...(req.harness?.checks?.length ? harnessGuarded(own, req.harness.checks, runNote) : own), ...inArea('core', [guidesReadTool(this.guides), ...(harness?.tools() ?? []), ...(places.length ? placeTools(places) : [])])]))), asked))
       place.catalog = tools
       // (a long discussion: its older part summed up by the agent's model, the summary kept for the next turns)
       const budget = AGENT_PROVIDERS[profile.provider].budget
@@ -315,9 +323,11 @@ export class AgentRunner {
         this.compact && plain
           ? await this.compact.talk(`${req.room}:${profile.id}`, req.messages, req.question, budget, (s, p) => plain(profile, this.store.key(profile.id), modelMask.text(s), modelMask.text(p)), ac.signal)
           : { messages: req.messages, question: req.question }
-      const pack = masked(buildPack({ agentName: req.agentName, owner: req.owner, instructions: profile.instructions, doc: req.doc, links: req.links, folder: req.folder, ...(req.chatDocs ? { chatDocs: req.chatDocs } : {}), places, ...talk, budget, tools: !runner.ownTools, areas: areasAtHand(!!req.doc), ...(req.memory ? { memory: req.memory } : {}), ...(req.harness ? { harness: req.harness.system } : {}), ...appPack(req, this.guides()) }))
+      // (the projects' rules for AI agents in the chat's folders: AGENTS.md and the like, but what its AI reads itself)
+      const placeRules = places.length ? await readPlaceRules(places, runner.ownRules ?? []) : undefined
+      const pack = masked(buildPack({ agentName: req.agentName, owner: req.owner, instructions: profile.instructions, doc: req.doc, links: req.links, folder: req.folder, ...(req.chatDocs ? { chatDocs: req.chatDocs } : {}), places, ...(placeRules ? { placeRules } : {}), ...talk, budget, tools: !runner.ownTools, areas: areasAtHand(!!req.doc), ...(req.memory ? { memory: req.memory } : {}), ...(req.harness ? { harness: req.harness.system } : {}), ...appPack(req, this.guides()) }))
       given = { system: pack.system, prompt: pack.prompt }
-      traj.given(pack, Date.now() - t0, req.messages[req.question]?.text ?? '', { memory: !!req.memory?.memory, links: req.links.length, messages: req.messages.length, places })
+      traj.given(pack, Date.now() - t0, req.messages[req.question]?.text ?? '', { memory: !!req.memory?.memory, links: req.links.length, messages: req.messages.length, places, rules: placeRules?.files.map((f) => f.file) })
       const out = await runner.turn({ profile, key: this.store.key(profile.id), pack, tools, places, signal: ac.signal, onTrace: (t) => void trace.push(t), onModel: (m) => traj.model(m), onRemoteTool: (t) => traj.remote(t), clock: traj.clock, session: `qvarch-${req.room}-${profile.id}`, beforeAnswer: async () => [takeSteer(steers), await place.news()].filter(Boolean).join('\n\n') || undefined, toolsNow: place.toolsNow(tools) }, this.host)
       const said = harness ? harness.ended(out.text) : { text: out.text }
       return answer({ text: said.text, ...(out.note ? { note: out.note } : {}), ...(said.harness ? { harness: said.harness } : {}), ...(out.usage ? { usage: out.usage } : {}) })

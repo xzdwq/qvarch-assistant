@@ -19,7 +19,7 @@ export class TurnTrajectory {
   readonly clock = (): number => this.since()
 
   /** What the model was given: its instructions, the context (gathered in `ms`), the question. */
-  given(pack: Pack, ms: number, question: string, extra: { memory?: boolean; links?: number; messages?: number; places?: readonly string[] }): void {
+  given(pack: Pack, ms: number, question: string, extra: { memory?: boolean; links?: number; messages?: number; places?: readonly string[]; rules?: readonly string[] }): void {
     this.steps.push({ kind: 'system', at: 0, ms: 0, text: `Системная инструкция · ${pack.system.length} симв.` })
     const parts = [
       `документ и обсуждение · ${pack.prompt.length} симв.`,
@@ -29,6 +29,7 @@ export class TurnTrajectory {
       pack.omitted ? `ранних сообщений не вошло: ${pack.omitted}` : '',
       // (names only: a shared note's journal goes to all of it — the computer's paths stay here)
       extra.places?.length ? `папки: ${extra.places.map(placeName).join(', ')}` : '',
+      extra.rules?.length ? `правила проекта: ${[...new Set(extra.rules)].join(', ')}` : '',
     ]
     this.steps.push({ kind: 'context', at: 0, ms, text: `Контекст: ${parts.filter(Boolean).join(' · ')}` })
     this.steps.push({ kind: 'user', at: ms, ms: 0, text: question })

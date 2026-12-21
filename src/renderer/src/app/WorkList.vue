@@ -13,6 +13,10 @@ import DateRangePicker from '../components/DateRangePicker.vue'
 import { entryIcon, kindColor, kindLabel, kinds } from '../lib/palette'
 import { todayKey } from '../lib/today'
 import { mondayOf, useRange } from '../lib/useRange'
+import MenuButton from '../components/MenuButton.vue'
+import { tableExportItems, type ExportTable } from '../lib/tableExport'
+import { TASK_LINK_COLUMNS, taskCells } from '@shared/tracker/taskLinks'
+import { jiraSite } from '../lib/noteEvents'
 import { useNow } from '../lib/useDay'
 
 /**
@@ -183,24 +187,19 @@ function reset(): void {
   st.q = ''
 }
 
-/** The list as CSV (Excel opens it: ; separated, UTF-8 with a BOM). */
-function exportCsv(): void {
-  const q = (v: string) => `"${v.replace(/"/g, '""')}"`
-  const rows = [['Дата', 'Начало', 'Конец', 'Минут', 'Тип', 'Вид', 'Задача', 'Название', 'Описание'].join(';')]
-  for (const it of [...items.value].sort((a, b) => a.at - b.at)) {
-    if (it.t === 'note') rows.push([it.day, formatHM(it.n.at), '', '', 'Заметка', '', '', q(it.n.text.split('\n')[0]), q(it.n.text)].join(';'))
-    else {
-      const x = it.e
-      rows.push([it.day, formatHM(x.start), formatHM(x.end), String(Math.round((x.end - x.start) / 60_000)), TYPES.find((t) => t.id === it.type)?.label ?? '', q(kindLabel(x.kind)), x.task?.key ?? '', q(x.label), q(x.description ?? '')].join(';'))
-    }
-  }
-  const url = URL.createObjectURL(new Blob([`﻿${rows.join('\r\n')}`], { type: 'text/csv;charset=utf-8' }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `qvarch-${from.value}_${to.value}.csv`
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+/** The list as a table (copied, Excel — a Jira task as a link, CSV), in time order. */
+function listTable(): ExportTable {
+  const columns = [{ name: 'Дата' }, { name: 'Начало' }, { name: 'Конец' }, { name: 'Минут' }, { name: 'Тип' }, { name: 'Вид' }, ...TASK_LINK_COLUMNS, { name: 'Название' }, { name: 'Описание' }]
+  const rows = [...items.value]
+    .sort((a, b) => a.at - b.at)
+    .map((it) =>
+      it.t === 'note'
+        ? [it.day, formatHM(it.n.at), '', '', 'Заметка', '', '', '', it.n.text.split('\n')[0], it.n.text]
+        : [it.day, formatHM(it.e.start), formatHM(it.e.end), Math.round((it.e.end - it.e.start) / 60_000), TYPES.find((t) => t.id === it.type)?.label ?? '', kindLabel(it.e.kind), ...taskCells(it.e.task, jiraSite.value), it.e.label, it.e.description ?? ''],
+    )
+  return { name: `qvarch-${from.value}_${to.value}`, columns, rows }
 }
+const exportItems = tableExportItems(listTable)
 </script>
 
 <template>
@@ -225,7 +224,7 @@ function exportCsv(): void {
       <button v-if="anyFilter" class="ghost tw:[.seg_button+&]:border-l tw:[.seg_button+&]:border-l-border-2 tw:inline-flex tw:items-center tw:gap-5 tw:flex-none tw:h-28 tw:py-0 tw:px-9 tw:text-[12px] tw:text-text-2" title="Сбросить фильтры" @click="reset"><Icon name="x" :size="12" />фильтры</button>
       <span class="grow tw:flex-1"></span>
       <button class="ghost tw:[.seg_button+&]:border-l tw:[.seg_button+&]:border-l-border-2 tw:inline-flex tw:items-center tw:gap-5 tw:flex-none tw:h-28 tw:py-0 tw:px-9 tw:text-[12px] tw:text-text-2" :title="st.desc ? 'Сначала новые' : 'Сначала старые'" @click="st.desc = !st.desc"><Icon name="sort" :size="13" />{{ st.desc ? 'новые' : 'старые' }}</button>
-      <button class="ghost tw:[.seg_button+&]:border-l tw:[.seg_button+&]:border-l-border-2 tw:inline-flex tw:items-center tw:gap-5 tw:flex-none tw:h-28 tw:py-0 tw:px-9 tw:text-[12px] tw:text-text-2" title="Выгрузить список в CSV" @click="exportCsv"><Icon name="download" :size="13" />CSV</button>
+      <MenuButton icon="download" title="Выгрузить список: копировать, Excel (задачи Jira — ссылками), CSV" :items="exportItems" :width="240" />
     </div>
     <div class="sum cap tw:flex tw:gap-18 tw:flex-none tw:pt-2 tw:pr-2 tw:pb-0 tw:pl-2">
       <span>{{ rangeText }}</span>

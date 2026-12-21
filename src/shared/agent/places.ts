@@ -8,8 +8,20 @@ import { sizeText } from '../sizeText'
 
 /** The folders pinned in the panel (this computer: paths of its disk). */
 export const PLACES_KEY = 'qa.agent.places'
-/** Each chat's folder (room → path; this computer). */
+/** Each chat's folders (room → paths, the first — where Claude Code works; a single path kept by older versions). */
 export const ROOM_PLACES_KEY = 'qa.agent.roomPlaces'
+
+/** A chat's folders as kept: a list, an older single path, or anything else (nothing). */
+export function placeList(v: unknown): string[] {
+  if (typeof v === 'string') return v ? [v] : []
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && !!x) : []
+}
+/** The folders with one put in (at the end) or taken out; the same folder (any case) — once. */
+export function withRoomPlace(list: readonly string[], path: string, on: boolean): string[] {
+  const p = cleanPlace(path)
+  const rest = list.filter((x) => x.toLowerCase() !== p.toLowerCase())
+  return on ? [...rest, p] : rest
+}
 
 /** What a folder lists at most (its first ones by name, folders first). */
 export const PLACE_LIST_MAX = 400
@@ -40,12 +52,13 @@ export const withPlace = (places: readonly string[], path: string, on: boolean):
 }
 
 /**
- * The folders a turn of the owner's may read: the chat's own one, and the pinned ones the message names by path (put
+ * The folders a turn of the owner's may read: the chat's own ones, and the pinned ones the message names by path (put
  * in by «@» or written). A path not pinned gives nothing: the pinned list is what the person opened to the agent.
  */
-export function turnPlaces(roomPlace: string | undefined, pinned: readonly string[], text: string): string[] {
+export function turnPlaces(roomPlaces: readonly string[], pinned: readonly string[], text: string): string[] {
   const said = text.toLowerCase()
-  const out: string[] = roomPlace ? [roomPlace] : []
+  const out: string[] = []
+  for (const p of roomPlaces) if (!out.some((x) => x.toLowerCase() === p.toLowerCase())) out.push(p)
   for (const p of pinned) if (said.includes(p.toLowerCase()) && !out.some((x) => x.toLowerCase() === p.toLowerCase())) out.push(p)
   return out
 }

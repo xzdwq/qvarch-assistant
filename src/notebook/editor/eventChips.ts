@@ -9,6 +9,9 @@ import { iconSvg } from '@renderer/components/Icon.vue'
 import { refCardOf } from '@nb/workspace/sharedRefs'
 import { sharedTextOf } from '@nb/workspace/sharedDocs'
 import { editorHost, refreshDecorations } from './editorHost'
+import { jiraHint, opensLink } from './linkClick'
+import { jiraIssueUrl } from '@shared/tracker/taskLinks'
+import { isOwnTask } from '@shared/work'
 import { attrChips } from '@shared/tracker/attributes'
 import { attrDefs } from '@renderer/lib/attributes'
 
@@ -29,6 +32,26 @@ export interface RefCardAsk {
   y: number
   /** The chip clicked (clicked again — the card closes). */
   from?: HTMLElement
+}
+/** The Jira task an event is bound to, if any (one's own task — not Jira's) — opened in the app's browser. */
+const jiraTaskOf = (key: string | undefined): string | undefined => (key && !isOwnTask(key) ? key : undefined)
+/** An event chip's click: its card; Ctrl+click (the wheel's) — its Jira task in the app's browser, when it has one. */
+function byTask(key: string | undefined, card: () => void): (e: MouseEvent) => void {
+  const task = jiraTaskOf(key)
+  return (e) => {
+    const site = jiraSite.value
+    if (task && site && opensLink(e)) openUrl(jiraIssueUrl(site, task), true)
+    else card()
+  }
+}
+/** An event chip's hint, with how its Jira task opens (none — as it is). */
+const withTaskHint = (hint: string, key: string | undefined): string => (jiraTaskOf(key) ? `${hint}\nCtrl+щелчок — задача ${key} во встроенном браузере` : hint)
+
+/** A Jira task's card asked for from a chip of a note's editor (shown under the chip). */
+export function openRefCard(view: EditorView, box: HTMLElement, key: string): void {
+  const r = box.getBoundingClientRect()
+  const path = view.state.facet(editorHost).notePath()
+  window.dispatchEvent(new CustomEvent<RefCardAsk>('qa:ref-card', { detail: { path, url: noteLinkUrl({ kind: 'jira', key }), x: r.left, y: r.bottom, from: box } }))
 }
 /** An own event's chip clicked: its card. */
 export interface EventCardAsk {
@@ -82,7 +105,7 @@ export class EventChip extends WidgetType {
         this.drawEvent(box, ic, l, now, part, card?.kind === 'event' ? card : undefined, !!(path && sharedTextOf(path)), openCard)
         break
       case 'jira':
-        this.drawIssue(box, ic, l.key, part, card?.kind === 'jira' ? card : undefined, openCard)
+        this.drawIssue(view, box, ic, l.key, part, card?.kind === 'jira' ? card : undefined)
         break
     }
     box.onmousedown = (ev) => ev.preventDefault()
@@ -96,8 +119,8 @@ export class EventChip extends WidgetType {
       ic.innerHTML = iconSvg(c.kind.icon, 13)
       if (c.kind.color) box.style.setProperty('--ev', c.kind.color)
       box.append(part('cm-ev-t', c.label || this.text), part('cm-ev-p', `${periodText(c, now)} · ${durText(c.end - c.start)}`), part(`cm-ev-st ${statusOf(c, now)}`, statusText(c, now)))
-      box.title = `${c.kind.label} — событие другого участника; клик: подробнее`
-      box.onclick = openCard
+      box.title = withTaskHint(`${c.kind.label} — событие другого участника; щелчок: подробнее`, c.task?.key)
+      box.onclick = byTask(c.task?.key, openCard)
       return
     }
     if (!e) {
@@ -123,22 +146,26 @@ export class EventChip extends WidgetType {
       a.style.setProperty('--attr', c.color)
       box.append(a)
     }
-    box.title = `${k?.label ?? e.kind}${e.outlook ? ' · встреча Outlook' : ''}${e.task ? ` · ${e.task}` : ''} — клик: карточка события (прочитать, изменить, открыть в Моей работе)`
-    box.onclick = () => {
+    box.title = withTaskHint(`${k?.label ?? e.kind}${e.outlook ? ' · встреча Outlook' : ''}${e.task ? ` · ${e.task}` : ''} — щелчок: карточка события (прочитать, изменить, открыть в Моей работе)`, e.task)
+    box.onclick = byTask(e.task, () => {
       const r = box.getBoundingClientRect()
       window.dispatchEvent(new CustomEvent<EventCardAsk>('qa:event-card', { detail: { day: e.day, id: e.id, x: r.left, y: r.bottom, from: box } }))
-    }
+    })
   }
-  /** A Jira task: its key, summary, status (this person's Jira, else the note's snapshot) — a click opens its card. */
-  private drawIssue(box: HTMLElement, ic: HTMLElement, key: string, part: (cls: string, text: string) => HTMLElement, card: Extract<RefCard, { kind: 'jira' }> | undefined, openCard: () => void): void {
+  /**
+   * A Jira task: its key, summary, status (this person's Jira, else the note's snapshot). A click — its card; Ctrl+click
+   * or the wheel's — the task in the app's browser.
+   */
+  private drawIssue(view: EditorView, box: HTMLElement, ic: HTMLElement, key: string, part: (cls: string, text: string) => HTMLElement, card: Extract<RefCard, { kind: 'jira' }> | undefined): void {
     const is = issueOf(key) ?? card?.issue
     ic.innerHTML = iconSvg('jira', 13)
     box.style.setProperty('--ev', 'var(--editor-jira-chip)')
     box.append(part('cm-ev-t', is ? `${is.key} ${is.summary}` : this.text))
     if (is) box.append(part(`cm-ev-st ${issueStatusClass(is.category)}`, is.status))
-    box.title = is ? 'Задача Jira — клик: описание' : 'Задача Jira — клик: открыть в браузере'
+    const site = jiraSite.value
+    box.title = jiraHint(key, !!site)
     box.dataset.link = ''
-    box.onclick = () => (is ? openCard() : jiraSite.value && openUrl(`${jiraSite.value.replace(/\/$/, '')}/browse/${key}`))
+    box.onclick = (e) => (opensLink(e) ? site && openUrl(jiraIssueUrl(site, key), true) : openRefCard(view, box, key))
   }
   ignoreEvent(): boolean {
     return true

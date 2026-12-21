@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * The agent panel's head, one line: the list shown (every chat / one's own), a new chat of one's own (empty: the AI
- * is picked in it, at its input), pinned on the left or shown over the screen, closed. A chat open — the way back to
+ * The agent panel's head, one line: «Чаты» over the list, a new chat of one's own (empty: the AI is picked in it, at
+ * its input), pinned on the left or shown over the screen, closed. A chat open — the way back to
  * the list, its title and what it belongs to: the chat it branched or forked from, its note, its folder of the
  * computer (the agent reads there; picked, changed, taken away here). Narrow — the words hide, the icons stay.
  */
@@ -18,23 +18,20 @@ import { useAgentPanel } from './agentPanelContext'
 import { useFlash } from '@renderer/lib/useFlash'
 import { copyChatLink } from '@renderer/lib/chatLinks'
 import ChatDocChip from './ChatDocChip.vue'
+import { homeOf } from '@renderer/lib/agent/roomDocs'
+import { markRoomSection } from '@renderer/lib/agent/roomSections'
 import ChatTitleEdit from './ChatTitleEdit.vue'
 
 const props = defineProps<{ room?: ChatRoom }>()
 const emit = defineEmits<{ say: [text: string]; home: [room: ChatRoom] }>()
 const p = useAgentPanel()
 
-const TABS = [
-  { id: 'own', icon: 'chat', label: 'Чаты', title: 'Чаты панели — вне документов' },
-  { id: 'feed', icon: 'inbox', label: 'Лента', title: 'Все чаты: из документов, общие, комментарии' },
-] as const satisfies ReadonlyArray<{ id: typeof p.tab.value; icon: string; label: string; title: string }>
-
 const say = (e: unknown) => emit('say', e instanceof Error ? e.message : String(e))
 /** A new empty chat of one's own, opened (one's agents come into it by themselves; whom to write — picked in it). */
 async function create(): Promise<void> {
   try {
     const id = await newOwnChat()
-    p.tab.value = 'own'
+    markRoomSection(id)
     p.show(id)
   } catch (e) {
     say(e)
@@ -63,16 +60,14 @@ const item = 'tw:flex tw:items-center tw:gap-8 tw:py-6 tw:px-10 tw:border-0 tw:r
       <button v-if="origin" :class="chip" :title="`${origin.what} от «${origin.title}» — открыть`" @click="p.show(origin.id)">
         <Icon :name="origin.kind" :size="11" /><span class="tw:min-w-0 tw:truncate tw:@max-[420px]:hidden">{{ origin.title }}</span>
       </button>
-      <button v-if="inNote" :class="chip" title="Чат в заметке — открыть заметку" @click="emit('home', room)"><Icon name="note" :size="11" /></button>
-      <ChatDocChip v-else :room="room" :chip="chip" :item="item" @say="(t) => emit('say', t)" />
+      <!-- (a chat of a note not found in the notebook here — its note opened as the feed opens it) -->
+      <button v-if="inNote && !homeOf(room.id)" :class="chip" title="Чат в заметке — открыть заметку" @click="emit('home', room)"><Icon name="note" :size="11" /></button>
+      <ChatDocChip :room="room" :chip="chip" :item="item" @say="(t) => emit('say', t)" />
       <button :class="[btn, { on: linkCopied }]" :title="linkCopied ? 'Ссылка скопирована' : 'Копировать ссылку на чат — откроется у тех, кто в нём (путей компьютера в ней нет)'" @click="copyLink"><Icon :name="linkCopied ? 'check' : 'link'" :size="13" /></button>
       <ChatPlaceButton :room="room.id" :btn-class="chip" name-class="tw:@max-[360px]:hidden" @say="(t) => emit('say', t)" />
     </template>
     <template v-else>
-      <button v-for="t in TABS" :key="t.id" :class="[btn, { on: p.tab.value === t.id }]" :title="t.title" @click="p.tab.value = t.id">
-        <Icon :name="t.icon" :size="14" /><span class="tw:@max-[360px]:hidden">{{ t.label }}</span>
-      </button>
-      <span class="tw:flex-1"></span>
+      <span class="tw:flex-1 tw:min-w-0 tw:px-6 tw:text-text tw:text-[12.5px] tw:font-semibold tw:truncate" title="Все чаты: панели, из документов, общие, комментарии">Чаты</span>
     </template>
     <button :class="btn" title="Новый чат" @click="create"><Icon name="pencil" :size="14" /></button>
     <button :class="[btn, { on: p.mode.value === 'docked' }]" :title="p.mode.value === 'docked' ? 'Открепить — показывать поверх экрана' : 'Закрепить слева'" @click="p.mode.value = p.mode.value === 'popup' ? 'docked' : 'popup'">

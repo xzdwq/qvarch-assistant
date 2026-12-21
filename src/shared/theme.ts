@@ -22,7 +22,10 @@ export const WINDOW_FRAME: Record<Contrast, { bg: string; symbol: string }> = {
   high: { bg: '#06080b', symbol: '#cfd6e0' },
 }
 
-export const DEFAULT_THEME: Theme = { contrast: 'high', accent: '#ff6b00', radius: 6, mono: true }
+/** A link's look in an Excel file written by the app (Excel's own hyperlink blue: the file is read in Excel's light sheet). */
+export const XLSX_LINK_FONT = { color: { argb: 'FF0563C1' }, underline: true } as const
+
+export const DEFAULT_THEME: Theme ={ contrast: 'high', accent: '#ff6b00', radius: 6, mono: true }
 
 const HEX = /^#[0-9a-f]{6}$/i
 const isContrast = (v: unknown): v is Contrast => (CONTRASTS as readonly unknown[]).includes(v)

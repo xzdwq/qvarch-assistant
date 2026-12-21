@@ -98,3 +98,15 @@ export function touchesOf(tool: string, args: Args, doc: string, ok: boolean, st
 const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x)
 export const isTouch = (x: unknown): x is Touch =>
   isObj(x) && (TOUCH_KINDS as readonly unknown[]).includes(x.kind) && (TOUCH_OPS as readonly unknown[]).includes(x.op) && typeof x.ref === 'string' && typeof x.label === 'string' && typeof x.step === 'number'
+
+/** Tools whose write takes a note away (its journal would go to a note no longer there). */
+const NOTE_GONE_TOOLS = new Set(['note_delete', 'note_move'])
+/** What a write of these kinds changes: a note (its part, its component) — its path before `#`. */
+const NOTE_WRITE_KINDS = new Set<TouchKind>(['doc', 'section', 'note', 'component'])
+/** The notes a turn created or changed (done, not failed), each once — their journals get the turn. */
+export function notesWritten(touches: readonly Touch[]): string[] {
+  const out = new Set<string>()
+  for (const t of touches) if (t.ok && t.op === 'write' && NOTE_WRITE_KINDS.has(t.kind) && !NOTE_GONE_TOOLS.has(t.tool)) out.add(t.ref.split('#')[0])
+  out.delete('')
+  return [...out]
+}

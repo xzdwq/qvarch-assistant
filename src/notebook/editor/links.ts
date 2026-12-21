@@ -3,18 +3,20 @@ import { openUrl } from '@renderer/lib/links'
 import { filterByTag } from '@nb/workspace/tagFilter'
 import { editorHost } from './editorHost'
 import { WIKI_LINK } from './livePreview'
+import { opensLink } from './linkClick'
 
 /**
- * Clicks on what is rendered: a link opens in the browser, [[a note]] opens it, Ctrl+click on a #tag filters the tree
- * by it; Ctrl+click works on a raw [[link]] too.
+ * Clicks on what is rendered (linkClick: a plain click — the caret, to edit): Ctrl+click or the wheel's opens a link
+ * in the app's browser, [[a note]] — the note; Ctrl+click on a #tag filters the tree by it, on a raw [[link]] opens it.
  */
 export const linkClicks = EditorView.domEventHandlers({
   mousedown(e, v) {
+    if (e.button === 2 || !opensLink(e)) return false
     const el = e.target as HTMLElement
     const url = el.closest<HTMLElement>('.cm-lp-link')?.dataset.url
-    if (url && e.button !== 2) {
+    if (url) {
       e.preventDefault()
-      openUrl(url, e.button === 1)
+      openUrl(url, true)
       return true
     }
     const host = v.state.facet(editorHost)
@@ -24,7 +26,6 @@ export const linkClicks = EditorView.domEventHandlers({
       host.openWiki(wiki)
       return true
     }
-    if (!(e.ctrlKey || e.metaKey)) return false
     // Ctrl+click on a #tag: the tree shows the notes of the tag
     const tag = el.closest<HTMLElement>('.cm-tag')?.dataset.tag
     if (tag) {

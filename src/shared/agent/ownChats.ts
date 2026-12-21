@@ -17,24 +17,6 @@ export const PINNED_CHATS_KEY = 'qa.agent.pinnedChats'
 export const withPin = (pinned: readonly string[], id: string, on: boolean): string[] => (on ? [id, ...pinned.filter((x) => x !== id)] : pinned.filter((x) => x !== id))
 
 /**
- * The panel's list in order: the chats needing the person first, then those at work (their rank: `rank`, lower —
- * higher), then the pinned, then the rest; each group keeping the list's own order (newest first).
- */
-export function inPanelOrder<T extends { id: string }>(rooms: readonly T[], rank: (r: T) => number, pinned: readonly string[]): T[] {
-  const pin = new Map(pinned.map((id, i) => [id, i]))
-  /** A row's place: its rank, pinned or not, its pin's order, its place in the list. */
-  const keyOf = (r: T, i: number) => [rank(r), pin.has(r.id) ? 0 : 1, pin.get(r.id) ?? 0, i]
-  const byKey = (a: number[], b: number[]) => {
-    for (let j = 0; j < a.length; j++) if (a[j] !== b[j]) return a[j] - b[j]
-    return 0
-  }
-  return rooms
-    .map((r, i) => ({ r, k: keyOf(r, i) }))
-    .sort((a, b) => byKey(a.k, b.k))
-    .map((x) => x.r)
-}
-
-/**
  * Rows under heads by a key (a project's folder): the groups in the order their first row comes (the list's order
  * kept — the chats needing the person lead their group and bring it up), the rows with no key last, under `none`.
  * One group only and that one keyless — no head at all.

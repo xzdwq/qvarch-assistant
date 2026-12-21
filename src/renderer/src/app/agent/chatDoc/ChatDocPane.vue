@@ -44,7 +44,7 @@ const tabs = computed<DocTab[]>(() => {
 const active = computed(() => (current.value && tabs.value.some((t) => t.path === current.value) ? current.value : tabs.value[0]?.path))
 // (a note asked for is read from disk the first time — the store keeps it for every editor; the given notes — for
 // the notes they link to)
-watch([active, () => bound.value.docs.join('\n')], ([a]) => [a, ...bound.value.docs].forEach((p) => p && doc(p)), { immediate: true })
+watch([active, () => [bound.value.home, ...bound.value.docs].join('\n')], ([a]) => [a, bound.value.home, ...bound.value.docs].forEach((p) => p && doc(p)), { immediate: true })
 const shown = computed(() => (active.value ? docs.get(active.value) : undefined))
 const tabName = (p: string) => (p.split('/').pop() ?? p).replace(/\.md$/i, '')
 

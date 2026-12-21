@@ -3,6 +3,7 @@ import { PRIVATE_BLOCKS } from '../notebook/kbChunks'
 import { memoryForAgent, type DocMemory } from './docAi'
 import { areaRulesFor } from './areaRules'
 import type { ToolArea } from './toolPolicy'
+import { placeRulesText, type PlaceRules } from './placeRules'
 
 /**
  * What an agent is given for a turn: the note the chat is in, what the note links to, what lies beside it, and the
@@ -74,6 +75,8 @@ export interface PackInput {
   summary?: string
   /** Folders of the owner's computer given to the chat (read with fs_*; Claude Code works there). */
   places?: readonly string[]
+  /** The projects' rules for AI agents found in those folders (AGENTS.md…; what its AI reads by itself — left out). */
+  placeRules?: PlaceRules
   /** The areas at hand (the person's section, the notebook with a document): their rules are said, the rest — not. */
   areas?: readonly ToolArea[]
 }
@@ -133,12 +136,13 @@ export function buildPack(p: PackInput): Pack {
   const system = [
     ...(p.surface === 'app' ? appRole(p) : docRole(p)),
     placesText(p.places ?? [], p.tools),
+    p.placeRules ? placeRulesText(p.placeRules, p.tools) : '',
     p.tools
       ? [
           'Инструменты приложения — по задаче, когда о ней просят: tools_find (слова задачи → имена и строка описания) → tools_load (нужные: описание, параметры, правила) → вызов. Под разговор без дела не подключай. Ссылки из сообщений — link_read.',
           'Блокнот — документация проектов и работы: у чата бывает документ — итоги и описание пиши туда.',
           // (a panel chat's document is given by its agent too: a chat in a note has that note)
-          p.surface === 'app' ? 'Нет документа, а работа останется (тест Playwright, описание, отчёт) — создай заметку в Блокноте (note_create, в папке проекта) и привяжи её к чату: chat_doc.' : '',
+          p.surface === 'app' ? 'Нет документа, а работа останется (тест Playwright, описание, отчёт) — создай заметку в Блокноте (note_create, в папке проекта) и сразу привяжи её к чату: chat_doc — с этого момента она документ чата: пиши в неё doc_section / doc_edit и запиши в её память (doc_memory) цель и договорённости.' : '',
           ...areaRulesFor(p.areas ?? []),
           `Ссылки пиши так, чтобы приложение их открывало:\n${Object.values(LINK_GUIDE)
             .map((s) => `- ${s}`)

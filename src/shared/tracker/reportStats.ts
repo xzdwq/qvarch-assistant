@@ -5,6 +5,8 @@ import type { EventStat } from '../analytics'
 import { fmtDay } from './reportPeriod'
 import { isKind, TASK_TYPE_LOOK } from './constants'
 import { isCall, isMeeting } from '../work'
+import type { RowsColumn } from '../tableData/api'
+import { TASK_LINK_COLUMNS, taskCells } from './taskLinks'
 
 /** How kinds look (the palette lives in the renderer; pure code gets it passed in). */
 export interface KindLook {
@@ -122,11 +124,14 @@ export function attrBreakdown(items: ReportItem[], defs: readonly AttrDef[]): Ar
 }
 
 const HOUR = 3_600_000
-/** The items as CSV (Excel-friendly: «;», decimal comma, BOM), in time order; a column per attribute at the end. */
-export function reportCsv(items: ReportItem[], kindLabel: (kind: string) => string, attrs: readonly AttrDef[] = []): string {
-  const q = (s: string) => `"${s.replace(/"/g, '""')}"`
-  const rows = [['Дата', 'Начало', 'Конец', 'Часы', 'Вид', 'Задача', 'Название задачи', 'Запись', 'Источник', ...attrs.map((a) => q(a.name))].join(';')]
-  for (const i of [...items].sort((a, b) => a.e.start - b.e.start))
-    rows.push([i.day, formatHM(i.e.start), formatHM(i.e.end), ((i.e.end - i.e.start) / HOUR).toFixed(2).replace('.', ','), q(kindLabel(i.e.kind)), i.e.task?.key ?? '', q(i.e.task?.summary ?? ''), q(i.e.label), sourceOf(i.e), ...attrs.map((a) => (attrValue(i.e, a.id) ? q(optionLabel(a, attrValue(i.e, a.id))) : ''))].join(';'))
-  return '﻿' + rows.join('\r\n')
+/**
+ * The items as an exported table (Excel / CSV), in time order: hours as numbers, a Jira task — a link to it and its
+ * address apart (its site known); a column per attribute at the end.
+ */
+export function reportTable(items: ReportItem[], kindLabel: (kind: string) => string, attrs: readonly AttrDef[] = [], site?: string): { columns: RowsColumn[]; rows: unknown[][] } {
+  const columns = [{ name: 'Дата' }, { name: 'Начало' }, { name: 'Конец' }, { name: 'Часы' }, { name: 'Вид' }, ...TASK_LINK_COLUMNS, { name: 'Название задачи' }, { name: 'Запись' }, { name: 'Источник' }, ...attrs.map((a) => ({ name: a.name }))]
+  const rows = [...items]
+    .sort((a, b) => a.e.start - b.e.start)
+    .map((i) => [i.day, formatHM(i.e.start), formatHM(i.e.end), Math.round(((i.e.end - i.e.start) / HOUR) * 100) / 100, kindLabel(i.e.kind), ...taskCells(i.e.task, site), i.e.task?.summary ?? '', i.e.label, sourceOf(i.e), ...attrs.map((a) => (attrValue(i.e, a.id) ? optionLabel(a, attrValue(i.e, a.id)) : ''))])
+  return { columns, rows }
 }

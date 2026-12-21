@@ -18,7 +18,7 @@ import PropValueInput from './PropValueInput.vue'
 import { propKeys } from '../workspace/notePropsIndex'
 
 const props = defineProps<{ props: NoteProp[]; notePath: string }>()
-const emit = defineEmits<{ set: [key: string, value: PropValue | undefined]; rename: [from: string, to: string]; move: [key: string, to: number]; raw: [] }>()
+const emit = defineEmits<{ set: [key: string, value: PropValue | undefined]; rename: [from: string, to: string]; move: [key: string, to: number]; raw: []; chat: [room: string, title: string] }>()
 const open = useFold(() => `props:${props.notePath}`, true)
 const fold = { get open() { return open.value }, set: (on: boolean) => void (open.value = on) }
 
@@ -99,7 +99,7 @@ const ROW = 'tw:grid tw:grid-cols-[22px_minmax(80px,180px)_minmax(0,1fr)_22px] t
           <Icon :name="PROP_TYPE_INFO[p.type].icon" :size="13" />
         </button>
         <input :value="p.key" :class="keyCls" title="Название свойства" @keydown.enter.prevent="($event.target as HTMLElement).blur()" @keydown.esc.stop="(($event.target as HTMLInputElement).value = p.key), ($event.target as HTMLElement).blur()" @blur="rename(p, $event)" />
-        <PropValueInput :name="p.key" :type="p.type" :value="p.value" @set="(v) => emit('set', p.key, v)" />
+        <PropValueInput :name="p.key" :type="p.type" :value="p.value" @set="(v) => emit('set', p.key, v)" @chat="(r, t) => emit('chat', r, t)" />
         <button type="button" class="tw:opacity-0 tw:group-hover:opacity-100 tw:hover:text-down-fg" :class="iconBtn" title="Убрать свойство" @click="emit('set', p.key, undefined)">
           <Icon name="x" :size="12" />
         </button>

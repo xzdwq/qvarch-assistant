@@ -1,28 +1,28 @@
 <script setup lang="ts">
 /**
- * A list of chats (the notes' side, the agent panel): searched, newest first, the unread counted; as the feed
- * (conversations with their branches and forks under them, the shared notes' chats, the comments) or flat. A click
- * picks a chat; a double click opens it where it lives. The right click / the row's icons — show, open, fork, delete.
+ * A list of chats (the notes' side, the agent panel): searched, the unread counted; as the feed (conversations with
+ * their branches and forks under them, the shared notes' chats, the comments) or flat — the latest updated first (the
+ * pinned on top), under the caller's heads, branches and forks under their chat. A click picks a chat; a double click
+ * opens it where it lives. The right click / the row's icons — show, open, fork, delete.
  */
 import { computed, ref, watch } from 'vue'
 import { parseChatLink } from '@shared/notebook/links'
 import { copyChatLink } from '@renderer/lib/chatLinks'
-import { authorName, attachWord, chatMadeOn, feedParts, feedSections, isComment, unreadOf, type ChatRoom, type FeedRow, type FeedRowKind } from '@shared/transport/chat'
+import { feedParts, feedSections, isComment, type ChatRoom, type FeedRow, type FeedRowKind } from '@shared/transport/chat'
 import Icon from '@renderer/components/Icon.vue'
 import Popover from '@renderer/components/Popover.vue'
 import { atPoint, openWhile } from '@renderer/lib/usePopover'
-import { chatMe, chatOnline, roomOf } from '@renderer/lib/chat'
+import { chatOnline, roomOf } from '@renderer/lib/chat'
 import { useDraft } from '@renderer/lib/drafts'
 import { homeless } from '@nb/workspace/treeFacts'
 import type { ChatRoomActions } from '@nb/workspace/chatRoomActions'
-import { STATUS_RANK, type ChatStatus } from '@shared/agent/chatStatus'
-import { chatGroups, forkTree, inPanelOrder } from '@shared/agent/ownChats'
-import { titleEmoji } from '@shared/agent/chatEmoji'
+import type { ChatStatus } from '@shared/agent/chatStatus'
+import { chatGroups, forkTree } from '@shared/agent/ownChats'
+import { byUpdate, type RowBadge } from '@shared/agent/panelList'
 import ForkLines from './ForkLines.vue'
+import ChatRoomRow from './ChatRoomRow.vue'
 import { FORK_LEVEL, FORK_PAD } from './forkLines'
 import { chatStatus } from '@renderer/lib/agent/chatStatus'
-import { workingIn } from '@renderer/lib/agentTurns'
-import { agentStatusText } from '@shared/agent/steer'
 import { isPinned, pinnedChats, setPinned } from '@renderer/lib/ownChats'
 
 const props = withDefaults(
@@ -41,8 +41,14 @@ const props = withDefaults(
     empty?: string
     /** Flat: the chats grouped under heads by this (a project's folder; '' — the group with no head, last). */
     groupOf?: (r: ChatRoom) => string
+    /** The head of the chats with no group. */
+    noneHead?: string
+    /** What a chat is bound to, shown on its row (its notes, its folders). */
+    badgesOf?: (r: ChatRoom) => RowBadge[]
+    /** A chat marked as lost (in no note while it should be in one); none — the notes' rule (`notes`). */
+    lostOf?: (r: ChatRoom) => boolean
   }>(),
-  { sections: true, notes: true, empty: 'Чатов пока нет' },
+  { sections: true, notes: true, empty: 'Чатов пока нет', noneHead: 'Без папки' },
 )
 const emit = defineEmits<{ pick: [room: ChatRoom] }>()
 
@@ -68,42 +74,30 @@ type ListRow = FeedRow & { tree?: { last: boolean; rails: boolean[]; kids: boole
 const parts = computed((): Array<{ head: string; rows: ListRow[] }> => {
   const list = props.rooms.filter(matches)
   if (props.sections) return feedParts(feedSections(list))
-  // (flat: the chats needing the person and the ones at work on top, then the pinned; a fork under its chat)
-  const rows = inPanelOrder(list, (r) => STATUS_RANK[statusOf(r)], pinnedChats.value)
-  const groups = props.groupOf ? chatGroups(rows, props.groupOf, 'Без папки') : [{ head: '', rows }]
+  // (flat: the pinned on top, then the latest updated; a branch or a fork under its chat)
+  const rows = byUpdate(list, pinnedChats.value)
+  const groups = props.groupOf ? chatGroups(rows, props.groupOf, props.noneHead) : [{ head: '', rows }]
+  const kindOf = (r: ChatRoom, depth: number): FeedRowKind => (!depth ? 'main' : r.parent ? 'branch' : 'fork')
   return groups.map((g) => ({
     head: g.head,
-    rows: forkTree(g.rows, (r) => r.id, (r) => r.forkOf).map((t) => ({ room: t.row, kind: (t.depth ? 'fork' : 'main') as FeedRowKind, depth: t.depth, tree: { last: t.last, rails: t.rails, kids: t.kids } })),
+    rows: forkTree(g.rows, (r) => r.id, (r) => r.parent ?? r.forkOf).map((t) => ({ room: t.row, kind: kindOf(t.row, t.depth), depth: t.depth, tree: { last: t.last, rails: t.rails, kids: t.kids } })),
   }))
 })
 /** A row's left padding: the tree's step, or the feed's. */
 const padOf = (row: ListRow) => FORK_PAD + row.depth * (row.tree ? FORK_LEVEL : 14)
-/** How a row shows its status (the unread are counted on the right instead; nothing going on — nothing shown). */
-const STATUS_LOOK: Record<ChatStatus, { icon?: string; cls: string; title: string }> = {
-  waiting: { icon: 'alertTriangle', cls: 'tw:text-warn-fg', title: 'Ждёт вас: подтверждение шага ИИ, план или вопрос' },
-  working: { cls: '', title: 'ИИ работает' },
-  unread: { cls: '', title: '' },
-  idle: { cls: '', title: '' },
-}
 /** «Today» for the chats' dates: taken anew as the rooms change (a day passing with the list open — at the next one). */
 const today = computed(() => {
   void props.rooms
   return new Date()
 })
-/** A row's second line: what its agent does now while it works, else the last message. */
-const snippet = (r: ChatRoom) => {
-  const w = workingIn(r.id)
-  return w ? agentStatusText(w) : lastLine(r)
+const lost = (r: ChatRoom) => (props.lostOf ? props.lostOf(r) : props.notes && homeless(r))
+const badges = (r: ChatRoom) => props.badgesOf?.(r) ?? []
+const tip = (r: ChatRoom) => {
+  if (lost(r)) return 'Не вставлен ни в одну заметку · щелчок — показать'
+  // (a chat of one's own lives in no note: a click opens it)
+  if (!isComment(r) && homeless(r)) return 'Щелчок — открыть'
+  return `Щелчок — показать · двойной — ${isComment(r) ? 'открыть комментарий' : 'открыть заметку с этим чатом'}`
 }
-const lastLine = (r: ChatRoom) => (r.last ? `${r.last.author.id === chatMe.value && !r.last.agent ? 'Вы' : authorName(r.last)}: ${r.last.text || (r.last.attach ? attachWord(r.last.attach) : '')}` : 'Нет сообщений')
-/** How a row is marked by what it is. */
-const MARKS: Record<FeedRowKind, { icon?: string; title: string }> = {
-  main: { title: '' },
-  branch: { icon: 'branch', title: 'Ветка разговора' },
-  fork: { icon: 'fork', title: 'Форк — копия чата, пошедшая своим путём' },
-}
-const lost = (r: ChatRoom) => props.notes && homeless(r)
-const tip = (r: ChatRoom) => (lost(r) ? 'Не вставлен ни в одну заметку · щелчок — показать' : `Щелчок — показать · двойной — ${isComment(r) ? 'открыть комментарий' : 'открыть заметку с этим чатом'}`)
 const isPicked = (r: ChatRoom) => props.picked.includes(r.id)
 
 // ---------- the right click ----------
@@ -125,6 +119,7 @@ const item = 'tw:flex tw:items-center tw:gap-8 tw:py-6 tw:px-10 tw:border-0 tw:r
     <div class="tw:flex-none tw:flex tw:items-center tw:gap-6 tw:h-30 tw:mx-8 tw:mb-4 tw:px-8 tw:border tw:border-border-2 tw:rounded-r2 tw:bg-field">
       <Icon name="search" :size="12" class="tw:flex-none tw:text-muted" />
       <input v-model="q" class="tw:flex-1 tw:min-w-0 tw:h-full tw:p-0 tw:border-0 tw:bg-transparent tw:text-[12.5px] tw:outline-none" placeholder="Поиск по чатам или ссылка на чат" spellcheck="false" />
+      <slot name="tools" />
     </div>
     <div class="tw:flex-1 tw:min-h-0 tw:overflow-y-auto tw:px-6 tw:pb-12">
       <p v-if="!chatOnline && !rooms.length && notes" class="tw:m-8 tw:text-muted tw:text-[12px]">Сервер не подключён — Настройки → Сервер и чат</p>
@@ -142,30 +137,7 @@ const item = 'tw:flex tw:items-center tw:gap-8 tw:py-6 tw:px-10 tw:border-0 tw:r
           @contextmenu.prevent="openMenu($event, row.room)"
         >
           <ForkLines v-if="row.tree" :depth="row.depth" v-bind="row.tree" />
-          <span class="tw:flex tw:items-center tw:gap-8 tw:min-w-0">
-          <!-- the chat's icon: its emoji, else what it is; its agent at work — a light on the corner -->
-          <span class="tw:relative tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-22 tw:h-22 tw:rounded-r2 tw:border tw:border-border-2 tw:bg-panel tw:text-muted" :class="{ 'tw:border-accent/60': isPicked(row.room) }">
-            <span v-if="titleEmoji(row.room.title).emoji" class="tw:font-emoji tw:text-[13px] tw:leading-none">{{ titleEmoji(row.room.title).emoji }}</span>
-            <Icon v-else :name="MARKS[row.kind].icon ?? (isComment(row.room) ? 'quote' : 'chat')" :size="12" />
-            <span v-if="statusOf(row.room) === 'working'" class="tw:absolute tw:-right-3 tw:-bottom-3 tw:w-8 tw:h-8 tw:rounded-full tw:border-2 tw:border-panel tw:bg-accent tw:animate-pulse" title="ИИ работает"></span>
-          </span>
-          <span class="tw:flex-1 tw:min-w-0 tw:flex tw:flex-col tw:gap-1">
-          <span class="tw:flex tw:items-center tw:gap-5 tw:min-w-0">
-            <Icon v-if="STATUS_LOOK[statusOf(row.room)].icon" :name="STATUS_LOOK[statusOf(row.room)].icon!" :size="12" class="tw:flex-none" :class="STATUS_LOOK[statusOf(row.room)].cls" :title="STATUS_LOOK[statusOf(row.room)].title" />
-            <Icon v-if="isPinned(row.room.id)" name="pin" :size="10" class="tw:flex-none tw:text-muted" title="Закреплён" />
-            <Icon v-if="MARKS[row.kind].icon && titleEmoji(row.room.title).emoji && !row.tree" :name="MARKS[row.kind].icon!" :size="11" class="tw:flex-none tw:text-muted" :title="MARKS[row.kind].title" />
-            <b class="tw:flex-1 tw:min-w-0 tw:truncate tw:text-text tw:text-[12.5px] tw:font-medium" :class="{ 'tw:italic': isComment(row.room) }">{{ titleEmoji(row.room.title).text }}</b>
-            <Icon v-if="lost(row.room)" name="alertTriangle" :size="11" class="tw:flex-none tw:text-warn-fg" />
-            <b v-if="unreadOf(row.room)" class="tw:flex-none tw:min-w-16 tw:h-16 tw:px-4 tw:rounded-[8px] tw:bg-accent tw:text-white tw:text-[10.5px] tw:leading-16 tw:text-center">{{ unreadOf(row.room) }}</b>
-            <button v-if="!isComment(row.room) && !row.room.space" type="button" class="tw:invisible tw:group-hover:visible tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-18 tw:h-16 tw:-my-2 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:text-down-fg" :title="row.room.members.length > 1 ? 'Выйти из чата' : 'Удалить чат'" @click.stop="acts.remove(row.room)"><Icon name="trash" :size="12" /></button>
-          </span>
-          <span class="tw:flex tw:items-baseline tw:gap-6 tw:min-w-0 tw:text-muted tw:text-[11.5px]">
-            <span class="tw:flex-1 tw:min-w-0 tw:truncate" :class="{ 'tw:text-accent-fg': statusOf(row.room) === 'working' }">{{ snippet(row.room) }}</span>
-            <!-- when the chat was made -->
-            <span v-if="row.room.createdAt" class="tw:flex-none tw:text-[10.5px] tw:tabular-nums" :title="`Создан ${chatMadeOn(row.room.createdAt, today).full}`">{{ chatMadeOn(row.room.createdAt, today).short }}</span>
-          </span>
-          </span>
-          </span>
+          <ChatRoomRow :room="row.room" :kind="row.kind" :picked="isPicked(row.room)" :status="statusOf(row.room)" :lost="lost(row.room)" :badges="badges(row.room)" :today="today" @remove="acts.remove(row.room)" />
         </div>
       </template>
       <p v-if="linked && !linkedRoom" class="tw:m-8 tw:text-muted tw:text-[12px]">Чата по этой ссылке нет среди ваших: вы не в нём или он удалён</p>

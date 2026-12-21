@@ -88,7 +88,9 @@ export async function claudeCodeTurn(t: ClaudeTurn): Promise<ClaudeTurnOut> {
       return fail(new Error('Остановлено'))
     }
     const shell = viaShell(bin)
-    const p = spawn(commandOf(bin), shell ? args.map(shellArg) : args, { shell, windowsHide: true, cwd: t.project || dir, env: withEnv(withEnv(bin.env, appEnvVars()), t.env ?? {}) })
+    // (its CLAUDE.md read in every folder of the chat, not only where it works: the projects' rules)
+    const rulesEnv: Record<string, string> = t.dirs?.length ? { CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD: '1' } : {}
+    const p = spawn(commandOf(bin), shell ? args.map(shellArg) : args, { shell, windowsHide: true, cwd: t.project || dir, env: withEnv(withEnv(withEnv(bin.env, appEnvVars()), rulesEnv), t.env ?? {}) })
     const t0 = Date.now()
     const stream = new ClaudeStream(t.clock ?? (() => Date.now() - t0))
     const told = (tools: StreamTool[]) => tools.forEach((x) => t.onTool?.(x))

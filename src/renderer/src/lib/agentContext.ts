@@ -5,8 +5,9 @@ import { shownArea } from '@shared/agent/appContext'
 import { notesInFolder, type ChatBound } from '@shared/agent/chatDocTabs'
 import type { ChatDocsSaid } from '@shared/agent/contextPack'
 import { openNotePath, snapshotNow } from './agent/appContextSources'
-import { placeOf, places } from './agent/places'
+import { placesOf, places } from './agent/places'
 import { boundOf } from './agent/roomDocs'
+import { markRoomSection } from './agent/roomSections'
 import { turnPlaces } from '@shared/agent/places'
 import type { Caller } from '@shared/agent/trigger'
 import { durText, parseNoteLink, periodText } from '@shared/noteEvents'
@@ -99,7 +100,7 @@ async function voiceLine(room: string, a: ChatAttach): Promise<string> {
   }
 }
 
-const placesOf = (list: string[]) => (list.length ? { places: list } : {})
+const placesField = (list: string[]) => (list.length ? { places: list } : {})
 const noMd = (p: string) => p.replace(/\.md$/i, '')
 /** A panel chat's documents besides the one in the pack (`path`): its other notes, its folders with their notes. */
 function chatDocsSaid(bound: ChatBound, path: string | undefined): ChatDocsSaid {
@@ -116,10 +117,14 @@ export async function turnRequestFor(o: { turn: string; room: ChatRoom; message:
   // while the owner is in the notebook (elsewhere a note open there is not what the talk is about); it is told where
   // the owner is — never for someone else's call
   const surface: TurnSurface = home ? 'doc' : 'app'
+  // (a panel chat made before its section was kept: the section of its owner's first message)
+  if (!home && o.caller === 'owner') markRoomSection(o.room.id)
   const scope = turnScope(o.caller, surface)
-  const bound = scope.focusNote && !home ? boundOf(o.room.id) : undefined
+  // (what else the chat is given — its other notes, its folders — goes with it, the home note's chat too)
+  const bound = scope.focusNote || home ? boundOf(o.room.id) : undefined
   const path = home ?? bound?.docs[0] ?? (scope.focusNote && shownArea(snapshotNow(), 'notebook') ? openNotePath() : undefined)
-  const chatDocs = bound && (bound.docs.length > 1 || bound.folders.length) ? chatDocsSaid(bound, path) : undefined
+  const said = bound ? chatDocsSaid(bound, path) : undefined
+  const chatDocs = said && (said.docs.length || said.folders.length) ? said : undefined
   const text = path ? await textOf(path).catch(() => undefined) : undefined
   // (with the ones written with no server: they wait to go, the agent reads them)
   const loaded = talkOf(o.room.id)
@@ -153,7 +158,7 @@ export async function turnRequestFor(o: { turn: string; room: ChatRoom; message:
     question,
     surface,
     ...(scope.app ? { app: snapshotNow() } : {}),
-    // (the chat's folder of the computer and the pinned ones the message names: read by the owner's calls only — main checks it again)
-    ...(o.caller === 'owner' ? placesOf(turnPlaces(placeOf(o.room.id), places.value, o.message.text)) : {}),
+    // (the chat's folders of the computer and the pinned ones the message names: read by the owner's calls only — main checks it again)
+    ...(o.caller === 'owner' ? placesField(turnPlaces(placesOf(o.room.id), places.value, o.message.text)) : {}),
   }
 }

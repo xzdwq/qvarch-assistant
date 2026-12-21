@@ -1,7 +1,7 @@
 import { app, BrowserWindow, clipboard, dialog } from 'electron'
 import { readFileSync, statSync, writeFileSync } from 'node:fs'
 import { basename, extname, join } from 'node:path'
-import { TABLE_FILE_FORMATS, type ClipboardTable, type ImportedBook, type RowsExport, type TableFileApi } from '../../shared/tableData'
+import { CSV_DIALECTS, TABLE_FILE_FORMATS, type ClipboardTable, type ImportedBook, type RowsExport, type TableFileApi } from '../../shared/tableData'
 import { remoteError } from '../../shared/remoteError'
 import { formatOfExt, TABLE_FILES, UNREAD_TABLE_FILES } from './formats'
 
@@ -24,7 +24,7 @@ export class TableFiles implements TableFileApi {
     const name = `${String(x.name || 'Результат').replace(/[\\/:*?"<>|]+/g, '_').slice(0, 80)}.${ext}`
     const r = await dialog.showSaveDialog(ownerWindow(), { defaultPath: join(app.getPath('downloads'), name), filters: [{ name: kind.title, extensions: [ext] }] })
     if (r.canceled || !r.filePath) return undefined
-    writeFileSync(r.filePath, await kind.write(Array.isArray(x.columns) ? x.columns : [], Array.isArray(x.rows) ? x.rows : []))
+    writeFileSync(r.filePath, await kind.write(Array.isArray(x.columns) ? x.columns : [], Array.isArray(x.rows) ? x.rows : [], x.csv && Object.hasOwn(CSV_DIALECTS, x.csv) ? x.csv : undefined))
     return r.filePath
   }
 

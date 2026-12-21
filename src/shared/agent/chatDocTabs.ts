@@ -5,19 +5,23 @@
 import { linksIn } from '../notebook/links'
 import { resolveWiki } from '../vault'
 
-/** What a chat is given in the notebook: notes and folders (vault paths). */
+/**
+ * What a chat has in the notebook (vault paths): its home — the note it was made in (its block is there; the chat
+ * opened in the panel goes on working in it), the notes and folders given to it.
+ */
 export interface ChatBound {
+  home?: string
   docs: readonly string[]
   folders: readonly string[]
 }
 
-/** Where a tab comes from: a note given to the chat, a note it links to, a note of a folder given to the chat. */
-export const DOC_TAB_KINDS = ['doc', 'link', 'folder'] as const
+/** Where a tab comes from: the chat's home note, a note given to it, a note it links to, a note of a folder given to it. */
+export const DOC_TAB_KINDS = ['home', 'doc', 'link', 'folder'] as const
 export type DocTabKind = (typeof DOC_TAB_KINDS)[number]
 /** Each kind's icon in the tab strip. */
-export const DOC_TAB_ICONS: Record<DocTabKind, string> = { doc: 'note', link: 'link', folder: 'folder' }
+export const DOC_TAB_ICONS: Record<DocTabKind, string> = { home: 'chat', doc: 'note', link: 'link', folder: 'folder' }
 /** Each kind said in a tab's hint. */
-export const DOC_TAB_HINTS: Record<DocTabKind, string> = { doc: 'документ чата', link: 'по ссылке', folder: 'в папке чата' }
+export const DOC_TAB_HINTS: Record<DocTabKind, string> = { home: 'заметка, где создан чат', doc: 'документ чата', link: 'по ссылке', folder: 'в папке чата' }
 
 export interface DocTab {
   path: string
@@ -47,9 +51,11 @@ export function chatDocTabs(bound: ChatBound, files: readonly string[], textOf: 
     seen.add(path)
     out.push({ path, kind })
   }
+  const own = [...(bound.home ? [bound.home] : []), ...bound.docs]
+  add(bound.home, 'home')
   for (const d of bound.docs) add(d, 'doc')
   for (const f of bound.folders) for (const p of notesInFolder(f, list)) add(p, 'folder')
-  for (const d of bound.docs) for (const l of linksIn(textOf(d))) if (l.kind === 'note') add(resolveWiki(l.target, list), 'link')
+  for (const d of own) for (const l of linksIn(textOf(d))) if (l.kind === 'note') add(resolveWiki(l.target, list), 'link')
   return out
 }
 

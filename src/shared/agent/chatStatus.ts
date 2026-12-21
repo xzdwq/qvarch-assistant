@@ -23,9 +23,6 @@ export function chatStatusOf(f: ChatStatusFacts): ChatStatus {
   return f.unread > 0 ? 'unread' : 'idle'
 }
 
-/** How the panel's list orders the statuses on top (the person needed first); the rest keep their order. */
-export const STATUS_RANK: Record<ChatStatus, number> = { waiting: 0, working: 1, unread: 2, idle: 2 }
-
 /** The chats waiting for the person, the ones at work — counted for the badge on the logo. */
 export function statusCounts(statuses: Iterable<ChatStatus>): Record<ChatStatus, number> {
   const n: Record<ChatStatus, number> = { waiting: 0, working: 0, unread: 0, idle: 0 }

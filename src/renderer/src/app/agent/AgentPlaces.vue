@@ -7,7 +7,8 @@
 import { placeName } from '@shared/agent/places'
 import Icon from '@renderer/components/Icon.vue'
 import { newOwnChat } from '@renderer/lib/ownChats'
-import { places, setPlacePinned, setRoomPlace } from '@renderer/lib/agent/places'
+import { places, setPlacePinned, setRoomPlaces } from '@renderer/lib/agent/places'
+import { markRoomSection } from '@renderer/lib/agent/roomSections'
 import { storedRef } from '@renderer/lib/storedRef'
 import PlaceNode from './PlaceNode.vue'
 import { useAgentPanel } from './agentPanelContext'
@@ -30,8 +31,8 @@ async function add(): Promise<void> {
 async function chatIn(path: string): Promise<void> {
   try {
     const id = await newOwnChat()
-    setRoomPlace(id, path)
-    p.tab.value = 'own'
+    setRoomPlaces(id, [path])
+    markRoomSection(id)
     p.show(id)
   } catch (e) {
     say(e)
