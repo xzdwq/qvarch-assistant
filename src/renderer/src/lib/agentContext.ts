@@ -1,9 +1,12 @@
 import { attachForAgent } from '@shared/agent/attachLine'
 import type { AgentProfileView } from '@shared/agent/profiles'
 import { turnScope, type TurnRequest, type TurnSurface } from '@shared/agent/turn'
+import { shownArea } from '@shared/agent/appContext'
+import { notesInFolder, type ChatBound } from '@shared/agent/chatDocTabs'
+import type { ChatDocsSaid } from '@shared/agent/contextPack'
 import { openNotePath, snapshotNow } from './agent/appContextSources'
 import { placeOf, places } from './agent/places'
-import { docOf } from './agent/roomDocs'
+import { boundOf } from './agent/roomDocs'
 import { turnPlaces } from '@shared/agent/places'
 import type { Caller } from '@shared/agent/trigger'
 import { durText, parseNoteLink, periodText } from '@shared/noteEvents'
@@ -97,6 +100,14 @@ async function voiceLine(room: string, a: ChatAttach): Promise<string> {
 }
 
 const placesOf = (list: string[]) => (list.length ? { places: list } : {})
+const noMd = (p: string) => p.replace(/\.md$/i, '')
+/** A panel chat's documents besides the one in the pack (`path`): its other notes, its folders with their notes. */
+function chatDocsSaid(bound: ChatBound, path: string | undefined): ChatDocsSaid {
+  return {
+    docs: bound.docs.filter((d) => d !== path).map(noMd),
+    folders: bound.folders.map((f) => ({ path: f, notes: notesInFolder(f, files.value).slice(0, FOLDER_MAX).map(noMd) })),
+  }
+}
 export async function turnRequestFor(o: { turn: string; room: ChatRoom; message: ChatMessage; profile: AgentProfileView; caller: Caller }): Promise<TurnRequest> {
   if (!files.value.length) await loadTree()
   await showRoom(o.room.id).catch(() => undefined)
@@ -106,9 +117,9 @@ export async function turnRequestFor(o: { turn: string; room: ChatRoom; message:
   // the owner is — never for someone else's call
   const surface: TurnSurface = home ? 'doc' : 'app'
   const scope = turnScope(o.caller, surface)
-  const own = scope.focusNote ? docOf(o.room.id) : undefined
-  const given = own && files.value.includes(own) ? own : undefined
-  const path = home ?? given ?? (scope.focusNote && snapshotNow().section === 'notebook' ? openNotePath() : undefined)
+  const bound = scope.focusNote && !home ? boundOf(o.room.id) : undefined
+  const path = home ?? bound?.docs[0] ?? (scope.focusNote && shownArea(snapshotNow(), 'notebook') ? openNotePath() : undefined)
+  const chatDocs = bound && (bound.docs.length > 1 || bound.folders.length) ? chatDocsSaid(bound, path) : undefined
   const text = path ? await textOf(path).catch(() => undefined) : undefined
   // (with the ones written with no server: they wait to go, the agent reads them)
   const loaded = talkOf(o.room.id)
@@ -131,6 +142,7 @@ export async function turnRequestFor(o: { turn: string; room: ChatRoom; message:
     ...(path && text !== undefined ? { doc: { title: noteName(path), path, text }, memory: { ...(memory ? { memory } : {}), writable: o.caller === 'owner' || !!sharedDocOf(text) } } : {}),
     links,
     folder,
+    ...(chatDocs ? { chatDocs } : {}),
     messages: await Promise.all(
       list.map(async (m, i) => {
         // (the voice messages near the question are heard: their words given — the agent reads no sound)

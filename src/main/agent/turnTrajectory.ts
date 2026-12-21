@@ -1,5 +1,6 @@
 import type { ModelTrace } from '../../shared/agent/agentLoop'
 import type { Pack } from '../../shared/agent/contextPack'
+import { placeName } from '../../shared/agent/places'
 import type { TrajStep } from '../../shared/agent/trajectory'
 import type { McpTool } from '../mcp'
 import type { RemoteTool } from './sessions/harnessSession'
@@ -14,11 +15,21 @@ export class TurnTrajectory {
   readonly steps: TrajStep[] = []
 
   private since = () => Date.now() - this.t0
+  /** The turn's clock, ms from its start (steps told from outside are timed by it). */
+  readonly clock = (): number => this.since()
 
   /** What the model was given: its instructions, the context (gathered in `ms`), the question. */
-  given(pack: Pack, ms: number, question: string, extra: { memory?: boolean; links?: number; messages?: number }): void {
+  given(pack: Pack, ms: number, question: string, extra: { memory?: boolean; links?: number; messages?: number; places?: readonly string[] }): void {
     this.steps.push({ kind: 'system', at: 0, ms: 0, text: `Системная инструкция · ${pack.system.length} симв.` })
-    const parts = [`документ и обсуждение · ${pack.prompt.length} симв.`, extra.memory ? 'память документа' : '', extra.links ? `ссылок: ${extra.links}` : '', extra.messages ? `сообщений: ${extra.messages}` : '', pack.omitted ? `ранних сообщений не вошло: ${pack.omitted}` : '']
+    const parts = [
+      `документ и обсуждение · ${pack.prompt.length} симв.`,
+      extra.memory ? 'память документа' : '',
+      extra.links ? `ссылок: ${extra.links}` : '',
+      extra.messages ? `сообщений: ${extra.messages}` : '',
+      pack.omitted ? `ранних сообщений не вошло: ${pack.omitted}` : '',
+      // (names only: a shared note's journal goes to all of it — the computer's paths stay here)
+      extra.places?.length ? `папки: ${extra.places.map(placeName).join(', ')}` : '',
+    ]
     this.steps.push({ kind: 'context', at: 0, ms, text: `Контекст: ${parts.filter(Boolean).join(' · ')}` })
     this.steps.push({ kind: 'user', at: ms, ms: 0, text: question })
   }

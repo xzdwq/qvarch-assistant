@@ -25,6 +25,20 @@ export interface PackLink {
   /** «заметка «Аналитика/Требования.md»», «задача «…», статус …», «не найдено». */
   says: string
 }
+/** A chat's documents besides the one in the pack: its other notes, its folders with their notes (paths, no `.md`). */
+export interface ChatDocsSaid {
+  docs: string[]
+  folders: Array<{ path: string; notes: string[] }>
+}
+
+/** The chat's documents in a line or two (none given — nothing). */
+export function chatDocsText(c: ChatDocsSaid | undefined): string {
+  if (!c || (!c.docs.length && !c.folders.length)) return ''
+  const docs = c.docs.length ? [`Ещё документы чата: ${c.docs.join(', ')}`] : []
+  const folders = c.folders.map((f) => `Папка чата «${f.path}»: ${f.notes.length ? f.notes.join(', ') : 'заметок нет'}`)
+  return [...docs, ...folders, 'Читай их note_read по пути, когда нужны.'].join('\n')
+}
+
 export interface PackInput {
   agentName: string
   /** Its owner's name (whose knowledge it holds). */
@@ -35,6 +49,8 @@ export interface PackInput {
   links: PackLink[]
   /** The notes and files beside it. */
   folder: string[]
+  /** The chat's other documents in the notebook (a panel chat may be given several notes and folders). */
+  chatDocs?: ChatDocsSaid
   messages: PackMessage[]
   /** The message to answer (its index). */
   question: number
@@ -121,6 +137,8 @@ export function buildPack(p: PackInput): Pack {
       ? [
           'Инструменты приложения — по задаче, когда о ней просят: tools_find (слова задачи → имена и строка описания) → tools_load (нужные: описание, параметры, правила) → вызов. Под разговор без дела не подключай. Ссылки из сообщений — link_read.',
           'Блокнот — документация проектов и работы: у чата бывает документ — итоги и описание пиши туда.',
+          // (a panel chat's document is given by its agent too: a chat in a note has that note)
+          p.surface === 'app' ? 'Нет документа, а работа останется (тест Playwright, описание, отчёт) — создай заметку в Блокноте (note_create, в папке проекта) и привяжи её к чату: chat_doc.' : '',
           ...areaRulesFor(p.areas ?? []),
           `Ссылки пиши так, чтобы приложение их открывало:\n${Object.values(LINK_GUIDE)
             .map((s) => `- ${s}`)
@@ -160,7 +178,7 @@ export function buildPack(p: PackInput): Pack {
 
   const links = p.links.length ? `Ссылки в документе:\n${p.links.map((l) => `- ${l.raw} → ${l.says}`).join('\n')}` : ''
   const folder = p.folder.length ? `Рядом в папке: ${p.folder.join(', ')}` : ''
-  const fixed = [links, folder, `Обсуждение:\n${talk}`].filter(Boolean).join('\n\n')
+  const fixed = [links, folder, chatDocsText(p.chatDocs), `Обсуждение:\n${talk}`].filter(Boolean).join('\n\n')
   const docMax = Math.max(2000, p.budget - fixed.length - system.length)
   const doc = p.doc ? `Документ «${p.doc.title}» (${p.doc.path}):\n${cutText(noteForAgent(p.doc.text), docMax, p.tools) || '(пусто)'}` : 'Чат без документа.'
   return { system, prompt: `${doc}\n\n${fixed}`, omitted }

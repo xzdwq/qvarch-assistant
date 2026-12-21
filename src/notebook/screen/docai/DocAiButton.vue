@@ -36,7 +36,7 @@ const transport = useTransport()
 /** Over the note, as wide as it, its bottom on the status line; the room up to the window's top. */
 const onBar: Placement = ({ rect }) => {
   const room = Math.max(180, rect.top - 50)
-  return { style: { left: `${rect.left}px`, width: `${rect.width}px`, bottom: `${window.innerHeight - rect.top}px` }, up: true, room }
+  return { style: { left: `${rect.left}px`, width: `${rect.width}px`, bottom: `${window.innerHeight - rect.top}px` }, up: true, room, flush: true }
 }
 
 // ---------- kept for the next time: its height, its view ----------

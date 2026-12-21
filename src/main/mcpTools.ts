@@ -12,6 +12,7 @@ import { cronTools } from './tools/cronTools'
 import type { CronSchedule } from './cron/cronSchedule'
 import { workTools } from './tools/workTools'
 import { workPlanTools } from './tools/workPlanTools'
+import { workBlockTools } from './tools/workBlockTools'
 import { shellTools } from './tools/shellTools'
 import type { SshSession } from '../shared/ssh/sessions'
 import { dbTools } from './tools/dbTools'
@@ -31,11 +32,12 @@ import type { LinkCardData } from '../shared/notebook/linkCards'
 import { modelMask } from './agent/modelMask'
 import type { DbConn } from '../shared/sql/connection'
 import type { DbSchema, SqlRunOut } from '../shared/sql/result'
+import type { PerfDeviceId, PerfNetworkId, PerfRun } from '../shared/browser/perf/perfModel'
 
 /**
  * The tools Qvarch gives an AI assistant. Reading and running — always; writing notes and keeping the time —
- * allowed beforehand (the user's choice). The person's time is never deleted or moved — only created and extended;
- * the AI changes only its own drafts the person has not touched.
+ * allowed beforehand (the user's choice). The AI may place, move, shift and delete blocks of the timeline (the
+ * person's own ones at a higher risk); Outlook meetings are Outlook's, Jira tasks are only read.
  */
 export interface ToolCtx {
   tree: () => VaultNode[]
@@ -44,6 +46,10 @@ export interface ToolCtx {
   findIssues: (q: string) => JiraIssue[]
   day: (day: string) => DayData
   saveEntry: (day: string, input: Omit<Entry, 'id'> & { id?: string }, opts?: { overlap?: boolean }) => Entry
+  /** A block deleted (an Outlook meeting is refused). */
+  deleteEntry: (day: string, id: string) => void
+  /** Blocks put at their new time together, each on its `lane` (a shift). */
+  putEntries: (day: string, list: Entry[]) => void
   /** What the person did through a day (every source; titles only). */
   activityDay: (day: string) => ActivityEvent[]
   /** The person's own tasks (Q-n). */
@@ -65,6 +71,8 @@ export interface ToolCtx {
   apiMap: () => Promise<{ hosts: () => ApiMapHost[]; list: (host: string) => ApiEndpoint[] }>
   /** The built-in browser's inspector report of a page (its inspector turned on when off). */
   inspectPage: (url?: string) => Promise<string>
+  /** A page's load measured apart from the screen: a device, a network held back, its cache off. */
+  probePerf: (o: { url: string; device: PerfDeviceId; network: PerfNetworkId; settleMs?: number; scroll?: boolean }) => Promise<PerfRun>
   /** The app's window does it (the notes live there): read, write, create, run, report, refresh. */
   ui: <T>(op: string, args: Record<string, unknown>) => Promise<T>
   /** The kinds of work (which are work, their names). */
@@ -100,6 +108,7 @@ export const qvarchTools = (c: ToolCtx): McpTool[] =>
     ...inArea('tools', cronTools(c)),
     ...inArea('work', workTools(c)),
     ...inArea('work', workPlanTools(c)),
+    ...inArea('work', workBlockTools(c)),
     ...inArea('terminal', shellTools(c)),
     ...inArea('terminal', termTools(c)),
     ...inArea('release', releaseTools()),

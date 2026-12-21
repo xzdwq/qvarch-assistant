@@ -2,7 +2,7 @@ import { mkdir, readdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { WebContents } from 'electron'
 import type { BrowserTab } from '../../shared/browser/tabs'
-import type { NavAction } from '../../shared/browser/constants'
+import { AGENT_NAV, type NavAction } from '../../shared/browser/constants'
 import { parseLocator } from '../../shared/browser/locator'
 import { clipText } from '../../shared/agent/clip'
 import type { Browser } from '../browser'
@@ -11,7 +11,7 @@ import { pageActScript } from './pageFind'
 
 /** What a page answers an action with. */
 type ActOut = { ok: string } | { error: string }
-const NAV: Record<string, NavAction> = { back: 'back', forward: 'fwd', reload: 'reload' }
+const NAV: Record<string, NavAction> = AGENT_NAV
 /** How long a page is waited for at most. */
 const LOAD_WAIT_MS = 15_000
 /** How many of the agent's shots are kept on disk. */
@@ -56,6 +56,12 @@ export class PageActions {
   tabs(): BrowserTab[] {
     return this.browser.list()
   }
+  /** The address of the tab asked for, else of the one seen last (nothing woken: only its address is read). */
+  urlOf(tabId?: string): string {
+    const t = tabId ? this.browser.tabs.get(tabId) : [...this.browser.tabs.values()].sort((a, b) => b.seen - a.seen)[0]
+    if (!t) throw new Error(tabId ? `Нет вкладки ${tabId} — список: browser_tabs` : 'Во встроенном браузере нет вкладок — укажи url')
+    return t.t.url
+  }
   /** The tab asked for (awake), else the one seen last. */
   private tab(id?: string): Tab {
     const t = id ? this.browser.tabs.get(id) : [...this.browser.tabs.values()].sort((a, b) => b.seen - a.seen)[0]
@@ -84,7 +90,7 @@ export class PageActions {
     return out.ok
   }
 
-  /** A tab taken to an address (none given — a new tab), or back / forward / reloaded. */
+  /** A tab taken to an address (none given — a new tab), or back / forward / reloaded (with its cache or without). */
   async go(target: string, tabId?: string): Promise<BrowserTab> {
     const nav = NAV[target]
     if (nav) {

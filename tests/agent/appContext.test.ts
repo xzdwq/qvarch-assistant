@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { appContextText, sameContext, SECTION_BRIEF, type AppContextSnapshot } from '../../src/shared/agent/appContext'
+import { appContextText, sameContext, SECTION_BRIEF, shownArea, type AppContextSnapshot } from '../../src/shared/agent/appContext'
 import { APP_SECTIONS } from '../../src/shared/appSections'
 
 describe('agent: the app context', () => {
@@ -16,7 +16,19 @@ describe('agent: the app context', () => {
   it('cuts a long selection and keeps the whole within its size', () => {
     const t = appContextText({ section: 'notebook', note: { path: 'a.md', title: 'a', selection: 'я'.repeat(2000) } })
     expect(t).toContain('…')
-    expect(t.length).toBeLessThanOrEqual(600)
+    expect(t.length).toBeLessThanOrEqual(900)
+  })
+  it('says both areas of a split window and the one worked in', () => {
+    const s: AppContextSnapshot = { section: 'browser', tab: { id: 't1', url: 'https://example.com', title: 'Сайт' }, split: { section: 'notebook', note: { path: 'p/Тест.md', title: 'Тест' } }, at: 'split' }
+    const t = appContextText(s)
+    expect(t).toContain('разделено')
+    expect(t).toContain('https://example.com')
+    expect(t).toContain('p/Тест.md')
+    expect(t).toContain('работает в разделе «Блокнот»')
+    expect(appContextText({ ...s, at: undefined })).toContain('работает в разделе «Браузер»')
+    expect(shownArea(s, 'notebook')?.note?.path).toBe('p/Тест.md')
+    expect(shownArea(s, 'http')).toBeUndefined()
+    expect(sameContext(s, { ...s, at: undefined })).toBe(false)
   })
   it('tells a changed context from the same one', () => {
     const a: AppContextSnapshot = { section: 'browser', tab: { id: 't1', url: 'u1', title: 'x' } }

@@ -44,7 +44,13 @@ function blocksOf(text: string): Array<{ kind: string; title: string; name?: str
   })
 }
 
-/** The notes' tools: the list, a task's folder, reading, creating, writing, editing, a note's data. */
+/** A note or a folder named by its full path (a note — by its name too). */
+function itemArg(tree: () => VaultNode[], v: unknown): string {
+  const path = str(v, 'path', 1000).replace(/^\/+|\/+$/g, '')
+  return flat(tree()).some((n) => n.path === path) ? path : noteArg(tree, path)
+}
+
+/** The notes' tools: the list, a task's folder, reading, creating, writing, editing, moving, deleting, a note's data. */
 export function notesTools(c: ToolCtx): McpTool[] {
   return [
     {
@@ -130,6 +136,33 @@ export function notesTools(c: ToolCtx): McpTool[] {
         const text = applyEdits(await c.ui<string>('read', { path }), editsOf(a), 'прочитай заметку заново (note_read)')
         await c.ui('write', { path, text })
         return `Изменено: ${path}`
+      },
+    },
+    {
+      name: 'note_move',
+      access: 'write',
+      description: 'Переместить и / или переименовать заметку или папку (как в дереве: открытые вкладки, запуски и ссылки на неё следуют за ней). folder — куда ("" — корень; не задана — та же папка), name — новое имя (не задано — прежнее). Возвращает новый путь.',
+      inputSchema: { type: 'object', properties: { path: PATH, folder: { type: 'string' }, name: { type: 'string' } }, required: ['path'] },
+      run: async (a) => {
+        const path = itemArg(c.tree, a.path)
+        const folder = a.folder === undefined ? path.split('/').slice(0, -1).join('/') : String(a.folder).replace(/^\/+|\/+$/g, '')
+        const name = opt(a.name)
+        if (a.folder === undefined && !name) throw new Error('Нужно folder или name')
+        if (folder === path || folder.startsWith(`${path}/`)) throw new Error('Папку нельзя переместить в неё саму')
+        const to = await c.ui<string>('move', { path, dir: folder, name })
+        return `Перемещено: ${path} → ${to}`
+      },
+    },
+    {
+      name: 'note_delete',
+      access: 'write',
+      risk: 'risky',
+      description: 'Удалить заметку или папку (со всем внутри) в корзину — после подтверждения пользователя.',
+      inputSchema: { type: 'object', properties: { path: PATH }, required: ['path'] },
+      run: async (a) => {
+        const path = itemArg(c.tree, a.path)
+        await c.ui('remove', { path })
+        return `В корзине: ${path}`
       },
     },
     {

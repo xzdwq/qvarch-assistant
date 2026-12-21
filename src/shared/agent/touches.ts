@@ -70,6 +70,8 @@ const TOOL_TOUCHES: Record<string, (a: Args, doc: string) => Seen[]> = {
   note_write: (a) => note('write', s(a.path)),
   note_edit: (a) => note('write', s(a.path)),
   data_set: (a) => note('write', s(a.path)),
+  note_move: (a) => note('write', s(a.path)),
+  note_delete: (a) => note('write', s(a.path)),
   note_run: (a) => [{ kind: 'component', op: 'run', ref: s(a.block) ? `${notePath(s(a.path))}#${s(a.block)}` : notePath(s(a.path)), label: s(a.block) || `${noteName(s(a.path))}: всё` }],
   pw_check: (a) => [{ kind: 'component', op: 'write', ref: `${notePath(s(a.path))}#${s(a.block)}`, label: `${s(a.block)} · ${s(a.kind)}` }],
   pw_check_values: (a) => [{ kind: 'component', op: 'write', ref: `${notePath(s(a.path))}#${s(a.block)}`, label: `${s(a.block)} · значения ${s(a.kind)}` }],

@@ -18,5 +18,5 @@ export function parseDayTime(day: string, time: string): Ms {
   return new Date(y, mo - 1, dd, h, m).getTime()
 }
 
-/** Whether the AI may change a block: its own draft, not yet touched by the person (any save of theirs takes the mark off). */
-export const canAiEdit = (e: Pick<Entry, 'source' | 'aiDraft'>): boolean => e.source === 'ai' && e.aiDraft === true
+/** A block the AI placed and the person has not touched since (any save of theirs takes the mark off): its changes are cheap. */
+export const isAiDraft = (e: Pick<Entry, 'source' | 'aiDraft'>): boolean => e.source === 'ai' && e.aiDraft === true

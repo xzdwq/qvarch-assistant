@@ -4,11 +4,9 @@ import { findNode } from '@shared/vaultTree'
 import { BOARD_EXT, serializeBoard } from '@shared/whiteboard'
 import { freshBoard } from '@renderer/lib/boardPrefs'
 import { remoteError } from '../../shared/remoteError'
-import { forgetRuns, moveRuns } from '@nb/engine'
-import { docs, forgetUnder, saveUnder } from '@nb/workspace/noteDocs'
-import { closeEverywhere, curPane, layout, openFile, swapTab } from '@nb/workspace/paneLayout'
-import { remap } from '@nb/workspace/noteSync'
-import { relinkAfterMove } from '@nb/workspace/wikiRelink'
+import { docs } from '@nb/workspace/noteDocs'
+import { curPane, layout, openFile, swapTab } from '@nb/workspace/paneLayout'
+import { moveVaultItem, removeVaultItem } from '@nb/workspace/noteFiles'
 import { askPlace } from '@nb/workspace/noteGoto'
 import { files, loadTree, tree } from '@nb/workspace/vaultTreeStore'
 import { copyPath, dirOf, extOf, noteName } from '@nb/domain/notePaths'
@@ -62,18 +60,7 @@ export function useVaultActions(say: (t: string) => void, editing: TreeEditing, 
     const clean = name.trim()
     const old = findNode(tree.value, path)?.name ?? noteName(path)
     if (!clean || clean === old) return
-    await attempt(async () => {
-      const before = files.value
-      // pending typing written to the old file first (a late save would bring it back)
-      await saveUnder(path)
-      const to = await window.qa.vaultMove(path, dirOf(path), clean)
-      remap(path, to)
-      moveRuns(path, to)
-      focusFollows(path, to)
-      await loadTree()
-      // the links to it follow its new name
-      await relinkAfterMove(path, to, before)
-    })
+    await attempt(async () => focusFollows(path, await moveVaultItem(path, dirOf(path), clean)))
   }
   /** The tree's rename field closed: renamed (`apply`) or left as it was. */
   async function finishRename(apply: boolean): Promise<void> {
@@ -84,28 +71,15 @@ export function useVaultActions(say: (t: string) => void, editing: TreeEditing, 
   async function moveTo(path: string, dir: string): Promise<void> {
     if (dirOf(path) === dir || path === dir) return
     await attempt(async () => {
-      const before = files.value
-      await saveUnder(path)
-      const to = await window.qa.vaultMove(path, dir)
-      remap(path, to)
-      moveRuns(path, to)
-      focusFollows(path, to)
+      focusFollows(path, await moveVaultItem(path, dir))
       ensureOpen(dir)
-      await loadTree()
-      await relinkAfterMove(path, to, before)
     })
   }
   async function remove(n: VaultNode): Promise<void> {
     if (!confirm(n.dir ? `Удалить папку «${n.name}» со всеми заметками? (в корзину)` : `Удалить заметку «${n.name}»? (в корзину)`)) return
     await attempt(async () => {
-      closeEverywhere(n.path)
-      // nothing pending may write the deleted notes back
-      forgetUnder(n.path)
-      await window.qa.vaultDelete(n.path)
-      // its runs too (a new note of that name must not show them)
-      forgetRuns(n.path)
+      await removeVaultItem(n.path)
       focusGone(n.path)
-      await loadTree()
     })
   }
   /** A note linked with a board (b undefined — unlinked). */

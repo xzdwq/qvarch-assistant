@@ -66,6 +66,22 @@ export function removeEntry(app: AppContext, day: string, id: string): void {
   d.entries = d.entries.filter((e) => e.id !== id)
   app.store.markDirty(day)
 }
+/** A block deleted by id (an Outlook meeting is refused) — saved, the windows told. */
+export function deleteEntry(app: AppContext, day: string, id: string): void {
+  if (app.store.day(day).entries.find((e) => e.id === id)?.outlook) throw new Error(OUTLOOK_RO)
+  removeEntry(app, day, id)
+  app.store.flush()
+  app.broadcast()
+}
+/** Blocks put at their new time together (a shift: each keeps its lane, given in `lane`) — saved, the windows told. */
+export function putEntries(app: AppContext, day: string, list: Entry[]): void {
+  const d = app.store.day(day)
+  if (list.some((e) => d.entries.find((x) => x.id === e.id)?.outlook)) throw new Error(OUTLOOK_RO)
+  d.entries = pinLanes(list.reduce(putEntry, d.entries))
+  app.store.markDirty(day)
+  app.store.flush()
+  app.broadcast()
+}
 /** A new block on the first free lane of its day (made from a note, a recording…). */
 export function addEntryOnFreeLane(app: AppContext, day: string, entry: Entry): Entry {
   const d = app.store.day(day)

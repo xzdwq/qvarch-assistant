@@ -36,4 +36,16 @@ describe('chat tools', () => {
   it('both are the owner’s only', () => {
     expect(chatTools(req(), vi.fn()).every((t) => t.access === 'run')).toBe(true)
   })
+  it('a panel chat’s document is given by its agent; a chat in a note has its note — no such tool', async () => {
+    expect(chatTools(req({ surface: 'doc' }), vi.fn()).map((t) => t.name)).not.toContain('chat_doc')
+    const ui = vi.fn(async (_op: string, a: Record<string, unknown>) => (a.action === 'clear' ? { docs: [], folders: [] } : { docs: ['Проект/Тест сайта.md'], folders: ['Проект'] })) as never
+    const doc = chatTools(req({ surface: 'app' }), ui).find((t) => t.name === 'chat_doc')!
+    expect(doc.access).toBe('run')
+    const said = await doc.run({ path: 'Тест сайта' })
+    expect(said).toContain('[[Проект/Тест сайта]]')
+    expect(said).toContain('папка «Проект»')
+    expect(ui).toHaveBeenCalledWith('chatDoc', { room: 'r1', path: 'Тест сайта', action: 'add' })
+    expect(await doc.run({ path: '' })).toContain('action: clear')
+    expect(await doc.run({ action: 'clear' })).toBe('У чата больше нет документов')
+  })
 })

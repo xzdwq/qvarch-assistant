@@ -7,6 +7,7 @@ import { docLinkPath, shareLinkOf } from '@nb/workspace/docLinks'
 import { docs, files, loadTree, openFile, save, setText } from './notebook'
 import { MemoryChanged, setDocMemory } from '@nb/workspace/docAiStore'
 import { saveAll } from '@nb/workspace/noteDocs'
+import { moveVaultItem, removeVaultItem } from '@nb/workspace/noteFiles'
 import { agentByOf, agentWrote, agentWroteMemory } from './agentWrites'
 import { isHeld, postMessage, roomOf, showRoom, talkOf } from './chat'
 import { parseChatLink } from '@shared/notebook/links'
@@ -22,6 +23,8 @@ import { addTab, termLayout } from './terminal'
 import { showDockQuietly } from './termDock'
 import { sendToFork } from './agentTurns'
 import { renameChat } from './chatActions'
+import { bindDoc, bindFolder, boundOf, isVaultFolder, unbindAll, unbindDoc, unbindFolder } from './agent/roomDocs'
+import { existingNote } from '@shared/agent/notePaths'
 import { isPanelMode } from '@shared/browser/sidePanel'
 import { doneOrWaiting, waitWords } from './runWaitWords'
 
@@ -84,6 +87,15 @@ const OPS: Record<string, (a: Record<string, unknown>) => Promise<unknown>> = {
     await loadTree()
     if (a.quiet !== true) openFile(path)
     return path
+  },
+  /** A note or folder moved / renamed as the tree does it (tabs, runs and links follow): its new path. */
+  async move(a) {
+    return moveVaultItem(String(a.path), String(a.dir ?? ''), a.name === undefined ? undefined : String(a.name))
+  },
+  /** A note or folder to the recycle bin, as the tree does it. */
+  async remove(a) {
+    await removeVaultItem(String(a.path))
+    return true
   },
   async run(a) {
     const path = String(a.path)
@@ -207,6 +219,28 @@ const OPS: Record<string, (a: Record<string, unknown>) => Promise<unknown>> = {
   async chatRename(a) {
     await renameChat(String(a.room), String(a.title))
     return true
+  },
+  /**
+   * A panel chat's documents changed by its agent (`chat_doc`): a note (by its path or name) or a folder given or taken
+   * away, or everything taken away. What the chat has then.
+   */
+  async chatDoc(a) {
+    const room = roomOf(String(a.room))
+    if (!room) throw new Error('Этого чата больше нет')
+    if (!files.value.length) await loadTree()
+    const action = String(a.action ?? 'add')
+    const want = String(a.path ?? '').trim().replace(/\/+$/, '')
+    if (action === 'clear' || !want) await unbindAll(room.id)
+    else {
+      const folder = !/\.md$/i.test(want) && isVaultFolder(want) ? want : undefined
+      if (folder) (action === 'remove' ? unbindFolder : bindFolder)(room.id, folder)
+      else {
+        const found = existingNote(want, files.value)
+        if ('error' in found) throw new Error(`${found.error}. Новую — note_create, затем chat_doc`)
+        await (action === 'remove' ? unbindDoc(room.id, found.path) : bindDoc(room, found.path))
+      }
+    }
+    return boundOf(room.id)
   },
   /** A terminal an agent runs a command in: its tab picked, the terminal on screen (`term_run`). */
   async termShow(a) {

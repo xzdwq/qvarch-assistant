@@ -3,7 +3,7 @@ import { remindAt } from '../../shared/repeat'
 import { dayEnd, dayKey, mergeEntries, pinLanes, putEntry } from '../../shared/timeline'
 import type { Note } from '../../shared/types'
 import type { AppContext } from '../app/appContext'
-import { addEntryOnFreeLane, moveEntry, OUTLOOK_RO, removeEntry, saveEntry, savedByPerson } from '../tracker/dayEdits'
+import { addEntryOnFreeLane, deleteEntry, moveEntry, OUTLOOK_RO, saveEntry, savedByPerson } from '../tracker/dayEdits'
 import { saveTask, taskRef } from '../tracker/workEdits'
 import type { Series } from '../tracker/series'
 import { handle, listen } from './router'
@@ -41,12 +41,7 @@ export function registerTrackerIpc(app: AppContext, series: Series): void {
     return r.merged
   })
   handle('moveEntry', (_e, from, to, id, start, end) => moveEntry(app, from, to, id, start, end))
-  handle('deleteEntry', (_e, day, id) => {
-    if (store.day(day).entries.find((e) => e.id === id)?.outlook) throw new Error(OUTLOOK_RO)
-    removeEntry(app, day, id)
-    store.flush()
-    app.broadcast()
-  })
+  handle('deleteEntry', (_e, day, id) => deleteEntry(app, day, id))
 
   // ---------- repeats & reminders ----------
   handle('repeatEntry', (_e, day, id, rule, count) => series.repeat(day, id, rule, count))

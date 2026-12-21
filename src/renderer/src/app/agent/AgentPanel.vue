@@ -10,6 +10,7 @@ import { clampPanelWidth } from '@shared/agent/panel'
 import { chatRooms, feedRoom } from '@renderer/lib/chat'
 import { useEscLayer } from '@renderer/lib/usePopover'
 import { useFlash } from '@renderer/lib/useFlash'
+import { appZoom } from '@renderer/lib/appZoom'
 import { ownRooms } from '@renderer/lib/ownChats'
 import { chatMd } from '@nb/blocks/chat/model'
 import BlockChat from '@nb/blocks/chat/BlockChat.vue'
@@ -18,6 +19,7 @@ import { chatRoomActions } from '@nb/workspace/chatRoomActions'
 import AgentPanelHeader from './AgentPanelHeader.vue'
 import AgentPlaces from './AgentPlaces.vue'
 import AgentsAtWork from './AgentsAtWork.vue'
+import ChatDocPane from './chatDoc/ChatDocPane.vue'
 import { placeOf } from '@renderer/lib/agent/places'
 import { placeName } from '@shared/agent/places'
 import { useAgentPanel } from './agentPanelContext'
@@ -97,15 +99,19 @@ const width = computed(() => `${clampPanelWidth(dragged.value ?? p.width.value, 
     :class="docked ? 'tw:relative tw:flex-none tw:h-full' : 'tw:fixed tw:left-0 tw:top-38 tw:bottom-24 tw:z-4000 tw:border tw:border-l-0 tw:border-border-2 tw:rounded-r-[12px] tw:[box-shadow:var(--shadow-menu)] tw:animate-[ChatPreview-slide_0.16s_ease-out]'"
     :style="{ width }"
   >
-    <AgentPanelHeader :room="room" @say="say" @home="(r) => void acts.open(r)" />
-    <AgentsAtWork class="tw:mt-6" />
-    <div v-if="room" class="tw:flex-1 tw:min-h-0 tw:flex tw:flex-col tw:p-8">
-      <BlockChat :key="room.id" :src="src" fill />
+    <!-- its content at the window's scale (the frame — its width, the grip — in the window's pixels, as dragged) -->
+    <div class="tw:flex-1 tw:min-h-0 tw:min-w-0 tw:flex tw:flex-col" :style="{ zoom: appZoom / 100 }">
+      <AgentPanelHeader :room="room" @say="say" @home="(r) => void acts.open(r)" />
+      <AgentsAtWork class="tw:mt-6" />
+      <div v-if="room" class="tw:flex-1 tw:min-h-0 tw:flex tw:flex-col tw:p-8">
+        <ChatDocPane :key="`doc-${room.id}`" :room="room" @say="say" />
+        <BlockChat :key="room.id" :src="src" fill />
+      </div>
+      <ChatRoomList v-else-if="p.tab.value === 'own'" :group-of="projectOf" :rooms="ownRooms" :picked="picked" :acts="acts" :sections="false" :notes="false" draft-key="agentpanel:own" empty="Чатов пока нет — карандаш в заголовке" @pick="(r) => p.show(r.id)" />
+      <ChatRoomList v-else :rooms="chatRooms" :picked="picked" :acts="acts" draft-key="agentpanel:feed" empty="Чатов пока нет" @pick="(r) => p.show(r.id)" />
+      <AgentPlaces v-if="!room" @say="say" />
+      <p v-if="said" class="tw:flex-none tw:m-0 tw:py-6 tw:px-10 tw:border-t tw:border-border tw:text-muted tw:text-[12px]">{{ said }}</p>
     </div>
-    <ChatRoomList v-else-if="p.tab.value === 'own'" :group-of="projectOf" :rooms="ownRooms" :picked="picked" :acts="acts" :sections="false" :notes="false" draft-key="agentpanel:own" empty="Чатов пока нет — карандаш в заголовке" @pick="(r) => p.show(r.id)" />
-    <ChatRoomList v-else :rooms="chatRooms" :picked="picked" :acts="acts" draft-key="agentpanel:feed" empty="Чатов пока нет" @pick="(r) => p.show(r.id)" />
-    <AgentPlaces v-if="!room" @say="say" />
-    <p v-if="said" class="tw:flex-none tw:m-0 tw:py-6 tw:px-10 tw:border-t tw:border-border tw:text-muted tw:text-[12px]">{{ said }}</p>
     <div class="tw:group/wgrip tw:absolute tw:top-0 tw:bottom-0 tw:-right-3 tw:flex tw:items-center tw:justify-center tw:w-7 tw:cursor-ew-resize tw:select-none tw:touch-none" title="Потяните — шире или уже" @pointerdown.prevent="onGrip">
       <span class="tw:w-3 tw:h-36 tw:rounded-[2px] tw:bg-border-2 tw:opacity-0 tw:group-hover/wgrip:opacity-100 tw:group-hover/wgrip:bg-accent"></span>
     </div>

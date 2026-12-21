@@ -5,6 +5,8 @@ import { WORK_PERIODS, workRange, workReport } from '../../notebook/blocks/work/
 import type { McpTool } from '../mcp'
 import type { ToolCtx } from '../mcpTools'
 import { opt } from './toolArgs'
+import { lanesOf, laneWord } from '../../shared/tracker/shiftBlocks'
+import { isAiDraft } from '../../shared/tracker/aiBlocks'
 
 const hm = (t: number) => new Date(t).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
 const hours = (ms: number) => `${Math.floor(ms / 3_600_000)} ч ${String(Math.round((ms % 3_600_000) / 60_000)).padStart(2, '0')} мин`
@@ -51,12 +53,15 @@ export function workTools(c: ToolCtx): McpTool[] {
     {
       name: 'work_today',
       access: 'read',
-      description: 'Записи времени «Моей работы» за сегодня (или за день YYYY-MM-DD), у каждой — ссылка на событие для документа.',
+      description: 'Плашки таймлайна за сегодня (или за день YYYY-MM-DD): id, время, ссылка на событие для документа, задача, ряд (основной или параллельный «ряд N»), чья (Outlook, черновик ИИ).',
       inputSchema: { type: 'object', properties: { day: { type: 'string' } } },
       run: async (a) => {
         const day = opt(a.day) ?? dayKey(Date.now())
         const es = [...c.day(day).entries].sort((x, y) => x.start - y.start)
-        return es.length ? es.map((e) => `${hm(e.start)}–${hm(e.end)} [${e.label.replace(/[[\]]/g, ' ')}](${noteLinkUrl({ kind: 'event', day, id: e.id })})${e.task ? ` [${e.task.key}]` : ''}${e.outlook ? ' (Outlook)' : ''}`).join('\n') : `${day}: записей нет`
+        const lanes = lanesOf(es)
+        const rows = es.map((e) => `${e.id}: ${hm(e.start)}–${hm(e.end)} [${e.label.replace(/[[\]]/g, ' ')}](${noteLinkUrl({ kind: 'event', day, id: e.id })})${e.task ? ` [${e.task.key}]` : ''}${laneWord(lanes.get(e.id))}${e.outlook ? ' (Outlook)' : isAiDraft(e) ? ' (черновик ИИ)' : ''}`)
+        const parallel = Math.max(0, ...lanes.values())
+        return es.length ? `${parallel ? `Параллельных рядов: ${parallel} (lane 1…${parallel}; без пометки — основной ряд, lane 0)\n` : ''}${rows.join('\n')}` : `${day}: записей нет`
       },
     },
     {

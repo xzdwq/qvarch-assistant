@@ -10,6 +10,8 @@ export const BROWSER_PARTITION = 'persist:qa-browser'
 /** What a tab's navigation buttons / keys do: back, forward, reload (`hard` — without the cache), stop, its DevTools. */
 export const NAV_ACTIONS = ['back', 'fwd', 'reload', 'hard', 'stop', 'devtools'] as const
 export type NavAction = (typeof NAV_ACTIONS)[number]
+/** The agent's words for the moves it may make (`hardReload` — as Ctrl+Shift+R: the page and its files anew, no cache). */
+export const AGENT_NAV = { back: 'back', forward: 'fwd', reload: 'reload', hardReload: 'hard' } as const satisfies Record<string, NavAction>
 
 /** A saved-password offer answered: keep it, not now, never for this site. */
 export const PW_ANSWERS = ['save', 'no', 'never'] as const

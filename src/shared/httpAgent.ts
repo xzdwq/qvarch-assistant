@@ -1,4 +1,5 @@
 import { allRequests, findNode, HTTP_AUTH_TYPES, HTTP_BODY_MODES, HTTP_METHODS, kv, newFolder, newRequest, type HttpDoc, type HttpFolder, type HttpKV, type HttpMethod, type HttpNode, type HttpRequest, type HttpRunResult } from './http'
+import { parentListOf } from './httpCollection'
 
 /**
  * The HTTP section in an agent's hands: the collection as an outline (titles first — a request in full on demand), a
@@ -113,6 +114,14 @@ export function httpRequestOf(doc: Pick<HttpDoc, 'items'>, ref: string): HttpReq
   const named = allRequests(doc.items).filter((x) => x.req.name === ref)
   if (named.length === 1) return named[0].req
   throw new Error(named.length ? `Запросов «${ref}» несколько — укажи id (http_list)` : `Нет запроса ${ref} — http_list`)
+}
+
+/** A request (id or its one name) or a folder (id, with all in it) taken out of the collection: what it was. */
+export function removeHttpNode(doc: Pick<HttpDoc, 'items'>, ref: string): string {
+  const n = findNode(doc.items, ref) ?? httpRequestOf(doc, ref)
+  const list = parentListOf(doc.items, n.id)!
+  list.splice(list.indexOf(n), 1)
+  return n.type === 'folder' ? `папка «${n.name}» со всем, что в ней` : `запрос ${n.method} «${n.name}»`
 }
 
 /** A run's outcome: the status, the time, the headers, the body (cut), the script's result, the failure. */

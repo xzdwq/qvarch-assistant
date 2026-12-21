@@ -12,11 +12,17 @@ describe('the agent’s areas', () => {
   })
   it('each section’s work is in reach: HTTP, terminals, the API map, the release projects, taking tasks', () => {
     const names = new Set(tools.map((t) => t.name))
-    for (const n of ['http_list', 'http_save', 'http_run', 'term_list', 'term_read', 'term_run', 'api_map', 'release_projects', 'work_take', 'chat_read']) expect(names, n).toContain(n)
+    for (const n of ['http_list', 'http_save', 'http_run', 'http_delete', 'term_list', 'term_read', 'term_run', 'term_close', 'api_map', 'release_projects', 'work_take', 'chat_read'])
+      expect(names, n).toContain(n)
+  })
+  it('what the person does by hand the agent can too: blocks moved, shifted, deleted; own tasks changed; notes moved and deleted', () => {
+    const names = new Set(tools.map((t) => t.name))
+    for (const n of ['work_block_add', 'work_block_edit', 'work_block_delete', 'work_shift', 'task_add', 'task_edit', 'note_move', 'note_delete']) expect(names, n).toContain(n)
   })
   it('a command in a terminal and a changing request wait for the person’s yes', async () => {
     const byName = new Map(tools.map((t) => [t.name, t]))
     expect(byName.get('term_run')?.risk).toBe('risky')
     expect(typeof byName.get('http_run')?.risk).toBe('function')
+    for (const n of ['note_delete', 'http_delete']) expect(byName.get(n)?.risk, n).toBe('risky')
   })
 })

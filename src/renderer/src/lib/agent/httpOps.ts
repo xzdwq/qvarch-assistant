@@ -1,6 +1,6 @@
 import type { HttpDoc, HttpRequest } from '@shared/http'
 import { takeRunVars } from '@shared/httpCollection'
-import { httpOutline, httpRequestOf, httpRequestText, httpRunText, upsertHttpRequest, type HttpRequestInput } from '@shared/httpAgent'
+import { httpOutline, httpRequestOf, httpRequestText, httpRunText, removeHttpNode, upsertHttpRequest, type HttpRequestInput } from '@shared/httpAgent'
 import { withHttpDoc } from '../httpImport'
 import { results } from '../httpRuns'
 import { pickHttp } from '../views'
@@ -21,6 +21,7 @@ export const httpOps = {
     pickHttp(r.id)
     return r.text
   },
+  httpDelete: async (a: Record<string, unknown>) => `Удалено: ${await withHttpDoc((doc) => removeHttpNode(doc, String(a.ref ?? '')), true)}`,
   async httpRun(a: Record<string, unknown>) {
     const { req, doc } = await withHttpDoc((d) => ({ req: clone(httpRequestOf(d, String(a.ref ?? ''))), doc: clone(d) }), false)
     pickHttp(req.id)

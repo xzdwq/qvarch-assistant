@@ -1,5 +1,6 @@
-import type { AppContextSnapshot } from '@shared/agent/appContext'
-import type { AppSection } from '@shared/appSections'
+import type { AppContextSnapshot, AreaSnapshot } from '@shared/agent/appContext'
+import { isAppSection, type AppSection } from '@shared/appSections'
+import { focusedArea, split } from '../appSplit'
 import { curPane } from '@nb/workspace/paneLayout'
 import { bLayout, tabs } from '../browser'
 import { readStoredText } from '../storedRef'
@@ -11,7 +12,7 @@ const noteName = (path: string) => (path.split('/').pop() ?? path).replace(/\.md
 const selected = () => String(window.getSelection() ?? '').trim() || undefined
 
 /** What each section has open now (the window's state; nothing asked of main). */
-const SOURCES: Record<AppSection, () => AppContextSnapshot> = {
+const SOURCES: Record<AppSection, () => AreaSnapshot> = {
   notebook: () => {
     const path = curPane()?.active
     const selection = selected()
@@ -33,7 +34,12 @@ const SOURCES: Record<AppSection, () => AppContextSnapshot> = {
   settings: () => ({ section: 'settings' }),
 }
 
-/** Where the person is now (the main area's section), as an agent is told of it. */
-export const snapshotNow = (): AppContextSnapshot => SOURCES[view.value]()
+/** Where the person is now: the main area's section; the window split — the split's one too, and the area worked in. */
+export function snapshotNow(): AppContextSnapshot {
+  const main = SOURCES[view.value]()
+  const s = split.section
+  if (!s || !isAppSection(s) || s === view.value) return main
+  return { ...main, split: SOURCES[s](), ...(focusedArea.value === 'split' ? { at: 'split' as const } : {}) }
+}
 /** The note open in the notebook now (none — none open). */
 export const openNotePath = (): string | undefined => curPane()?.active

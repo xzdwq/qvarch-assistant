@@ -3,6 +3,9 @@ import type { ToolCtx } from '../mcpTools'
 import { offsetArg, opt, str } from './toolArgs'
 import { checkReport } from '../../shared/browser/checkReport'
 import { apiEndpointText, apiEndpointsText, apiHostsText } from '../../shared/apiMap/agentText'
+import { PERF_DEVICES, PERF_NETWORKS, PERF_SETTLE_MS, perfDevice, perfNetwork, perfNetworkTitle } from '../../shared/browser/perf/perfModel'
+import { perfReportText } from '../../shared/browser/perf/perfReport'
+import { AGENT_NAV } from '../../shared/browser/constants'
 
 const CHECK_ACTIONS = ['findings', 'on', 'off', 'clear'] as const
 type CheckAction = (typeof CHECK_ACTIONS)[number]
@@ -29,8 +32,8 @@ export function browserTools(c: ToolCtx): McpTool[] {
     {
       name: 'browser_go',
       access: 'run',
-      description: 'Открыть адрес во встроенном браузере (новая вкладка, или tabId — в этой), либо back / forward / reload. Показывает раздел «Браузер».',
-      inputSchema: { type: 'object', properties: { target: { type: 'string', description: 'http(s)-адрес или back / forward / reload' }, ...tabArg }, required: ['target'] },
+      description: 'Открыть адрес во встроенном браузере (новая вкладка, или tabId — в этой), либо back / forward / reload / hardReload. hardReload — перезагрузка без кэша (как Ctrl+Shift+R): страница и все её файлы заново; так инспектор (page_inspect) видит загрузку с нуля. Показывает раздел «Браузер».',
+      inputSchema: { type: 'object', properties: { target: { type: 'string', description: `http(s)-адрес или ${Object.keys(AGENT_NAV).join(' / ')}` }, ...tabArg }, required: ['target'] },
       run: async (a) => {
         const t = await (await c.page()).go(str(a.target, 'target', 4000), opt(a.tabId))
         await c.ui('navigate', { section: 'browser', target: { tabId: t.id } }).catch(() => undefined)
@@ -105,10 +108,33 @@ export function browserTools(c: ToolCtx): McpTool[] {
       },
     },
     {
+      name: 'page_perf',
+      access: 'run',
+      description: `Замер загрузки страницы отдельно от экрана (вкладки пользователя не трогаются): как первый визит (кэш выключен), на устройстве и сети на выбор — сколько и чего загружено (каждый файл: размер, время, частями ли), Web Vitals (TTFB, FCP, LCP и его элемент, CLS, долгие задачи), видео (poster, preload, кадр и блок, сколько загружено), идущие анимации (свойства, бесконечные, цена: раскладка / перерисовка / композитор), картинки без размеров и без lazy. Для вопросов о скорости, весе и оптимизации страницы — вместо своего JavaScript. Сравнение: замерь до и после, телефон и компьютер, разные сети. url — адрес (пусто — вкладка tabId или последняя просмотренная); device: ${PERF_DEVICES.map((d) => `${d.id} (${d.title})`).join(', ')}; network: ${PERF_NETWORKS.map((n) => `${n} (${perfNetworkTitle(n)})`).join(', ')}; settleMs — сколько наблюдать после загрузки (по умолчанию ${PERF_SETTLE_MS.def}, до ${PERF_SETTLE_MS.max}); scroll=true — за это время прокрутить страницу до конца: отложенные до прокрутки картинки и блоки загрузятся и войдут в замер (полный вес страницы, а не только первого экрана).`,
+      inputSchema: {
+        type: 'object',
+        properties: {
+          url: { type: 'string' },
+          device: { type: 'string', enum: PERF_DEVICES.map((d) => d.id) },
+          network: { type: 'string', enum: [...PERF_NETWORKS] },
+          settleMs: { type: 'number' },
+          scroll: { type: 'boolean' },
+          ...tabArg,
+        },
+      },
+      run: async (a) => {
+        const url = opt(a.url) || (await c.page()).urlOf(opt(a.tabId))
+        if (!/^https?:\/\//i.test(url)) throw new Error(`Замерить можно только http(s)-адрес, а не «${url}»`)
+        const device = perfDevice(a.device).id
+        const run = await c.probePerf({ url, device, network: perfNetwork(a.network), ...(typeof a.settleMs === 'number' ? { settleMs: a.settleMs } : {}), ...(a.scroll === true ? { scroll: true } : {}) })
+        return perfReportText(run)
+      },
+    },
+    {
       name: 'page_eval',
       access: 'run',
       risk: 'risky',
-      description: 'Выполнить JavaScript на странице (тело async-функции; значение — через return). Только когда без этого никак: сначала page_text / page_click / page_type.',
+      description: 'Выполнить JavaScript на странице (тело async-функции; значение — через return). Только когда без этого никак: сначала page_text / page_click / page_type; скорость и вес страницы — page_perf.',
       inputSchema: { type: 'object', properties: { js: { type: 'string' }, ...tabArg }, required: ['js'] },
       run: async (a) => (await c.page()).eval(str(a.js, 'js', 20_000), opt(a.tabId)),
     },

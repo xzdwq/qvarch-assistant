@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * A chat's head: its title (its maker renames it right here), its people, its settings (ChatSettingsMenu: its sound,
- * whether the others may call one's AI), «Добавить» — a person one shares a chat or a shared note with; one with a main
+ * whether the others may call one's AI), the add button (an icon) — a person one shares a chat or a shared note with; one with a main
  * conversation already — «Новая ветка» (this chat becomes its branch) or, for an empty chat only, «Продолжить общую»
  * (the main one goes on here; a chat with messages is never dropped for it).
  */
@@ -101,7 +101,7 @@ const origin = computed(() => chatOrigin(props.room, (id) => roomOf(id)?.title))
     <span class="tw:flex-1"></span>
     <ChatSettingsMenu :room="room" :live="live" :local="local" />
     <span v-if="addable" ref="addBtn" class="tw:inline-flex tw:flex-none">
-      <button class="tw:inline-flex tw:items-center tw:gap-4 tw:h-26 tw:py-0 tw:px-10 tw:rounded-full" :disabled="!canAdd" :title="canAdd ? (local ? 'Добавить человека — чат перейдёт на сервер со всей историей' : 'Добавить человека в чат') : offlineWhy" @click="openAdding"><Icon name="userPlus" :size="13" />Добавить</button>
+      <button class="tw:inline-flex tw:items-center tw:justify-center tw:w-26 tw:h-26 tw:p-0 tw:rounded-full" :disabled="!canAdd" :title="canAdd ? (local ? 'Добавить человека — чат перейдёт на сервер со всей историей' : 'Добавить человека в чат') : offlineWhy" @click="openAdding"><Icon name="userPlus" :size="13" /></button>
     </span>
     <Popover v-model:open="adding" :anchor="addBtn" :width="300" class="tw:fixed tw:z-5000 tw:flex tw:flex-col tw:gap-6 tw:p-10 tw:border tw:border-border-2 tw:rounded-[14px] tw:bg-pop tw:shadow-pop tw:text-[12.5px] tw:whitespace-normal">
       <template v-if="asking">

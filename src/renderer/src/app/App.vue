@@ -5,6 +5,7 @@ import type { AppCommand } from '@shared/api'
 import type { PublicSettings } from '@shared/types'
 import Icon from '../components/Icon.vue'
 import ZoomChip from '../components/ZoomChip.vue'
+import { APP_ZOOM, appZoom, setAppZoom } from '../lib/appZoom'
 import { setKinds } from '../lib/palette'
 import { setAttrDefs } from '../lib/attributes'
 import { SECTION_VIEWS } from './sectionViews'
@@ -176,27 +177,6 @@ async function reloadApp(): Promise<void> {
   window.qa.command('reload')
 }
 
-// ---------- the whole window's scale (remembered) ----------
-// CSS zoom of the content only — Chromium's page zoom would be shared with the island (the same file:// origin), and a
-// zoomed title bar gets its drag areas computed wrong (the buttons at its right stop taking clicks)
-const ZOOM_KEY = 'qa.zoom'
-const appZoom = ref(readZoom())
-function readZoom(): number {
-  try {
-    const v = Number(localStorage.getItem(ZOOM_KEY))
-    return v >= 50 && v <= 200 ? v : 100
-  } catch {
-    return 100
-  }
-}
-function setAppZoom(z: number): void {
-  appZoom.value = Math.min(200, Math.max(50, Math.round(z / 5) * 5))
-  try {
-    localStorage.setItem(ZOOM_KEY, String(appZoom.value))
-  } catch {
-    // not remembered — fine
-  }
-}
 </script>
 
 <template>
@@ -205,9 +185,8 @@ function setAppZoom(z: number): void {
       <div class="tside tw:flex-[1_0_auto] tw:min-w-0 tw:flex tw:items-center tw:gap-4">
       <button type="button" class="brand nodrag tw:relative tw:cursor-default tw:flex tw:items-center tw:gap-7 tw:pt-0 tw:pr-14 tw:pb-0 tw:pl-12 tw:border-0 tw:border-r tw:border-r-border tw:bg-transparent tw:text-accent tw:hover:bg-hover tw:[&.on]:bg-accent-soft" :class="{ on: agentPanel.open.value }" :title="brandTitle" aria-label="Чат и агент" @click="agentPanel.toggle()">
         <Icon name="qlogo" :size="17" :stroke="3.8" />
-        <!-- the agents: waiting for the person (a count) / at work (a pulse) -->
+        <!-- the agents waiting for the person (a count); at work — said by the status bar only -->
         <b v-if="chatAttention.waiting" class="tw:absolute tw:top-4 tw:left-22 tw:min-w-14 tw:h-14 tw:px-3 tw:rounded-[7px] tw:bg-warn tw:text-bg tw:text-[9.5px] tw:leading-14 tw:text-center tw:font-bold">{{ chatAttention.waiting }}</b>
-        <span v-else-if="chatAttention.working" class="tw:absolute tw:top-7 tw:left-25 tw:w-7 tw:h-7 tw:rounded-full tw:bg-accent tw:animate-pulse"></span>
         <b class="tw:font-data tw:text-[11.5px] tw:font-bold tw:tracking-[0.14em] tw:text-text-hi tw:@max-[980px]:hidden">QVARCH</b>
       </button>
 
@@ -219,7 +198,7 @@ function setAppZoom(z: number): void {
       <div class="tside r tw:flex-[1_0_auto] tw:min-w-0 tw:flex tw:items-center tw:gap-4 tw:justify-end">
       <span class="dragfill tw:[-webkit-app-region:drag] tw:flex-1 tw:self-stretch tw:min-w-12"></span>
       <button class="ico nodrag tw:cursor-default tw:inline-flex tw:items-center tw:gap-6 tw:bg-transparent tw:border tw:border-transparent tw:rounded-r2 tw:text-[12.5px] tw:text-muted tw:hover:enabled:bg-hover tw:hover:enabled:border-transparent tw:hover:enabled:text-text tw:p-0 tw:w-28 tw:h-28 tw:justify-center" :class="{ spin: reloading }" title="Обновить приложение (как обновление страницы) — несохранённое сохраняется" aria-label="Обновить приложение" @click="reloadApp"><Icon name="refresh" :size="15" /></button>
-      <ZoomChip class="azoom tw:[&&]:cursor-default tw:[&&]:inline-flex tw:[&&]:items-center tw:[&&]:gap-6 tw:[&&]:bg-transparent tw:[&&]:not-hover:border tw:[&&]:not-hover:border-transparent tw:[&&]:rounded-r2 tw:[&&]:py-3 tw:[&&]:px-9 tw:[&&]:text-[12.5px] tw:[&&]:not-hover:text-muted tw:hover:enabled:bg-hover tw:hover:enabled:border-transparent tw:hover:enabled:text-text tw:mr-6 tw:overflow-hidden" :model-value="appZoom" :min="50" :max="200" title="Масштаб окна · колесо — изменить, клик — 100%" @update:model-value="setAppZoom" />
+      <ZoomChip class="azoom tw:[&&]:cursor-default tw:[&&]:inline-flex tw:[&&]:items-center tw:[&&]:gap-6 tw:[&&]:bg-transparent tw:[&&]:not-hover:border tw:[&&]:not-hover:border-transparent tw:[&&]:rounded-r2 tw:[&&]:py-3 tw:[&&]:px-9 tw:[&&]:text-[12.5px] tw:[&&]:not-hover:text-muted tw:hover:enabled:bg-hover tw:hover:enabled:border-transparent tw:hover:enabled:text-text tw:mr-6 tw:overflow-hidden" :model-value="appZoom" :min="APP_ZOOM.min" :max="APP_ZOOM.max" title="Масштаб окна · колесо — изменить, клик — 100%" @update:model-value="setAppZoom" />
       <button class="ico nodrag tw:cursor-default tw:inline-flex tw:items-center tw:gap-6 tw:bg-transparent tw:border tw:border-transparent tw:rounded-r2 tw:text-[12.5px] tw:text-muted tw:hover:enabled:bg-hover tw:hover:enabled:border-transparent tw:hover:enabled:text-text tw:p-0 tw:w-28 tw:h-28 tw:justify-center tw:[&.on]:bg-accent-soft tw:[&.on]:text-accent-fg" :class="{ on: view === 'settings' }" title="Настройки" aria-label="Настройки" @click="openPlace('settings')">
         <Icon name="settings" :size="16" />
       </button>

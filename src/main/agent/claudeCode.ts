@@ -7,6 +7,7 @@ import { appEnvVars } from '../app/appEnvironment'
 import { claudeCodeUsage, type TurnUsage } from '../../shared/agent/usage'
 import { CLAUDE_MISSING, commandOf, findClaude, viaShell } from './claudePath'
 import { claudeFlags, type ClaudeFlag } from './claudeFlags'
+import { ClaudeStream, type StreamTool } from '../../shared/agent/claudeStream'
 
 /**
  * An agent's turn by Claude Code (`claude -p`): the person's own Claude Code (its sign-in, its model), our tools over
@@ -27,6 +28,10 @@ export interface ClaudeTurn {
   /** The app's MCP server for this turn (none — a plain call: no tools at all, a chat's name, a summary). */
   mcp?: { url: string; token: string }
   signal: AbortSignal
+  /** Each of its own tools (Read, Grep, Glob) as it ended — timed by `clock`. */
+  onTool?: (t: StreamTool) => void
+  /** The turn's clock, ms (none — from this call's start). */
+  clock?: () => number
 }
 
 /** What a turn gave: the answer, what it cost (an older Claude Code — not said). */
@@ -46,8 +51,10 @@ export function claudeArgs(t: Pick<ClaudeTurn, 'project' | 'dirs' | 'model'> & {
   const own = t.project ? PROJECT_TOOLS : []
   return [
     '-p',
+    // (a line per event: its own tools seen as they run; the last line — the result)
     '--output-format',
-    'json',
+    'stream-json',
+    '--verbose',
     '--no-session-persistence',
     // (no MCP config given: no servers at all — not the person's own ones either)
     '--strict-mcp-config',
@@ -82,7 +89,10 @@ export async function claudeCodeTurn(t: ClaudeTurn): Promise<ClaudeTurnOut> {
     }
     const shell = viaShell(bin)
     const p = spawn(commandOf(bin), shell ? args.map(shellArg) : args, { shell, windowsHide: true, cwd: t.project || dir, env: withEnv(withEnv(bin.env, appEnvVars()), t.env ?? {}) })
-    let out = ''
+    const t0 = Date.now()
+    const stream = new ClaudeStream(t.clock ?? (() => Date.now() - t0))
+    const told = (tools: StreamTool[]) => tools.forEach((x) => t.onTool?.(x))
+    let tail = ''
     let err = ''
     const done = (e?: Error, got?: ClaudeTurnOut) => {
       clearTimeout(timer)
@@ -95,34 +105,30 @@ export async function claudeCodeTurn(t: ClaudeTurn): Promise<ClaudeTurnOut> {
     let timedOut = false
     const timer = setTimeout(() => ((timedOut = true), stop()), TURN_MS)
     t.signal.addEventListener('abort', stop)
-    p.stdout.on('data', (d: Buffer) => (out += d.toString('utf8')))
-    p.stderr.on('data', (d: Buffer) => (err += d.toString('utf8')))
+    // (decoded as a stream: a letter split between two pieces stays whole)
+    p.stdout.setEncoding('utf8')
+    p.stderr.setEncoding('utf8')
+    p.stdout.on('data', (d: string) => {
+      tail = (tail + d).slice(-600)
+      told(stream.feed(d))
+    })
+    p.stderr.on('data', (d: string) => (err += d))
     // (it went away since it was found: looked for anew next time)
     p.on('error', (e) => (void findClaude(true), done(new Error(e.message))))
     p.on('close', (code) => {
+      told(stream.end())
       if (t.signal.aborted) return done(new Error('Остановлено'))
       if (timedOut) return done(new Error(`Claude Code не ответил за ${Math.round(TURN_MS / 60_000)} мин — ход остановлен`))
-      const r = lastJson(out)
+      const r = stream.result
       if (r && typeof r.result === 'string') {
         if (r.is_error) return done(new Error(r.result || 'Claude Code: ошибка'))
         const usage = claudeCodeUsage(r)
         return done(undefined, { text: r.result, ...(usage ? { usage } : {}) })
       }
-      done(new Error((err.trim() || out.trim() || `Claude Code завершился с кодом ${code}`).slice(0, 600)))
+      done(new Error((err.trim() || tail.trim() || `Claude Code завершился с кодом ${code}`).slice(0, 600)))
     })
     p.stdin.end(t.prompt, 'utf8')
   })
-}
-
-/** The result line of `--output-format json` (the last JSON object printed). */
-function lastJson(out: string): { result?: unknown; is_error?: boolean } | undefined {
-  for (const line of out.trim().split('\n').reverse())
-    try {
-      return JSON.parse(line) as { result?: unknown; is_error?: boolean }
-    } catch {
-      // not this one
-    }
-  return undefined
 }
 /** The process and its children ended (the shell runs claude as a child). */
 function killTree(pid?: number): void {

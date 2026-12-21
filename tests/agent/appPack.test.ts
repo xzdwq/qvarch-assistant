@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { buildPack, type PackInput } from '../../src/shared/agent/contextPack'
 import { turnScope } from '../../src/shared/agent/turn'
 import { areasAtHand } from '../../src/shared/agent/toolPolicy'
-import { withChatLine } from '../../src/shared/agent/chatDoc'
 
 const input = (over: Partial<PackInput> = {}): PackInput => ({
   agentName: 'ИИ',
@@ -15,6 +14,15 @@ const input = (over: Partial<PackInput> = {}): PackInput => ({
   budget: 50_000,
   tools: true,
   ...over,
+})
+
+describe('a panel chat’s other documents in the pack', () => {
+  it('lists its other notes and its folders with their notes', () => {
+    const t = buildPack(input({ chatDocs: { docs: ['P/Отчёт'], folders: [{ path: 'P/Тесты', notes: ['P/Тесты/Вход'] }] } })).prompt
+    expect(t).toContain('Ещё документы чата: P/Отчёт')
+    expect(t).toContain('Папка чата «P/Тесты»: P/Тесты/Вход')
+    expect(buildPack(input()).prompt).not.toContain('документы чата')
+  })
 })
 
 describe('agent: the app chat pack', () => {
@@ -67,15 +75,5 @@ describe('agent: the rules of the areas at hand only', () => {
   it('the areas at hand: the notebook with a document, nothing else', () => {
     expect(areasAtHand(true)).toEqual(['notebook'])
     expect(areasAtHand(false)).toEqual([])
-  })
-})
-
-describe('a chat’s document holds the chat’s link', () => {
-  it('put once, at the end', () => {
-    const room = { id: 'room-1', title: 'Проект' }
-    const once = withChatLine('# Проект\n', room)
-    expect(once).toBe('# Проект\n\nЧат: [Проект](qvarch://chat/room-1)\n')
-    expect(withChatLine(once, room)).toBe(once)
-    expect(withChatLine('', room)).toBe('Чат: [Проект](qvarch://chat/room-1)\n')
   })
 })

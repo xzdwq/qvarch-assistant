@@ -11,7 +11,8 @@ const POLL_MS = 300
 
 /**
  * The app's terminals (the section and its bottom panel): the open ones, their output read, a command run in one (a
- * new one made when none named) — the person's yes first; the terminal is shown, the agent waits for the prompt.
+ * new one made when none named) — the person's yes first; the terminal is shown, the agent waits for the prompt; a
+ * terminal closed (one still running a command — after a yes).
  */
 export function termTools(c: ToolCtx): McpTool[] {
   const term = () => {
@@ -40,6 +41,19 @@ export function termTools(c: ToolCtx): McpTool[] {
       run: async (a) => {
         const s = sessionOf(str(a.id, 'id', 100))
         return `${termLine(s)}\n${termTail(term().replay(s.id).buf, Math.min(READ_MAX, Math.max(1, Number(a.lines) || READ_LINES)))}`
+      },
+    },
+    {
+      name: 'term_close',
+      access: 'run',
+      // (a command still running is lost — the person's yes first, as the close button asks)
+      risk: (a) => (term().list().find((x) => x.id === String(a.id ?? ''))?.busy ? 'risky' : 'write'),
+      description: 'Закрыть терминал приложения (id из term_list). Если в нём ещё идёт команда — после подтверждения пользователя.',
+      inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+      run: async (a) => {
+        const s = sessionOf(str(a.id, 'id', 100))
+        term().kill(s.id)
+        return `Закрыт: ${termLine(s)}`
       },
     },
     {

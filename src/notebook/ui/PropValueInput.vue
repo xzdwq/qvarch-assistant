@@ -2,10 +2,13 @@
 /**
  * One property's value in the properties' panel, edited as its type asks: yes/no — a box; a text — a field with the
  * values the other notes have; a date — typed or picked in the calendar; a number, a list (comma separated) — a
- * field. Written on Enter or leaving the field; Esc — back to what it was.
+ * field; a list of links (the chats a note is given to) — the links, each taken away by its cross. Written on Enter or
+ * leaving the field; Esc — back to what it was.
  */
 import { ref, watch } from 'vue'
-import { propFromText, propText, type PropType, type PropValue } from '@shared/notebook/noteProps'
+import { isLinkList, propFromText, propLinkOf, propText, type PropType, type PropValue } from '@shared/notebook/noteProps'
+import Icon from '@renderer/components/Icon.vue'
+import { openUrl } from '@renderer/lib/links'
 import SuggestInput from '@renderer/components/SuggestInput.vue'
 import DateField from '@renderer/components/DateField.vue'
 import { propValues } from '../workspace/notePropsIndex'
@@ -38,7 +41,16 @@ const fieldCls = 'tw:w-full tw:min-w-0 tw:h-24 tw:px-6 tw:border tw:border-trans
 </script>
 
 <template>
-  <label v-if="EDITORS[type].by === 'check'" class="tw:inline-flex tw:items-center tw:h-24 tw:px-6">
+  <!-- a list of links (a note's chats): each a link, taken away by its cross; written as text — by «YAML» -->
+  <div v-if="isLinkList(value)" class="tw:flex tw:flex-wrap tw:items-center tw:gap-4 tw:min-w-0 tw:py-2 tw:px-4">
+    <span v-for="(item, i) in value" :key="item" class="tw:inline-flex tw:items-center tw:gap-2 tw:max-w-full tw:h-22 tw:pl-7 tw:pr-2 tw:rounded-full tw:bg-accent/12 tw:text-[12px]">
+      <button type="button" class="tw:min-w-0 tw:truncate tw:p-0 tw:border-0 tw:bg-transparent tw:text-accent-fg tw:hover:underline" :title="propLinkOf(item)!.url" data-link @click="openUrl(propLinkOf(item)!.url)">{{ propLinkOf(item)!.label }}</button>
+      <button type="button" class="tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-18 tw:h-18 tw:p-0 tw:border-0 tw:rounded-full tw:bg-transparent tw:text-dim tw:hover:bg-white/10 tw:hover:text-text" title="Убрать" @click="emit('set', value.filter((_, j) => j !== i))">
+        <Icon name="x" :size="10" />
+      </button>
+    </span>
+  </div>
+  <label v-else-if="EDITORS[type].by === 'check'" class="tw:inline-flex tw:items-center tw:h-24 tw:px-6">
     <input type="checkbox" :checked="value === true" @change="emit('set', ($event.target as HTMLInputElement).checked)" />
   </label>
   <DateField v-else-if="EDITORS[type].by === 'date'" :model-value="propText(value)" @update:model-value="(v) => commit(v)" />

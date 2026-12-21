@@ -2,7 +2,7 @@ import type { TraceLine } from './agentLoop'
 import type { DocMemory } from './docAi'
 import type { Touch } from './touches'
 import type { TrajStep } from './trajectory'
-import type { PackLink, PackMessage } from './contextPack'
+import type { ChatDocsSaid, PackLink, PackMessage } from './contextPack'
 import type { Caller } from './trigger'
 import type { TurnHarness } from './harness/report'
 import type { TurnUsage } from './usage'
@@ -29,6 +29,8 @@ export interface TurnRequest {
   /** The note's links, each said in a line; `full` — what `link_read` gives (a task's description…). */
   links: Array<PackLink & { full?: string }>
   folder: string[]
+  /** A panel chat's other documents and folders in the notebook. */
+  chatDocs?: ChatDocsSaid
   /** The discussion as loaded (the question among them). */
   messages: PackMessage[]
   question: number

@@ -49,6 +49,14 @@ export function httpTools(c: ToolCtx): McpTool[] {
       run: (a) => c.ui<string>('httpSave', a),
     },
     {
+      name: 'http_delete',
+      access: 'write',
+      risk: 'risky',
+      description: 'Удалить из раздела HTTP запрос (id или имя) или папку (id, со всем, что в ней) — после подтверждения пользователя.',
+      inputSchema: { type: 'object', properties: { ref: { type: 'string' } }, required: ['ref'] },
+      run: (a) => c.ui<string>('httpDelete', { ref: str(a.ref, 'ref', 300) }),
+    },
+    {
       name: 'http_run',
       access: 'run',
       // (a request that may change the server's data — the person's yes first)

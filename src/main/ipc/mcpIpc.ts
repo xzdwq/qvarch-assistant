@@ -8,7 +8,7 @@ import { Mcp, type McpTool } from '../mcp'
 import type { CronSchedule } from '../cron/cronSchedule'
 import { qvarchTools, type ToolCtx } from '../mcpTools'
 import { CLAUDE_MISSING, commandOf, findClaude, viaShell } from '../agent/claudePath'
-import { saveEntry } from '../tracker/dayEdits'
+import { deleteEntry, putEntries, saveEntry } from '../tracker/dayEdits'
 import { saveTask } from '../tracker/workEdits'
 import { dayActivity } from '../tracker/dayActivity'
 import { emit, handle, listen } from './router'
@@ -17,6 +17,7 @@ import { trialRunId } from '../tools/dbTools'
 import { exportNote } from '../vault/noteExport'
 import { linkPreviews } from '../browser/linkPreview'
 import { PageActions } from '../browser/pageActions'
+import { probePerf } from '../browser/perfProbe'
 import type { Browser } from '../browser'
 
 /** The window's work that may take long (a note's run: its tests, its loops) — waited for up to half an hour. */
@@ -57,6 +58,8 @@ export function registerMcpIpc(app: AppContext, crons: CronSchedule): McpHost {
     findIssues: (q) => app.jira.find(q, 0, 20).items,
     day: (d) => app.store.day(d),
     saveEntry: (d, input, opts) => saveEntry(app, d, input, opts),
+    deleteEntry: (d, id) => deleteEntry(app, d, id),
+    putEntries: (d, list) => putEntries(app, d, list),
     tasks: () => app.store.tasks(),
     activityDay: (d) => dayActivity(app, d),
     saveTask: (t) => saveTask(app, t),
@@ -85,6 +88,7 @@ export function registerMcpIpc(app: AppContext, crons: CronSchedule): McpHost {
       if (!app.browser) throw new Error('Встроенный браузер ещё не открыт — откройте раздел «Браузер»')
       return app.browser.inspectFor(url)
     },
+    probePerf,
     ui: askWindow,
     kinds: () => app.store.cfg.kinds,
     crons,

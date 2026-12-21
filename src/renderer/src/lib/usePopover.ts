@@ -22,6 +22,8 @@ export interface Placed {
   style: Record<string, string>
   up?: boolean
   room?: number
+  /** Held to its element's edges (as wide as a pane): kept inside the window, but no gap off its edges — it stays flush. */
+  flush?: boolean
 }
 /** How a popover is placed by what it opens from (`panel` — its element once shown: its size known). */
 export type Placement = (from: PopoverFrom, panel: HTMLElement | undefined) => Placed
@@ -136,6 +138,8 @@ export function usePopover(anchor: MaybeRefOrGetter<PopoverAnchor>, options: Pop
   const up = ref(false)
   /** the height it has room for, px */
   const room = ref(0)
+  /** placed flush with its element (no gap kept off the window's edges) */
+  let flush = false
   const close = () => void (open.value = false)
   const anchorNow = () => toValue(anchor) ?? undefined
 
@@ -151,6 +155,7 @@ export function usePopover(anchor: MaybeRefOrGetter<PopoverAnchor>, options: Pop
     style.value = { position: 'fixed', ...p.style }
     up.value = !!p.up
     room.value = p.room ?? 0
+    flush = !!p.flush
   }
 
   /**
@@ -162,7 +167,7 @@ export function usePopover(anchor: MaybeRefOrGetter<PopoverAnchor>, options: Pop
     if (!open.value || !el?.isConnected || style.value.display === 'none' || !el.offsetHeight) return
     const a = anchorNow()
     const box = { left: el.offsetLeft, top: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight }
-    const fit = fitInView(box, { width: window.innerWidth, height: window.innerHeight }, a && !isElement(a) ? a : undefined)
+    const fit = fitInView(box, { width: window.innerWidth, height: window.innerHeight }, a && !isElement(a) ? a : undefined, flush ? 0 : undefined)
     if (!fit) return
     style.value = { ...style.value, left: `${fit.left}px`, top: `${fit.top}px`, right: 'auto', bottom: 'auto', ...(fit.maxHeight ? { maxHeight: `${fit.maxHeight}px`, overflowY: 'auto' } : {}) }
   }

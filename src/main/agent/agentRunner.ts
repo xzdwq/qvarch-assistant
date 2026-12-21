@@ -53,14 +53,21 @@ interface TurnRun {
   onTrace: (t: TraceLine) => void
   /** Each step of the model (the turn's trajectory; a provider that runs its own loop — none). */
   onModel: (m: ModelTrace) => void
-  /** A tool of a harness elsewhere, as it told (its trajectory's steps). */
+  /** A tool run outside our loop (a harness elsewhere, Claude Code's own), as it told (its trajectory's steps). */
   onRemoteTool: (t: RemoteTool) => void
+  /** The turn's clock: ms from its start (a step told from outside is timed by it). */
+  clock: () => number
   /** The conversation's id at a harness (each chat and agent its own). */
   session: string
   /** What is new before each answer to the model (our loop only: a provider with its own loop is not told). */
   beforeAnswer?: () => Promise<string | undefined>
   /** The tools of each step (our loop only; none — all of `tools`). */
   toolsNow?: () => ToolSpec[]
+}
+/** A tool run outside our loop, told: a step of the trajectory and a line of the chat's steps. */
+const toldTool = (r: TurnRun) => (t: RemoteTool) => {
+  r.onRemoteTool(t)
+  r.onTrace({ tool: t.name, args: (t.args ?? '').slice(0, 160), ok: !t.failed, result: (t.result ?? '').slice(0, 160) })
 }
 /** How each protocol runs a turn, lists its models, says its errors (the compiler checks none is missing). */
 interface ProtocolRunner {
@@ -136,7 +143,8 @@ const RUNNERS: Record<AgentProtocol, ProtocolRunner> = {
       try {
         // (the chat's folders first: it works in the first one; the profile's project besides)
         const [project, ...dirs] = [...r.places, ...(r.profile.project ? [r.profile.project] : [])]
-        return await claudeCodeTurn({ system: r.pack.system, prompt: r.pack.prompt, model: r.profile.model || undefined, project, dirs, env: parseEnvLines(r.profile.env), mcp: { url: open.url, token: open.token }, signal: r.signal })
+        // (its own Read / Grep / Glob seen too: the chat's steps and the journal show what it read)
+        return await claudeCodeTurn({ system: r.pack.system, prompt: r.pack.prompt, model: r.profile.model || undefined, project, dirs, env: parseEnvLines(r.profile.env), mcp: { url: open.url, token: open.token }, signal: r.signal, onTool: toldTool(r), clock: r.clock })
       } finally {
         open.close()
       }
@@ -182,10 +190,7 @@ const RUNNERS: Record<AgentProtocol, ProtocolRunner> = {
       const p = r.profile
       const base = baseUrlOf(p)
       if (!base) throw new Error(`Укажите адрес агента «${p.name}» (до /v1)`)
-      const live = (t: RemoteTool) => {
-        r.onRemoteTool(t)
-        r.onTrace({ tool: t.name, args: (t.args ?? '').slice(0, 160), ok: !t.failed, result: (t.result ?? '').slice(0, 160) })
-      }
+      const live = toldTool(r)
       return harnessTurn({
         baseUrl: base,
         key: needKey(p, r.key) || undefined,
@@ -310,10 +315,10 @@ export class AgentRunner {
         this.compact && plain
           ? await this.compact.talk(`${req.room}:${profile.id}`, req.messages, req.question, budget, (s, p) => plain(profile, this.store.key(profile.id), modelMask.text(s), modelMask.text(p)), ac.signal)
           : { messages: req.messages, question: req.question }
-      const pack = masked(buildPack({ agentName: req.agentName, owner: req.owner, instructions: profile.instructions, doc: req.doc, links: req.links, folder: req.folder, places, ...talk, budget, tools: !runner.ownTools, areas: areasAtHand(!!req.doc), ...(req.memory ? { memory: req.memory } : {}), ...(req.harness ? { harness: req.harness.system } : {}), ...appPack(req, this.guides()) }))
+      const pack = masked(buildPack({ agentName: req.agentName, owner: req.owner, instructions: profile.instructions, doc: req.doc, links: req.links, folder: req.folder, ...(req.chatDocs ? { chatDocs: req.chatDocs } : {}), places, ...talk, budget, tools: !runner.ownTools, areas: areasAtHand(!!req.doc), ...(req.memory ? { memory: req.memory } : {}), ...(req.harness ? { harness: req.harness.system } : {}), ...appPack(req, this.guides()) }))
       given = { system: pack.system, prompt: pack.prompt }
-      traj.given(pack, Date.now() - t0, req.messages[req.question]?.text ?? '', { memory: !!req.memory?.memory, links: req.links.length, messages: req.messages.length })
-      const out = await runner.turn({ profile, key: this.store.key(profile.id), pack, tools, places, signal: ac.signal, onTrace: (t) => void trace.push(t), onModel: (m) => traj.model(m), onRemoteTool: (t) => traj.remote(t), session: `qvarch-${req.room}-${profile.id}`, beforeAnswer: async () => [takeSteer(steers), await place.news()].filter(Boolean).join('\n\n') || undefined, toolsNow: place.toolsNow(tools) }, this.host)
+      traj.given(pack, Date.now() - t0, req.messages[req.question]?.text ?? '', { memory: !!req.memory?.memory, links: req.links.length, messages: req.messages.length, places })
+      const out = await runner.turn({ profile, key: this.store.key(profile.id), pack, tools, places, signal: ac.signal, onTrace: (t) => void trace.push(t), onModel: (m) => traj.model(m), onRemoteTool: (t) => traj.remote(t), clock: traj.clock, session: `qvarch-${req.room}-${profile.id}`, beforeAnswer: async () => [takeSteer(steers), await place.news()].filter(Boolean).join('\n\n') || undefined, toolsNow: place.toolsNow(tools) }, this.host)
       const said = harness ? harness.ended(out.text) : { text: out.text }
       return answer({ text: said.text, ...(out.note ? { note: out.note } : {}), ...(said.harness ? { harness: said.harness } : {}), ...(out.usage ? { usage: out.usage } : {}) })
     } catch (e) {

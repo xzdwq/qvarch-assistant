@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { emptyHttpDoc, newRequest, type HttpDoc } from '../../src/shared/http'
-import { httpOutline, httpRequestOf, httpRequestText, httpRunText, upsertHttpRequest } from '../../src/shared/httpAgent'
+import { httpOutline, httpRequestOf, httpRequestText, httpRunText, removeHttpNode, upsertHttpRequest } from '../../src/shared/httpAgent'
 import { termTail } from '../../src/shared/shell/termText'
 
 const doc = (): HttpDoc => ({ ...emptyHttpDoc(), items: [], vars: [{ on: true, key: 'token', value: 's', secret: true }] })
@@ -31,6 +31,18 @@ describe('HTTP for an agent', () => {
     expect(() => upsertHttpRequest(d, { id: 'nope' })).toThrow(/Нет запроса/)
     d.items.push({ ...newRequest('Same') }, { ...newRequest('Same') })
     expect(() => httpRequestOf(d, 'Same')).toThrow(/несколько/)
+  })
+  it('a request (by name) and a folder (by id, with all in it) deleted; an unknown one said', () => {
+    const d = doc()
+    const a = upsertHttpRequest(d, { folder: 'Api', name: 'A' })
+    upsertHttpRequest(d, { name: 'Top' })
+    expect(removeHttpNode(d, 'A')).toContain('«A»')
+    expect(httpOutline(d)).not.toContain(a.id)
+    const folder = d.items.find((n) => n.type === 'folder')!
+    upsertHttpRequest(d, { folder: 'Api', name: 'B' })
+    expect(removeHttpNode(d, folder.id)).toContain('папка')
+    expect(d.items.map((n) => n.name)).toEqual(['Top'])
+    expect(() => removeHttpNode(d, 'nope')).toThrow(/Нет запроса/)
   })
   it('a request and a run read as text; a long body cut', () => {
     const r = newRequest('X')

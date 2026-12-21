@@ -187,6 +187,14 @@ export function moveProp(text: string, key: string, to: number): string {
   return lines.join('\n')
 }
 
+/** A list item that is a Markdown link (`[label](url)`): its label and address (none — not a link). */
+export function propLinkOf(item: string): { label: string; url: string } | undefined {
+  const m = /^\[([^\]]*)\]\(([^)\s]+)\)$/.exec(item.trim())
+  return m ? { label: m[1].trim() || m[2], url: m[2] } : undefined
+}
+/** A list of links only (shown as links, each taken away by its own cross). */
+export const isLinkList = (v: PropValue): v is string[] => Array.isArray(v) && v.length > 0 && v.every((x) => !!propLinkOf(x))
+
 /** A value shown as text (a list — comma separated, yes/no in words). */
 export function propText(v: PropValue): string {
   if (Array.isArray(v)) return v.join(', ')

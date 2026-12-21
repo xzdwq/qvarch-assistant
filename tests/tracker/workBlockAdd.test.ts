@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canAiEdit, parseDayKey, parseDayTime } from '../../src/shared/tracker/aiBlocks'
+import { isAiDraft, parseDayKey, parseDayTime } from '../../src/shared/tracker/aiBlocks'
 
 describe('parseDayTime', () => {
   it('a day and HH:MM — local time', () => {
@@ -29,11 +29,11 @@ describe('parseDayKey', () => {
   })
 })
 
-describe('canAiEdit', () => {
+describe('isAiDraft', () => {
   it('only an AI draft the person has not touched', () => {
-    expect(canAiEdit({ source: 'ai', aiDraft: true })).toBe(true)
-    expect(canAiEdit({ source: 'ai' })).toBe(false)
-    expect(canAiEdit({ source: 'manual', aiDraft: true })).toBe(false)
-    expect(canAiEdit({ source: 'outlook' })).toBe(false)
+    expect(isAiDraft({ source: 'ai', aiDraft: true })).toBe(true)
+    expect(isAiDraft({ source: 'ai' })).toBe(false)
+    expect(isAiDraft({ source: 'manual', aiDraft: true })).toBe(false)
+    expect(isAiDraft({ source: 'outlook' })).toBe(false)
   })
 })

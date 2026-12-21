@@ -30,6 +30,11 @@ describe('a Claude Code turn: its command line', () => {
     expect(valuesOf(args, '--add-dir')).toEqual(['C:\\p'])
     expect(valuesOf(args, '--model')).toEqual(['opus'])
   })
+  it('its events streamed: its own tools seen as they run (stream-json needs --verbose with -p)', () => {
+    const args = claudeArgs(files, all)
+    expect(valuesOf(args, '--output-format')).toEqual(['stream-json'])
+    expect(args).toContain('--verbose')
+  })
   it('an older Claude Code without the options — run as before (never «unknown option»)', () => {
     const args = claudeArgs(files, new Set())
     expect(args).not.toContain('--tools')
