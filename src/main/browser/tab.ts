@@ -46,7 +46,8 @@ export interface Tab {
   /** Its page plays media now: never asleep, never slowed down in the background. */
   playing?: boolean
 }
-export type Box = { x: number; y: number; w: number; h: number }
+/** A box of the window; `radius` — the native view's corners rounded (it reaches a corner of a rounded block). */
+export type Box = { x: number; y: number; w: number; h: number; radius?: number }
 /** Where a visible tab's page goes (the renderer's rectangle), its docked tools, its device-mode scale. */
 export type Rect = Box & { id: string; dev?: Box; scale?: number }
 

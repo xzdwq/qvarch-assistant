@@ -50,7 +50,7 @@ const date = computed(() => new Date(now.value).toLocaleDateString('ru-RU', { da
 </script>
 
 <template>
-  <footer class="sb tw:flex-none tw:flex tw:items-center tw:gap-12 tw:h-24 tw:py-0 tw:px-10 tw:border-t tw:border-t-border tw:bg-panel tw:text-muted tw:font-data tw:text-[10.5px] tw:tracking-[0.05em] tw:whitespace-nowrap tw:overflow-hidden tw:select-none tw:@container">
+  <footer class="sb tw:flex-none tw:flex tw:items-center tw:gap-12 tw:h-24 tw:py-0 tw:px-10 tw:bg-shell tw:text-muted tw:font-data tw:text-[10.5px] tw:tracking-[0.05em] tw:whitespace-nowrap tw:overflow-hidden tw:select-none tw:@container">
     <span class="it tw:group/it tw:inline-flex tw:items-center tw:gap-6 tw:flex-none tw:[&.live]:not-[&.call]:text-up-fg tw:[&.call]:text-down-fg" :class="live.inCall ? 'call' : 'live'" :title="live.inCall ? 'Идёт созвон — он попадёт в день сам' : 'Qvarch работает'">
       <i class="led tw:w-6 tw:h-6 tw:rounded-[50%] tw:bg-dim tw:group-[.live]/it:not-group-[.call]/it:bg-up tw:group-[.live]/it:not-group-[.call]/it:[box-shadow:0_0_6px_color-mix(in_srgb,var(--up)_60%,transparent)] tw:group-[.call]/it:bg-down tw:group-[.call]/it:[box-shadow:0_0_6px_color-mix(in_srgb,var(--down)_70%,transparent)] tw:group-[.call]/it:animate-[Shared-blink-35_1s_steps(2)_infinite]"></i>{{ live.inCall ? `CALL${live.callApp ? ` · ${live.callApp}` : ''}` : 'LIVE' }}
     </span>

@@ -18,7 +18,7 @@ import { homeless } from '@nb/workspace/treeFacts'
 import type { ChatRoomActions } from '@nb/workspace/chatRoomActions'
 import type { ChatStatus } from '@shared/agent/chatStatus'
 import { chatGroups, forkTree } from '@shared/agent/ownChats'
-import { byUpdate, type RowBadge } from '@shared/agent/panelList'
+import { sortChats, type PanelSort, type RowBadge } from '@shared/agent/panelList'
 import ForkLines from './ForkLines.vue'
 import ChatRoomRow from './ChatRoomRow.vue'
 import { FORK_LEVEL, FORK_PAD } from './forkLines'
@@ -43,12 +43,16 @@ const props = withDefaults(
     groupOf?: (r: ChatRoom) => string
     /** The head of the chats with no group. */
     noneHead?: string
+    /** Flat: the heads in a fixed order (the days), else as their first chats come. */
+    groupOrder?: readonly string[]
+    /** Flat: how the chats are ordered (the pinned on top always). */
+    sort?: PanelSort
     /** What a chat is bound to, shown on its row (its notes, its folders). */
     badgesOf?: (r: ChatRoom) => RowBadge[]
     /** A chat marked as lost (in no note while it should be in one); none — the notes' rule (`notes`). */
     lostOf?: (r: ChatRoom) => boolean
   }>(),
-  { sections: true, notes: true, empty: 'Чатов пока нет', noneHead: 'Без папки' },
+  { sections: true, notes: true, empty: 'Чатов пока нет', noneHead: 'Без папки', sort: 'updated' },
 )
 const emit = defineEmits<{ pick: [room: ChatRoom] }>()
 
@@ -74,9 +78,9 @@ type ListRow = FeedRow & { tree?: { last: boolean; rails: boolean[]; kids: boole
 const parts = computed((): Array<{ head: string; rows: ListRow[] }> => {
   const list = props.rooms.filter(matches)
   if (props.sections) return feedParts(feedSections(list))
-  // (flat: the pinned on top, then the latest updated; a branch or a fork under its chat)
-  const rows = byUpdate(list, pinnedChats.value)
-  const groups = props.groupOf ? chatGroups(rows, props.groupOf, props.noneHead) : [{ head: '', rows }]
+  // (flat: the pinned on top, then by the sort; a branch or a fork under its chat)
+  const rows = sortChats(list, pinnedChats.value, props.sort)
+  const groups = props.groupOf ? chatGroups(rows, props.groupOf, props.noneHead, props.groupOrder) : [{ head: '', rows }]
   const kindOf = (r: ChatRoom, depth: number): FeedRowKind => (!depth ? 'main' : r.parent ? 'branch' : 'fork')
   return groups.map((g) => ({
     head: g.head,
@@ -116,7 +120,7 @@ const item = 'tw:flex tw:items-center tw:gap-8 tw:py-6 tw:px-10 tw:border-0 tw:r
 
 <template>
   <div class="tw:flex-1 tw:min-h-0 tw:flex tw:flex-col">
-    <div class="tw:flex-none tw:flex tw:items-center tw:gap-6 tw:h-30 tw:mx-8 tw:mb-4 tw:px-8 tw:border tw:border-border-2 tw:rounded-r2 tw:bg-field">
+    <div class="tw:flex-none tw:flex tw:items-center tw:gap-6 tw:h-30 tw:mx-8 tw:mt-8 tw:mb-4 tw:px-8 tw:border tw:border-border-2 tw:rounded-r2 tw:bg-field">
       <Icon name="search" :size="12" class="tw:flex-none tw:text-muted" />
       <input v-model="q" class="tw:flex-1 tw:min-w-0 tw:h-full tw:p-0 tw:border-0 tw:bg-transparent tw:text-[12.5px] tw:outline-none" placeholder="Поиск по чатам или ссылка на чат" spellcheck="false" />
       <slot name="tools" />

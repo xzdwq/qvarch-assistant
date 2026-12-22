@@ -17,8 +17,12 @@ const { devFits, devH, devW, devSide, dragDev, devRef, areaRef, pageRef } = view
 
 <template>
   <div class="page tw:group/page tw:[&.dright]:flex-row tw:flex-1 tw:min-h-0 tw:flex tw:flex-col tw:bg-bg" :class="{ dright: devSide === 'right' && byId(p.active)?.devtools }">
+  <div class="tw:flex-1 tw:min-h-0 tw:min-w-0 tw:flex tw:flex-col">
+  <!-- a 2px strip under the bars, the page's loading runs in it: the bars' bottom line stays theirs, the page's rounded corners start clear of it -->
+  <div class="tw:relative tw:flex-none tw:h-2 tw:overflow-hidden">
+    <div v-if="byId(p.active)?.loading" class="lbar tw:absolute tw:inset-0 tw:[background:linear-gradient(90deg,transparent,var(--accent),transparent)] tw:[&&]:bg-size-[50%_100%] tw:animate-[BrowserView-bv-load_1s_linear_infinite]"></div>
+  </div>
   <div :ref="(el) => pageRef(p.id, el)" class="pg tw:relative tw:flex-1 tw:min-h-0 tw:overflow-hidden tw:[container:pg/inline-size]">
-    <div v-if="byId(p.active)?.loading" class="lbar tw:absolute tw:top-0 tw:left-0 tw:right-0 tw:z-2 tw:h-2 tw:[background:linear-gradient(90deg,transparent,var(--accent),transparent)] tw:[&&]:bg-size-[50%_100%] tw:animate-[BrowserView-bv-load_1s_linear_infinite]"></div>
     <!-- the start page -->
     <StartPage v-if="p.active && isBlank(byId(p.active)?.url)" />
     <!-- the page did not open -->
@@ -32,6 +36,7 @@ const { devFits, devH, devW, devSide, dragDev, devRef, areaRef, pageRef } = view
         </div>
       </template>
     </template>
+  </div>
   </div>
   <!-- the developer tools, docked under the page -->
   <template v-if="p.active && pageShown(p.active) && byId(p.active)?.devtools">

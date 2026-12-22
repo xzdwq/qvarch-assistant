@@ -12,12 +12,12 @@ function cssVar(contrast: string, name: string): string | undefined {
 }
 
 describe('theme', () => {
-  it("the window's frame colours equal the contrast's --bg / --text-2 in theme.css", () => {
+  it("the window's frame colours equal the contrast's --shell / --text-2 in theme.css", () => {
     for (const c of CONTRASTS) {
-      expect(cssVar(c, 'bg')).toBe(WINDOW_FRAME[c].bg)
+      expect(cssVar(c, 'shell')).toBe(WINDOW_FRAME[c].bg)
       expect(cssVar(c, 'text-2')).toBe(WINDOW_FRAME[c].symbol)
     }
-    expect(themeBg({ ...DEFAULT_THEME, contrast: 'normal' })).toBe('#0a0d12')
+    expect(themeBg({ ...DEFAULT_THEME, contrast: 'normal' })).toBe('#050709')
     expect(themeSymbol({ ...DEFAULT_THEME, contrast: 'high' })).toBe('#cfd6e0')
   })
 

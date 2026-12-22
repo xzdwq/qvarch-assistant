@@ -31,6 +31,7 @@
   --color-black: #000;
   /* surfaces */
   --color-bg: var(--bg);
+  --color-shell: var(--shell);
   --color-panel: var(--panel);
   --color-panel-2: var(--panel-2);
   --color-panel-3: var(--panel-3);
@@ -87,6 +88,8 @@
   --radius-r1: var(--r1);
   --radius-r2: var(--r2);
   --radius-r3: var(--r3);
+  --radius-frame: var(--r-frame);
+  --radius-frame-in: var(--r-frame-in);
   /* the popovers' shadow */
   --shadow-pop: var(--shadow);
 }

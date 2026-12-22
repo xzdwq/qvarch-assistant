@@ -194,3 +194,10 @@
     transform: translateX(-24px);
   }
 }
+/* the agent panel over the screen on the right: in from its edge */
+@keyframes AgentPanel-slide-right {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}

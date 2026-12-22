@@ -1,4 +1,4 @@
-import { onBeforeUnmount, onMounted, reactive, ref, shallowReactive, shallowRef, watch } from 'vue'
+import { onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import type { Bookmark, BrowserEventArgs, BrowserTab, RecItem, RecState } from '@shared/browser'
 import { urlHost } from '@shared/url'
 import { isPinned, isTabGroupColor, normalizeStrip, TAB_GROUP_COLORS, type StripPane, type TabGroup } from '@shared/browser/tabStrip'
@@ -19,12 +19,6 @@ export const checkProblems = shallowRef<CheckProblem[]>([])
 /** «Карта API»: its sites (host, endpoints, calls), news of it (a change) as a counter. */
 export const apiMapHosts = shallowRef<Array<{ host: string; endpoints: number; calls: number; last: number }>>([])
 export const apiMapTick = ref(0)
-/**
- * Parts of the window's own layout that float over the sections (the terminal's popped panel), each registered by
- * itself while it floats: the browser's native pages are given only what they leave clear (shared/browser/pageRoom
- * clearOf) — a native page is drawn over the window, it never stands on them.
- */
-export const floatingPanels = shallowReactive(new Set<HTMLElement>())
 /** A handler of the browser's news: its name, then its payload (typed by BrowserEvents). */
 type Listener = (...e: BrowserEventArgs) => void
 const listeners = new Set<Listener>()

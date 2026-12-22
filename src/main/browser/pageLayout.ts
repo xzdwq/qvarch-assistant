@@ -67,11 +67,23 @@ export class PageLayout {
     }
     this.shownIds.clear()
   }
+  /** Each view's corners as set last (set again only when they change). */
+  private radii = new WeakMap<WebContentsView, number>()
+  /** A view's corners: rounded where the renderer says (it reaches a rounded block's corner), else square. */
+  private round(v: WebContentsView, radius: number | undefined): void {
+    const r = typeof radius === 'number' && Number.isFinite(radius) ? Math.max(0, Math.round(radius)) : 0
+    if (this.radii.get(v) === r) return
+    this.radii.set(v, r)
+    v.setBorderRadius(r)
+  }
   /** Where the visible pages go (the renderer's rectangles); every other page hides. */
   layout(rects: Rect[]): void {
     this.lastRects = rects
     const want = new Set(rects.map((r) => r.id))
-    const put = (v: WebContentsView, b: Box) => v.setBounds(snapInside(b))
+    const put = (v: WebContentsView, b: Box) => {
+      v.setBounds(snapInside(b))
+      this.round(v, b.radius)
+    }
     for (const [id, t] of this.host.tabs) {
       const r = rects.find((x) => x.id === id)
       if (r && r.w > 1 && r.h > 1) {

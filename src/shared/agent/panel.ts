@@ -1,6 +1,21 @@
-/** How the agent panel is shown: over the screen, or docked on the left (the sections narrowed beside it). */
+/** How the agent panel is shown: over the screen, or docked on its side (the sections narrowed beside it). */
 export const AGENT_PANEL_MODES = ['popup', 'docked'] as const
 export type AgentPanelMode = (typeof AGENT_PANEL_MODES)[number]
+export const AGENT_PANEL_MODE_LOOK: Record<AgentPanelMode, { icon: string; label: string }> = {
+  popup: { icon: 'layers', label: 'Поверх экрана' },
+  docked: { icon: 'pin', label: 'Закреплена рядом' },
+}
+
+/** The window's side the panel is on (docked beside the sections or shown over them). */
+export const AGENT_PANEL_SIDES = ['left', 'right'] as const
+export type AgentPanelSide = (typeof AGENT_PANEL_SIDES)[number]
+export const AGENT_PANEL_SIDE_LOOK: Record<AgentPanelSide, { icon: string; label: string }> = {
+  left: { icon: 'arrowLeft', label: 'Слева' },
+  right: { icon: 'arrowRight', label: 'Справа' },
+}
+
+/** The width its inner edge dragged to `x` gives (the edge facing the sections: the right one on the left side). */
+export const gripWidth = (side: AgentPanelSide, box: { left: number; right: number }, x: number): number => (side === 'left' ? x - box.left : box.right - x)
 
 /** The panel's width, px. */
 export const PANEL_WIDTH = { min: 320, initial: 420, max: 760 } as const

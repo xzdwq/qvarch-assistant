@@ -50,6 +50,9 @@
   --r1: 2px;
   --r2: 3px;
   --r3: 6px;
+  /* the window's blocks (the chat panel, the sections, the terminal) and what sits in one 6px in (corners concentric) */
+  --r-frame: 14px;
+  --r-frame-in: 8px;
   --shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
   /* a menu's shadow; a popover's with the accent along its top; an active tab's accent underline; an accent ring */
   --shadow-menu: 0 14px 34px rgba(0, 0, 0, 0.55);

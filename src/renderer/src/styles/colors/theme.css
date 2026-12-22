@@ -5,7 +5,8 @@
  */
 :root,
 :root[data-contrast='soft'] {
-  /* surfaces */
+  /* surfaces (shell — the window's ground around its blocks, a step darker than them) */
+  --shell: #080b0f;
   --bg: #0d1117;
   --panel: #161b22;
   --panel-2: #1a212b;
@@ -29,6 +30,7 @@
 }
 
 :root[data-contrast='normal'] {
+  --shell: #050709;
   --bg: #0a0d12;
   --panel: #141920;
   --panel-2: #1a212b;
@@ -49,6 +51,7 @@
 }
 
 :root[data-contrast='high'] {
+  --shell: #020304;
   --bg: #06080b;
   --panel: #11151b;
   --panel-2: #181e27;

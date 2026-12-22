@@ -21,7 +21,7 @@ export const withPin = (pinned: readonly string[], id: string, on: boolean): str
  * kept — the chats needing the person lead their group and bring it up), the rows with no key last, under `none`.
  * One group only and that one keyless — no head at all.
  */
-export function chatGroups<T>(rows: readonly T[], keyOf: (row: T) => string, none: string): Array<{ head: string; rows: T[] }> {
+export function chatGroups<T>(rows: readonly T[], keyOf: (row: T) => string, none: string, order?: readonly string[]): Array<{ head: string; rows: T[] }> {
   const groups = new Map<string, T[]>()
   for (const r of rows) {
     const k = keyOf(r)
@@ -30,6 +30,11 @@ export function chatGroups<T>(rows: readonly T[], keyOf: (row: T) => string, non
     else groups.set(k, [r])
   }
   const keyed = [...groups].filter(([k]) => k)
+  // (heads of a fixed order — the days: by it; a head it does not know — after, as it came)
+  if (order) {
+    const rank = (k: string) => (order.includes(k) ? order.indexOf(k) : order.length)
+    keyed.sort(([a], [b]) => rank(a) - rank(b))
+  }
   const loose = groups.get('') ?? []
   if (!keyed.length) return [{ head: '', rows: loose }]
   return [...keyed.map(([head, list]) => ({ head, rows: list })), ...(loose.length ? [{ head: none, rows: loose }] : [])]

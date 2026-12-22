@@ -9,7 +9,8 @@ import type { TableFileApi } from '../tableData'
 import type { ValueFileApi } from '../valueFiles'
 
 /** A rectangle of the window (px). */
-type Rect = { x: number; y: number; w: number; h: number }
+/** A page's box in the window; `radius` — its corners rounded (it reaches a corner of a rounded block of the layout). */
+type Rect = { x: number; y: number; w: number; h: number; radius?: number }
 
 /** The Браузер section and the services called by method name (test files, SQL, extensions, table and value files). */
 export interface QaBrowserApi {

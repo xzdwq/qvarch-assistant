@@ -1,6 +1,6 @@
 import { inject, nextTick, onBeforeUnmount, onMounted, provide, ref, type InjectionKey, type Ref } from 'vue'
-import { AGENT_PANEL_MODES, PANEL_WIDTH, isPanelKey, type AgentPanelMode } from '@shared/agent/panel'
-import { PANEL_GROUPINGS, type PanelGrouping } from '@shared/agent/panelList'
+import { AGENT_PANEL_MODES, AGENT_PANEL_SIDES, PANEL_WIDTH, isPanelKey, type AgentPanelMode, type AgentPanelSide } from '@shared/agent/panel'
+import { PANEL_GROUPINGS, PANEL_SORTS, type PanelGrouping, type PanelSort } from '@shared/agent/panelList'
 import { storedRef } from '@renderer/lib/storedRef'
 import { openChatsInPanel, roomOf } from '@renderer/lib/chat'
 import { onAppLink } from '@renderer/lib/links'
@@ -8,12 +8,15 @@ import { parseChatLink } from '@shared/notebook/links'
 import { ownChatIds } from '@renderer/lib/ownChats'
 import { isLocal } from '@renderer/lib/localChatRooms'
 
-/** The agent panel's state: shown or not, how, its list's grouping, which chat is open in it, how wide. */
+/** The agent panel's state: shown or not, how and on which side, its list's grouping and order, which chat is open in it, how wide. */
 export interface AgentPanelState {
   open: Ref<boolean>
   mode: Ref<AgentPanelMode>
-  /** How its list of every chat is grouped. */
+  /** The window's side it is on. */
+  side: Ref<AgentPanelSide>
+  /** How its list of every chat is grouped and ordered. */
   group: Ref<PanelGrouping>
+  sort: Ref<PanelSort>
   /** The chat open in it (none — the list). */
   room: Ref<string | undefined>
   width: Ref<number>
@@ -51,7 +54,9 @@ export function provideAgentPanel(): AgentPanelState {
   const state: AgentPanelState = {
     open,
     mode: oneOf(AGENT_PANEL_MODES, storedRef<AgentPanelMode>('qa.agent.panel.mode', 'popup'), 'popup'),
+    side: oneOf(AGENT_PANEL_SIDES, storedRef<AgentPanelSide>('qa.agent.panel.side', 'left'), 'left'),
     group: oneOf(PANEL_GROUPINGS, storedRef<PanelGrouping>('qa.agent.panel.group', 'places'), 'places'),
+    sort: oneOf(PANEL_SORTS, storedRef<PanelSort>('qa.agent.panel.sort', 'updated'), 'updated'),
     room,
     width: storedRef('qa.agent.panel.width', PANEL_WIDTH.initial),
     toggle: () => void (open.value = !open.value),

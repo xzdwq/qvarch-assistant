@@ -1,11 +1,11 @@
 import type { ChatRoom } from '@shared/transport/chat'
 import { APP_SECTION_LABEL } from '@shared/appSections'
 import { placeName } from '@shared/agent/places'
-import { bindBadge, chatSection, PANEL_GROUPING_LOOK, type PanelGrouping, type RowBadge } from '@shared/agent/panelList'
+import { bindBadge, chatSection, chatTimeFor, DATE_GROUP_LABEL, dateGroup, PANEL_GROUPING_LOOK, type PanelGrouping, type PanelSort, type RowBadge } from '@shared/agent/panelList'
+import { isPinned, ownChatIds } from '@renderer/lib/ownChats'
 import { placeOf, placesOf } from '@renderer/lib/agent/places'
 import { boundOf, homeOf } from '@renderer/lib/agent/roomDocs'
 import { keptSection } from '@renderer/lib/agent/roomSections'
-import { ownChatIds } from '@renderer/lib/ownChats'
 import { isLocal } from '@renderer/lib/localChatRooms'
 import { homeless } from '@nb/workspace/treeFacts'
 
@@ -19,18 +19,21 @@ const isOwn = (r: ChatRoom) => ownChatIds.value.has(r.id) || isLocal(r.id)
 /** A chat that lives in a note (found in the notebook here, or a note's by what the server says). */
 const inNote = (r: ChatRoom) => !!homeOf(r.id) || (!isOwn(r) && !homeless(r))
 
-/** The group of a chat by each grouping ('' — none). */
-export const PANEL_GROUP_OF: Record<PanelGrouping, ((r: ChatRoom) => string) | undefined> = {
-  places: (r) => {
+/** The group of a chat by each grouping ('' — none); the days — by the time the list is sorted by. */
+const GROUP_OF: Record<PanelGrouping, ((sort: PanelSort) => (r: ChatRoom) => string) | undefined> = {
+  // («today» taken each time the list is made: the rooms change — it is made anew, as the rows' dates are)
+  dates: (sort) => (r) => DATE_GROUP_LABEL[isPinned(r.id) ? 'pinned' : dateGroup(chatTimeFor(r, sort), new Date())],
+  places: () => (r) => {
     const p = placeOf(r.id)
     return p ? placeName(p) : ''
   },
-  sections: (r) => {
+  sections: () => (r) => {
     const s = chatSection(r, inNote(r), keptSection(r.id))
     return s ? APP_SECTION_LABEL[s] : ''
   },
   none: undefined,
 }
+export const panelGroupOf = (g: PanelGrouping, sort: PanelSort): ((r: ChatRoom) => string) | undefined => GROUP_OF[g]?.(sort)
 export const noneHeadOf = (g: PanelGrouping): string => PANEL_GROUPING_LOOK[g].none
 
 /** A chat lost: not one's own, yet in none of one's notes. */

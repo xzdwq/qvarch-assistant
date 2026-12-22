@@ -6,6 +6,8 @@ import Icon from '../../components/Icon.vue'
 import { focusArea, focusedArea, setSplitHost, split } from '../../lib/appSplit'
 import { closeSplit, isKept, sectionLook, swapSplit, view, type BarView } from '../../lib/views'
 import PlainSection from './PlainSection.vue'
+import { appZoom } from '../../lib/appZoom'
+import { windowBlock } from '../../lib/windowBlocks'
 
 /**
  * The split's area: its head (the section, the areas swapped, its side, closed), the box its section is shown in (a
@@ -62,15 +64,19 @@ function onEdgeDown(e: PointerEvent): void {
 
 <template>
   <section
-    class="splitpane tw:flex tw:min-w-0 tw:min-h-0 tw:bg-bg"
+    class="splitpane tw:flex tw:min-w-0 tw:min-h-0"
     :class="FLOW[split.side]"
     :style="{ flex: `0 0 ${(split.size * 100).toFixed(2)}%` }"
     @pointerdown.capture="focusArea('split')"
     @focusin="focusArea('split')"
   >
-    <span class="tw:flex-none tw:bg-border tw:hover:bg-accent/60 tw:[&.on]:bg-accent/80" :class="[across ? 'tw:w-5 tw:cursor-col-resize' : 'tw:h-5 tw:cursor-row-resize', { on: dragging }]" title="Потяните — размер области" @pointerdown="onEdgeDown"></span>
-    <!-- framed: the split's area stands apart from the main one (lit while it has the keyboard) -->
-    <div class="tw:flex-1 tw:flex tw:flex-col tw:min-w-0 tw:min-h-0 tw:m-6 tw:border tw:border-accent/35 tw:rounded-r3 tw:overflow-hidden tw:[box-shadow:var(--shadow-menu)] tw:[&.on]:border-accent/80" :class="{ on: focusedArea === 'split' }">
+    <!-- the gap between the two blocks is the edge to drag (a line shown in it while hovered, dragged) -->
+    <span class="tw:group/edge tw:flex-none tw:flex tw:items-center tw:justify-center" :class="[across ? 'tw:w-6 tw:cursor-col-resize' : 'tw:h-6 tw:cursor-row-resize', { on: dragging }]" title="Потяните — размер области" @pointerdown="onEdgeDown">
+      <i class="tw:rounded-[2px] tw:bg-border-2 tw:opacity-0 tw:group-hover/edge:opacity-100 tw:group-hover/edge:bg-accent tw:group-[.on]/edge:opacity-100 tw:group-[.on]/edge:bg-accent" :class="across ? 'tw:w-3 tw:h-36' : 'tw:h-3 tw:w-36'"></i>
+    </span>
+    <!-- a block of the window of its own, as the main one (its line lit while it has the keyboard); its content at the app's zoom -->
+    <div v-bind="windowBlock" class="tw:flex-1 tw:flex tw:min-w-0 tw:min-h-0 tw:border tw:border-accent/35 tw:rounded-frame tw:bg-bg tw:overflow-hidden tw:[&.on]:border-accent/80" :class="{ on: focusedArea === 'split' }">
+    <div class="tw:flex-1 tw:flex tw:flex-col tw:min-w-0 tw:min-h-0" :style="{ zoom: appZoom / 100 }">
     <header class="tw:flex-none tw:flex tw:items-center tw:gap-4 tw:h-30 tw:pl-10 tw:pr-4 tw:border-b tw:border-b-border tw:bg-panel tw:whitespace-nowrap tw:overflow-hidden">
       <Icon :name="look.icon" :size="13" class="tw:text-accent-fg" />
       <span class="tw:min-w-0 tw:truncate tw:font-data tw:text-[11px] tw:font-semibold tw:tracking-[0.08em] tw:uppercase tw:text-text-2">{{ look.label }}</span>
@@ -83,6 +89,7 @@ function onEdgeDown(e: PointerEvent): void {
     </header>
     <div ref="host" class="splithost tw:relative tw:flex-1 tw:min-w-0 tw:min-h-0 tw:overflow-auto">
       <PlainSection v-if="!isKept(id)" :id="id" :settings="props.settings" @settings="(s) => emit('settings', s)" />
+    </div>
     </div>
     </div>
   </section>

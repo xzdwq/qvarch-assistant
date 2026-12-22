@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clampPanelWidth, isPanelKey, PANEL_WIDTH } from '../../src/shared/agent/panel'
+import { clampPanelWidth, gripWidth, isPanelKey, PANEL_WIDTH } from '../../src/shared/agent/panel'
 
 describe('agent panel: its width', () => {
   it('is never narrower than its least', () => {
@@ -14,6 +14,16 @@ describe('agent panel: its width', () => {
   })
   it('keeps a width that fits', () => {
     expect(clampPanelWidth(500, 2000)).toBe(500)
+  })
+})
+
+describe('agent panel: its inner edge dragged', () => {
+  const box = { left: 100, right: 500 }
+  it('on the left — the right edge: the width grows to the right', () => {
+    expect(gripWidth('left', box, 600)).toBe(500)
+  })
+  it('on the right — the left edge: the width grows to the left', () => {
+    expect(gripWidth('right', box, 0)).toBe(500)
   })
 })
 

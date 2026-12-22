@@ -38,6 +38,7 @@ import Popover from '../components/Popover.vue'
 import { lazyView } from '../lib/lazyView'
 import { provideAgentPanel } from './agent/agentPanelContext'
 import { chatAttention } from '../lib/agent/chatStatus'
+import { windowBlock } from '../lib/windowBlocks'
 setupLinks()
 // the browser's news from the start (a tab the app opens is placed even before the section is first shown)
 startBrowser()
@@ -180,8 +181,8 @@ async function reloadApp(): Promise<void> {
 </script>
 
 <template>
-  <div class="shell tw:flex tw:flex-col tw:h-screen">
-    <header class="titlebar tw:relative tw:z-50 tw:flex-none tw:h-38 tw:flex tw:items-stretch tw:gap-4 tw:pt-0 tw:pr-140 tw:pb-0 tw:pl-0 tw:bg-bg tw:select-none tw:@container">
+  <div class="shell tw:flex tw:flex-col tw:h-screen tw:bg-shell">
+    <header class="titlebar tw:relative tw:z-50 tw:flex-none tw:h-38 tw:flex tw:items-stretch tw:gap-4 tw:pt-0 tw:pr-140 tw:pb-0 tw:pl-0 tw:bg-shell tw:select-none tw:@container">
       <div class="tside tw:flex-[1_0_auto] tw:min-w-0 tw:flex tw:items-center tw:gap-4">
       <button type="button" class="brand nodrag tw:relative tw:cursor-default tw:flex tw:items-center tw:gap-7 tw:pt-0 tw:pr-14 tw:pb-0 tw:pl-12 tw:border-0 tw:border-r tw:border-r-border tw:bg-transparent tw:text-accent tw:hover:bg-hover tw:[&.on]:bg-accent-soft" :class="{ on: agentPanel.open.value }" :title="brandTitle" aria-label="Чат и агент" @click="agentPanel.toggle()">
         <Icon name="qlogo" :size="17" :stroke="3.8" />
@@ -219,13 +220,18 @@ async function reloadApp(): Promise<void> {
 
     <SeriesAsk />
     <ShellApprovalDialog />
-    <!-- the agent panel docked on the left (over the screen — moved to the page's body) -->
-    <div class="tw:flex-1 tw:min-h-0 tw:flex">
+    <!--
+      the window's blocks, rounded, on its darker ground: the agent panel docked on its side (over the screen — moved to
+      the page's body), and the work column — the sections, the terminal's panel under them (never under the chats)
+    -->
+    <div class="tw:flex-1 tw:min-h-0 tw:flex tw:gap-6 tw:px-6 tw:pb-6" :class="{ 'tw:flex-row-reverse': agentPanel.side.value === 'right' }">
     <AgentPanel v-if="agentPanel.open.value && agentPanel.mode.value === 'docked'" />
     <Teleport to="body"><AgentPanel v-if="agentPanel.open.value && agentPanel.mode.value === 'popup'" /></Teleport>
-    <!-- the window's areas: the main one and the split's (the app's zoom on both) -->
-    <div v-if="settings" class="areas tw:min-w-0 tw:flex-1 tw:min-h-0 tw:flex" :class="areasFlow" :style="{ zoom: appZoom / 100 }">
-    <main class="tw:flex-1 tw:min-h-0 tw:min-w-0" :class="scrollsAsPage(view) ? 'tw:overflow-auto' : 'tw:overflow-hidden'" @pointerdown.capture="focusArea('main')" @focusin="focusArea('main')">
+    <div class="tw:flex-1 tw:min-w-0 tw:min-h-0 tw:flex tw:flex-col tw:gap-6">
+    <!-- the window's areas: the main one and the split's, each a block of its own (the app's zoom inside each: the blocks' frames — in the window's pixels) -->
+    <div v-if="settings" class="areas tw:min-w-0 tw:flex-1 tw:min-h-0 tw:flex" :class="areasFlow">
+    <div v-bind="windowBlock" class="tw:flex-1 tw:min-w-0 tw:min-h-0 tw:flex tw:border tw:border-border tw:rounded-frame tw:bg-bg tw:overflow-hidden">
+    <main class="tw:flex-1 tw:min-h-0 tw:min-w-0" :class="scrollsAsPage(view) ? 'tw:overflow-auto' : 'tw:overflow-hidden'" :style="{ zoom: appZoom / 100 }" @pointerdown.capture="focusArea('main')" @focusin="focusArea('main')">
       <Transition name="fade" mode="out-in">
         <!-- a kept section shown here is one of the ones below; another one is made here -->
         <div v-if="isKept(view)" class="termslot tw:hidden"></div>
@@ -238,11 +244,13 @@ async function reloadApp(): Promise<void> {
       <Teleport :to="splitHost" :disabled="!inSplit('browser')"><BrowserView v-if="brOpened" v-show="onScreen('browser')" class="termkeep tw:[&&]:h-full" :active="onScreen('browser')" @open-http="openHttp" /></Teleport>
       <Teleport :to="splitHost" :disabled="!inSplit('tools')"><div v-if="toolsOpened" v-show="onScreen('tools')" class="toolskeep tw:h-full"><ToolsView :menu="settings.ui.menu" /></div></Teleport>
     </main>
-    <!-- the split's area: one section of the bar beside the main one -->
+    </div>
+    <!-- the split's area: one section of the bar beside the main one, a block of its own -->
     <SplitPane v-if="split.section" :settings="settings" @settings="onSettings" />
     </div>
-    </div>
     <TermDock :zoom="appZoom" />
+    </div>
+    </div>
     <StatusBar :section="sectionName" @browser="openPlace('browser')" />
     <!-- the one terminal: in the bottom panel or in its section, wherever it is shown -->
     <Teleport v-if="termEver && termTarget" :to="termTarget"><TerminalView class="tw:[&&]:h-full" /></Teleport>

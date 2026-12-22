@@ -1,33 +1,21 @@
 import { describe, expect, it } from 'vitest'
-import { clearOf } from '../../src/shared/browser/pageRoom'
+import { pageCornerRadius } from '../../src/shared/browser/pageRoom'
 
 const box = (x: number, y: number, w: number, h: number) => ({ x, y, w, h })
 
-describe("a page's box clear of the window's floating panels", () => {
-  const page = box(0, 100, 1000, 600)
-  it('nothing over it — the page as it is', () => {
-    expect(clearOf(page, [])).toEqual(page)
+describe("a page's corners in a rounded block of the window", () => {
+  const block = box(100, 40, 1000, 800)
+  it('a page down to the block’s bottom corners (under a toolbar) — rounded as the block inside its line', () => {
+    expect(pageCornerRadius(box(101, 120, 998, 719), block, 13)).toBe(13)
   })
-  it('a panel along the bottom over its lower part — the page ends at its top', () => {
-    expect(clearOf(page, [box(0, 500, 1000, 300)])).toEqual(box(0, 100, 1000, 400))
+  it('one corner is enough: a pane of a split along the bottom right', () => {
+    expect(pageCornerRadius(box(600, 120, 499, 719), block, 13)).toBe(13)
   })
-  it('a panel wider than the page (the window wide, the page in a split pane) — the same', () => {
-    expect(clearOf(box(500, 100, 500, 600), [box(0, 450, 1400, 300)])).toEqual(box(500, 100, 500, 350))
+  it('in no corner (a pane in the middle, a device frame) — square', () => {
+    expect(pageCornerRadius(box(300, 120, 500, 500), block, 13)).toBe(0)
+    expect(pageCornerRadius(box(101, 120, 400, 400), block, 13)).toBe(0)
   })
-  it('a panel beside it or below it — nothing taken', () => {
-    expect(clearOf(page, [box(0, 700, 1000, 100)])).toEqual(page)
-    expect(clearOf(page, [box(1000, 100, 200, 600)])).toEqual(page)
-  })
-  it('a panel down a side — the larger side kept', () => {
-    expect(clearOf(page, [box(800, 0, 300, 900)])).toEqual(box(0, 100, 800, 600))
-  })
-  it('covered whole — nothing left of it', () => {
-    expect(clearOf(page, [box(0, 0, 1200, 900)]).h).toBe(0)
-  })
-  it('a panel not shown (no size) — nothing taken', () => {
-    expect(clearOf(page, [box(0, 500, 0, 0)])).toEqual(page)
-  })
-  it('two panels — each cut in turn', () => {
-    expect(clearOf(page, [box(0, 600, 1000, 200), box(900, 0, 100, 900)])).toEqual(box(0, 100, 900, 500))
+  it('a radius below zero is none', () => {
+    expect(pageCornerRadius(box(101, 120, 998, 719), block, -1)).toBe(0)
   })
 })

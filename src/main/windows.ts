@@ -2,6 +2,7 @@ import { app, BrowserWindow, shell, WebContentsView } from 'electron'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { makeIcon } from './icon'
+import { DEFAULT_THEME, themeBg, themeSymbol } from '../shared/theme'
 import { attachEditMenu } from './editMenu'
 import { forwardConsole, loadPage, pagePreferences } from './windowPage'
 
@@ -59,8 +60,8 @@ export const APP_ID = 'com.qvarch.assistant'
  * The main window's colours before its page paints (main has no CSS): the default theme's background
  * and the native buttons' symbols; the page then sets the user's theme.
  */
-const WINDOW_BG = '#0d1117'
-const TITLEBAR_SYMBOLS = '#adb7c6'
+const WINDOW_BG = themeBg(DEFAULT_THEME)
+const TITLEBAR_SYMBOLS = themeSymbol(DEFAULT_THEME)
 
 /** Frameless main window with a custom title bar (VS Code style); native min/max/close via titleBarOverlay. */
 export function createMainWindow(mainDir: string): BrowserWindow {

@@ -54,4 +54,8 @@ describe('the panel’s chats by project', () => {
     ])
     expect(chatGroups([rows[1]], (r) => r.p, 'Без папки')).toEqual([{ head: '', rows: [rows[1]] }])
   })
+  it('heads of a fixed order go by it, an unknown head after them as it came', () => {
+    const rows = [{ id: 'a', p: 'later' }, { id: 'b', p: 'x' }, { id: 'c', p: 'today' }]
+    expect(chatGroups(rows, (r) => r.p, '', ['today', 'later']).map((g) => g.head)).toEqual(['today', 'later', 'x'])
+  })
 })

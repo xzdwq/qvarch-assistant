@@ -13,13 +13,14 @@ export type Theme = UiPrefs['theme']
 export const CONTRAST_LABELS: Record<Contrast, string> = { soft: 'Мягкий', normal: 'Обычный', high: 'Высокий' }
 
 /**
- * The window's own colours in main (no CSS there): the canvas and the native min / max / close symbols.
- * They equal --bg and --text-2 of each contrast in theme.css (tests/integrations/theme.test.ts keeps them so).
+ * The window's own colours in main (no CSS there): the canvas (the ground around the window's blocks, the title bar's
+ * native buttons on it) and the native min / max / close symbols. They equal --shell and --text-2 of each contrast in
+ * theme.css (tests/integrations/theme.test.ts keeps them so).
  */
 export const WINDOW_FRAME: Record<Contrast, { bg: string; symbol: string }> = {
-  soft: { bg: '#0d1117', symbol: '#adb7c6' },
-  normal: { bg: '#0a0d12', symbol: '#bcc5d2' },
-  high: { bg: '#06080b', symbol: '#cfd6e0' },
+  soft: { bg: '#080b0f', symbol: '#adb7c6' },
+  normal: { bg: '#050709', symbol: '#bcc5d2' },
+  high: { bg: '#020304', symbol: '#cfd6e0' },
 }
 
 /** A link's look in an Excel file written by the app (Excel's own hyperlink blue: the file is read in Excel's light sheet). */
