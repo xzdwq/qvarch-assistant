@@ -12,6 +12,7 @@ import Icon from '../../components/Icon.vue'
 import Popover from '../../components/Popover.vue'
 import { vFocusSelect as vFocus } from '../../lib/focusSelect'
 import { openWhile } from '../../lib/usePopover'
+import { pointerTravel } from '../../lib/cssZoom'
 import SftpPropsDialog from './SftpPropsDialog.vue'
 import SftpTransfers from './SftpTransfers.vue'
 import { useTermView } from './termViewContext'
@@ -94,9 +95,9 @@ function onKey(ev: KeyboardEvent): void {
 /** The panel's width dragged by its left edge. */
 function dragWidth(e: PointerEvent): void {
   e.preventDefault()
-  const x0 = e.clientX
+  const d = pointerTravel(e)
   const w0 = files.width.value
-  const move = (ev: PointerEvent) => (files.width.value = Math.min(720, Math.max(240, w0 - (ev.clientX - x0))))
+  const move = (ev: PointerEvent) => (files.width.value = Math.min(720, Math.max(240, w0 - d(ev).x)))
   const up = () => {
     window.removeEventListener('pointermove', move)
     window.removeEventListener('pointerup', up)

@@ -8,7 +8,8 @@ export type BoardPeriod = { mode: 'week' } | { mode: 'range'; from: string; to: 
 const DAY_KEY = 'qa.work.day'
 const PER_KEY = 'qa.work.period'
 
-function readDay(): string {
+/** The day chosen on the work board (remembered; «today» — today), also while the board is not shown. */
+export function readBoardDay(): string {
   try {
     const v = localStorage.getItem(DAY_KEY)
     return v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : todayKey.value
@@ -50,7 +51,7 @@ export function rememberedChoice<T extends string>(key: string, values: T[], def
  * next day); a range keeps the chosen day inside it; ‹ › and the wheel move the whole period.
  */
 export function useBoardPeriod() {
-  const day = ref(readDay())
+  const day = ref(readBoardDay())
   watch(day, (d) => store(DAY_KEY, d === todayKey.value ? 'today' : d))
   watch(todayKey, (now, was) => {
     if (day.value === was) day.value = now

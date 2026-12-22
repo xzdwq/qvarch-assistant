@@ -9,6 +9,7 @@ import EmojiPick from '../components/EmojiPick.vue'
 import Popover from '../components/Popover.vue'
 import { atPoint, openWhile } from '../lib/usePopover'
 import { useTablet } from '../lib/tablet'
+import { pointerTravel } from '../lib/cssZoom'
 import { closeTab, doc, files, layout, loadTree, onOutside, openFile, saveAll } from '../lib/notebook'
 import { isViewTab } from '@nb/workspace/viewTabs'
 import { provideNotebookScreen } from '@nb/screen/notebookScreen'
@@ -64,10 +65,10 @@ const penOnly = computed(() => {
   return t?.status.state === 'connected' && t.prefs.target.kind === 'canvas' && layout.panes.some((p) => !!p.active && isBoard(p.active))
 })
 // ---------- the side and the split: each on its side (the common sides), its edge dragged ----------
-/** The pointer dragged along an axis: how far it went (px). */
+/** The pointer dragged along an axis: how far it went (the edge's own px). */
 function dragAlong(e: PointerEvent, axis: 'row' | 'column', apply: (d: number) => void): void {
-  const at0 = axis === 'row' ? e.clientX : e.clientY
-  const move = (ev: PointerEvent) => apply((axis === 'row' ? ev.clientX : ev.clientY) - at0)
+  const d = pointerTravel(e)
+  const move = (ev: PointerEvent) => apply(axis === 'row' ? d(ev).x : d(ev).y)
   const up = () => {
     window.removeEventListener('pointermove', move)
     document.body.style.cursor = ''

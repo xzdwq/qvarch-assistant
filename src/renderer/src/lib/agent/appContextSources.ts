@@ -4,8 +4,8 @@ import { focusedArea, split } from '../appSplit'
 import { curPane } from '@nb/workspace/paneLayout'
 import { bLayout, tabs } from '../browser'
 import { readStoredText } from '../storedRef'
-import { todayKey } from '../today'
-import { dayFocus, view } from '../views'
+import { view } from '../views'
+import { readBoardDay } from '../../tracker/board/useBoardPeriod'
 
 const noteName = (path: string) => (path.split('/').pop() ?? path).replace(/\.md$/i, '')
 /** The text selected in the window (one's notes: what the agent is asked about). */
@@ -23,7 +23,8 @@ const SOURCES: Record<AppSection, () => AreaSnapshot> = {
     const t = tabs.value.find((x) => x.id === id)
     return { section: 'browser', ...(t ? { tab: { id: t.id, url: t.url, title: t.title } } : {}) }
   },
-  work: () => ({ section: 'work', day: dayFocus.value?.day ?? todayKey.value }),
+  // the day the board shows (chosen there or opened from elsewhere — both end in its remembered day)
+  work: () => ({ section: 'work', day: readBoardDay() }),
   http: () => {
     const id = readStoredText('qa.http.sel')
     return { section: 'http', ...(id ? { request: { id, title: id } } : {}) }

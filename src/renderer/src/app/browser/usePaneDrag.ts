@@ -1,6 +1,7 @@
 import { ref, type Ref } from 'vue'
 import { addToGroup, dragTabTo, groupOf, isPinned } from '@shared/browser'
 import { bLayout, moveTab, splitWith, type BPane } from '../../lib/browser'
+import { pointerTravel } from '../../lib/cssZoom'
 
 /** The middle part of a grouped tab (of its width) where a tab dropped joins its group; nearer the edges — the order. */
 const GROUP_DROP = { from: 0.3, to: 0.7 }
@@ -20,10 +21,10 @@ export function usePaneDrag(deps: { show: (pi: number, id: string) => void; focu
   /** The group the dragged tab would join (in its pane), and the tab of it under the pointer (an open group's). */
   const groupDrop = ref<{ tab?: string; group: string }>()
   function onSplitResize(e: PointerEvent): void {
-    const x0 = e.clientX
+    const d = pointerTravel(e)
     const s0 = bLayout.split
     const w = panesEl.value?.clientWidth ?? 1000
-    const move = (ev: PointerEvent) => (bLayout.split = Math.min(0.8, Math.max(0.2, s0 + (ev.clientX - x0) / w)))
+    const move = (ev: PointerEvent) => (bLayout.split = Math.min(0.8, Math.max(0.2, s0 + d(ev).x / w)))
     const up = () => {
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)

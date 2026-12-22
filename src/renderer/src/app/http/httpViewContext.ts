@@ -2,6 +2,7 @@ import { inject, provide, ref, watch, type InjectionKey } from 'vue'
 import type { RequestTab } from '@shared/httpCollection'
 import { useHttpCollection } from './useHttpCollection'
 import { useHttpRunner } from './useHttpRunner'
+import { pointerTravel } from '../../lib/cssZoom'
 
 const SIDE_KEY = 'qa.http.side'
 const HIDDEN_KEY = 'qa.http.hidden'
@@ -24,9 +25,9 @@ function useHttpSide() {
   const setOpen = ref(false)
   function dragSide(e: PointerEvent): void {
     e.preventDefault()
-    const x0 = e.clientX
+    const d = pointerTravel(e)
     const w0 = sideW.value
-    const move = (ev: PointerEvent) => (sideW.value = Math.min(560, Math.max(200, w0 + ev.clientX - x0)))
+    const move = (ev: PointerEvent) => (sideW.value = Math.min(560, Math.max(200, w0 + d(ev).x)))
     const up = () => {
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)

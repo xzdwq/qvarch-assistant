@@ -9,6 +9,7 @@ import type { EditorView } from '@codemirror/view'
 import { MINIMAP_SCALE, sliderOf, viewTopForSlider, type MinimapGeometry } from '@shared/notebook/minimap'
 import { onViewChange } from '../editor/minimap/minimapFeed'
 import { paintMinimap } from '../editor/minimap/paintMinimap'
+import { cssZoomOf, pointIn } from '@renderer/lib/cssZoom'
 
 const props = defineProps<{
   view: EditorView
@@ -21,8 +22,10 @@ let hot = false
 
 /** Where the view is now: the document's height, the visible part in document px, the map's height. */
 function geometry(): MinimapGeometry {
+  // rects come in window px, the document's heights in its own (the window's zoom taken out)
   const top = props.scroller.getBoundingClientRect().top
-  return { docH: props.view.contentHeight, viewH: props.scroller.clientHeight, viewTop: top - props.view.documentTop, mapH: box.value?.clientHeight ?? 0, scale: MINIMAP_SCALE }
+  const viewTop = (top - props.view.documentTop) / cssZoomOf(props.scroller)
+  return { docH: props.view.contentHeight, viewH: props.scroller.clientHeight, viewTop, mapH: box.value?.clientHeight ?? 0, scale: MINIMAP_SCALE }
 }
 
 let frame = 0
@@ -45,12 +48,12 @@ function onDown(e: PointerEvent): void {
   if (e.button !== 0) return
   e.preventDefault()
   const c = canvas.value!
-  const y = () => e.clientY - c.getBoundingClientRect().top
+  const y = pointIn(c, e).y
   const s = sliderOf(geometry())
-  const grab = y() >= s.top && y() <= s.top + s.height ? y() - s.top : s.height / 2
-  slideTo(y() - grab)
+  const grab = y >= s.top && y <= s.top + s.height ? y - s.top : s.height / 2
+  slideTo(y - grab)
   c.setPointerCapture(e.pointerId)
-  const move = (m: PointerEvent) => slideTo(m.clientY - c.getBoundingClientRect().top - grab)
+  const move = (m: PointerEvent) => slideTo(pointIn(c, m).y - grab)
   const up = () => {
     c.removeEventListener('pointermove', move)
     c.removeEventListener('pointerup', up)

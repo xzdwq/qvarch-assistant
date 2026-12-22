@@ -1,6 +1,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { dayStart, HOUR } from '@shared/timeline'
 import { todayKey } from '../../lib/today'
+import { cssZoomOf } from '../../lib/cssZoom'
 import { dayNum, leadOf, weekdayOf } from '@shared/tracker/calendarDays'
 import { hourPxFor, subLinesFor, ZY_MAX, ZY_MIN } from '@shared/tracker/calendarLayout'
 
@@ -91,7 +92,7 @@ export function useCalendarViewport(workDays: () => number[] | undefined) {
    * The window's scale (CSS zoom on <main>): pointer coordinates and rects come scaled, the layout (hourPx, colW) does not —
    * pointer distances are divided by it before they meet the layout.
    */
-  const zf = () => (canvas.value as (HTMLElement & { currentCSSZoom?: number }) | undefined)?.currentCSSZoom || 1
+  const zf = () => cssZoomOf(canvas.value)
 
   /** `days` in view, around today when it is shown (else around the middle). */
   function zoomTo(days: number): void {

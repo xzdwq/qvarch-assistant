@@ -5,6 +5,7 @@ import { rangeHas, rangeSize, tsvCell as esc } from '@shared/gridRange'
 import type { TableFileFormat } from '@shared/tableData'
 import { HIDDEN_ON_SCREEN, isHiddenPath } from '@shared/notebook/hiddenFields'
 import { useFlash } from './useFlash'
+import { pointerTravel } from './cssZoom'
 export { asGrid, type GridData } from '@shared/gridData'
 
 /**
@@ -76,7 +77,7 @@ export function useGrid(data: Ref<GridData | undefined>, fileName: () => string,
   const fit = (i: number) => (widths.value = widths.value.map((w, j) => (j === i ? fitWidth(i) : w)))
   function resize(e: PointerEvent, i: number): void {
     e.preventDefault()
-    const x0 = e.clientX
+    const d = pointerTravel(e)
     const w0 = widths.value[i]
     const el = e.currentTarget as HTMLElement
     try {
@@ -84,7 +85,7 @@ export function useGrid(data: Ref<GridData | undefined>, fileName: () => string,
     } catch {
       // (the pointer no longer down)
     }
-    const move = (ev: PointerEvent) => (widths.value = widths.value.map((w, j) => (j === i ? Math.max(40, Math.round(w0 + ev.clientX - x0)) : w)))
+    const move = (ev: PointerEvent) => (widths.value = widths.value.map((w, j) => (j === i ? Math.max(40, Math.round(w0 + d(ev).x)) : w)))
     const up = () => {
       el.removeEventListener('pointermove', move)
       el.removeEventListener('pointerup', up)

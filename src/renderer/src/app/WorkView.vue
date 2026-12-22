@@ -51,6 +51,9 @@ const open = (day: string, entryId?: string) => {
   boardFocus.value = { day, entryId, n: ++n }
   tab.value = 'work'
 }
+// the ask is taken once: Работа is made anew each time its tab is opened, and an old ask must not pull it back to
+// that day over the one chosen there since (the board remembers its own day)
+watch(tab, (t) => t !== 'work' && (boardFocus.value = undefined))
 // a day asked for from outside — once: coming back to the section later keeps what was chosen here
 watch(
   () => props.focus?.n,

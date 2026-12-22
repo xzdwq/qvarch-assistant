@@ -1,4 +1,5 @@
 import type { Ref } from 'vue'
+import { cssZoomOf } from '../../lib/cssZoom'
 
 /** The pages on screen (the `.pg` elements in the scroll box, each with its `data-page`): which is where. */
 export function usePageGeometry(scrollEl: Ref<HTMLElement | undefined>) {
@@ -14,6 +15,9 @@ export function usePageGeometry(scrollEl: Ref<HTMLElement | undefined>) {
     }
     return best && { page: best.page, r: best.r }
   }
+
+  /** Screen (window) px per PDF point at the document's zoom: the window's own zoom over the section put in. */
+  const pxPerPoint = (zoom: number) => zoom * cssZoomOf(scrollEl.value)
 
   /** A page's rectangle on screen. */
   const pageRect = (n: number) => pageEls().find((el) => Number(el.dataset.page) === n)?.getBoundingClientRect()
@@ -41,9 +45,9 @@ export function usePageGeometry(scrollEl: Ref<HTMLElement | undefined>) {
     if (!r || !box) return undefined
     const top = Math.max(r.top, box.top)
     const bottom = Math.min(r.bottom, box.bottom)
-    return ((top + bottom) / 2 - r.top) / zoom
+    return ((top + bottom) / 2 - r.top) / pxPerPoint(zoom)
   }
 
-  return { pageAt, pageRect, visiblePage, seenMiddle }
+  return { pageAt, pageRect, visiblePage, seenMiddle, pxPerPoint }
 }
 export type PageGeometry = ReturnType<typeof usePageGeometry>

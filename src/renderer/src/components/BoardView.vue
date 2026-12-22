@@ -4,6 +4,7 @@ import { remoteError } from '../../../shared/remoteError'
 import Icon from './Icon.vue'
 import type { HopSide } from '@shared/tabletHop'
 import { useTablet, useTabletCanvas, useTabletLive } from '../lib/tablet'
+import { cssZoomOf, pointIn } from '../lib/cssZoom'
 import { provideBoard, type BoardCtx } from './board/boardContext'
 import BoardToolbar from './board/BoardToolbar.vue'
 import { FrameScheduler } from './board/frames'
@@ -70,10 +71,11 @@ const text = useTextEditor({ doc, viewport, tools, frames, sheet, textEl })
 const hint = useFlashHint()
 const warn = (e: unknown) => emit('warn', remoteError(e))
 const local = (e: { clientX: number; clientY: number }) => {
-  const r = sheet.value!.getBoundingClientRect()
-  return [e.clientX - r.left, e.clientY - r.top] as const
+  const p = pointIn(sheet.value!, e)
+  return [p.x, p.y] as const
 }
-const b: BoardCtx = { doc, viewport, tools, text, scene, frames, hint, pictures, sheet, local, warn }
+const pixels = () => devicePixelRatio * cssZoomOf(sheet.value)
+const b: BoardCtx = { doc, viewport, tools, text, scene, frames, hint, pictures, sheet, local, pixels, warn }
 
 // a preview in a note is no tablet surface
 const canvasTarget = useTabletCanvas(props.preview ? ref<HTMLElement>() : sheet)

@@ -5,6 +5,7 @@ import type { Entry } from '@shared/types'
 import { openUrl } from '../../lib/links'
 import { useJira } from '../../lib/jira'
 import { entryIcon, kindColor } from '../../lib/palette'
+import { pointerTravel } from '../../lib/cssZoom'
 import { byDay, neighboursOf, type DayItem } from '@shared/tracker/calendarItems'
 import { noteIcon } from '@shared/tracker/constants'
 import type { CalendarData } from './useCalendarData'
@@ -76,11 +77,11 @@ export function useCalendarSideList(data: CalendarData, panelState: CalendarPane
   const sideW = ref(readSideW())
   const sideDrag = ref(false)
   function onSideResize(e: PointerEvent): void {
-    const x0 = e.clientX
+    const d = pointerTravel(e)
     const w0 = sideW.value
     sideDrag.value = true
     document.body.style.cursor = 'col-resize'
-    const move = (ev: PointerEvent) => (sideW.value = Math.min(900, Math.max(320, w0 + (x0 - ev.clientX))))
+    const move = (ev: PointerEvent) => (sideW.value = Math.min(900, Math.max(320, w0 - d(ev).x)))
     const up = () => {
       sideDrag.value = false
       document.body.style.cursor = ''

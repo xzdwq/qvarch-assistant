@@ -1,6 +1,7 @@
 import { Transaction } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { BLOCK_SPECS } from '@nb/blocks/specs'
+import { cssZoomOf } from '@renderer/lib/cssZoom'
 import { markOrigin, originsIn } from '@nb/workspace/sharedPlaces'
 import { COMPONENT_MOVE, editorHost } from '../editorHost'
 import { componentRanges } from './componentField'
@@ -56,7 +57,8 @@ export function dragComponent(view: EditorView, dom: HTMLElement, e0: PointerEve
     const at = lineGapAt(view, y)
     target = at === r.from || at === r.to + 1 || (at > r.from && at <= r.to) ? undefined : at
     // below itself with nothing after it (the note's end): it goes down a line — a new one is made above it
-    const bottom = view.documentTop + view.lineBlockAt(r.to).bottom
+    // (a line's height is the editor's own px, its top — window px: the window's zoom put in)
+    const bottom = view.documentTop + view.lineBlockAt(r.to).bottom * cssZoomOf(view.contentDOM)
     pushDown = target === undefined && !view.state.sliceDoc(r.to).trim() && y > bottom
     const top = pushDown ? bottom : lineGapTop(view, at)
     line.style.display = (target === undefined && !pushDown) || top === undefined ? 'none' : 'block'

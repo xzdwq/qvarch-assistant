@@ -8,6 +8,7 @@ import SftpPanel from './SftpPanel.vue'
 import ZoomChip from '../../components/ZoomChip.vue'
 import { vFocusSelect as vFocus } from '../../lib/focusSelect'
 import { termLayout } from '../../lib/terminal'
+import { pointerTravel } from '../../lib/cssZoom'
 import { useTermView } from './termViewContext'
 import { useTermTabDrag } from './useTermTabDrag'
 
@@ -27,10 +28,10 @@ const ledOf = (id: string) => shellLight(alerts.value, id, byId(id))
 
 /** The split's width dragged by the bar between the panes. */
 function onSplitResize(e: PointerEvent): void {
-  const x0 = e.clientX
+  const d = pointerTravel(e)
   const s0 = termLayout.split
   const w = panesEl.value?.clientWidth ?? 1000
-  const move = (ev: PointerEvent) => (termLayout.split = Math.min(0.8, Math.max(0.2, s0 + (ev.clientX - x0) / w)))
+  const move = (ev: PointerEvent) => (termLayout.split = Math.min(0.8, Math.max(0.2, s0 + d(ev).x / w)))
   const up = () => {
     window.removeEventListener('pointermove', move)
     window.removeEventListener('pointerup', up)

@@ -26,6 +26,7 @@ import { blockPasswordAskOf } from '@nb/engine/sshPasswordAsks'
 import ShellPasswordAsk from './ShellPasswordAsk.vue'
 import { useBlockFold } from '../../ui/blockFold'
 import { noteRun, runWaitOf } from '@nb/engine'
+import { pointerTravel } from '@renderer/lib/cssZoom'
 
 const props = defineProps<{ src: string; path: string; line: number; onChange?: (src: string) => void }>()
 const fence = useFenceSource(props)
@@ -117,9 +118,9 @@ watch(
 function dragOut(e: PointerEvent): void {
   const el = e.currentTarget as HTMLElement
   el.setPointerCapture(e.pointerId)
-  const y0 = e.clientY
+  const d = pointerTravel(e)
   const h0 = outH.value
-  const move = (m: PointerEvent) => (outH.value = Math.round(Math.min(BLOCK_H.max, Math.max(BLOCK_H.min, h0 + m.clientY - y0))))
+  const move = (m: PointerEvent) => (outH.value = Math.round(Math.min(BLOCK_H.max, Math.max(BLOCK_H.min, h0 + d(m).y))))
   const up = () => {
     el.removeEventListener('pointermove', move)
     el.removeEventListener('pointerup', up)

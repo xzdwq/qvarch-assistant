@@ -17,7 +17,7 @@ import Icon from './Icon.vue'
 import ActivityWave from './ActivityWave.vue'
 import KindMenu from './KindMenu.vue'
 import { ticks, visible } from '../lib/viewport'
-import { timelineAxis } from '@shared/tracker/timelineAxis'
+import { nowLabel, timelineAxis } from '@shared/tracker/timelineAxis'
 import { noteIcon } from '@shared/tracker/constants'
 import { hiddenSides } from '@shared/tracker/timelineRanges'
 import { useTimelineScale } from '../tracker/timeline/useTimelineScale'
@@ -185,8 +185,9 @@ const calls = computed(() => visible(props.data.calls, from.value, to.value))
         <i v-for="t in axis.minor" :key="`m${t}`" class="div minor tw:absolute tw:bottom-0 tw:w-1 tw:pointer-events-none tw:h-3 tw:bg-white/18" :style="{ left: `${pct(t)}%` }"></i>
         <i v-for="t in axis.all" :key="`M${t}`" class="div tw:absolute tw:bottom-0 tw:w-1 tw:h-6 tw:bg-white/35 tw:pointer-events-none" :style="{ left: `${pct(t)}%` }"></i>
         <span v-for="t in axis.list" :key="t" class="tick tw:absolute tw:top-9 tw:[transform:translateX(-50%)] tw:text-[11px] tw:text-muted tw:tabular-nums tw:font-data tw:whitespace-nowrap" :style="{ left: `${pct(t)}%` }">{{ formatHM(t) }}</span>
-        <span v-for="m in axis.marks" :key="m.text" class="tick mark tw:absolute tw:[transform:translateX(-50%)] tw:text-[11px] tw:text-muted tw:tabular-nums tw:font-data tw:whitespace-nowrap tw:font-semibold tw:py-1 tw:px-6 tw:top-7 tw:rounded-r2 tw:[&.sch]:not-[&.lunch]:text-accent-fg tw:[&.sch]:not-[&.lunch]:bg-accent/18 tw:[&.lunch]:text-(--lunch-mark-text) tw:[&.lunch]:bg-[color-mix(in_srgb,var(--lunch-mark)_18%,transparent)] tw:[&.lunch]:h-6" :class="m.cls" :style="{ left: `${pct(m.t)}%` }">{{ m.text }}</span>
-        <span v-if="now && now >= from && now <= to" class="now-chip tw:absolute tw:top-5 tw:[transform:translateX(-50%)] tw:py-2 tw:px-8 tw:rounded-r2 tw:bg-down tw:text-text-hi tw:text-[11px] tw:font-semibold tw:whitespace-nowrap tw:z-2" :style="{ left: `${pct(now)}%` }">Сейчас {{ formatHM(now) }}</span>
+        <!-- the chips (schedule, now) over the scale: solid (their tint mixed with the panel), above the ticks and divisions -->
+        <span v-for="m in axis.marks" :key="m.text" class="tick mark tw:absolute tw:z-1 tw:[transform:translateX(-50%)] tw:text-[11px] tw:text-muted tw:tabular-nums tw:font-data tw:whitespace-nowrap tw:font-semibold tw:py-1 tw:px-6 tw:top-7 tw:rounded-r2 tw:[&.sch]:not-[&.lunch]:text-accent-fg tw:[&.sch]:not-[&.lunch]:bg-[color-mix(in_srgb,var(--accent)_18%,var(--panel))] tw:[&.lunch]:text-(--lunch-mark-text) tw:[&.lunch]:bg-[color-mix(in_srgb,var(--lunch-mark)_18%,var(--panel))]" :class="m.cls" :style="{ left: `${pct(m.t)}%` }">{{ m.text }}</span>
+        <span v-if="now && now >= from && now <= to" class="now-chip tw:absolute tw:top-5 tw:[transform:translateX(-50%)] tw:py-2 tw:px-8 tw:rounded-r2 tw:bg-down tw:text-text-hi tw:text-[11px] tw:font-semibold tw:whitespace-nowrap tw:z-2" :style="{ left: `${pct(now)}%` }">{{ nowLabel(now) }}</span>
       </div>
 
       <div class="lanes tw:relative">
@@ -264,7 +265,7 @@ const calls = computed(() => visible(props.data.calls, from.value, to.value))
           <div
             v-for="(c, i) in calls"
             :key="i"
-            class="call tw:absolute tw:[&.lunch]:h-6 tw:top-8 tw:bottom-8 tw:rounded-r2 tw:bg-(--call-mark)"
+            class="call tw:absolute tw:top-8 tw:bottom-8 tw:rounded-r2 tw:bg-(--call-mark)"
             :class="c.source"
             :data-range="`${c.start}:${c.end}`"
             :style="box(c.start, c.end, 0)"

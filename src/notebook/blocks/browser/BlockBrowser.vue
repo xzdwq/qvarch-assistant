@@ -21,6 +21,7 @@ import { useBrowserName } from './useBrowserName'
 import { holdNoteBrowser } from '@nb/engine/noteBrowsers'
 import { useDraft } from '@renderer/lib/drafts'
 import { useFlash } from '@renderer/lib/useFlash'
+import { pointerTravel } from '@renderer/lib/cssZoom'
 
 /**
  * A browser in the note: tabs of real pages (the Браузер section's profile — its sign-ins), scrolling with the
@@ -281,11 +282,11 @@ const label = (t: Tab) => t.title || (t.url === 'about:blank' ? 'Новая вк
 
 // ---------- the height ----------
 function onResize(e: PointerEvent): void {
-  const y0 = e.clientY
+  const d = pointerTravel(e)
   const h0 = height.value
   const el = e.currentTarget as HTMLElement
   el.setPointerCapture(e.pointerId)
-  const move = (m: PointerEvent) => (height.value = Math.max(BROWSER_MIN_H, Math.min(2000, h0 + m.clientY - y0)))
+  const move = (m: PointerEvent) => (height.value = Math.max(BROWSER_MIN_H, Math.min(2000, h0 + d(m).y)))
   const up = () => {
     el.removeEventListener('pointermove', move)
     el.removeEventListener('pointerup', up)

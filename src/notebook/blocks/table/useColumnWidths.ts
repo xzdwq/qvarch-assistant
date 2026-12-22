@@ -1,5 +1,6 @@
 import type { Ref } from 'vue'
 import type { TableModel } from './model'
+import { cssZoomOf, pointerTravel } from '@renderer/lib/cssZoom'
 
 /**
  * A column's width: its right edge dragged (the first drag fixes every column at its width now — the others must
@@ -7,14 +8,16 @@ import type { TableModel } from './model'
  */
 export function useColumnWidths(t: Ref<TableModel>, save: (now?: boolean) => void, tableEl: Ref<HTMLTableElement | undefined>) {
   const fixed = () => !!t.value.widths?.some((w) => w > 0)
-  const headWidths = () => ([...(tableEl.value?.querySelectorAll('thead th') ?? [])] as HTMLElement[]).map((th) => Math.round(th.getBoundingClientRect().width))
+  /** A head cell's width now, in the table's own px (a rect is in window px: the window's zoom taken out). */
+  const widthOf = (th: HTMLElement) => Math.round(th.getBoundingClientRect().width / cssZoomOf(th))
+  const headWidths = () => ([...(tableEl.value?.querySelectorAll('thead th') ?? [])] as HTMLElement[]).map(widthOf)
   function dragWidth(c: number, e: PointerEvent): void {
     e.preventDefault()
     if (!fixed()) t.value.widths = headWidths()
     const w0 = t.value.widths![c]
-    const x0 = e.clientX
+    const d = pointerTravel(e)
     const move = (ev: PointerEvent) => {
-      t.value.widths![c] = Math.max(60, Math.min(900, Math.round(w0 + ev.clientX - x0)))
+      t.value.widths![c] = Math.max(60, Math.min(900, Math.round(w0 + d(ev).x)))
     }
     const up = () => {
       window.removeEventListener('pointermove', move)
@@ -33,7 +36,7 @@ export function useColumnWidths(t: Ref<TableModel>, save: (now?: boolean) => voi
     else {
       // a column «by the content» in a fixed table: as wide as it is now
       const th = tableEl.value?.querySelectorAll('thead th')[c] as HTMLElement | undefined
-      t.value.widths[c] = th ? Math.round(th.getBoundingClientRect().width) : 160
+      t.value.widths[c] = th ? widthOf(th) : 160
     }
     save(true)
   }

@@ -24,6 +24,7 @@ import DocAiGraph from './DocAiGraph.vue'
 import DocAiRuns from './DocAiRuns.vue'
 import DocAiTrajectory from './DocAiTrajectory.vue'
 import { isDocAiOpen, setDocAiOpen } from './docAiOpen'
+import { pointerTravel } from '@renderer/lib/cssZoom'
 
 /** `bar` — the status line the panel is held to (its width, its top). */
 const props = defineProps<{ path: string; bar: HTMLElement | undefined }>()
@@ -63,13 +64,13 @@ const VIEW_LABEL: Record<DocAiView, string> = { journal: 'Журнал', graph: 
 const runs = computed(() => ai.value.runs ?? [])
 
 /** The head dragged: the panel taller (up) or lower (down), within the room there is. */
-let drag: { y: number; h: number; room: number } | undefined
+let drag: { d: ReturnType<typeof pointerTravel>; h: number; room: number } | undefined
 function startDrag(e: PointerEvent, room: number): void {
   if ((e.target as HTMLElement).closest('button, select, input, textarea')) return
-  drag = { y: e.clientY, h: Math.min(height.value, room), room }
+  drag = { d: pointerTravel(e), h: Math.min(height.value, room), room }
   ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
 }
-const onDrag = (e: PointerEvent) => drag && (height.value = Math.max(HEIGHT.min, Math.min(drag.room, drag.h + drag.y - e.clientY)))
+const onDrag = (e: PointerEvent) => drag && (height.value = Math.max(HEIGHT.min, Math.min(drag.room, drag.h - drag.d(e).y)))
 const endDrag = () => (drag = undefined)
 
 // ---------- the memory: a draft while it is edited, the kept one else ----------

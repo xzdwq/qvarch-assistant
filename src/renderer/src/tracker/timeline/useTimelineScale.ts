@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { MINUTE } from '@shared/timeline'
 import type { DayData, Ms, Selection } from '@shared/types'
 import { pctOf, segBox, snap, useViewport } from '../../lib/viewport'
@@ -23,8 +23,14 @@ export function useTimelineScale(props: TimelineScaleProps) {
   const from = vp.from
   const to = vp.to
   const canvas = ref<HTMLElement>()
-  /** The canvas width in px (refreshed on every pointer → time conversion). */
+  /**
+   * The canvas width in its own px (as the labels and blocks laid on it; not window px — the window's zoom), kept
+   * as it resizes: the axis decides which labels fit by it from the first paint.
+   */
   const width = ref(1000)
+  const sized = new ResizeObserver(() => (width.value = canvas.value?.clientWidth || width.value))
+  watch(canvas, (el, was) => (was && sized.unobserve(was), el && sized.observe(el)), { immediate: true })
+  onBeforeUnmount(() => sized.disconnect())
   const box = (a: Ms, b: Ms, gap = 1) => segBox(a, b, from.value, to.value, gap)
   const pct = (t: Ms) => pctOf(t, from.value, to.value)
   /** The last moment with something in it: now (today) or the latest block's end. */
@@ -35,7 +41,6 @@ export function useTimelineScale(props: TimelineScaleProps) {
   /** Time under a screen x, unsnapped. */
   function rawTimeAt(clientX: number): Ms {
     const r = canvas.value!.getBoundingClientRect()
-    width.value = r.width
     return from.value + ((clientX - r.left) / r.width) * (to.value - from.value)
   }
 

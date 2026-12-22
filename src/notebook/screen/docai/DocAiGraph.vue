@@ -90,7 +90,8 @@ let drag: { x: number; y: number; px: number; py: number; scale: number } | unde
 function down(e: PointerEvent): void {
   if ((e.target as Element).closest('[data-node]')) return
   const svg = e.currentTarget as SVGSVGElement
-  drag = { x: e.clientX, y: e.clientY, px: pan.value.x, py: pan.value.y, scale: (layout.value.radius * 2) / zoom.value / Math.max(1, svg.clientHeight) }
+  // graph units per pointer px: the drawn height in window px, as the pointer's (the window's zoom in both)
+  drag = { x: e.clientX, y: e.clientY, px: pan.value.x, py: pan.value.y, scale: (layout.value.radius * 2) / zoom.value / Math.max(1, svg.getBoundingClientRect().height) }
   svg.setPointerCapture(e.pointerId)
 }
 const move = (e: PointerEvent) => drag && (pan.value = { x: drag.px + (e.clientX - drag.x) * drag.scale, y: drag.py + (e.clientY - drag.y) * drag.scale })

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /** A block's bottom edge: dragged — the height of what it shows (shown at once, kept when let go), within its bounds. */
 import { BLOCK_H } from '@nb/domain/blockInfo'
+import { pointerTravel } from '@renderer/lib/cssZoom'
 
 const props = defineProps<{ height: number }>()
 const emit = defineEmits<{ drag: [px: number]; done: [px: number] }>()
@@ -10,11 +11,11 @@ function onDown(e: PointerEvent): void {
   if (e.button !== 0) return
   const el = e.currentTarget as HTMLElement
   el.setPointerCapture(e.pointerId)
-  const y0 = e.clientY
+  const d = pointerTravel(e)
   const start = props.height
   let now = start
   const move = (m: PointerEvent) => {
-    const h = clamp(start + m.clientY - y0)
+    const h = clamp(start + d(m).y)
     if (h !== now) emit('drag', (now = h))
   }
   const up = () => {

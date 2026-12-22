@@ -4,6 +4,7 @@ import type { BoardCtx } from './boardContext'
 import type { BoardPainter } from './paint/boardPainter'
 import { MM_H, MM_W, paintMinimap } from './paint/minimap'
 import { paintLiveLayer } from './paint/paintLive'
+import { pointIn } from '../../lib/cssZoom'
 
 /** The sheet's canvas elements (template refs of the board). */
 export interface SheetCanvases {
@@ -27,7 +28,7 @@ export function useBoardCanvas(b: BoardCtx, painter: BoardPainter, preview: bool
     const c = cv.value
     const v = viewport.view.value
     if (!c || !v) return
-    painter.paintBoard(c.getContext('2d')!, doc.board.value, doc.shown(), v, viewport.W.value, viewport.H.value, devicePixelRatio, b.text.editing.value?.id)
+    painter.paintBoard(c.getContext('2d')!, doc.board.value, doc.shown(), v, viewport.W.value, viewport.H.value, b.pixels(), b.text.editing.value?.id)
     paintLive()
     paintMm()
   }
@@ -46,8 +47,9 @@ export function useBoardCanvas(b: BoardCtx, painter: BoardPainter, preview: bool
     if (!mmMap || !viewport.view.value) return
     if (e.type === 'pointerdown') (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
     else if (!(e.buttons & 1)) return
-    const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
-    viewport.centreOn(...mapToWorld(mmMap, e.clientX - r.left, e.clientY - r.top))
+    // (the map is laid out in the minimap's own px)
+    const p = pointIn(e.currentTarget as HTMLElement, e)
+    viewport.centreOn(...mapToWorld(mmMap, p.x, p.y))
   }
   const sizeMinimap = () => {
     if (!mm.value) return
@@ -68,13 +70,14 @@ export function useBoardCanvas(b: BoardCtx, painter: BoardPainter, preview: bool
   function resize(): void {
     const el = b.sheet.value
     if (!el) return
-    const r = el.getBoundingClientRect()
-    viewport.W.value = Math.max(1, r.width)
-    viewport.H.value = Math.max(1, r.height)
+    // the view in the sheet's own px (as the text field and the pointer), the canvases at the device's pixels
+    viewport.W.value = Math.max(1, el.clientWidth)
+    viewport.H.value = Math.max(1, el.clientHeight)
+    const k = b.pixels()
     for (const c of [cv.value, lv.value]) {
       if (!c) continue
-      c.width = Math.round(viewport.W.value * devicePixelRatio)
-      c.height = Math.round(viewport.H.value * devicePixelRatio)
+      c.width = Math.round(viewport.W.value * k)
+      c.height = Math.round(viewport.H.value * k)
     }
     sizeMinimap()
     if (preview) viewport.fit()

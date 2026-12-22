@@ -12,7 +12,7 @@ import { resolveWiki } from '@shared/vault'
 import Icon from '@renderer/components/Icon.vue'
 import MdEditor from '@renderer/components/MdEditor.vue'
 import { storedRef } from '@renderer/lib/storedRef'
-import { appZoom } from '@renderer/lib/appZoom'
+import { pointerTravel } from '@renderer/lib/cssZoom'
 import { openNote } from '@renderer/lib/mentions'
 import { boundOf, lostFoldersOf, unbindFolder } from '@renderer/lib/agent/roomDocs'
 import { files, loadTree } from '@nb/workspace/vaultTreeStore'
@@ -59,10 +59,9 @@ const openInNotebook = () => active.value && void openNote(active.value).catch((
 
 // ---------- its height: the line under it dragged (the window's scale taken into account) ----------
 function onGrip(e: PointerEvent): void {
-  const y0 = e.clientY
+  const d = pointerTravel(e)
   const h0 = height.value
-  const scale = appZoom.value / 100
-  const move = (m: PointerEvent) => (height.value = Math.round(Math.min(HEIGHT.max, Math.max(HEIGHT.min, h0 + (m.clientY - y0) / scale))))
+  const move = (m: PointerEvent) => (height.value = Math.round(Math.min(HEIGHT.max, Math.max(HEIGHT.min, h0 + d(m).y))))
   const up = () => (window.removeEventListener('pointermove', move), window.removeEventListener('pointerup', up))
   window.addEventListener('pointermove', move)
   window.addEventListener('pointerup', up)

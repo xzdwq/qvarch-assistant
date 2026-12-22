@@ -6,6 +6,7 @@ import type { Entry, Ms, WorkSchedule } from '@shared/types'
 import type { RangeDay } from '../lib/useRange'
 import { entryIcon, kindColor, kindLabel } from '../lib/palette'
 import { todayKey } from '../lib/today'
+import { cssZoomOf } from '../lib/cssZoom'
 import EntryEditor, { type Draft } from './EntryEditor.vue'
 import Icon from './Icon.vue'
 import AttrChips from './AttrChips.vue'
@@ -89,10 +90,13 @@ function scrollTo(key: string, smooth = true): void {
   const el = box.value?.querySelector<HTMLElement>(`[data-k="${key}"]`)
   const b = box.value
   if (!el || !b) return
+  // the rects in the list's own px, as its scroll (the window's zoom taken out)
+  const z = cssZoomOf(b)
   const r = el.getBoundingClientRect()
   const br = b.getBoundingClientRect()
+  const [h, bh] = [r.height / z, br.height / z]
   // into the middle (a tall open editor — its top a little under the day's header)
-  const top = b.scrollTop + r.top - br.top - (r.height > br.height * 0.6 ? 44 : (br.height - r.height) / 2)
+  const top = b.scrollTop + (r.top - br.top) / z - (h > bh * 0.6 ? 44 : (bh - h) / 2)
   b.scrollTo({ top: Math.max(0, top), behavior: smooth ? 'smooth' : 'auto' })
 }
 watch(

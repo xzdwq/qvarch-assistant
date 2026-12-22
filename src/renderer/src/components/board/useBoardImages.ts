@@ -30,8 +30,8 @@ export function useBoardImages(b: BoardCtx, imgInput: Ref<HTMLInputElement | und
       const nw = p.img?.naturalWidth || 480
       const nh = p.img?.naturalHeight || 320
       // a screenshot's pixels are the screen's: as big as it was on it
-      let w = nw / devicePixelRatio / v.z
-      let h = nh / devicePixelRatio / v.z
+      let w = nw / b.pixels() / v.z
+      let h = nh / b.pixels() / v.z
       const k = Math.min(1, (viewport.W.value * IMAGE_MAX_VIEW) / v.z / w, (viewport.H.value * IMAGE_MAX_VIEW) / v.z / h)
       w *= k
       h *= k

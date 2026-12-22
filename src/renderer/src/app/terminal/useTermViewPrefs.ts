@@ -1,4 +1,5 @@
 import { computed, ref, watch } from 'vue'
+import { pointerTravel } from '../../lib/cssZoom'
 
 /** The side panel's tabs, in order. */
 export const SIDE_TAB_IDS = ['ssh', 'presets', 'vars', 'watch'] as const
@@ -33,9 +34,9 @@ export function useTermViewPrefs() {
   /** The side panel's width dragged by its edge. */
   function dragSide(e: PointerEvent): void {
     e.preventDefault()
-    const x0 = e.clientX
+    const d = pointerTravel(e)
     const w0 = sideW.value
-    const move = (ev: PointerEvent) => (sideW.value = Math.min(480, Math.max(200, w0 + ev.clientX - x0)))
+    const move = (ev: PointerEvent) => (sideW.value = Math.min(480, Math.max(200, w0 + d(ev).x)))
     const up = () => {
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)

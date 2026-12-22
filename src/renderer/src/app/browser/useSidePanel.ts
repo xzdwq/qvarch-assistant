@@ -1,5 +1,6 @@
 import { computed, ref, watch } from 'vue'
 import { checkProblems } from '../../lib/browser'
+import { pointerTravel } from '../../lib/cssZoom'
 
 import { askedPanel } from '../../lib/browserPanelAsk'
 import type { PanelMode } from '@shared/browser/sidePanel'
@@ -27,9 +28,9 @@ export function useSidePanel() {
   })
   function dragRec(e: PointerEvent): void {
     e.preventDefault()
-    const x0 = e.clientX
+    const d = pointerTravel(e)
     const w0 = recW.value
-    const move = (ev: PointerEvent) => (recW.value = Math.min(900, Math.max(300, w0 - (ev.clientX - x0))))
+    const move = (ev: PointerEvent) => (recW.value = Math.min(900, Math.max(300, w0 - d(ev).x)))
     const up = () => {
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)

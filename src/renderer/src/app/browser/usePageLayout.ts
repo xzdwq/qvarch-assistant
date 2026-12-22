@@ -4,6 +4,7 @@ import { pageCornerRadius } from '@shared/browser/pageRoom'
 import { WINDOW_BLOCK } from '../../lib/windowBlocks'
 import { bLayout, tabs, useOverPages } from '../../lib/browser'
 import { usePopMirror } from '../../lib/popMirror'
+import { cssZoomOf, pointerTravel } from '../../lib/cssZoom'
 
 type Box = { x: number; y: number; w: number; h: number; radius?: number }
 const DEV_H = 'qa.browser.devH'
@@ -133,14 +134,15 @@ export function usePageLayout(deps: {
   })
   function dragDev(e: PointerEvent): void {
     e.preventDefault()
-    const x0 = e.clientX
-    const y0 = e.clientY
+    // the pane's size is in the section's own px (the window's zoom): the pointer's way and the window's size too
+    const d = pointerTravel(e)
+    const z = cssZoomOf(e.currentTarget as Element)
     const h0 = devH.value
     const w0 = devW.value
     const right = devSide.value === 'right'
     const move = (ev: PointerEvent) => {
-      if (right) devW.value = Math.min(window.innerWidth - 300, Math.max(240, w0 - (ev.clientX - x0)))
-      else devH.value = Math.min(window.innerHeight - 220, Math.max(120, h0 - (ev.clientY - y0)))
+      if (right) devW.value = Math.min(window.innerWidth / z - 300, Math.max(240, w0 - d(ev).x))
+      else devH.value = Math.min(window.innerHeight / z - 220, Math.max(120, h0 - d(ev).y))
       sendLayout()
     }
     const up = () => {

@@ -47,19 +47,36 @@ function pxOf(t: Ms, from: Ms, to: Ms, widthPx: number): number {
 }
 
 /**
- * Ticks + official schedule marks; "now" and schedule labels win over ticks they would overlap.
- * A schedule mark closer than 90px to "now" is dropped, a tick closer than 56px to a winner too.
+ * How wide the axis' labels are drawn (11px monospace, px): one character, the side padding of a tick, a schedule
+ * chip and the «now» chip, and the least room kept between two labels.
+ */
+const AXIS_LABEL = { charPx: 6.8, pad: { tick: 0, mark: 6, now: 8 }, gap: 6 } as const
+
+/** The «now» chip's text. */
+export const nowLabel = (now: Ms) => `Сейчас ${formatHM(now)}`
+
+/** A label centred on its moment: from where to where it reaches on the axis (px). */
+interface LabelSpan {
+  at: number
+  half: number
+}
+const spanOf = (at: number, text: string, pad: number): LabelSpan => ({ at, half: (text.length * AXIS_LABEL.charPx) / 2 + pad })
+const overlap = (a: LabelSpan, b: LabelSpan) => Math.abs(a.at - b.at) < a.half + b.half + AXIS_LABEL.gap
+
+/**
+ * Ticks + official schedule marks: "now" wins over the marks, "now" and the marks win over the ticks — a label
+ * that would touch a winner's (by both labels' widths) is dropped.
  */
 export function timelineAxis(o: { ticks: { step: number; list: Ms[] }; from: Ms; to: Ms; widthPx: number; now?: Ms; schedule: DaySchedule }): TimelineAxis {
   const { from, to, widthPx } = o
   const px = (t: Ms) => pxOf(t, from, to, widthPx)
-  const nowPx = o.now ? px(o.now) : undefined
-  const marks = scheduleMarks(o.schedule).filter((m) => m.t >= from && m.t <= to && (nowPx === undefined || Math.abs(px(m.t) - nowPx) > 90))
-  const taken = [...(nowPx !== undefined ? [nowPx] : []), ...marks.map((m) => px(m.t))]
+  const now = o.now ? spanOf(px(o.now), nowLabel(o.now), AXIS_LABEL.pad.now) : undefined
+  const marks = scheduleMarks(o.schedule).filter((m) => m.t >= from && m.t <= to && !(now && overlap(now, spanOf(px(m.t), m.text, AXIS_LABEL.pad.mark))))
+  const taken = [...(now ? [now] : []), ...marks.map((m) => spanOf(px(m.t), m.text, AXIS_LABEL.pad.mark))]
   const all = o.ticks.list
   return {
     step: o.ticks.step,
-    list: all.filter((t) => taken.every((p) => Math.abs(px(t) - p) > 56)),
+    list: all.filter((t) => !taken.some((w) => overlap(w, spanOf(px(t), formatHM(t), AXIS_LABEL.pad.tick)))),
     marks,
     minor: minorTicks(from, to, o.ticks.step, all),
     all,

@@ -5,6 +5,7 @@ import type { UiPrefs } from '@shared/types'
 import Icon from '../components/Icon.vue'
 import { isShown, openHttp, openPlace, toolSel } from '../lib/views'
 import { isRecord, readStored, writeStored } from '../lib/storedRef'
+import { pointerTravel } from '../lib/cssZoom'
 import { toolItem } from './toolsRegistry'
 
 /**
@@ -30,9 +31,9 @@ const mini = ref(!!saved.mini)
 watch([width, mini], () => writeStored(KEY, { w: width.value, mini: mini.value }))
 function dragWidth(e: PointerEvent): void {
   e.preventDefault()
-  const x0 = e.clientX
+  const d = pointerTravel(e)
   const w0 = width.value
-  const move = (ev: PointerEvent) => (width.value = Math.min(360, Math.max(170, w0 + ev.clientX - x0)))
+  const move = (ev: PointerEvent) => (width.value = Math.min(360, Math.max(170, w0 + d(ev).x)))
   const up = () => {
     window.removeEventListener('pointermove', move)
     window.removeEventListener('pointerup', up)

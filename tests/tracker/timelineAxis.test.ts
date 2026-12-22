@@ -38,9 +38,26 @@ describe('timelineAxis', () => {
     expect(a.all).toEqual(ticks.list)
     expect(a.step).toBe(H)
   })
-  it('drops ticks within 56px of now', () => {
-    // 100px per hour: now at 10:20 is 33px from 10:00 and 67px from 11:00
-    expect(timelineAxis({ ...base, now: t('10:20') }).list).toEqual([t('08:00'), t('09:00'), t('11:00'), t('12:00')])
+  it('drops ticks whose labels would touch the now chip', () => {
+    // 100px per hour: the chip (~49px each side) and a tick label (~17px) need ~72px between their middles;
+    // now at 10:15 is 25px from 10:00 (dropped) and 75px from 11:00 (kept)
+    expect(timelineAxis({ ...base, now: t('10:15') }).list).toEqual([t('08:00'), t('09:00'), t('11:00'), t('12:00')])
+    // at 10:20 the 11:00 label is 67px away: it would touch the chip
+    expect(timelineAxis({ ...base, now: t('10:20') }).list).toEqual([t('08:00'), t('09:00'), t('12:00')])
+  })
+  it('drops ticks under a wide schedule chip (lunch), by its width', () => {
+    // 140px per hour: «Обед 13:00–14:00» at 13:30 reaches ~60px each side — 14:00 (70px away) is under it
+    const ticks = { step: H, list: [t('12:00'), t('13:00'), t('14:00'), t('15:00'), t('16:00')] }
+    const a = timelineAxis({ ticks, from: t('12:00'), to: t('16:00'), widthPx: 560, schedule: { lunch: [t('13:00'), t('14:00')] } })
+    expect(a.marks.map((m) => m.cls)).toEqual(['lunch'])
+    expect(a.list).toEqual([t('12:00'), t('15:00'), t('16:00')])
+  })
+  it('drops a schedule chip that would touch the now chip', () => {
+    const lunch = { lunch: [t('13:00'), t('14:00')] as [number, number] }
+    const ticks = { step: H, list: [] }
+    // 140px per hour: lunch chip at 13:30; now 45 minutes later is 105px away — less than both halves (~115px)
+    expect(timelineAxis({ ticks, from: t('12:00'), to: t('16:00'), widthPx: 560, now: t('14:15'), schedule: lunch }).marks).toEqual([])
+    expect(timelineAxis({ ticks, from: t('12:00'), to: t('16:00'), widthPx: 560, now: t('15:00'), schedule: lunch }).marks).toHaveLength(1)
   })
   it('drops schedule marks next to now and out of view', () => {
     const a = timelineAxis({ ...base, now: t('09:30'), schedule: { work: [t('09:00'), t('18:00')] } })

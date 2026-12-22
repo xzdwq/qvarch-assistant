@@ -3,7 +3,7 @@ import { cutText } from '@shared/cutText'
 import ForceGraph from 'force-graph'
 import type { NotebookGraph, ViewNode } from '@shared/notebook/graph'
 import { cssColor } from '@renderer/lib/cssColor'
-import { ancestorsZoom } from '@renderer/lib/zoomFree'
+import { ancestorsZoom } from '@renderer/lib/cssZoom'
 import { iconPicture, loadIconPictures, markColor, NODE_LOOK, radiusOf } from './graphLook'
 
 /** A node as the graph keeps it (its place, its look). */

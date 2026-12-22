@@ -1,5 +1,6 @@
 import { computed, ref, type Ref } from 'vue'
 import { readStored, writeStored } from '../../lib/storedRef'
+import { pointerTravel } from '../../lib/cssZoom'
 
 /** Column widths, px: the row label, a day, the total. */
 export type SheetColWidths = { rl: number; dc: number; tc: number }
@@ -17,9 +18,9 @@ export function useSheetColumns(suffix: string, widget: boolean | undefined, col
 
   /** A column edge pressed: the width follows the pointer until release, then is remembered. */
   function startColResize(e: PointerEvent, key: keyof SheetColWidths): void {
-    const x0 = e.clientX
+    const d = pointerTravel(e)
     const w0 = colW.value[key]
-    const move = (ev: PointerEvent) => (colW.value = { ...colW.value, [key]: Math.max(MIN_W[key], Math.min(MAX_W, Math.round(w0 + ev.clientX - x0))) })
+    const move = (ev: PointerEvent) => (colW.value = { ...colW.value, [key]: Math.max(MIN_W[key], Math.min(MAX_W, Math.round(w0 + d(ev).x))) })
     const up = () => {
       window.removeEventListener('pointermove', move)
       writeStored(COLS_KEY, colW.value)

@@ -18,7 +18,7 @@ export function paintLiveLayer(c: HTMLCanvasElement, b: BoardCtx, painter: Board
   const v = b.viewport.view.value
   if (!v) return
   const g = c.getContext('2d')!
-  const k = devicePixelRatio
+  const k = b.pixels()
   const { scene } = b
   g.setTransform(1, 0, 0, 1, 0, 0)
   g.clearRect(0, 0, c.width, c.height)

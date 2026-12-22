@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { formatDuration } from '@shared/timeline'
+import { pointIn } from '../../lib/cssZoom'
 
 /**
  * Day by day, stacked by series (a kind): filled areas with a line on top, an hour grid, and a crosshair
@@ -55,8 +56,8 @@ const ticks = computed(() => {
 const every = computed(() => Math.max(1, Math.ceil(props.labels.length / Math.max(1, Math.floor(plotW.value / 46)))))
 const hov = ref<number>()
 function onMove(e: MouseEvent): void {
-  const r = el.value!.getBoundingClientRect()
-  const px = e.clientX - r.left - PL
+  // the plot is laid out in the chart's own px (the window's zoom taken out of the pointer)
+  const px = pointIn(el.value!, e).x - PL
   const n = props.rows.length
   hov.value = n ? Math.max(0, Math.min(n - 1, Math.round((px / plotW.value) * (n - 1)))) : undefined
 }

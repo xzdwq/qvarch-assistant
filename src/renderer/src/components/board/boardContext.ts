@@ -25,8 +25,10 @@ export interface BoardCtx {
   pictures: PictureCache
   /** The sheet: the element the board is drawn in (it takes the keys). */
   sheet: Ref<HTMLElement | undefined>
-  /** A pointer's / a drop's place on the sheet (screen px). */
+  /** A pointer's / a drop's place on the sheet (the sheet's own px — the window's zoom taken out). */
   local: (e: { clientX: number; clientY: number }) => readonly [number, number]
+  /** Device pixels per sheet px (the screen's density × the window's zoom): the canvases drawn that sharp. */
+  pixels: () => number
   /** A problem told to the user. */
   warn: (e: unknown) => void
 }

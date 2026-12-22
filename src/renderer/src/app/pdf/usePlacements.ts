@@ -54,7 +54,8 @@ export function usePlacements(o: {
   /** A drawing from the panel → there; a picture file onto a page → put it there; any other file → opened as the document. */
   async function onDrop(e: DragEvent): Promise<void> {
     const at = geometry.pageAt(e.clientX, e.clientY)
-    const pos = at && ([at.page, (e.clientX - at.r.left) / zoom.value, (e.clientY - at.r.top) / zoom.value] as const)
+    const k = geometry.pxPerPoint(zoom.value)
+    const pos = at && ([at.page, (e.clientX - at.r.left) / k, (e.clientY - at.r.top) / k] as const)
     const url = e.dataTransfer?.getData('text/x-sig')
     if (url) {
       if (pos) void place(url, ...pos)
@@ -76,8 +77,9 @@ export function usePlacements(o: {
     selected.value = it.id
     const r0 = geometry.pageRect(it.page)
     if (!r0) return
-    const gx = (e.clientX - r0.left) / zoom.value - it.x
-    const gy = (e.clientY - r0.top) / zoom.value - it.y
+    const k = geometry.pxPerPoint(zoom.value)
+    const gx = (e.clientX - r0.left) / k - it.x
+    const gy = (e.clientY - r0.top) / k - it.y
     followPointer((ev) => {
       const hit = geometry.pageAt(ev.clientX, ev.clientY)
       if (!hit) return
@@ -86,8 +88,8 @@ export function usePlacements(o: {
       if (!cur) return
       update(it.id, {
         page: hit.page,
-        x: clampCentre((ev.clientX - hit.r.left) / zoom.value - gx, cur.w, pg.w),
-        y: clampCentre((ev.clientY - hit.r.top) / zoom.value - gy, cur.h, pg.h),
+        x: clampCentre((ev.clientX - hit.r.left) / k - gx, cur.w, pg.w),
+        y: clampCentre((ev.clientY - hit.r.top) / k - gy, cur.h, pg.h),
       })
     })
   }
@@ -97,15 +99,17 @@ export function usePlacements(o: {
     const x0 = e.clientX
     const y0 = e.clientY
     const s = { ...it }
-    followPointer((ev) => update(it.id, resizeFromCorner(s, sx, sy, (ev.clientX - x0) / zoom.value, (ev.clientY - y0) / zoom.value)))
+    const k = geometry.pxPerPoint(zoom.value)
+    followPointer((ev) => update(it.id, resizeFromCorner(s, sx, sy, (ev.clientX - x0) / k, (ev.clientY - y0) / k)))
   }
   /** Turning around the centre (Shift — by 15°; close to straight snaps straight). */
   function startRotate(e: PointerEvent, it: Placed): void {
     selected.value = it.id
     const r = geometry.pageRect(it.page)
     if (!r) return
-    const cx = r.left + (it.x + it.w / 2) * zoom.value
-    const cy = r.top + (it.y + it.h / 2) * zoom.value
+    const k = geometry.pxPerPoint(zoom.value)
+    const cx = r.left + (it.x + it.w / 2) * k
+    const cy = r.top + (it.y + it.h / 2) * k
     const a0 = Math.atan2(e.clientY - cy, e.clientX - cx)
     followPointer((ev) => update(it.id, { rot: turnedBy(it.rot, Math.atan2(ev.clientY - cy, ev.clientX - cx) - a0, ev.shiftKey) }))
   }

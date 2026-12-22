@@ -2,6 +2,7 @@ import { computed, ref, watch } from 'vue'
 import { laneIsFree, layoutLanes, MINUTE } from '@shared/timeline'
 import type { DayData, Entry, Ms, Selection } from '@shared/types'
 import { snap } from '../../lib/viewport'
+import { pointIn } from '../../lib/cssZoom'
 import { flushStart, laneAtOffset } from '@shared/tracker/timelineRanges'
 import { LANE_GAP, useTimelineLanes, type BlockView } from './useTimelineLanes'
 import type { TimelineScale } from './useTimelineScale'
@@ -178,7 +179,8 @@ export function useTimelineDrag(props: TimelineDragProps, scale: TimelineScale, 
     if (!el) return
     const r = el.getBoundingClientRect()
     if (e.clientY < r.top || e.clientY > r.bottom) return
-    const want = laneAtOffset(e.clientY - r.top + el.scrollTop - 5, lanes.laneH.value, LANE_GAP, lanes.totalLanes.value)
+    // (the lanes and their scroll are the timeline's own px: the pointer's too)
+    const want = laneAtOffset(pointIn(el, e).y + el.scrollTop - 5, lanes.laneH.value, LANE_GAP, lanes.totalLanes.value)
     if (want === d.lane) return
     const there = startOn(want)
     if (laneIsFree(props.data.entries, want, there, there + d.dur, d.copy ? undefined : d.id)) {
