@@ -9,7 +9,7 @@ export const chartSpec: BlockSpec<'chart'> = {
   detect: fenceOfLang('chart'),
   estimateHeight: fixedHeight(400),
   rawEditable: true,
-  guide: `График по таблице: первая строка — заголовки (первый столбец — подписи, остальные — ряды), дальше строки данных через |. type: ${CHART_TYPES.map((t) => `${t.id} (${t.title.toLowerCase()})`).join(', ')}; title: …; stacked: true — ряды друг на друге.`,
+  ai: { guide:`График по таблице: первая строка — заголовки (первый столбец — подписи, остальные — ряды), дальше строки данных через |. type: ${CHART_TYPES.map((t) => `${t.id} (${t.title.toLowerCase()})`).join(', ')}; title: …; stacked: true — ряды друг на друге.` },
   commands: [
     {
       id: 'chart',

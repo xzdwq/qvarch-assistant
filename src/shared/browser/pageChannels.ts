@@ -1,5 +1,6 @@
 import type { InspectCommand } from './inspect/pageCommands'
 import type { PageLook } from './pageLook'
+import type { PageAgentCmd } from './pageAgent'
 
 /**
  * The contract between the browser's pages (their preload, isolated from the site) and the main process: one
@@ -33,6 +34,8 @@ export interface PageEvents {
   ruler: [ruler: PageRuler]
   /** What may be acted on in this page (answered by `lookReply` with this id). */
   look: [id: string]
+  /** An AI agent's command (answered by `agentReply` with this id). */
+  agentCmd: [id: string, cmd: PageAgentCmd]
   /** The inspector's frame and card over the element under the pointer: on / off. */
   inspect: [on: boolean]
   /** A command to the page's inspector (answered by `inspectReply` with this id). */
@@ -52,6 +55,7 @@ export interface PageSends {
   pwSubmit: [login: PageLogin]
   rulerSet: [ruler: PageRuler]
   lookReply: [id: string, look: PageLook]
+  agentReply: [id: string, answer: unknown]
   inspectReply: [id: string, answer: unknown]
   /** An extension's page script (its link's token) → its background. */
   extSend: [extId: string, token: string, msg: unknown]
@@ -95,6 +99,8 @@ export const PAGE_CHANNELS = {
   rulerGet: 'qa:ruler-get',
   look: 'qa:page-look',
   lookReply: 'qa:page-look-reply',
+  agentCmd: 'qa:page-agent',
+  agentReply: 'qa:page-agent-reply',
   inspect: 'qa:inspect',
   inspectCmd: 'qa:inspect-cmd',
   inspectReply: 'qa:inspect-reply',

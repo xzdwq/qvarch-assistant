@@ -24,6 +24,18 @@ export function lastAcceptedMark(text: string): { end: number; line?: string } |
   const end = last.index + last[0].length
   return last[1] ? { end, line: Buffer.from(last[1], 'base64').toString('utf8') } : { end }
 }
+/**
+ * What a command printed, out of the shell's output since it was typed: from its line accepted (the echo of the
+ * typing and PSReadLine's suggestions — the person's history among them — come before it) to the prompt back (none
+ * yet: the command still runs — to the end). A shell that tells no marks (a server's) — all of it.
+ */
+export function commandOutput(raw: string): string {
+  const accepted = new RegExp(COMMAND_ACCEPTED.source).exec(raw)
+  if (!accepted) return raw
+  const from = accepted.index + accepted[0].length
+  const end = raw.indexOf(PROMPT_MARK_START, from)
+  return raw.slice(from, end < 0 ? raw.length : end)
+}
 /** Ctrl+C's exit code on Windows (STATUS_CONTROL_C_EXIT) — stopped by hand, not a failure. */
 const CTRL_C_EXIT = new Set([-1073741510, 3221225786, 130])
 

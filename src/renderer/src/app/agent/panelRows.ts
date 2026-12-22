@@ -1,5 +1,4 @@
 import type { ChatRoom } from '@shared/transport/chat'
-import { APP_SECTION_LABEL } from '@shared/appSections'
 import { placeName } from '@shared/agent/places'
 import { bindBadge, chatSection, chatTimeFor, DATE_GROUP_LABEL, dateGroup, PANEL_GROUPING_LOOK, type PanelGrouping, type PanelSort, type RowBadge } from '@shared/agent/panelList'
 import { isPinned, ownChatIds } from '@renderer/lib/ownChats'
@@ -8,6 +7,7 @@ import { boundOf, homeOf } from '@renderer/lib/agent/roomDocs'
 import { keptSection } from '@renderer/lib/agent/roomSections'
 import { isLocal } from '@renderer/lib/localChatRooms'
 import { homeless } from '@nb/workspace/treeFacts'
+import { sectionOf } from '../sectionModules'
 
 /**
  * The agent panel's rows of every chat: how each is grouped (its first folder of the computer, the section it was
@@ -29,7 +29,7 @@ const GROUP_OF: Record<PanelGrouping, ((sort: PanelSort) => (r: ChatRoom) => str
   },
   sections: () => (r) => {
     const s = chatSection(r, inNote(r), keptSection(r.id))
-    return s ? APP_SECTION_LABEL[s] : ''
+    return s ? sectionOf(s).label : ''
   },
   none: undefined,
 }

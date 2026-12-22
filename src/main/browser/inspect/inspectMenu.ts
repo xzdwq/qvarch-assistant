@@ -1,9 +1,11 @@
 import { clipboard, ClipboardItem, type MenuItemConstructorOptions } from 'electron'
-import { COPY_GROUP_STARTS, COPY_KINDS, COPY_WORDS, type CopyKind } from '../../../shared/browser/inspect/constants'
-import { HIDE_WAYS, HIDE_WORDS, type TargetInfo } from '../../../shared/browser/inspect/pageCommands'
+import { COPY_GROUP_STARTS, COPY_INFO, COPY_KINDS, type CopyKind } from '../../../shared/browser/inspect/constants'
+import { INSPECT_MENU } from '../../../shared/browser/inspect/inspectMenu'
+import { HIDE_INFO, HIDE_WAYS, type TargetInfo } from '../../../shared/browser/inspect/pageCommands'
 import type { BrowserHost, Tab } from '../tab'
 import { copyElement, type CdpCopyKind } from './inspectCopy'
-import type { PageAsk } from './pageAsk'
+import type { PageAsk } from '../pageAsk'
+import type { InspectCommand } from '../../../shared/browser/inspect/pageCommands'
 
 /** How the element is found again over the protocol: the element at a point, then parents up. */
 type Reach = { point: { x: number; y: number }; up: number }
@@ -26,7 +28,7 @@ const UP = 'function (n) { let e = this; for (let i = 0; i < n && e; i++) e = e.
 export class InspectMenu {
   constructor(
     private host: BrowserHost,
-    private ask: PageAsk,
+    private ask: PageAsk<InspectCommand>,
     private openDevTools: (tab: Tab, x: number, y: number) => void,
   ) {}
 
@@ -36,23 +38,23 @@ export class InspectMenu {
     const z = wc.getZoomFactor() || 1
     const reach: Reach = target ? { point: target.point, up: target.up } : { point: { x: p.x / z, y: p.y / z }, up: 0 }
     const ctx: CopyCtx = { tab, target, reach }
-    const copies: MenuItemConstructorOptions[] = COPY_KINDS.flatMap((k) => [...(COPY_GROUP_STARTS.includes(k) ? [{ type: 'separator' as const }] : []), { label: COPY_WORDS[k], click: () => void this.copy(ctx, k) }])
-    const cmd = (c: Parameters<PageAsk['ask']>[1]) => () => void this.ask.ask(wc, c)
+    const copies: MenuItemConstructorOptions[] = COPY_KINDS.flatMap((k) => [...(COPY_GROUP_STARTS.includes(k) ? [{ type: 'separator' as const }] : []), { label: COPY_INFO[k].label, click: () => void this.copy(ctx, k) }])
+    const cmd = (c: InspectCommand) => () => void this.ask.ask(wc, c)
     const hide: MenuItemConstructorOptions[] = [
-      ...HIDE_WAYS.map((how) => ({ label: HIDE_WORDS[how], enabled: !!target, click: cmd({ t: 'hide', how }) })),
-      { label: `Вернуть скрытые${target?.hidden ? ` (${target.hidden})` : ''}`, enabled: !!target?.hidden, click: cmd({ t: 'restore' }) },
+      ...HIDE_WAYS.map((how) => ({ label: HIDE_INFO[how].label, enabled: !!target, click: cmd({ t: 'hide', how }) })),
+      { label: `${INSPECT_MENU.restore.label}${target?.hidden ? ` (${target.hidden})` : ''}`, enabled: !!target?.hidden, click: cmd({ t: 'restore' }) },
     ]
-    if (!inspecting) return [{ label: 'Инспектор', submenu: [{ label: 'Скопировать', submenu: copies }, { type: 'separator' }, ...hide] }, { type: 'separator' }]
+    if (!inspecting) return [{ label: 'Инспектор', submenu: [{ label: INSPECT_MENU.copy.label, submenu: copies }, { type: 'separator' }, ...hide] }, { type: 'separator' }]
     return [
       { label: target ? `${target.label}  ·  ${target.width} × ${target.height}` : 'Элемент', enabled: false },
-      { label: 'Скопировать', submenu: copies },
+      { label: INSPECT_MENU.copy.label, submenu: copies },
       { type: 'separator' },
       ...hide,
-      { label: 'Редактировать текст на странице', type: 'checkbox', checked: !!target?.editing, enabled: !!target, click: cmd({ t: 'edit' }) },
+      { label: INSPECT_MENU.edit.label, type: 'checkbox', checked: !!target?.editing, enabled: !!target, click: cmd({ t: 'edit' }) },
       { type: 'separator' },
       { label: 'Выделить родителя', accelerator: 'Alt+Up', enabled: !!target, click: cmd({ t: 'pin', to: 'parent' }) },
-      target?.pinned ? { label: 'Снять закрепление', accelerator: 'Esc', click: cmd({ t: 'pin', to: 'none' }) } : { label: 'Закрепить элемент', enabled: !!target, click: cmd({ t: 'pin', to: 'here' }) },
-      { label: 'Открыть в DevTools', click: () => this.openDevTools(tab, p.x, p.y) },
+      target?.pinned ? { label: 'Снять закрепление', accelerator: 'Esc', click: cmd({ t: 'pin', to: 'none' }) } : { label: INSPECT_MENU.pin.label, enabled: !!target, click: cmd({ t: 'pin', to: 'here' }) },
+      { label: INSPECT_MENU.devtools.label, click: () => this.openDevTools(tab, p.x, p.y) },
       { type: 'separator' },
     ]
   }
@@ -71,7 +73,7 @@ export class InspectMenu {
     shot: (c) => this.shot(c),
   }
   private async copy(c: CopyCtx, kind: CopyKind): Promise<void> {
-    const what = COPY_WORDS[kind]
+    const what = COPY_INFO[kind].label
     try {
       const out = await this.sources[kind](c)
       if (typeof out === 'string') await clipboard.writeText(out)

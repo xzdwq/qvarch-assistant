@@ -6,6 +6,7 @@ import { checkLines } from '../../src/notebook/blocks/pw/modelReport'
 import { harnessBrief } from '../../src/shared/agent/harness/prompt'
 import { DEFAULT_HARNESS_LIMITS, REVIEWER_OFF, REVIEWER_SELF } from '../../src/shared/agent/harness/constants'
 import { newRun } from '../../src/shared/agent/harness/model'
+import { rulesFor } from '../../src/shared/agent/spec/compile'
 
 describe('a ready check put after the actions', () => {
   it('goes before the scenario’s closing return — after it, it would never run', () => {
@@ -71,7 +72,9 @@ describe('what the AI is told', () => {
     expect(harnessBrief(base, 'plan', 2)).toMatch(/финальной проверки нет: критерий без блока-проверки не проверит никто/)
     const run = { ...base, steps: [{ title: 'Тест', state: 'doing' as const }], criteria: [{ id: 1, text: 'Снимки', check: { path: 'T.md', block: 'x' } }, { id: 2, text: 'Итог в документе' }] }
     expect(harnessBrief(run, 'work', 2)).toMatch(/критерии 2 без блока — перед done приведи по каждому данные/)
-    expect(harnessBrief(run, 'work', 2)).toMatch(/запусти \(note_run\) и прочитай результат до отчёта/)
+    // (running its own blocks before the report — a rule of a work turn with tools)
+    const ids = rulesFor({ surface: 'doc', access: 'all', areas: [], doc: true, places: false, projectRules: false, guides: false, chatDocs: false, harness: 'work' }).map((r) => r.id)
+    expect(ids).toContain('hr.run-own')
     expect(harnessBrief({ ...run, reviewer: REVIEWER_SELF }, 'work', 2)).not.toMatch(/Финальной проверки нет/)
   })
 })

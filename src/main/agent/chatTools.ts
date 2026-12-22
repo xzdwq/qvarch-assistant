@@ -3,6 +3,7 @@ import { AI_TITLE_MAX } from '../../shared/agent/chatTitle'
 import type { TurnRequest } from '../../shared/agent/turn'
 import { CHAT_DOC_ACTIONS } from '../../shared/agent/chatDoc'
 import type { McpTool } from '../mcp'
+import { toolDoc } from '../../shared/agent/spec/toolDoc'
 import type { TurnDoc } from './turnTools'
 
 /** The note of the chat's ones that `want` names (its path, or its name). */
@@ -29,8 +30,16 @@ export function chatTools(req: TurnRequest, ui: <T>(op: string, args: Record<str
           {
             name: 'chat_fork',
             access: 'run' as const,
-            description: `Отдать часть работы в форк этого чата (как субагенту): форк получает весь разговор и задание, работает параллельно, его итог со ссылкой придёт сюда сообщением. Для независимой долгой части (исследование, проверка, черновик) или когда пользователь просит «в форке». task — что сделать и что вернуть, title — короткое имя форка (можно с эмодзи в начале). Не больше ${FORKS_PER_TURN} за ход; дождаться итога в этом ходе нельзя — скажи пользователю, что отдал.`,
-            inputSchema: { type: 'object', properties: { task: { type: 'string' }, title: { type: 'string' } }, required: ['task'] },
+            description: toolDoc({
+              does: 'Отдать часть работы в форк этого чата (как субагенту): он получает весь разговор и задание и работает параллельно',
+              when: 'независимая долгая часть (исследование, проверка, черновик) или пользователь просит «в форке»',
+              returns: `ссылка на форк; его итог придёт сюда сообщением — в этом ходе его не дождаться, скажи пользователю, что отдал. Не больше ${FORKS_PER_TURN} за ход`,
+            }),
+            inputSchema: {
+              type: 'object',
+              properties: { task: { type: 'string', description: 'Что сделать и что вернуть' }, title: { type: 'string', description: 'Короткое имя форка (можно с эмодзи в начале)' } },
+              required: ['task'],
+            },
             run: async (a: Record<string, unknown>) => {
               const task = typeof a.task === 'string' ? a.task.trim() : ''
               if (!task) throw new Error('Нужен параметр task')
@@ -45,8 +54,8 @@ export function chatTools(req: TurnRequest, ui: <T>(op: string, args: Record<str
     {
       name: 'chat_rename',
       access: 'run',
-      description: 'Переименовать этот чат (когда просят или тема явно сменилась). В начале можно одно эмодзи по теме.',
-      inputSchema: { type: 'object', properties: { title: { type: 'string' } }, required: ['title'] },
+      description: toolDoc({ does: 'Переименовать этот чат', when: 'просят или тема явно сменилась' }),
+      inputSchema: { type: 'object', properties: { title: { type: 'string', description: 'В начале можно одно эмодзи по теме' } }, required: ['title'] },
       run: async (a) => {
         const title = typeof a.title === 'string' ? a.title.trim().slice(0, AI_TITLE_MAX) : ''
         if (!title) throw new Error('Нужен параметр title')
@@ -60,13 +69,16 @@ export function chatTools(req: TurnRequest, ui: <T>(op: string, args: Record<str
           {
             name: 'chat_doc',
             access: 'run' as const,
-            description:
-              'Документы этого чата в Блокноте — заметки и папки (у чата их может быть несколько, у заметки — несколько чатов). Со следующего хода первая заметка в контексте целиком, остальные и заметки папок — списком (читать note_read); итоги и описание пиши туда (doc_section / doc_edit). Заметка получает ссылку на чат (chats) и папки компьютера чата (dirs) в свойствах — это делает приложение; заметка, созданная тобой из этого чата (note_create), привязана уже. action: add — привязать path (существующую заметку или папку Блокнота), remove — отвязать path, clear — отвязать всё. Пользователь видит документы в шапке чата и над перепиской.',
+            description: toolDoc({
+              does: 'Привязать к этому чату документы Блокнота — заметки и папки (их может быть несколько; пользователь видит их в шапке чата). Со следующего хода первая заметка — в контексте целиком, остальные и заметки папок — списком (note_read); итоги и описание пиши туда (doc_section / doc_edit)',
+              not: 'заметки, созданной тобой из этого чата (note_create): она привязана уже. Ссылку на чат и папки компьютера в свойства заметки ставит приложение',
+              returns: 'документы чата',
+            }),
             inputSchema: {
               type: 'object',
               properties: {
                 path: { type: 'string', description: 'Путь заметки (папка/Имя) или имя; или путь папки Блокнота' },
-                action: { type: 'string', enum: [...CHAT_DOC_ACTIONS], description: 'add (по умолчанию) | remove | clear' },
+                action: { type: 'string', enum: [...CHAT_DOC_ACTIONS], description: 'add (по умолчанию) — привязать path; remove — отвязать path; clear — отвязать всё' },
               },
             },
             run: async (a: Record<string, unknown>) => {

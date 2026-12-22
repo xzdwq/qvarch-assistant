@@ -188,8 +188,8 @@
   }
 }
 
-/* a chat's icon while its AI works: a green frame breathing out */
-@keyframes ChatRoomRow-work {
+/* a chat's icon while its AI works (its row in a list, its head when open): a green frame breathing out */
+@keyframes ChatIcon-work {
   0%,
   100% {
     box-shadow: 0 0 0 0 color-mix(in srgb, var(--up) 55%, transparent);

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { moduleAreaTitles, qvarchTools, type ToolCtx } from '../../src/main/mcpTools'
+import { appAreaData } from '../../src/main/tools/areaData'
 import { buildPack, type PackInput } from '../../src/shared/agent/contextPack'
 import { turnScope } from '../../src/shared/agent/turn'
-import { areasAtHand } from '../../src/shared/agent/toolPolicy'
+import { ruleAreas } from '../../src/shared/agent/spec/compile'
 
 const input = (over: Partial<PackInput> = {}): PackInput => ({
   agentName: 'ИИ',
@@ -12,36 +14,77 @@ const input = (over: Partial<PackInput> = {}): PackInput => ({
   messages: [{ name: 'Владелец', text: 'открой сайт' }],
   question: 0,
   budget: 50_000,
-  tools: true,
+  access: 'lazy',
+  // (the areas, as the app gives them: from the tool modules)
+  areaData: appAreaData(qvarchTools({} as ToolCtx)),
   ...over,
 })
 
 describe('a panel chat’s other documents in the pack', () => {
-  it('lists its other notes and its folders with their notes', () => {
-    const t = buildPack(input({ chatDocs: { docs: ['P/Отчёт'], folders: [{ path: 'P/Тесты', notes: ['P/Тесты/Вход'] }] } })).prompt
-    expect(t).toContain('Ещё документы чата: P/Отчёт')
-    expect(t).toContain('Папка чата «P/Тесты»: P/Тесты/Вход')
-    expect(buildPack(input()).prompt).not.toContain('документы чата')
+  it('lists its other notes and its folders with their notes; the rule to read them comes with them', () => {
+    const p = buildPack(input({ chatDocs: { docs: ['P/Отчёт'], folders: [{ path: 'P/Тесты', notes: ['P/Тесты/Вход'] }] } }))
+    expect(p.prompt).toContain('<chat-docs>\nЕщё документы чата: P/Отчёт\nПапка чата «P/Тесты»: P/Тесты/Вход\n</chat-docs>')
+    expect(p.system).toContain('<r id="chat.docs">')
+    const none = buildPack(input())
+    expect(none.prompt).not.toContain('<chat-docs>')
+    expect(none.system).not.toContain('chat.docs')
   })
 })
 
 describe('agent: the app chat pack', () => {
-  it('an app chat: the assistant of the app, where the person is, what each section offers', () => {
-    const p = buildPack(input({ surface: 'app', app: '<app-context>Пользователь сейчас в разделе «Браузер».</app-context>', sections: '- Браузер: сайты' }))
-    expect(p.system.split('\n')[0]).toContain('ассистент приложения Qvarch')
-    expect(p.system).not.toContain('участвуешь в обсуждении в документе')
-    expect(p.system).toContain('<app-context>')
-    expect(p.system).toContain('- Браузер: сайты')
+  it('an app chat: the assistant of the app, every section with what it offers, where the person is — last', () => {
+    const p = buildPack(input({ surface: 'app', app: '<app-context>Пользователь сейчас в разделе «Браузер».</app-context>' }))
+    expect(p.system).toMatch(/^<role>\nТы — «ИИ», ассистент приложения Qvarch/)
+    expect(p.system).toContain(`<sections>\n- Моя работа (work): ${moduleAreaTitles().work}; инструменты: `)
+    expect(p.system).toContain('- Настройки (settings): настройки приложения — агент их не меняет')
+    expect(p.system.trimEnd().endsWith('</app-context>')).toBe(true)
   })
-  it('an app chat lists the instructions to read (harness_guides_read)', () => {
-    const p = buildPack(input({ surface: 'app', sections: '- Браузер: сайты', guides: '- fill-day — Заполнить занятость за день: плашки' }))
-    expect(p.system).toContain('- fill-day — Заполнить занятость за день')
+  it('an app chat lists the how-tos, and the rule to read one before the work', () => {
+    const p = buildPack(input({ surface: 'app', guides: '- fill-day — Заполнить занятость за день: плашки' }))
+    expect(p.system).toContain('<guides>\n- fill-day — Заполнить занятость за день')
     expect(p.system).toContain('harness_guides_read')
   })
-  it('a document chat stays as it was (no app context)', () => {
+  it('a document chat: its role, no sections, no app context', () => {
     const p = buildPack(input())
-    expect(p.system.split('\n')[0]).toContain('участвуешь в обсуждении в документе')
+    expect(p.system).toMatch(/^<role>\nТы — «ИИ», ИИ-помощник; владелец — Владелец\. Участвуешь в обсуждении документа/)
+    expect(p.system).not.toContain('<sections>')
     expect(p.system).not.toContain('<app-context>')
+  })
+})
+
+describe('agent: the rules by how the model has the tools', () => {
+  it('loaded by it: the way to load them; all at once: no word of loading; none: no tool named at all', () => {
+    const lazy = buildPack(input({ access: 'lazy' })).system
+    const all = buildPack(input({ access: 'all' })).system
+    const none = buildPack(input({ access: 'none', surface: 'app', guides: '- g — G: x', places: ['C:\\p'] })).system
+    expect(lazy).toContain('tools_load')
+    expect(all).not.toContain('tools_load')
+    expect(all).toContain('<r id="tools.listed">')
+    expect(none).toContain('<r id="tools.none">')
+    expect(none).not.toContain('<link-formats>')
+    // (a tool's name is a word with «_»: none in the rules of a turn without tools)
+    const rules = none.slice(none.indexOf('<rules>'), none.indexOf('</rules>'))
+    expect(rules).not.toMatch(/\b[a-z]+_[a-z_]+\b/)
+  })
+  it('the areas whose rules a turn starts with', () => {
+    expect(ruleAreas('all', { doc: false, section: 'browser', given: ['core', 'work', 'browser', 'work'] })).toEqual(['core', 'work', 'browser'])
+    expect(ruleAreas('lazy', { doc: true, section: 'browser', given: ['core', 'work'] })).toEqual(['browser', 'notebook'])
+    expect(ruleAreas('lazy', { doc: false, given: ['browser'] })).toEqual([])
+    expect(ruleAreas('none', { doc: true, section: 'browser', given: ['browser'] })).toEqual([])
+  })
+  it('an area at hand brings its rules, the others not', () => {
+    const browser = buildPack(input({ areas: ['browser'] })).system
+    expect(browser).toContain('<r id="web.source">')
+    expect(browser).not.toContain('<r id="work.lanes">')
+    const notebook = buildPack(input({ areas: ['notebook'] })).system
+    expect(notebook).toContain('note_components')
+    expect(notebook).toContain('<r id="web.locators">')
+    expect(notebook).not.toContain('<r id="web.source">')
+  })
+  it('folders of the computer: the read-only tools and the way to run commands', () => {
+    const p = buildPack(input({ access: 'all', places: ['C:\\p'] })).system
+    expect(p).toContain('<places>\n- C:\\p\n</places>')
+    expect(p).toContain('<r id="places.commands">')
   })
 })
 
@@ -55,25 +98,5 @@ describe('agent: what a turn may do by who called it and from where', () => {
   })
   it('the owner in a document chat: the document is the context; may still go places and ask for risky steps', () => {
     expect(turnScope('owner', 'doc')).toEqual({ app: false, focusNote: false, navigate: true, risky: true })
-  })
-})
-
-describe('agent: the rules of the areas at hand only', () => {
-  it('no document: no area’s rules at the start — only the way to the tools', () => {
-    const p = buildPack(input({ surface: 'app', areas: areasAtHand(false) }))
-    expect(p.system).toContain('tools_find')
-    expect(p.system).not.toContain('browser_check')
-    expect(p.system).not.toContain('pw_check')
-    expect(p.system).not.toContain('db_connections')
-    expect(p.system).not.toContain('Компоненты:')
-  })
-  it('a document at hand: the notebook’s rules and its components', () => {
-    const p = buildPack(input({ areas: areasAtHand(true) }))
-    expect(p.system).toContain('pw_check')
-    expect(p.system).toContain('note_components')
-  })
-  it('the areas at hand: the notebook with a document, nothing else', () => {
-    expect(areasAtHand(true)).toEqual(['notebook'])
-    expect(areasAtHand(false)).toEqual([])
   })
 })

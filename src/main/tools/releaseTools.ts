@@ -1,5 +1,10 @@
 import { readProjects } from '../release/config'
 import type { McpTool } from '../mcp'
+import type { ToolModule } from './toolModule'
+import { toolDoc } from '../../shared/agent/spec/toolDoc'
+
+/** The releases: their projects and state. */
+export const toolModule: ToolModule = { area: 'release', about: 'релизы', tools: releaseTools }
 
 /**
  * The release section for an agent: its projects (the repository, the branches it builds from) — to answer about them
@@ -11,7 +16,7 @@ export function releaseTools(): McpTool[] {
     {
       name: 'release_projects',
       access: 'read',
-      description: 'Проекты раздела «Релиз»: репозиторий, основная и dev-ветки, удалённый репозиторий, шаблон релизных веток. Сборку релиза делает пользователь в разделе; git-команды в репозитории — term_run.',
+      description: toolDoc({ does: 'Проекты раздела «Релиз» (сборку релиза делает пользователь в разделе)', not: 'git-команд в репозитории — term_run', returns: 'репозиторий, основная и dev-ветки, удалённый репозиторий, шаблон релизных веток' }),
       inputSchema: { type: 'object', properties: {} },
       run: async () =>
         readProjects()

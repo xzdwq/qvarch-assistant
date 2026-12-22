@@ -2,6 +2,7 @@ import { computed, shallowRef, watch } from 'vue'
 import { agentsCalled, chainAfter, type Caller } from '@shared/agent/trigger'
 import type { TraceLine } from '@shared/agent/agentLoop'
 import type { TurnAnswer } from '@shared/agent/turn'
+import type { HarnessTold } from '@shared/agent/harness/model'
 import { ATTACH_MAX, attachBytes, authorName, CHAT_TEXT_MAX, mentionable, mentionsIn, replyOf, type ChatAttach, type ChatMessage, type ChatRoom } from '@shared/transport/chat'
 import { docTurnOf } from '@shared/agent/docAi'
 import { notesWritten } from '@shared/agent/touches'
@@ -34,7 +35,7 @@ interface Job {
   message: ChatMessage
   caller: Caller
   /** A harness turn: what it is told besides; its answer goes back to the harness (not into the chat). */
-  harness?: { system: string; checks?: Array<{ path: string; block: string }>; done: (a: TurnAnswer) => void }
+  harness?: { told: HarnessTold; checks?: Array<{ path: string; block: string }>; done: (a: TurnAnswer) => void }
   /** Work sent into a fork: the chat it came from — its result goes back there (and this turn sends no forks). */
   reportTo?: string
 }
@@ -46,10 +47,10 @@ let harnessTakes: ((m: ChatMessage, room: ChatRoom) => string | undefined) | und
 export const routeToHarness = (fn: typeof harnessTakes) => void (harnessTakes = fn)
 /**
  * A harness turn of an agent: in line with its other turns (one at a time per agent), told what the harness says
- * (`system`), asked by `message` (the harness's line); its answer comes back here, the chat gets nothing of it.
+ * (`told`), asked by `message` (the harness's line); its answer comes back here, the chat gets nothing of it.
  */
-export function harnessTurn(agent: string, room: ChatRoom, message: ChatMessage, caller: Caller, system: string, checks: Array<{ path: string; block: string }> = []): Promise<TurnAnswer> {
-  return new Promise((done) => enqueue(agent, { room, message, caller, harness: { system, checks, done } }))
+export function harnessTurn(agent: string, room: ChatRoom, message: ChatMessage, caller: Caller, told: HarnessTold, checks: Array<{ path: string; block: string }> = []): Promise<TurnAnswer> {
+  return new Promise((done) => enqueue(agent, { room, message, caller, harness: { told, checks, done } }))
 }
 /** The agents' turns going on now, by turn (several agents may work in one room at once; each may be stopped). */
 export const agentWork = shallowRef(new Map<string, AgentAtWork>())
@@ -184,7 +185,7 @@ async function runTurn(agent: string, job: Job): Promise<void> {
     // (the document's hidden values known to the main process before the model is given it)
     if (docPath) await noteRunsLoaded(docPath)
     await refreshHidden()
-    answer = await window.qa.agentRun(job.harness ? { ...req, harness: { system: job.harness.system, ...(job.harness.checks?.length ? { checks: job.harness.checks } : {}) } } : req)
+    answer = await window.qa.agentRun(job.harness ? { ...req, harness: { ...job.harness.told, ...(job.harness.checks?.length ? { checks: job.harness.checks } : {}) } } : req)
   } catch (e) {
     answer = { text: '', trace: [], error: e instanceof Error ? e.message : String(e) }
   } finally {

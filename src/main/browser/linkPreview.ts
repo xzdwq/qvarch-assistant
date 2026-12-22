@@ -11,7 +11,7 @@ const KEEP_MS = 6 * 3600_000
 const KEEP_MAX = 400
 
 /** A response's body read up to `max` bytes (a huge page is not read whole). */
-async function readSome(res: Response, max: number): Promise<Uint8Array> {
+export async function readSome(res: Response, max: number): Promise<Uint8Array> {
   const reader = res.body?.getReader()
   if (!reader) return new Uint8Array()
   const parts: Uint8Array[] = []

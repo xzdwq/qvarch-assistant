@@ -1,4 +1,4 @@
-import { linksIn, type LinkKind, type NoteLinkRef } from '../notebook/links'
+import { linkRefOf, type LinkKind, type NoteLinkRef } from '../notebook/links'
 
 /**
  * What an agent's turn touched, call by call: the document and its sections, its memory, other notes, tasks, events,
@@ -54,7 +54,7 @@ const TOOL_TOUCHES: Record<string, (a: Args, doc: string) => Seen[]> = {
   doc_memory: () => [{ kind: 'memory', op: 'write', ref: '', label: 'память документа' }],
   link_read: (a) => {
     const raw = s(a.link)
-    const l = linksIn(raw)[0] ?? { kind: 'note' as const, raw, target: raw.replace(/^\[\[|\]\]$/g, '') }
+    const l = linkRefOf(raw)
     return raw ? [LINKED[l.kind](l)] : []
   },
   kb_search: (a) => [{ kind: 'search', op: 'search', ref: s(a.query), label: `«${cut(s(a.query), 40)}»` }],

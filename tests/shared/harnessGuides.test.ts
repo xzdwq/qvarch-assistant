@@ -43,12 +43,16 @@ describe('the harness instructions', () => {
   it('the plan sees the catalog; the work — its instructions; the review — the check ones', () => {
     const guides = [g('testing'), g('testing-review'), g('automation')]
     let run = newRun({ id: 'h', room: 'r', agent: 'a', agentName: 'ИИ', profile: 'p', reviewer: '', goal: 'G', limits: DEFAULT_HARNESS_LIMITS, confirmPlan: true }, 0)
-    expect(guidesPart(run, 'plan', guides)).toContain('- automation — T automation')
+    expect(guidesPart(run, 'plan', guides)).toMatch(/^<guides>\n- testing[\s\S]*- automation — T automation/)
     run = advance(run, { kind: 'turn', harness: { plan: { steps: ['s'], criteria: [{ text: 'c' }], guides: { work: ['testing'], check: ['testing-review'] } } } }, 1).run
     expect(guidesPart(run, 'work', guides)).toContain('B testing')
     expect(guidesPart(run, 'work', guides)).not.toContain('B testing-review')
     expect(guidesPart(run, 'review', guides)).toContain('B testing-review')
-    expect(harnessSystem({ run, mode: 'work', now: 2, guides, docRules: 'только чтение' })).toMatch(/Протокол harness[\s\S]*B testing[\s\S]*только чтение[\s\S]*Задача harness/)
+    expect(guidesPart(run, 'work', guides)).not.toContain('<guides>')
+    const told = harnessSystem({ run, mode: 'work', now: 2, guides, docRules: 'только чтение' })
+    expect(told).toMatchObject({ mode: 'work', workRules: true })
+    expect(told.text).toMatch(/<guides-chosen for="работа">[\s\S]*B testing[\s\S]*<work-rules>\nтолько чтение\n<\/work-rules>[\s\S]*<run>[\s\S]*<task mode="work">/)
+    expect(harnessSystem({ run, mode: 'work', now: 2, guides }).workRules).toBe(false)
   })
   it('the person corrects the plan: their instructions stand over the next plan; their edits and remarks told to it', () => {
     let run = newRun({ id: 'h', room: 'r', agent: 'a', agentName: 'ИИ', profile: 'p', reviewer: '', goal: 'G', limits: DEFAULT_HARNESS_LIMITS, confirmPlan: true }, 0)

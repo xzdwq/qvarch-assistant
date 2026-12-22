@@ -121,9 +121,16 @@ const LINK_FORMS: ReadonlyArray<{ re: RegExp; read: (m: RegExpMatchArray) => Not
     },
   },
   { re: /(?<!!)\[([^\]\n]*)\]\(([^)\s]+)\)/g, read: (m) => markdownLink(m[0], m[1], m[2]) },
-  // (a chat's address pasted bare — not inside a Markdown link's brackets)
-  { re: /(?<![(\w/])qvarch:\/\/chat\/[\w-]{4,64}/g, read: (m) => ({ kind: 'chat', raw: m[0], target: m[0] }) },
+  // (the app's address pasted bare — not inside a Markdown link's brackets: a task, an event, a shared note, a chat;
+  // a sentence's punctuation after it is not part of it)
+  { re: /(?<![(\w/])qvarch:\/\/(?:jira|event|doc|chat)\/[^\s)\]<>"'`]*[^\s)\]<>"'`.,;:!?»]/g, read: (m) => bareAppLink(m[0]) },
 ]
+
+/** The app's address written bare: what it points to, as the same address in a Markdown link (no label — shown as the address). */
+function bareAppLink(url: string): NoteLinkRef | undefined {
+  const kind = markdownLink(url, '', url)?.kind
+  return kind === 'jira' || kind === 'event' || kind === 'doc' || kind === 'chat' ? { kind, raw: url, target: url } : undefined
+}
 
 /** The links of a text in their order, each once (the same link twice — once). Code blocks are not text: skipped. */
 export function linksIn(text: string): NoteLinkRef[] {
@@ -143,6 +150,15 @@ export function linksIn(text: string): NoteLinkRef[] {
     out.push(link)
   }
   return out
+}
+
+/** A link as an agent gives it: written as in a note, a bare http(s) address, or just a note's name. */
+export function linkRefOf(s: string): NoteLinkRef {
+  const t = s.trim()
+  const found = linksIn(t)[0]
+  if (found) return found
+  if (/^https?:\/\/\S+$/i.test(t)) return { kind: 'web', raw: t, target: t }
+  return { kind: 'note', raw: t, target: t.replace(/^\[\[|\]\]$/g, '') }
 }
 
 /** The links of a text to click (files are shown, not followed), in order, none inside another. */

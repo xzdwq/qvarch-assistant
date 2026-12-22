@@ -3,22 +3,14 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { createHash, randomUUID } from 'node:crypto'
 import { dirname } from 'node:path'
 import { IMAGE_REL } from '../../shared/vault'
+import { dataUrlBytes, imageType, mediaOf, type MediaKind } from '../../shared/mediaSniff'
 import type { VaultFiles } from './vaultFiles'
 
 /** A voice recording of a note: vault/.audio/<file>.webm. */
 export const AUDIO_REL = /^\.audio\/[\w.-]+\.webm$/
 const MAX_IMAGE = 30 * 1024 * 1024
-
-/** A picture's type by its first bytes. */
-export function imageType(b: Uint8Array): string | undefined {
-  const at = (i: number, ...v: number[]) => v.every((x, k) => b[i + k] === x)
-  if (at(0, 0x89, 0x50, 0x4e, 0x47)) return 'png'
-  if (at(0, 0xff, 0xd8, 0xff)) return 'jpg'
-  if (at(0, 0x47, 0x49, 0x46, 0x38)) return 'gif'
-  if (at(0, 0x52, 0x49, 0x46, 0x46) && at(8, 0x57, 0x45, 0x42, 0x50)) return 'webp'
-  if (at(0, 0x42, 0x4d)) return 'bmp'
-  return undefined
-}
+/** How long a medium taken by its address may load. */
+const FETCH_MS = 20_000
 
 /** A dated, unique name under a media folder: `.audio/2026-10-19-1a2b3c4d.webm`. */
 const mediaName = (folder: string, ext: string) => `${folder}/${new Date().toISOString().slice(0, 10)}-${randomUUID().slice(0, 8)}.${ext}`
@@ -116,22 +108,44 @@ export class VaultMedia {
   }
   /** A picture dragged from a web page (its address): downloaded into the vault. */
   async fetchImage(url: string): Promise<string> {
-    if (url.startsWith('data:image/')) {
-      const m = /^data:image\/[\w.+-]+;base64,(.*)$/s.exec(url)
-      if (!m) throw new Error('Не удалось прочитать изображение')
-      return this.saveImage(Buffer.from(m[1], 'base64'))
+    return this.saveImage(await this.fetchBytes(url))
+  }
+
+  // ---------- any medium (what the bytes are decides where it goes) ----------
+  /** Each kind's keeping. */
+  private readonly saveBy: Record<MediaKind, (bytes: Uint8Array) => string> = {
+    image: (b) => this.saveImage(b),
+    audio: (b) => this.saveAudio(b),
+  }
+  /** A picture or a recording kept in the vault (.images / .audio — by its bytes); its vault path. */
+  saveMedia(bytes: Uint8Array): string {
+    const m = mediaOf(bytes)
+    if (!m) throw new Error('Это не изображение и не запись WebM (поддерживаются PNG, JPEG, GIF, WebP, BMP, WebM)')
+    return this.saveBy[m.kind](bytes)
+  }
+  /** A medium by its address (http(s) or data:) downloaded into the vault. */
+  async fetchMedia(url: string): Promise<string> {
+    return this.saveMedia(await this.fetchBytes(url))
+  }
+
+  /** The bytes at an address: a `data:` one read, an http(s) one downloaded (size and time held). */
+  private async fetchBytes(url: string): Promise<Uint8Array> {
+    if (url.startsWith('data:')) {
+      const b = dataUrlBytes(url)
+      if (!b) throw new Error('Не удалось прочитать данные адреса data:')
+      return b
     }
-    if (!/^https?:\/\//i.test(url)) throw new Error('Можно взять изображение только по ссылке http(s)')
+    if (!/^https?:\/\//i.test(url)) throw new Error('Можно взять файл только по ссылке http(s) или data:')
     const ctl = new AbortController()
-    const t = setTimeout(() => ctl.abort(), 20_000)
+    const t = setTimeout(() => ctl.abort(), FETCH_MS)
     try {
       const r = await net.fetch(url, { signal: ctl.signal })
       if (!r.ok) throw new Error(`Сайт ответил ${r.status}`)
       const len = Number(r.headers.get('content-length') ?? 0)
-      if (len > MAX_IMAGE) throw new Error(`Изображение больше ${MAX_IMAGE / 1024 / 1024} МБ`)
-      return this.saveImage(new Uint8Array(await r.arrayBuffer()))
+      if (len > MAX_IMAGE) throw new Error(`Файл больше ${MAX_IMAGE / 1024 / 1024} МБ`)
+      return new Uint8Array(await r.arrayBuffer())
     } catch (e) {
-      throw new Error(ctl.signal.aborted ? 'Изображение не загрузилось за 20 секунд' : e instanceof Error ? e.message : String(e))
+      throw new Error(ctl.signal.aborted ? `Файл не загрузился за ${FETCH_MS / 1000} секунд` : e instanceof Error ? e.message : String(e))
     } finally {
       clearTimeout(t)
     }

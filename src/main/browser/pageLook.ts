@@ -1,7 +1,7 @@
 import type { WebContents } from 'electron'
-import { randomUUID } from 'node:crypto'
 import { PAGE_LOOK_MAX, type PageLook } from '../../shared/browser/pageLook'
 import { toPage } from '../ipc/browserPageIpc'
+import { PageAsk } from './pageAsk'
 import type { Tab } from './tab'
 
 /**
@@ -9,13 +9,10 @@ import type { Tab } from './tab'
  * recorder's locators) and answers here. The page given by its address — opened in a new tab and waited for; none —
  * the tab looked at last. The page itself cannot answer for its preload (isolated): only that tab's answer is taken.
  */
-const pending = new Map<string, { from: WebContents; ok: (l: PageLook) => void }>()
+const looks = new PageAsk<null>((wc, id) => toPage(wc, 'look', id), 8000)
 /** A page's answer to a look (only the asked page's own answer counts). */
 export function takeLookReply(from: WebContents, id: unknown, look: unknown): void {
-  const p = typeof id === 'string' ? pending.get(id) : undefined
-  if (!p || p.from !== from) return
-  pending.delete(id as string)
-  p.ok(cleanLook(look))
+  looks.reply(from, id, look)
 }
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '')
 /** The answer kept to its shape and size (the names are the page's own text). */
@@ -61,10 +58,7 @@ function settled(wc: WebContents, ms = 30_000): Promise<void> {
 export async function lookAtTab(tab: Tab, waitLoad: boolean): Promise<PageLook> {
   const wc = tab.view.webContents
   if (waitLoad) await settled(wc)
-  return new Promise<PageLook>((ok, fail) => {
-    const id = randomUUID()
-    const timer = setTimeout(() => (pending.delete(id), fail(new Error('Страница не ответила — она ещё грузится или занята'))), 8000)
-    pending.set(id, { from: wc, ok: (l) => (clearTimeout(timer), ok(l)) })
-    toPage(wc, 'look', id)
-  })
+  const look = await looks.ask<unknown>(wc, null)
+  if (look === null) throw new Error('Страница не ответила — она ещё грузится или занята')
+  return cleanLook(look)
 }

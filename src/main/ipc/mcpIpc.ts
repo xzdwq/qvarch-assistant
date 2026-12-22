@@ -1,7 +1,9 @@
 import { app as electronApp } from 'electron'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { writeJsonAtomic } from '../fsAtomic'
-import { join } from 'node:path'
+import { isAbsolute, join, relative, resolve } from 'node:path'
+import { readFile } from 'node:fs/promises'
+import { newBoard, serializeBoard } from '../../shared/whiteboard'
 import type { McpClient } from '../../shared/api'
 import { contentsOf, type AppContext } from '../app/appContext'
 import { Mcp, type McpTool } from '../mcp'
@@ -51,10 +53,14 @@ export function registerMcpIpc(app: AppContext, crons: CronSchedule): McpHost {
     if (!app.browser) throw new Error('Встроенный браузер недоступен')
     return app.browser
   }
+  /** Where the agent's page shots are kept (a shot may go into a note from there: media_add). */
+  const shotsDir = join(app.store.root, 'agent-shots')
   const toolCtx: ToolCtx = {
     tree: () => app.vault.tree(),
     mkdir: (dir, name) => app.vault.create(dir, 'folder', name),
     issue: (key) => app.jira.issue(key),
+    fetchIssue: (key) => app.jira.fetchIssue(key),
+    issueComments: (key) => app.jira.comments(key),
     findIssues: (q) => app.jira.find(q, 0, 20).items,
     day: (d) => app.store.day(d),
     saveEntry: (d, input, opts) => saveEntry(app, d, input, opts),
@@ -74,7 +80,7 @@ export function registerMcpIpc(app: AppContext, crons: CronSchedule): McpHost {
         b.open(url)
         return askWindow('navigate', { section: 'browser' })
       }).catch(() => undefined),
-    page: async () => new PageActions(await browserNow(), join(app.store.root, 'agent-shots')),
+    page: async () => new PageActions(await browserNow(), shotsDir),
     extensions: async () => (await browserNow()).extensions,
     lookAtPage: async (url) => {
       if (!app.browser) throw new Error('Встроенный браузер ещё не открыт — откройте раздел «Браузер»')
@@ -101,6 +107,16 @@ export function registerMcpIpc(app: AppContext, crons: CronSchedule): McpHost {
     },
     exportNote: async (rel, format, out) => (await exportNote(app.vault, rel, format, undefined, out))!,
     linkPreview: (url) => linkPreviews.get(url),
+    media: {
+      fromUrl: (url) => app.vault.fetchMedia(url),
+      fromShot: async (file) => {
+        // (only what the app made for the agent: a file of its shots, never another of the computer)
+        const rel = relative(shotsDir, resolve(file))
+        if (!rel || rel.startsWith('..') || isAbsolute(rel)) throw new Error('Можно взять только снимок page_shot (его путь из ответа)')
+        return app.vault.saveMedia(new Uint8Array(await readFile(join(shotsDir, rel))))
+      },
+    },
+    newBoard: (dir, name) => app.vault.create(dir, 'board', name, serializeBoard(newBoard())),
   }
   const mcp: Mcp = new Mcp(app.store.root, (): McpTool[] => qvarchTools(toolCtx), electronApp.getVersion())
   void mcp.restart()

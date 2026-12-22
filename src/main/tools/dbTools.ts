@@ -1,25 +1,28 @@
 import { randomUUID } from 'node:crypto'
 import type { McpTool } from '../mcp'
+import type { ToolModule } from './toolModule'
 import type { ToolCtx } from '../mcpTools'
 import { opt, str } from './toolArgs'
+import { toolDoc } from '../../shared/agent/spec/toolDoc'
+import { componentsGuide } from '../../notebook/blocks/catalog'
 import { HIDDEN_FOR_MODEL, isHiddenPath, parseHide } from '../../shared/notebook/hiddenFields'
 
 /** Rows of a trial query the AI sees (the rest — counted). */
 const ROWS_SHOWN = 30
+const CONN = { type: 'string', description: 'Имя подключения (db_connections)' } as const
 /** A cell's text is cut after this many characters. */
 const CELL_MAX = 200
-
-/** How a SQL block is written right: the connection taken from the list, the columns from the schema, tried first. */
-export const DB_RULES = [
-  'Как работать с базами данных:',
-  '- db=… в блоке ```sql — только имя подключения из db_connections. Не выдумывай подключение и не создавай его: подходящего нет — скажи пользователю.',
-  '- Поля таблицы бери из db_schema (это тот же источник, что и ER-диаграмма компонента). Перечисляй поля явно — select id, name, price from product — а не select *.',
-  '- Проверь запрос через db_query (только чтение, первые строки) до того, как вставлять блок; после вставки — note_run, чтобы блок выполнился в документе.',
-].join('\n')
 
 const cell = (v: unknown) => {
   const t = v === null || v === undefined ? 'NULL' : typeof v === 'object' ? JSON.stringify(v) : String(v)
   return t.length > CELL_MAX ? `${t.slice(0, CELL_MAX)}…` : t
+}
+
+/** The person's databases: connections, schemas, a trial read-only query. */
+export const toolModule: ToolModule = {
+  area: 'terminal', about: 'базы данных: подключения, схема, запросы',
+  tools: dbTools,
+  rules: [{ id: 'term.db', text: 'Базы данных: блок ```sql db=<имя> — подключение только из db_connections, поля — из db_schema, запрос проверь db_query.' }],
 }
 
 /** The person's databases for the AI: the connections' names, a table's columns, a trial query (read-only). */
@@ -28,19 +31,19 @@ export function dbTools(c: ToolCtx): McpTool[] {
     {
       name: 'db_connections',
       access: 'read',
-      description: 'Подключения к базам данных пользователя («Базы данных»): имя (его пишут в блок ```sql db=<имя>), тип, база. Без паролей. Все подключения — только чтение.',
+      description: toolDoc({ does: 'Подключения к базам данных пользователя («Базы данных»), все — только чтение', returns: 'имя (его пишут в блок ```sql db=<имя>), тип, база — без паролей; и как писать блок запроса', rules: ['term.db'] }),
       inputSchema: { type: 'object', properties: {} },
       run: async () => {
         const list = c.db.conns()
         const rows = list.map((x) => `- ${x.name} — ${x.kind}${x.database ? `, база ${x.database}` : ''}${x.host ? ` на ${x.host}` : x.file ? ` (${x.file})` : ''}${x.prod ? ' · ПРОД' : ''}`)
-        return `${rows.length ? rows.join('\n') : 'Подключений нет — пользователь добавляет их в «Базы данных» (шестерёнка у блока SQL).'}\n\n${DB_RULES}`
+        return `${rows.length ? rows.join('\n') : 'Подключений нет — пользователь добавляет их в «Базы данных» (шестерёнка у блока SQL).'}\n\n${componentsGuide('sql')}`
       },
     },
     {
       name: 'db_schema',
       access: 'read',
-      description: 'Таблицы и их поля (с типами) в базе подключения — как на ER-диаграмме. table — одна таблица (имя или schema.имя); пусто — список таблиц.',
-      inputSchema: { type: 'object', properties: { conn: { type: 'string', description: 'Имя подключения (db_connections)' }, table: { type: 'string' } }, required: ['conn'] },
+      description: toolDoc({ does: 'Устройство базы подключения, как на ER-диаграмме', returns: 'таблицы; с table — её поля с типами', rules: ['term.db'] }),
+      inputSchema: { type: 'object', properties: { conn: CONN, table: { type: 'string', description: 'Одна таблица (имя или schema.имя); пусто — список таблиц' } }, required: ['conn'] },
       run: async (a) => {
         const conn = str(a.conn, 'conn', 200)
         const s = await c.db.schema(conn)
@@ -56,8 +59,16 @@ export function dbTools(c: ToolCtx): McpTool[] {
     {
       name: 'db_query',
       access: 'run',
-      description: `Выполнить пробный запрос (только чтение) в подключении и посмотреть первые ${ROWS_SHOWN} строк — чтобы проверить запрос перед тем, как вставить его в блок SQL. hide — столбцы, скрытые от тебя (как hide= блока: «email,id»; «*» — все значения): если пользователь просит скрыть поля, передай их и сюда, и в блок.`,
-      inputSchema: { type: 'object', properties: { conn: { type: 'string' }, sql: { type: 'string' }, hide: { type: 'string', description: 'Скрытые столбцы через запятую (как hide= блока SQL)' } }, required: ['conn', 'sql'] },
+      description: toolDoc({ does: 'Выполнить пробный запрос (только чтение) в подключении', when: 'проверить запрос перед тем, как вставить его в блок SQL', returns: `первые ${ROWS_SHOWN} строк`, rules: ['term.db', 'answer.hidden'] }),
+      inputSchema: {
+        type: 'object',
+        properties: {
+          conn: CONN,
+          sql: { type: 'string' },
+          hide: { type: 'string', description: 'Столбцы, скрытые от тебя, через запятую, как hide= блока SQL («email,id»; «*» — все значения): пользователь просит скрыть поля — передай их и сюда, и в блок' },
+        },
+        required: ['conn', 'sql'],
+      },
       run: async (a) => {
         const r = await c.db.query(str(a.conn, 'conn', 200), str(a.sql, 'sql', 20_000))
         if (!r.ok || !r.run?.result) return `Ошибка: ${r.error ?? 'нет результата'}`

@@ -5,6 +5,9 @@ import { fixedHeight, singleLine } from '../detectors'
 /** A picture embedded on a line of its own (![[.images/….png]]); «@изображение» picks a file. */
 export const imageSpec: BlockSpec<'image'> = {
   kind: 'image',
+  ai: {
+    guide: 'Картинка заметки — отдельная строка ![[.images/<файл>]]. Файл кладёт в хранилище media_add (по ссылке http(s), data: или снимок страницы page_shot); картинка, что уже есть в другой заметке, — та же строка.',
+  },
   title: 'Изображение',
   detect: singleLine(41, IMAGE_EMBED),
   estimateHeight: fixedHeight(320),

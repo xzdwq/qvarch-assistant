@@ -1,6 +1,7 @@
 import type { RunnableBlockSpec } from '../../domain/blockSpec'
 import { interpolate } from '../../domain/values'
 import { heightPerLine } from '../detectors'
+import { TPL_GUIDE } from './ai'
 
 /** A text by a template (```md template name=…): Markdown with {{ values }}, published filled. */
 export const tplSpec: RunnableBlockSpec<'tpl'> = {
@@ -14,6 +15,7 @@ export const tplSpec: RunnableBlockSpec<'tpl'> = {
   serialInLoop: false,
   test: false,
   rawEditable: true,
+  ai: { guide: TPL_GUIDE },
   // (published whenever it can be filled — a text with holes in it never is)
   publishWithoutRun: {
     source: 'tpl',

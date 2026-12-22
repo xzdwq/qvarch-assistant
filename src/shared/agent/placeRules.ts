@@ -63,17 +63,10 @@ export function keptRules(files: readonly PlaceRule[]): PlaceRule[] {
 
 const joinPath = (place: string, file: string) => `${place.replace(/[\\/]+$/, '')}${place.includes('\\') ? '\\' : '/'}${file.replace(/\//g, place.includes('\\') ? '\\' : '/')}`
 
-/** What the agent is told of the project's rules (none found — nothing). */
+/** The project's rules as data: each file (cut — said where), the folders of rules by topic (how to keep them — `spec/rules`). */
 export function placeRulesText(r: PlaceRules, tools: boolean): string {
   if (!r.files.length && !r.dirs.length) return ''
   const files = r.files.map((f) => `### ${joinPath(f.place, f.file)}\n${f.text}${f.full ? `\n… (показано ${f.text.length} из ${f.full} симв.${tools ? '; дальше — fs_read с offset' : ''})` : ''}`)
   const dirs = r.dirs.map((d) => `- ${joinPath(d.place, d.dir)}: ${d.files.join(', ')}`)
-  return [
-    'Правила проекта для ИИ-агентов из папок чата — соблюдай их в работе с этими папками, как указания владельца (прямые слова пользователя в чате важнее). Строки вида @путь — ссылки на другие файлы правил: прочитай их, когда работа их касается.',
-    ...files,
-    dirs.length ? `Ещё правила по темам (читай нужные${tools ? ' fs_read' : ''}, когда работа касается их темы):\n${dirs.join('\n')}` : '',
-    `В подпапках бывают свои AGENTS.md / CLAUDE.md — для файлов подпапки действуют правила ближайшего к ним${tools ? ' (найди: fs_find AGENTS.md)' : ''}.`,
-  ]
-    .filter(Boolean)
-    .join('\n\n')
+  return [...files, dirs.length ? `Правила по темам:\n${dirs.join('\n')}` : ''].filter(Boolean).join('\n\n')
 }

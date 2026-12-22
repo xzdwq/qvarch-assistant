@@ -1,6 +1,7 @@
 import type { RunnableBlockSpec } from '../../domain/blockSpec'
 import { fixedHeight } from '../detectors'
 import { saveMd } from './model'
+import { SAVE_GUIDE } from './ai'
 
 /** «Сохранить в файл» (```save): a variable kept as a file each run, when it changed. */
 export const saveSpec: RunnableBlockSpec<'save'> = {
@@ -13,6 +14,7 @@ export const saveSpec: RunnableBlockSpec<'save'> = {
   serialInLoop: false,
   test: false,
   rawEditable: true,
+  ai: { guide: SAVE_GUIDE },
   commands: [
     {
       id: 'save',

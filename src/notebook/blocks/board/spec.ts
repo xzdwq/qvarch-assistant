@@ -4,6 +4,16 @@ import { fenceOfLang, fixedHeight } from '../detectors'
 /** A board of the notebook drawn on right in the note (```board); «@доска» opens the list of boards. */
 export const boardSpec: BlockSpec<'board'> = {
   kind: 'board',
+  ai: {
+    guide: [
+      'Доска блокнота (файл .qboard) прямо в заметке:',
+      '```board',
+      'path: Папка/Схема.qboard',
+      'mode: edit',
+      '```',
+      'mode: edit — на ней рисуют прямо в заметке; без mode — только показ. Новая доска — board_create, что на ней — board_read, нарисовать — board_draw, убрать — board_erase.',
+    ].join('\n'),
+  },
   title: 'Доска',
   detect: fenceOfLang('board'),
   estimateHeight: fixedHeight(560),

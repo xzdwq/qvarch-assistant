@@ -1,6 +1,10 @@
 import type { BlockInfo, ValueSource } from './blockInfo'
 import type { Values } from './values'
 import type { NoteCommand } from '../commands/command'
+import type { AiPart } from '../../shared/agent/aiPart'
+
+/** What a block kind tells the AI of itself. */
+export type BlockAi = AiPart<{ inRun?: true }>
 
 /**
  * A component of a note: what kinds there are, where one is in the text, and the description every kind
@@ -63,8 +67,12 @@ export interface BlockSpec<K extends BlockKind = BlockKind> {
   fold?: 'none'
   /** Its «@» commands (the menu's order is set in commands/registry). */
   commands?: NoteCommand[]
-  /** How an AI agent writes it: what it is for, its settings (the sample comes from its «@» command). */
-  guide?: string
+  /**
+   * What the AI is told of it (required: a kind added says it): how it is written — what for, its settings (an example
+   * in the guide stands for the sample of its «@» command); `inRun` — it takes part in a note's run without being a
+   * step of it (a loop, a value shown live): its guide is told with the runnable ones.
+   */
+  ai: BlockAi
   /** Its value is published under its name with no run, as soon as its text gives one (engine/runNote). */
   publishWithoutRun?: PublishWithoutRun
 }

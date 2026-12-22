@@ -4,15 +4,16 @@
  * between them by its arrow; the bar's ones hidden / shown with the eye. «Моя работа» and «Инструменты» stay on the bar.
  */
 import { computed, ref } from 'vue'
-import { DEFAULT_IN_TOOLS, MOVABLE_SECTIONS, moveSection, reorderTools, toolsIds, type MovableSection } from '@shared/places'
+import { moveSection, reorderTools, toolsIds } from '@shared/places'
 import Icon from '../../components/Icon.vue'
-import { orderedViews, VIEWS } from '../../lib/views'
+import { orderedViews } from '../../lib/views'
 import { startListDrag } from '../../lib/listDrag'
-import { toolItem } from '../toolsRegistry'
+import { toolItem } from '../tools/toolsRegistry'
+import { MENU_PLACES, SECTIONS } from '../sectionModules'
 import { useSettingsContext } from './settingsContext'
 
 const { ui, applyUi } = useSettingsContext()
-const isMovable = (id: string): id is MovableSection => (MOVABLE_SECTIONS as readonly string[]).includes(id)
+const isMovable = (id: string): boolean => MENU_PLACES.movable.includes(id)
 
 // ---------- the bar ----------
 const barViews = computed(() => orderedViews(ui.menu))
@@ -25,11 +26,11 @@ function toggleHidden(id: string): void {
   void applyUi()
 }
 // ---------- «Инструменты» ----------
-const toolRows = computed(() => toolsIds(ui.menu).flatMap((id) => (toolItem(id) ? [{ id, ...toolItem(id)! }] : [])))
+const toolRows = computed(() => toolsIds(ui.menu, MENU_PLACES).flatMap((id) => (toolItem(id) ? [{ id, ...toolItem(id)! }] : [])))
 
 /** A section moved to the bar / into «Инструменты». */
-function move(id: MovableSection, to: 'header' | 'tools'): void {
-  Object.assign(ui.menu, moveSection(ui.menu, id, to, barViews.value.map((v) => v.id)))
+function move(id: string, to: 'header' | 'tools'): void {
+  Object.assign(ui.menu, moveSection(ui.menu, id, to, barViews.value.map((v) => v.id), MENU_PLACES))
   void applyUi()
 }
 
@@ -40,7 +41,7 @@ const dragId = ref<string>()
 /** The lists: the rows' ids now and how a new order is kept. */
 const LISTS = {
   bar: { el: barList, ids: () => barViews.value.map((v) => v.id as string), set: (ids: string[]) => (ui.menu.order = ids) },
-  tools: { el: toolList, ids: () => toolRows.value.map((t) => t.id as string), set: (ids: string[]) => Object.assign(ui.menu, reorderTools(ui.menu, ids)) },
+  tools: { el: toolList, ids: () => toolRows.value.map((t) => t.id as string), set: (ids: string[]) => Object.assign(ui.menu, reorderTools(ui.menu, ids, MENU_PLACES)) },
 }
 function startDrag(e: PointerEvent, list: keyof typeof LISTS, id: string): void {
   const l = LISTS[list]
@@ -62,12 +63,12 @@ function startDrag(e: PointerEvent, list: keyof typeof LISTS, id: string): void 
     },
   })
 }
-/** The menu as it comes: the default order, nothing hidden, the default sections in «Инструменты». */
+/** The menu as it comes: the default order, nothing hidden, the sections that say so in «Инструменты». */
 function resetMenu(): void {
-  Object.assign(ui.menu, { order: [], hidden: [], tools: [...DEFAULT_IN_TOOLS] })
+  Object.assign(ui.menu, { order: [], hidden: [], tools: [] })
   void applyUi()
 }
-const label = (id: string) => VIEWS.find((v) => v.id === id)?.label ?? id
+const label = (id: string) => SECTIONS.find((v) => v.id === id)?.label ?? id
 </script>
 
 <template>

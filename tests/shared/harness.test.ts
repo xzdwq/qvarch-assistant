@@ -206,7 +206,8 @@ describe('harness course', () => {
   it('tells the turn where the work stands', () => {
     const r = play(start(), turn({ kind: 'turn', harness: { plan } }), checked(false, 'нет')).run
     const brief = harnessBrief(r, 'work', T0 + 1000)
-    expect(brief).toContain('Цель: Сделать форму')
+    expect(brief).toContain('<goal>\nСделать форму\n</goal>')
+    expect(brief).toContain('<task mode="work">')
     expect(brief).toContain('○ 1. Разметка')
     expect(brief).toContain('[save в Тесты.md, с шага 1] — не проходит')
     expect(brief).toContain('Текущий шаг 1')

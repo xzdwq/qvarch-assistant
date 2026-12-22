@@ -5,6 +5,7 @@ import type { TrajStep } from './trajectory'
 import type { ChatDocsSaid, PackLink, PackMessage } from './contextPack'
 import type { Caller } from './trigger'
 import type { TurnHarness } from './harness/report'
+import type { HarnessTold } from './harness/model'
 import type { TurnUsage } from './usage'
 import type { AppContextSnapshot } from './appContext'
 
@@ -37,10 +38,10 @@ export interface TurnRequest {
   /** The document's AI memory (docAi), and whether this turn may change it (one's own call, or a shared note). */
   memory?: { memory?: DocMemory; writable: boolean }
   /**
-   * A harness turn: its rules, protocol and where the work stands (added to the agent's instructions); its tools given;
-   * the blocks its criteria are checked by (the harness runs them — the agent does not, mid-turn).
+   * A harness turn: its mode and the work's data (`HarnessTold`); its tools given; the blocks its criteria are checked
+   * by (the harness runs them — the agent does not, mid-turn).
    */
-  harness?: { system: string; checks?: Array<{ path: string; block: string }> }
+  harness?: HarnessTold & { checks?: Array<{ path: string; block: string }> }
   /** Where the chat is: in a note (a document's discussion) or in the agent panel (the app's chat). None — 'doc'. */
   surface?: TurnSurface
   /** Where the person is in the app as the turn starts (an app chat, its owner's call only). */

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { runAgentLoop, type ModelSession, type ModelStep } from '../../src/shared/agent/agentLoop'
-import { buildPack, noteForAgent, type PackInput } from '../../src/shared/agent/contextPack'
+import { buildPack, type PackInput } from '../../src/shared/agent/contextPack'
+import { noteForAgent } from '../../src/shared/agent/parts/document'
 import { readOpenAiReply, toolsRefused } from '../../src/shared/agent/openaiWire'
 import { agentIdOf, cleanProfile, defaultAgentName, inFolders } from '../../src/shared/agent/profiles'
 import { agentsCalled, CHAIN_MAX } from '../../src/shared/agent/trigger'
@@ -81,15 +82,16 @@ describe("an agent's context", () => {
     ],
     question: 2,
     budget: 50_000,
-    tools: true,
+    access: 'lazy',
     ...over,
   })
-  it('the note without its mark and chat blocks; the discussion as names and words; the question marked', () => {
+  it('the note without its mark and chat blocks; the discussion as names and words; the question apart', () => {
     const p = buildPack(input())
     expect(noteForAgent(input().doc!.text)).toBe('# Задача\n[чат]\nТекст')
-    expect(p.prompt).toContain('Анна: Есть вопрос по статусам\nИИ · Анна: Статусов три\n→ Виктор: @ИИ · Виктор, напиши запрос')
-    expect(p.prompt).toContain('[[Требования]] → заметка «Требования.md»')
-    expect(p.system).toContain('Ты аналитик')
+    expect(p.prompt).toContain('<document title="Задача" path="Работа/Задача.md">\n# Задача\n[чат]\nТекст\n</document>')
+    expect(p.prompt).toContain('<discussion>\nАнна: Есть вопрос по статусам\nИИ · Анна: Статусов три\n</discussion>\n\n<question from="Виктор">\n@ИИ · Виктор, напиши запрос\n</question>')
+    expect(p.prompt).toContain('- [[Требования]] → заметка «Требования.md»')
+    expect(p.system).toContain('<owner-instructions>\nТы аналитик\n</owner-instructions>')
     expect(p.omitted).toBe(0)
   })
   it('too long: the oldest messages left out (said how many), the note cut to its outline and start', () => {
@@ -99,7 +101,7 @@ describe("an agent's context", () => {
     expect(p.omitted).toBeGreaterThan(200)
     expect(p.prompt).toContain(`[…ещё ${p.omitted} сообщений раньше — инструмент chat_history]`)
     expect(p.prompt).toContain('сообщение 299')
-    expect(p.prompt).toContain('Оглавление:\n# Большой\n## Хвост')
+    expect(p.prompt).toContain('Оглавление:\n# Большой\n## Хвост\n</document>')
     expect(p.prompt.length).toBeLessThan(40_000)
   })
 })

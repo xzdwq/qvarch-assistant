@@ -4,6 +4,7 @@ import { fenceOfLang, fixedHeight } from '../detectors'
 /** A chat of the transport server right in the note (```chat); «@чат» offers the rooms of this device. */
 export const chatSpec: BlockSpec<'chat'> = {
   kind: 'chat',
+  ai: { none: 'переписка людей через сервер: ИИ отвечает в чате, а не вставляет его' },
   title: 'Чат',
   detect: fenceOfLang('chat'),
   estimateHeight: fixedHeight(460),

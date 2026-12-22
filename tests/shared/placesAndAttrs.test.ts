@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_IN_TOOLS, headerIds, moveSection, placeOf, reorderTools, TOOL_IDS, toolsIds } from '../../src/shared/places'
+import { headerIds, moveSection, placeOf, reorderTools, toolsIds } from '../../src/shared/places'
+import { MENU_PLACES as P } from '../../src/renderer/src/app/sectionModules'
+import { BENCH_TOOLS } from '../../src/renderer/src/app/tools/benchTools'
 import { mergeUi, DEFAULT_UI } from '../../src/shared/ui'
 import { attrChips, attrDim, attrRemovals, cleanAttrs, cleanShort, offeredAttrs, withoutRemoved, type AttrDef } from '../../src/shared/tracker/attributes'
 import { groupItems, matches, type ReportItem } from '../../src/shared/report'
@@ -8,36 +10,38 @@ import type { Entry } from '../../src/shared/types'
 
 const VIEWS = ['work', 'notebook', 'release', 'browser', 'http', 'terminal', 'tools'] as const
 
-describe('the sections: on the bar or in «Инструменты»', () => {
-  const menu = { order: [], hidden: [], tools: [...DEFAULT_IN_TOOLS] }
+describe('the sections: on the bar or in «Инструменты» (what may stand where — their modules say)', () => {
+  const menu = { order: [], hidden: [], tools: [] }
+  const TOOL_IDS = BENCH_TOOLS.map((t) => t.id)
   it('by default Релиз and HTTP stand in «Инструменты», before its own tools; Терминал — on the bar (never in them)', () => {
-    expect(headerIds(menu, VIEWS)).toEqual(['work', 'notebook', 'browser', 'terminal', 'tools'])
-    expect(toolsIds(menu)).toEqual(['release', 'http', ...TOOL_IDS])
-    expect(placeOf({ ...menu, tools: ['terminal'] }, 'terminal')).toBe('header')
-    expect(placeOf(menu, 'http')).toBe('tools')
-    expect(placeOf(menu, 'diff')).toBe('tools')
+    expect(headerIds(menu, VIEWS, P)).toEqual(['work', 'notebook', 'browser', 'terminal', 'tools'])
+    expect(toolsIds(menu, P)).toEqual(['release', 'http', ...TOOL_IDS])
+    expect(placeOf({ ...menu, tools: ['terminal'] }, 'terminal', P)).toBe('header')
+    expect(placeOf(menu, 'http', P)).toBe('tools')
+    expect(placeOf(menu, 'diff', P)).toBe('tools')
   })
-  it('older settings (no «tools») get the default on reading', () => {
-    expect(mergeUi(DEFAULT_UI, { menu: { order: ['notebook'], hidden: [] } as never }).menu.tools).toEqual([...DEFAULT_IN_TOOLS])
+  it('older settings (no «tools») read as the default', () => {
+    const m = mergeUi(DEFAULT_UI, { menu: { order: ['notebook'], hidden: [] } as never }).menu
+    expect(toolsIds(m, P).slice(0, 2)).toEqual(['release', 'http'])
   })
-  it('a section kept in «Инструменты» that may stand there no more: out of them, hidden on the bar (off it, as it was)', () => {
-    const m = mergeUi(DEFAULT_UI, { menu: { order: [], hidden: ['http'], tools: ['release', 'terminal', 'diff'] } }).menu
-    expect(m.tools).toEqual(['release', 'diff'])
-    expect(m.hidden).toEqual(['http', 'terminal'])
+  it('older settings that listed the default ones keep them there; an id no module has is passed over', () => {
+    const m = mergeUi(DEFAULT_UI, { menu: { order: [], hidden: ['http'], tools: ['release', 'http', 'terminal', 'gone', 'diff'] } }).menu
+    expect(toolsIds(m, P).slice(0, 3)).toEqual(['release', 'http', 'diff'])
+    expect(placeOf(m, 'terminal', P)).toBe('header')
   })
   it('a section moved back to the bar goes to its end, shown; moved into the tools — to their end', () => {
-    const bar = headerIds(menu, VIEWS)
-    const back = moveSection(menu, 'http', 'header', bar)
-    expect(headerIds(back, VIEWS)).toEqual(['work', 'notebook', 'browser', 'terminal', 'tools', 'http'])
-    expect(toolsIds(back)).not.toContain('http')
-    const into = moveSection({ ...menu, hidden: ['browser'] }, 'browser', 'tools', bar)
-    expect(toolsIds(into).at(-1)).toBe('browser')
-    expect(headerIds(into, VIEWS)).toEqual(['work', 'notebook', 'terminal', 'tools'])
+    const bar = headerIds(menu, VIEWS, P)
+    const back = moveSection(menu, 'http', 'header', bar, P)
+    expect(headerIds(back, VIEWS, P)).toEqual(['work', 'notebook', 'browser', 'terminal', 'tools', 'http'])
+    expect(toolsIds(back, P)).not.toContain('http')
+    const into = moveSection({ ...menu, hidden: ['browser'] }, 'browser', 'tools', bar, P)
+    expect(toolsIds(into, P).at(-1)).toBe('browser')
+    expect(headerIds(into, VIEWS, P)).toEqual(['work', 'notebook', 'terminal', 'tools'])
     expect(into.hidden).toEqual([])
   })
-  it('the tools sorted as dragged; unknown ids dropped', () => {
-    const m = reorderTools(menu, ['pdf', 'http', 'terminal', 'nope', 'diff'])
-    expect(toolsIds(m).slice(0, 3)).toEqual(['pdf', 'http', 'diff'])
+  it('the tools sorted as dragged; ids that may not stand there dropped', () => {
+    const m = reorderTools(menu, ['pdf', 'http', 'terminal', 'nope', 'diff'], P)
+    expect(toolsIds(m, P).slice(0, 3)).toEqual(['pdf', 'http', 'diff'])
   })
 })
 

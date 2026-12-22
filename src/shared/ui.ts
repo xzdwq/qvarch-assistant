@@ -1,4 +1,3 @@
-import { DEFAULT_IN_TOOLS, mayStandInTools } from './places'
 import { cleanTheme, DEFAULT_THEME } from './theme'
 import type { UiPrefs, UiPrefsPatch } from './types'
 
@@ -9,7 +8,8 @@ export const DEFAULT_UI: UiPrefs = {
   island: { date: true, wave: true, totals: true },
   timeline: { follow: false, stepSec: 60, leftPx: 200, idleSec: 10, zoom: 'keep', spanMin: 240, countdown: 'any' },
   theme: DEFAULT_THEME,
-  menu: { order: [], hidden: [], tools: [...DEFAULT_IN_TOOLS] },
+  // (what stands in «Инструменты» by default — its sections say, `MenuPlaces.byDefault`)
+  menu: { order: [], hidden: [], tools: [] },
 }
 
 /** Only the keys the defaults have (settings of removed features drop out). */
@@ -30,14 +30,12 @@ export function mergeUi(base: UiPrefs, patch?: UiPrefsPatch): UiPrefs {
   }
 }
 /**
- * The menu as kept: a section that may stand in «Инструменты» no more leaves them — hidden on the bar (it was off
- * the bar; it stays off it, the person shows it when they want).
+ * The menu as kept: lists of ids, each once. What may stand where is the modules' word (`MenuPlaces`): an id no
+ * module has any more is passed over where the menu is read.
  */
 function cleanMenu(m: UiPrefs['menu']): UiPrefs['menu'] {
   const ids = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string'))] : [])
-  const tools = ids(m.tools)
-  const left = tools.filter((id) => !mayStandInTools(id))
-  return { order: ids(m.order), hidden: [...new Set([...ids(m.hidden), ...left])], tools: tools.filter(mayStandInTools) }
+  return { order: ids(m.order), hidden: ids(m.hidden), tools: ids(m.tools) }
 }
 function clampTimeline(t: UiPrefs['timeline']): UiPrefs['timeline'] {
   const n = (v: unknown, lo: number, hi: number, d: number) => (Number.isFinite(Number(v)) ? Math.min(hi, Math.max(lo, Math.round(Number(v)))) : d)

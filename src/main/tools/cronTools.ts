@@ -1,7 +1,9 @@
 import { cronCheck, jobTitle, nextDue, type CronJob, type CronRun } from '../../shared/cronJobs'
 import type { McpTool } from '../mcp'
+import type { ToolModule } from './toolModule'
 import type { ToolCtx } from '../mcpTools'
-import { noteArg, opt, str } from './toolArgs'
+import { NOTE_PATH, noteArg, opt, str } from './toolArgs'
+import { toolDoc } from '../../shared/agent/spec/toolDoc'
 
 /** What a scheduled note is for the agent: its schedule in words, its next and last runs. */
 const RUN_WORD: Record<CronRun['state'], string> = { ok: 'выполнен', error: 'ошибка', missed: 'пропущен' }
@@ -16,8 +18,13 @@ function jobLine(j: CronJob): string {
     last ? `  последний: ${when(last.at)} ${RUN_WORD[last.state]}${last.count && last.count > 1 ? ` ×${last.count}` : ''}${last.error ? ` — ${last.error}` : ''}` : '  ещё не запускалось',
   ].join('\n')
 }
+const CRON_ID = { type: 'string', description: 'id расписания (cron_list)' } as const
+/** How a scheduled run goes and how it writes to a chat (said once: where a schedule is made). */
 const SCHEDULE_GUIDE =
   'Запуск по расписанию = «Выполнить всё» заметки в фоне. В заметке при этом есть значение {{trigger}}: trigger.by — cron | hand | ai, trigger.cron — { title, expr }. Чтобы по расписанию написать в чат документа (и позвать ИИ): блок ```md template name=… chat``` — его текст (с {{ значениями }}, например из блока кода `return new Date().toLocaleString()`) уходит в чат при каждом выполнении; упоминание «@ИИ · Имя» в тексте зовёт этого ИИ, сообщение помечено «⏰ по расписанию».'
+
+/** Notes run on a schedule. */
+export const toolModule: ToolModule = { area: 'notebook', about: 'расписание запусков заметок', tools: cronTools }
 
 /** Schedules: notes run by cron (list, made, changed, deleted, run now). */
 export function cronTools(c: ToolCtx): McpTool[] {
@@ -30,15 +37,15 @@ export function cronTools(c: ToolCtx): McpTool[] {
     {
       name: 'cron_list',
       access: 'read',
-      description: `Все расписания заметок (cron): заметка, выражение и его смысл, включено ли, следующий и последний запуск (выполнен / ошибка / пропущен — приложение было закрыто). ${SCHEDULE_GUIDE}`,
+      description: toolDoc({ does: 'Все расписания заметок (cron)', returns: 'id, заметка, выражение и его смысл, включено ли, следующий и последний запуск (выполнен / ошибка / пропущен — приложение было закрыто)' }),
       inputSchema: { type: 'object', properties: {} },
       run: async () => (c.crons.list().length ? c.crons.list().map(jobLine).join('\n') : 'Расписаний нет'),
     },
     {
       name: 'cron_create',
       access: 'write',
-      description: `Поставить заметку на выполнение по расписанию. expr — cron: 5 полей «мин час день месяц день_недели» (0 9 * * 1-5 — по будням в 9:00) или 6 с секундами первыми. ${SCHEDULE_GUIDE}`,
-      inputSchema: { type: 'object', properties: { path: { type: 'string' }, expr: { type: 'string' }, title: { type: 'string', description: 'Название (пусто — имя заметки)' } }, required: ['path', 'expr'] },
+      description: toolDoc({ does: `Поставить заметку на выполнение по расписанию. ${SCHEDULE_GUIDE}`, returns: 'созданное расписание' }),
+      inputSchema: { type: 'object', properties: { path: NOTE_PATH, expr: { type: 'string', description: 'cron: 5 полей «мин час день месяц день_недели» (0 9 * * 1-5 — по будням в 9:00) или 6 с секундами первыми' }, title: { type: 'string', description: 'Название (пусто — имя заметки)' } }, required: ['path', 'expr'] },
       run: async (a) => {
         const expr = str(a.expr, 'expr', 200)
         const check = cronCheck(expr)
@@ -49,8 +56,8 @@ export function cronTools(c: ToolCtx): McpTool[] {
     {
       name: 'cron_set',
       access: 'write',
-      description: 'Изменить расписание: включить / выключить (on), новое выражение (expr), название (title).',
-      inputSchema: { type: 'object', properties: { id: { type: 'string' }, on: { type: 'boolean' }, expr: { type: 'string' }, title: { type: 'string' } }, required: ['id'] },
+      description: toolDoc({ does: 'Изменить расписание: включить / выключить, выражение, название', returns: 'расписание как стало' }),
+      inputSchema: { type: 'object', properties: { id: CRON_ID, on: { type: 'boolean' }, expr: { type: 'string' }, title: { type: 'string' } }, required: ['id'] },
       run: async (a) => {
         const j = jobOf(str(a.id, 'id', 100))
         const expr = opt(a.expr)
@@ -65,8 +72,8 @@ export function cronTools(c: ToolCtx): McpTool[] {
       name: 'cron_delete',
       access: 'write',
       risk: 'risky',
-      description: 'Удалить расписание (заметка остаётся).',
-      inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+      description: toolDoc({ does: 'Удалить расписание — после подтверждения пользователя; заметка остаётся' }),
+      inputSchema: { type: 'object', properties: { id: CRON_ID }, required: ['id'] },
       run: async (a) => {
         const j = jobOf(str(a.id, 'id', 100))
         c.crons.remove(j.id)
@@ -76,8 +83,8 @@ export function cronTools(c: ToolCtx): McpTool[] {
     {
       name: 'cron_run',
       access: 'run',
-      description: 'Выполнить расписание сейчас (как по времени: trigger.by = cron) и дождаться итога. Отчёт по блокам — note_results.',
-      inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+      description: toolDoc({ does: 'Выполнить расписание сейчас, как по времени (trigger.by = cron), и дождаться итога', returns: 'выполнено или ошибка, за сколько; отчёт по блокам — note_results' }),
+      inputSchema: { type: 'object', properties: { id: CRON_ID }, required: ['id'] },
       run: async (a) => {
         const r = await c.crons.runNow(jobOf(str(a.id, 'id', 100)).id)
         return `${RUN_WORD[r.state]}${r.ms !== undefined ? ` за ${Math.round(r.ms / 1000)} с` : ''}${r.error ? ` — ${r.error}` : ''}`

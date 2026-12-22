@@ -23,7 +23,7 @@ const sample = buildPack({
   ],
   question: 1,
   budget: 120_000,
-  tools: true,
+  access: 'all',
   areas: ['notebook'],
 })
 

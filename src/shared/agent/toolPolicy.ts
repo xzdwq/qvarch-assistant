@@ -4,7 +4,7 @@ import type { ToolAccess, TurnScope } from './turn'
 export const TOOL_RISKS = ['read', 'write', 'risky'] as const
 export type ToolRisk = (typeof TOOL_RISKS)[number]
 /** Where a tool is wanted: the core (always), or a section's work. */
-export const TOOL_AREAS = ['core', 'work', 'notebook', 'browser', 'http', 'terminal', 'release', 'tools'] as const
+export const TOOL_AREAS = ['core', 'work', 'notebook', 'browser', 'http', 'terminal', 'release'] as const
 export type ToolArea = (typeof TOOL_AREAS)[number]
 
 /** A tool as the policy sees it (an app tool carries these with it). */
@@ -16,24 +16,9 @@ export interface ToolMeta {
   risk?: ToolRisk | ((args: Record<string, unknown>) => ToolRisk | Promise<ToolRisk>)
 }
 
-/** What each area's tools do, a line each (the agent loads an area's tools by its name: `tools_load`). */
-export const AREA_BRIEF: Record<ToolArea, string> = {
-  core: 'всегда: где пользователь, переход по разделам, база знаний, инструкции',
-  work: 'учёт времени: плашки за день по рядам таймлайна (поставить, переставить, сдвинуть, удалить), взять задачи в работу, свои задачи, история активности',
-  notebook: 'заметки: чтение, правка, создание, запуск, результаты, свойства',
-  browser: 'встроенный браузер: вкладки, текст и снимок страницы, клик, ввод, «Проверка» (ошибки), инспектор, карта API, расширения',
-  http: 'раздел HTTP: коллекция запросов — список, создать / изменить, выполнить',
-  terminal: 'терминалы приложения: список, вывод, выполнить команду; SSH-сессии, базы данных',
-  release: 'раздел «Релиз»: проекты (репозиторий, ветки)',
-  tools: 'расписание (cron), экспорт',
-}
-
 export const areasOf = (t: Pick<ToolMeta, 'areas'>): readonly ToolArea[] => t.areas ?? ['notebook']
 /** A group of tools put in an area (a tool that says its own areas keeps them). */
 export const inArea = <T extends Omit<ToolMeta, 'areas'> & { areas?: readonly ToolArea[] }>(area: ToolArea, tools: readonly T[]): T[] => tools.map((t) => (t.areas ? t : { ...t, areas: [area] }))
-
-/** The areas whose rules a turn starts with: the notebook's when the chat has a document; the rest — when loaded. */
-export const areasAtHand = (hasDoc: boolean): ToolArea[] => (hasDoc ? ['notebook'] : [])
 
 /**
  * The tools always at hand: the way to the others (found — `tools_find`, loaded by name — `tools_load`), a link

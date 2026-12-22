@@ -3,15 +3,19 @@ import { findKind, isProductive } from '../../shared/kinds'
 import { noteLinkUrl } from '../../shared/noteEvents'
 import { WORK_PERIODS, workRange, workReport } from '../../notebook/blocks/work/model'
 import type { McpTool } from '../mcp'
+import type { ToolModule } from './toolModule'
 import type { ToolCtx } from '../mcpTools'
-import { opt } from './toolArgs'
+import { OFFSET, offsetArg, opt } from './toolArgs'
+import { toolDoc } from '../../shared/agent/spec/toolDoc'
+import { dayArg } from './workKit'
 import { lanesOf, laneWord } from '../../shared/tracker/shiftBlocks'
 import { isAiDraft } from '../../shared/tracker/aiBlocks'
+import { JIRA_KEY } from '../../shared/jira'
+import { clipText } from '../../shared/agent/clip'
+import { jiraIssueLink, jiraIssueText, type JiraCommentsRead } from '../../shared/agent/jiraIssueText'
 
 const hm = (t: number) => new Date(t).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
 const hours = (ms: number) => `${Math.floor(ms / 3_600_000)} ч ${String(Math.round((ms % 3_600_000) / 60_000)).padStart(2, '0')} мин`
-/** A task's link as a note writes it (opens as a card, for every reader). */
-const issueLink = (key: string, title: string) => `[${`${key} ${title === key ? '' : title}`.replace(/[[\]]/g, ' ').trim()}](${noteLinkUrl({ kind: 'jira', key })})`
 /** The days from — to (YYYY-MM-DD, inclusive; at most a year). */
 function daysOf(from: string, to: string): string[] {
   const out: string[] = []
@@ -20,41 +24,45 @@ function daysOf(from: string, to: string): string[] {
   return out
 }
 
+/** The person's work: tasks of Jira, the day's timeline, a period's totals, time kept. */
+export const toolModule: ToolModule = {
+  area: 'work', about: 'учёт времени, задачи Jira',
+  tools: workTools,
+  rules: [{ id: 'work.take', text: '«Взять в работу» — work_take: плашки-черновики задач на свободное рабочее время. Задачи в Jira (статус, поля, комментарии) не меняй.' }],
+}
+
 /** Jira's tasks and the work's time: a task read or found, the work of a day, the time kept. */
 export function workTools(c: ToolCtx): McpTool[] {
   return [
     {
       name: 'jira_issue',
       access: 'read',
-      description: 'Задача Jira из кэша Qvarch: название, статус, тип, исполнитель, описание (Markdown). Без ключа — поиск по тексту.',
-      inputSchema: { type: 'object', properties: { key: { type: 'string' }, query: { type: 'string', description: 'Поиск по названию / описанию' } } },
+      description: toolDoc({
+        does: 'Прочитать задачу Jira целиком (из Jira сейчас — и не из синхронизации: закрытую, другого проекта) или найти по тексту среди синхронизированных',
+        returns: 'название, статус, исполнитель и постановщик (подписаны), родитель, описание (Markdown) и комментарии',
+        rules: ['work.take'],
+      }),
+      inputSchema: { type: 'object', properties: { key: { type: 'string', description: 'KEY-123' }, query: { type: 'string', description: 'Без ключа — поиск по названию / описанию' }, offset: OFFSET } },
       run: async (a) => {
         const key = opt(a.key)?.toUpperCase()
         if (key) {
-          const i = c.issue(key)
-          if (!i) return `Задачи ${key} нет в кэше Qvarch (синхронизация Jira в «Моей работе»). Ссылка всё равно: ${issueLink(key, key)}`
-          return [
-            `${i.key} — ${i.summary}`,
-            `Статус: ${i.status} · ${i.type}${i.priority ? ` · ${i.priority}` : ''}${i.assignee ? ` · ${i.assignee}` : ''}${i.due ? ` · срок ${i.due}` : ''}`,
-            i.labels?.length ? `Метки: ${i.labels.join(', ')}` : '',
-            `Ссылка для документа: ${issueLink(i.key, i.summary)}`,
-            '',
-            i.description ?? '(без описания)',
-          ]
-            .filter((x) => x !== '')
-            .join('\n')
+          if (!JIRA_KEY.test(key)) throw new Error(`Не ключ задачи: «${key}» (вид KEY-123)`)
+          const i = c.issue(key) ?? (await c.fetchIssue(key).catch(() => undefined))
+          if (!i) return `Задачу ${key} не прочитать: её нет в синхронизации, а Jira не ответила (не подключена, нет доступа или такой задачи нет). Ссылка всё равно: ${jiraIssueLink(key, key)}`
+          const comments: JiraCommentsRead = await c.issueComments(key).catch((e: unknown) => ({ error: e instanceof Error ? e.message : String(e) }))
+          return clipText(jiraIssueText(i, comments), offsetArg(a.offset))
         }
         const q = opt(a.query)
         if (!q) throw new Error('Нужен key или query')
         const list = c.findIssues(q)
-        return list.length ? list.map((i) => `${issueLink(i.key, i.summary)} (${i.status})`).join('\n') : 'Ничего не найдено'
+        return list.length ? list.map((i) => `${jiraIssueLink(i.key, i.summary)} (${i.status})`).join('\n') : 'Ничего не найдено'
       },
     },
     {
       name: 'work_today',
       access: 'read',
-      description: 'Плашки таймлайна за сегодня (или за день YYYY-MM-DD): id, время, ссылка на событие для документа, задача, ряд (основной или параллельный «ряд N»), чья (Outlook, черновик ИИ).',
-      inputSchema: { type: 'object', properties: { day: { type: 'string' } } },
+      description: toolDoc({ does: 'Плашки таймлайна дня', returns: 'id, время, ссылка на событие для документа, задача, ряд, чья (Outlook, черновик ИИ)', rules: ['work.lanes'] }),
+      inputSchema: { type: 'object', properties: { ...dayArg } },
       run: async (a) => {
         const day = opt(a.day) ?? dayKey(Date.now())
         const es = [...c.day(day).entries].sort((x, y) => x.start - y.start)
@@ -67,8 +75,8 @@ export function workTools(c: ToolCtx): McpTool[] {
     {
       name: 'work_period',
       access: 'read',
-      description: `Итоги работы за период: всего, по дням, по видам, по задачам. period — ${WORK_PERIODS.map((p) => p.id).join(' | ')}; для custom — from и to (YYYY-MM-DD). Чтобы показать итоги в документе — вставь компонент work (note_components).`,
-      inputSchema: { type: 'object', properties: { period: { type: 'string', enum: WORK_PERIODS.map((p) => p.id) }, from: { type: 'string' }, to: { type: 'string' } } },
+      description: toolDoc({ does: 'Итоги работы за период', not: 'показа итогов в документе — там компонент work', returns: 'всего, по дням, по видам, по задачам и готовый компонент work для документа' }),
+      inputSchema: { type: 'object', properties: { period: { type: 'string', enum: WORK_PERIODS.map((p) => p.id) }, from: { type: 'string', description: 'custom: YYYY-MM-DD' }, to: { type: 'string', description: 'custom: YYYY-MM-DD' } } },
       run: async (a) => {
         const period = WORK_PERIODS.find((p) => p.id === opt(a.period))?.id ?? (opt(a.from) ? 'custom' : 'this-week')
         const range = workRange({ period, view: 'table', from: opt(a.from), to: opt(a.to) })
@@ -81,7 +89,7 @@ export function workTools(c: ToolCtx): McpTool[] {
           `Период ${range.from} — ${range.to}: всего ${hours(r.total)}`,
           `По дням: ${r.days.map((d) => `${d.day} ${hours(d.total)}`).join('; ') || 'нет работы'}`,
           `По видам: ${r.byKind.map((k) => `${findKind(kinds, k.kind).label} ${hours(k.ms)} (${k.count})`).join('; ') || '—'}`,
-          `По задачам: ${[...tasks].sort((x, y) => y[1] - x[1]).map(([key, ms]) => `${issueLink(key, c.issue(key)?.summary ?? key)} ${hours(ms)}`).join('; ') || '—'}`,
+          `По задачам: ${[...tasks].sort((x, y) => y[1] - x[1]).map(([key, ms]) => `${jiraIssueLink(key, c.issue(key)?.summary ?? key)} ${hours(ms)}`).join('; ') || '—'}`,
           `В документ: \`\`\`work\nperiod: ${period}${period === 'custom' ? `\nfrom: ${range.from}\nto: ${range.to}` : ''}\nview: table\n\`\`\``,
         ].join('\n')
       },
@@ -89,7 +97,11 @@ export function workTools(c: ToolCtx): McpTool[] {
     {
       name: 'work_track',
       access: 'write',
-      description: 'Учёт времени работы: если сегодня есть запись по этой задаче (key) или с этим названием, которая идёт сейчас или закончилась не больше 30 минут назад, — продлевает её до текущего времени; иначе создаёт новую от текущего момента (15 мин). Вызывай в начале работы и время от времени, пока работаешь. Ничего не удаляет и не переносит.',
+      description: toolDoc({
+        does: 'Учесть время своей работы: запись сегодня по этой задаче или с этим названием, идущую или законченную не больше 30 минут назад, продлить до текущего времени, иначе создать от текущего момента (15 мин); ничего не удаляет и не переносит',
+        when: 'в начале работы и время от времени, пока работаешь',
+        returns: 'запись как стала',
+      }),
       inputSchema: { type: 'object', properties: { key: { type: 'string', description: 'Ключ задачи Jira' }, label: { type: 'string', description: 'Что делается, например «Автотесты ABC-123»' } } },
       run: async (a) => {
         const key = opt(a.key)?.toUpperCase()

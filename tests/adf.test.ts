@@ -31,7 +31,10 @@ describe('adfToMarkdown', () => {
     expect(md).toBe('### Шаги\n\n- один\n- два\n\n```sql\nselect 1\n```')
   })
   it('cuts long text and survives junk', () => {
-    expect(adfToMarkdown(doc(p(t('a'.repeat(50)))), 10)).toBe('aaaaaaaaaa…')
+    expect(adfToMarkdown(doc(p(t('a'.repeat(50)))), 10)).toBe('aaaaaaaaaa\n\n…(обрезано: 10 из 50 знаков)')
+    expect(adfToMarkdown('b'.repeat(12), 10)).toBe('bbbbbbbbbb\n\n…(обрезано: 10 из 12 знаков)')
+    // a description of a few thousand signs (code samples in it) is kept whole
+    expect(adfToMarkdown(doc(p(t('c'.repeat(9000)))))).toHaveLength(9000)
     expect(adfToMarkdown(undefined)).toBe('')
     expect(adfToMarkdown({ type: 'doc', content: [{ type: 'mediaSingle', content: [] }] })).toBe('')
   })

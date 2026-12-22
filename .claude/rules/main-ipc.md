@@ -16,6 +16,7 @@ paths:
   - остальное — сообщение без ответа (`send`).
 
   Новый метод: тип в `QaApi` + строка в `QA_ROUTES`. Мост preload строится по контракту сам; полноту проверяют компилятор и `tests/ipc/routes.test.ts`. Каналы руками не пишутся.
+- **Инструменты ИИ (MCP)** — модули `src/main/tools/*Tools.ts`: каждый экспортирует `toolModule` (область, `about` — что это за область, инструменты, правила области); что такое область, ИИ узнаёт из `about` её модулей (`moduleAreaTitles`). `mcpTools.ts` собирает их через `import.meta.glob` — списков руками нет; удалили модуль — пропали и инструменты, и правила. Полноту проверяет `tests/main/toolModules.test.ts`. Инструменты хода чата (база знаний, места) — `src/main/agent/`.
 - **Обработчики** — `src/main/ipc/<область>Ipc.ts`, через `handle` / `listen` / `emit` / `handleDispatch` из `src/main/ipc/router.ts`.
 - **Точка сборки** — `src/main/index.ts`: создаёт сервисы, регистрирует IPC, жизненный цикл; больше ничего. Общие сервисы и окна — `AppContext` (`src/main/app/appContext.ts`), окна и трей — `AppWindows`.
 - **Процессы-исполнители** (код, циклы, Playwright, SQL) — только через `ProcessSupervisor` (`src/main/process/processSupervisor.ts`): старт, стоп с тайм-аутом, окно-владелец, защита от событий устаревшего процесса.

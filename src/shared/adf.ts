@@ -106,12 +106,20 @@ function block(n: AdfNode, indent = ''): string {
   }
 }
 
-export function adfToMarkdown(doc: unknown, max = 4000): string {
+/**
+ * A Jira text kept at most (characters): a description or a comment is read whole — only a dump pasted into one
+ * (a log, a table of thousands of rows) is cut.
+ */
+export const ADF_TEXT_MAX = 60_000
+
+/** A text cut to `max`, saying so (a reader, a person or an AI, must know the rest is missing). */
+const cutSaying = (md: string, max: number) => (md.length > max ? `${md.slice(0, max).trimEnd()}\n\n…(обрезано: ${max} из ${md.length} знаков)` : md)
+
+export function adfToMarkdown(doc: unknown, max = ADF_TEXT_MAX): string {
   if (!doc) return ''
-  if (typeof doc === 'string') return doc.slice(0, max)
+  if (typeof doc === 'string') return cutSaying(doc, max)
   try {
-    const md = block(doc as AdfNode).replace(/\n{3,}/g, '\n\n').trim()
-    return md.length > max ? `${md.slice(0, max).trimEnd()}…` : md
+    return cutSaying(block(doc as AdfNode).replace(/\n{3,}/g, '\n\n').trim(), max)
   } catch {
     return ''
   }

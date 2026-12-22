@@ -23,7 +23,7 @@ export interface JiraIssue {
   /** Assigned to the signed-in user. */
   mine: boolean
   updated: number
-  /** The description in Markdown (cut to a few thousand characters). */
+  /** The description in Markdown (whole; a dump pasted in is cut, saying so — ADF_TEXT_MAX). */
   description?: string
   components?: string[]
   labels?: string[]
@@ -40,6 +40,15 @@ export interface JiraIssue {
   created?: number
 }
 
+/** A task's comment, read from Jira when asked (not kept). */
+export interface JiraComment {
+  author: string
+  created: number
+  /** Markdown. */
+  text: string
+}
+/** A task's key as Jira writes it (the only form that goes into an address or a JQL query). */
+export const JIRA_KEY = /^[A-Z][A-Z0-9_]*-\d+$/
 /**
  * A task as a list shows it: in the tree — its depth, how many children it has, whether it is folded; `context` — an
  * ancestor shown for its descendants (not matching the filters itself, or not open, or of another project).

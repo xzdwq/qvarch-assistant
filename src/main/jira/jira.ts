@@ -1,4 +1,4 @@
-import type { JiraFacets, JiraIssue, JiraListItem, JiraListQuery, JiraState, JiraVersion } from '../../shared/jira'
+import { JIRA_KEY, type JiraComment, type JiraFacets, type JiraIssue, type JiraListItem, type JiraListQuery, type JiraState, type JiraVersion } from '../../shared/jira'
 import { JiraApi } from './jiraApi'
 import { JiraAuth } from './jiraAuth'
 import { JIRA_ISSUE_FIELDS, jiraIssueFrom, parentFieldsOf, validProjectKeys } from './jiraIssueMapping'
@@ -12,6 +12,8 @@ const SYNC_MS = 10 * 60_000
 const ALL_LIMIT = 5000
 /** The releases are asked again after this long. */
 const VERSIONS_TTL_MS = 5 * 60_000
+/** A task's comments read at most (a long discussion — its latest ones: what was decided last). */
+const COMMENTS_MAX = 100
 
 export interface JiraConfig {
   clientId?: string
@@ -106,6 +108,21 @@ export class Jira {
   issue(key: string): JiraIssue | undefined {
     return this.cache.issues.find((i) => i.key === key)
   }
+  /**
+   * A task from Jira now — one the sync does not keep (done, of another project); none — no such task or no access.
+   * Not cached: the sync's list stays its own.
+   */
+  async fetchIssue(key: string): Promise<JiraIssue | undefined> {
+    if (!JIRA_KEY.test(key) || !this.state().connected) return undefined
+    const { fields, toIssue } = await this.issueMapping()
+    return (await this.api.search(`key = ${key}`, fields, 1, toIssue))[0]
+  }
+  /** A task's latest comments from Jira now, oldest first (throws when Jira is not reachable — the reader is told why). */
+  async comments(key: string): Promise<{ list: JiraComment[]; total: number }> {
+    if (!JIRA_KEY.test(key)) throw new Error(`Не ключ задачи: ${key}`)
+    if (!this.state().connected) throw new Error('Jira не подключена')
+    return this.api.comments(key, COMMENTS_MAX)
+  }
   /** A page of the open tasks that match a search — by project, then due date and state; without the descriptions. */
   find(q: string, offset: number, limit: number, mode: 'list' | 'pick' = 'list', query?: JiraListQuery): { items: JiraListItem[]; total: number; found: number; facets: JiraFacets } {
     return findIssues(this.cache.issues, { q, offset, limit, mode, query, today: new Date().toLocaleDateString('sv-SE'), parents: this.cache.parents ?? [] })
@@ -182,6 +199,12 @@ export class Jira {
     return this.parentFieldsCache
   }
 
+  /** The fields a task is asked with and how they become the app's task (the site's own parent fields included). */
+  private async issueMapping(): Promise<{ fields: string[]; toIssue: (key: string, f: Record<string, any>) => JiraIssue }> {
+    const parentFields = await this.parentFields()
+    return { fields: [...JIRA_ISSUE_FIELDS, ...Object.keys(parentFields)], toIssue: (key, f) => jiraIssueFrom(key, f, this.cache.account?.accountId, parentFields) }
+  }
+
   /** Every task of the projects that is not done (mine among them). */
   async sync(): Promise<void> {
     if (this.syncing || !this.cache.cloudId) return
@@ -190,9 +213,7 @@ export class Jira {
     this.syncing = true
     this.changed()
     try {
-      const parentFields = await this.parentFields()
-      const fields = [...JIRA_ISSUE_FIELDS, ...Object.keys(parentFields)]
-      const toIssue = (key: string, f: Record<string, any>) => jiraIssueFrom(key, f, this.cache.account?.accountId, parentFields)
+      const { fields, toIssue } = await this.issueMapping()
       const open = await this.api.search(`project in (${projects.join(',')}) AND statusCategory != Done ORDER BY updated DESC`, fields, ALL_LIMIT, toIssue)
       const byKey = new Map<string, JiraIssue>()
       for (const i of open) byKey.set(i.key, i)

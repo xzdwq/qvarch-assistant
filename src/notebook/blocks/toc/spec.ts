@@ -7,6 +7,7 @@ const TOC_MD = '```toc\n```'
 /** The note's table of contents (its headings; a click goes to the section). */
 export const tocSpec: BlockSpec<'toc'> = {
   kind: 'toc',
+  ai: { sample: true },
   title: 'Оглавление',
   detect: fenceOfLang('toc'),
   // (a line [toc] alone, as Typora and other editors write it — a document brought from them shows its contents too)

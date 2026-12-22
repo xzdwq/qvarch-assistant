@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanMemory, docAiOf, docTurnOf, DOC_MEMORY_MAX, DOC_TURNS_MAX, linesChanged, memoryForAgent, memoryRewrite, withTurn, type DocTurn } from '../../src/shared/agent/docAi'
+import { cleanMemory, docAiOf, docTurnOf, DOC_MEMORY_MAX, DOC_TURNS_MAX, linesChanged, memoryRewrite, withTurn, type DocTurn } from '../../src/shared/agent/docAi'
 import { buildPack } from '../../src/shared/agent/contextPack'
 import { SharedText } from '../../src/shared/transport/sharedText'
 
@@ -45,15 +45,15 @@ describe('the AI’s part of a document', () => {
   })
   it('the memory goes into the prompt with a document; the tool told only when it may be changed', () => {
     const pack = (writable: boolean, doc = true) =>
-      buildPack({ agentName: 'ИИ', owner: 'Анна', instructions: '', ...(doc ? { doc: { title: 'Д', path: 'Д.md', text: 'текст' } } : {}), links: [], folder: [], messages: [{ name: 'Борис', text: '?' }], question: 0, budget: 50_000, tools: true, memory: { memory: { text: '- цель: релиз', by: 'Анна', at: 1 }, writable } }).system
-    expect(pack(true)).toContain('- цель: релиз')
+      buildPack({ agentName: 'ИИ', owner: 'Анна', instructions: '', ...(doc ? { doc: { title: 'Д', path: 'Д.md', text: 'текст' } } : {}), links: [], folder: [], messages: [{ name: 'Борис', text: '?' }], question: 0, budget: 50_000, access: 'lazy', memory: { memory: { text: '- цель: релиз', by: 'Анна', at: 1 }, writable } }).system
+    expect(pack(true)).toContain('<memory by="Анна">\n- цель: релиз\n</memory>')
     expect(pack(true)).toContain('doc_memory')
     expect(pack(false)).not.toContain('doc_memory')
+    expect(pack(false)).toContain('ты её только читаешь')
     expect(pack(true, false)).not.toContain('цель: релиз')
-    expect(memoryForAgent(undefined, true)).toContain('пока пусто')
-    // the document wins over the memory and the earlier answers: a writer is told to fix the memory
-    expect(memoryForAgent(undefined, true)).toMatch(/верь документу и поправь память/)
-    expect(memoryForAgent(undefined, false)).toMatch(/верь документу/)
+    // the document wins over the memory and the earlier answers
+    expect(pack(true)).toContain('верь документу')
+    expect(pack(false)).toContain('верь документу')
   })
   it('a shared note keeps it in its document: everyone’s turns kept, the oldest go', () => {
     const a = new SharedText()

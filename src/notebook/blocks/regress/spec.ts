@@ -5,6 +5,7 @@ import { fenceOfLang, fixedHeight } from '../detectors'
 /** «Регрессия»: every Playwright test of a folder run one after another, with the runs' history (```regress). */
 export const regressSpec: BlockSpec<'regress'> = {
   kind: 'regress',
+  ai: { sample: true },
   title: 'Регрессия',
   detect: fenceOfLang('regress'),
   estimateHeight: fixedHeight(320),

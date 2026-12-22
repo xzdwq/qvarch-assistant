@@ -27,7 +27,7 @@ export const calloutSpec: BlockSpec<'callout'> = {
   },
   estimateHeight: heightPerLine(40, 24),
   rawEditable: true,
-  guide: `Выделенный блок: первая строка > [!вид] Заголовок, дальше строки > текст. Вид: ${CALLOUTS.map((c) => `${c.id} (${c.title.toLowerCase()})`).join(', ')}.`,
+  ai: { guide:`Выделенный блок: первая строка > [!вид] Заголовок, дальше строки > текст. Вид: ${CALLOUTS.map((c) => `${c.id} (${c.title.toLowerCase()})`).join(', ')}.` },
   commands: [
     {
       id: 'callout',

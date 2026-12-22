@@ -346,6 +346,13 @@ export class Vault {
   fetchImage(url: string): Promise<string> {
     return this.media.fetchImage(url)
   }
+  /** A picture or a recording kept in the vault, by its bytes / by its address (what it is — by the bytes). */
+  saveMedia(bytes: Uint8Array): string {
+    return this.media.saveMedia(bytes)
+  }
+  fetchMedia(url: string): Promise<string> {
+    return this.media.fetchMedia(url)
+  }
 
   // ---------- a document packed into one file (.qvdoc) and back ----------
   hasRuns(rel: string): boolean {

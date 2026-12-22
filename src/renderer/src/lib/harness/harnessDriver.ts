@@ -71,12 +71,12 @@ async function turn(roomId: string, mode: TurnMode): Promise<HarnessEvent> {
     const docText = path ? await noteTextOf(path).catch(() => undefined) : undefined
     // (the instructions as they are now: the person may have changed them since the plan)
     const guides = await loadGuides()
-    const system = harnessSystem({ run, mode, now: Date.now(), guides, docRules: docRulesOf(docText) })
+    const told = harnessSystem({ run, mode, now: Date.now(), guides, docRules: docRulesOf(docText) })
     const heard = run.hints.length
     const message: ChatMessage = { room: roomId, seq: room.lastSeq + 0.5, id: `harness:${crypto.randomUUID()}`, author: { id: chatMe.value, name: 'Harness' }, text: HARNESS_ASK[mode], at: Date.now() }
     // (the criteria's check blocks: the harness runs them, not the agent mid-turn — the review may, to look)
     const checks = mode === 'review' ? [] : run.criteria.flatMap((c) => (c.check ? [c.check] : []))
-    const a = await harnessTurn(agent, room, message, mode === 'review' ? 'other' : 'owner', system, checks)
+    const a = await harnessTurn(agent, room, message, mode === 'review' ? 'other' : 'owner', told, checks)
     return { kind: 'turn', heard, ...(a.harness ? { harness: a.harness } : {}), ...(a.stopped ? { stopped: true } : a.error ? { error: a.error } : {}) }
   } catch (e) {
     return { kind: 'turn', error: e instanceof Error ? e.message : String(e) }

@@ -1,6 +1,6 @@
 import vm from 'node:vm'
 import { describe, expect, it } from 'vitest'
-import { commandFailure, lastAcceptedMark, lastPromptMark, openMarkTail, parsePromptMark, shellArgs, shellEnv } from '../../src/main/terminal/shellIntegration'
+import { commandFailure, commandOutput, lastAcceptedMark, lastPromptMark, openMarkTail, parsePromptMark, shellArgs, shellEnv } from '../../src/main/terminal/shellIntegration'
 import { fillInserts, insertText, variableValues } from '../../src/main/terminal/presetVariables'
 
 const mark = (fields: string) => `\x1b]633;QV;${fields}\x07`
@@ -20,6 +20,15 @@ describe('terminal: the accepted command line mark', () => {
   it('none — undefined; a mark split between chunks is kept for the next', () => {
     expect(lastAcceptedMark('plain')).toBeUndefined()
     expect(openMarkTail('ab\x1b]633;QC;Z2l0')).toBe('\x1b]633;QC;Z2l0')
+  })
+  it('a command’s own output: no echo of the typing, no suggestions of the history, no next prompt', () => {
+    const typed = 'git diff\r\n> git push   [History]\r\n> git commit -m "1"   [History]\r\n'
+    const raw = `${typed}${accepted('git diff')}diff --git a/x b/x\r\n+1\r\n${mark('C:\\work||||3|1|0')}home ❯ work ❯ `
+    expect(commandOutput(raw)).toBe('diff --git a/x b/x\r\n+1\r\n')
+    // still running — up to now
+    expect(commandOutput(`${typed}${accepted('npm i')}added 1`)).toBe('added 1')
+    // a shell with no marks (a server's) — all it printed
+    expect(commandOutput('$ ls\r\na b\r\n$ ')).toBe('$ ls\r\na b\r\n$ ')
   })
 })
 

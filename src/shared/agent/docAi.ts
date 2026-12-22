@@ -174,15 +174,3 @@ export const withTurn = (turns: readonly DocTurn[], t: DocTurn): DocTurn[] => {
   const all = [...turns.filter((x) => x.id !== t.id), t].slice(-DOC_TURNS_MAX)
   return all.map((x, i) => (i < all.length - TRAJ_TURNS_KEPT && x.steps ? (({ steps: _s, ...rest }) => rest)(x) : x))
 }
-
-/** The memory as an agent reads it (in the system part of every turn), with how to keep it. */
-export function memoryForAgent(m: DocMemory | undefined, mayWrite: boolean): string {
-  const how = mayWrite
-    ? `Память документа — её видят все участники и ИИ, она входит в каждый твой ход. Обновляй её инструментом doc_memory, когда узнал важное надолго (цель, договорённости, решения, кто что делает, как работать в документе), а не пересказ обсуждения. Пиши очень кратко, пунктами, до ${DOC_MEMORY_MAX} знаков, переписывая целиком и сохраняя то, что дописали люди.`
-    : 'Память документа — её ведут владелец документа и его ИИ.'
-  // (the document is what is true now: the memory and earlier answers may be behind it — people edit it)
-  const truth = mayWrite
-    ? 'Главное — текущий текст документа: люди его правят. Если память или прежние сообщения обсуждения ему противоречат (данные удалили, заменили), верь документу и поправь память через doc_memory, убрав устаревшее.'
-    : 'Главное — текущий текст документа: если память или прежние сообщения ему противоречат, верь документу.'
-  return `${how}\n${truth}\nПамять документа${m?.text ? ` (обновил ${m.by}):\n${m.text}` : ': пока пусто.'}`
-}

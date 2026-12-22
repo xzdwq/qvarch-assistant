@@ -1,4 +1,5 @@
-import type { JiraVersion } from '../../shared/jira'
+import type { JiraComment, JiraVersion } from '../../shared/jira'
+import { adfToMarkdown } from '../../shared/adf'
 import { ATLASSIAN_API, requestWithRetry, type JiraAuth } from './jiraAuth'
 
 /** A JQL search page as Jira returns it. */
@@ -38,6 +39,13 @@ export class JiraApi {
   async projectVersions(project: string): Promise<JiraVersion[]> {
     const vs = await this.call<Array<{ id: string; name: string; released?: boolean; archived?: boolean; releaseDate?: string; description?: string }>>(this.jiraUrl(`/rest/api/3/project/${project}/versions`))
     return (vs ?? []).map((v) => ({ id: String(v.id), name: v.name, project, released: !!v.released, archived: !!v.archived, releaseDate: v.releaseDate, description: v.description }))
+  }
+  /** A task's latest `limit` comments, oldest first (the key — checked by the caller: JIRA_KEY); `total` — all it has. */
+  async comments(key: string, limit: number): Promise<{ list: JiraComment[]; total: number }> {
+    type Raw = { author?: { displayName?: string }; created?: string; body?: unknown }
+    const page = await this.call<{ comments?: Raw[]; total?: number }>(this.jiraUrl(`/rest/api/3/issue/${key}/comment?orderBy=-created&maxResults=${limit}`))
+    const list = (page?.comments ?? []).map((c) => ({ author: c.author?.displayName ?? '', created: c.created ? Date.parse(c.created) : 0, text: adfToMarkdown(c.body) })).reverse()
+    return { list, total: page?.total ?? list.length }
   }
   /** All pages of a JQL search (stops past `limit` found), each issue mapped. */
   async search<T>(jql: string, fields: string[], limit: number, map: (key: string, fields: Record<string, any>) => T): Promise<T[]> {

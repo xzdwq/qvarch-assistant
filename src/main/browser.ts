@@ -19,6 +19,7 @@ import { clearSiteData, readLocalStorage } from './browser/pageTools'
 import { findSwagger, type SwaggerFound } from './browser/swaggerFind'
 import { lookAtTab, takeLookReply } from './browser/pageLook'
 import { pageLookText } from '../shared/browser/pageLook'
+import { agentAsk } from './browser/agentSession'
 import { sameAddress } from '../shared/browser/scenarioAddress'
 import type { InspectReq, InspectView } from '../shared/browser/inspect/types'
 import { newBookmarksOnly, type ImportSource } from '../shared/browser/browserImport'
@@ -55,6 +56,10 @@ export class Browser extends BrowserCore implements BrowserApi {
   /** A page's answer to a look. */
   lookReply(from: WebContents, id: unknown, look: unknown): void {
     takeLookReply(from, id, look)
+  }
+  /** A page's answer to an AI agent's command. */
+  agentReply(from: WebContents, id: unknown, answer: unknown): void {
+    agentAsk.reply(from, id, answer)
   }
 
   // ---------- a scenario run in the Браузер ----------

@@ -5,6 +5,9 @@ import { fixedHeight, singleLine } from '../detectors'
 /** A voice recording embedded on a line of its own (![[.audio/….webm]]); «@аудио» starts recording at once. */
 export const audioSpec: BlockSpec<'audio'> = {
   kind: 'audio',
+  ai: {
+    guide: 'Запись голоса — отдельная строка ![[.audio/<файл>.webm]]: плеер в заметке. Файл WebM кладёт в хранилище media_add (по ссылке); запись, что уже есть в другой заметке, — та же строка. Записать голос может только человек (@аудио).',
+  },
   title: 'Аудио',
   detect: singleLine(40, AUDIO_EMBED),
   estimateHeight: fixedHeight(48),

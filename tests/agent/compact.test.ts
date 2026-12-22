@@ -41,8 +41,9 @@ describe('summaryPrompt', () => {
 
 describe('buildPack with a summary', () => {
   it('the summary opens the discussion, the messages after it follow', () => {
-    const p = buildPack({ agentName: 'ИИ', owner: 'Я', instructions: '', links: [], folder: [], messages: msgs(3), question: 2, budget: 50_000, tools: false, summary: '## Цель\nпроверить' })
-    const talk = p.prompt.slice(p.prompt.indexOf('Обсуждение:'))
+    const p = buildPack({ agentName: 'ИИ', owner: 'Я', instructions: '', links: [], folder: [], messages: msgs(3), question: 2, budget: 50_000, access: 'none', summary: '## Цель\nпроверить' })
+    const talk = p.prompt.slice(p.prompt.indexOf('<discussion>'))
+    expect(talk).toMatch(/^<discussion>\n<summary>\n## Цель/)
     expect(talk.indexOf('## Цель')).toBeGreaterThan(0)
     expect(talk.indexOf('## Цель')).toBeLessThan(talk.indexOf('0:'))
   })

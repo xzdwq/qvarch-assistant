@@ -1,5 +1,6 @@
 import type { RunnableBlockSpec } from '../../domain/blockSpec'
 import { heightPerLine } from '../detectors'
+import { HTTP_GUIDE } from './ai'
 
 /** A new request block: its name, method and address. */
 const httpMd = (name: string, method: string, url: string) => `\`\`\`http name=${name}\n${method} ${url}\n\`\`\``
@@ -15,6 +16,7 @@ export const httpSpec: RunnableBlockSpec<'http'> = {
   serialInLoop: false,
   test: false,
   rawEditable: true,
+  ai: { guide: HTTP_GUIDE },
   commands: [
     {
       id: 'http',

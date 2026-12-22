@@ -2,14 +2,16 @@
  * What main asks the inspector in a page (its preload — src/preload/page/inspector.ts): one command, one answer.
  * The «target» is the element the menu is about: the one pinned, else the one right-clicked last.
  */
+import type { Feature } from '../../agent/featureAi'
 
 /** How an element is hidden: display: none !important, visibility: hidden !important, taken out of the page. */
 export const HIDE_WAYS = ['display', 'visibility', 'remove'] as const
 export type HideWay = (typeof HIDE_WAYS)[number]
-export const HIDE_WORDS: Record<HideWay, string> = {
-  display: 'Скрыть (display: none !important)',
-  visibility: 'Спрятать, оставив место (visibility: hidden)',
-  remove: 'Удалить из DOM',
+/** Each way: its menu item; the agent changes the page by its code (only to show — the person's page). */
+export const HIDE_INFO: Record<HideWay, Feature> = {
+  display: { label: 'Скрыть (display: none !important)', ai: { tools: ['page_eval'] } },
+  visibility: { label: 'Спрятать, оставив место (visibility: hidden)', ai: { tools: ['page_eval'] } },
+  remove: { label: 'Удалить из DOM', ai: { tools: ['page_eval'] } },
 }
 /** Where the pin goes: the target's parent, its first child, the target itself, none. */
 export const PIN_MOVES = ['parent', 'child', 'here', 'none'] as const

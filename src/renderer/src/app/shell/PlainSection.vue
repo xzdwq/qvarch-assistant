@@ -1,20 +1,19 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import type { PublicSettings } from '@shared/types'
-import { dayFocus, openPlace, type View } from '../../lib/views'
-import { SECTION_VIEWS } from '../sectionViews'
+import type { View } from '../../lib/views'
+import { viewOf } from '../sectionViews'
 
 /**
  * A section made where it is shown (the main area, the split's) and gone when it leaves it — the ones not kept once
- * opened (lib/views KEPT_SECTIONS live in the window and are moved instead). One place for both areas.
+ * opened (lib/views KEPT_SECTIONS live in the window and are moved instead). Its screen and what it is given — as its
+ * module says (`app/<id>/view.ts`). One place for both areas.
  */
-defineProps<{ id: View; settings: PublicSettings }>()
+const props = defineProps<{ id: View; settings: PublicSettings }>()
 const emit = defineEmits<{ settings: [s: PublicSettings] }>()
-const { work: WorkView, release: ReleaseView, http: HttpView, settings: SettingsView } = SECTION_VIEWS
+const screen = computed(() => viewOf(props.id))
 </script>
 
 <template>
-  <WorkView v-if="id === 'work'" :settings="settings" :focus="dayFocus" @settings="openPlace('settings')" />
-  <ReleaseView v-else-if="id === 'release'" />
-  <HttpView v-else-if="id === 'http'" />
-  <SettingsView v-else-if="id === 'settings'" :settings="settings" @changed="(s) => emit('settings', s)" />
+  <component :is="screen.view" v-bind="screen.bind?.({ settings: props.settings, setSettings: (s) => emit('settings', s) })" />
 </template>

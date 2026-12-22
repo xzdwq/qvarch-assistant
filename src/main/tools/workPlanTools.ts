@@ -4,12 +4,14 @@ import { PLAN_BLOCK_MIN, planSpan, planTaskBlocks } from '../../shared/tracker/t
 import { ACTIVITY_SOURCE_LABEL, activityByHour, pulseByHour } from '../../shared/tracker/activity'
 import type { LocalTask } from '../../shared/types'
 import type { McpTool } from '../mcp'
+import type { ToolModule } from './toolModule'
 import type { ToolCtx } from '../mcpTools'
 import { opt, str } from './toolArgs'
 import { dayArg, workKit } from './workKit'
+import { toolDoc } from '../../shared/agent/spec/toolDoc'
 
 const LOCAL_TASK_STATUSES = ['todo', 'progress', 'review', 'done'] as const satisfies ReadonlyArray<LocalTask['status']>
-const taskProps = { title: { type: 'string' }, description: { type: 'string' }, due: { type: 'string', description: 'YYYY-MM-DD' }, project: { type: 'string' } }
+const taskProps = { title: { type: 'string' }, description: { type: 'string' }, due: { type: 'string', description: 'Срок YYYY-MM-DD' }, project: { type: 'string' } }
 
 /** A due day the model gave: YYYY-MM-DD, or none. */
 function dueOf(v: unknown): string | undefined {
@@ -18,6 +20,9 @@ function dueOf(v: unknown): string | undefined {
   return due
 }
 
+/** Planning the work: the day's activity, own tasks, tasks taken into the day. */
+export const toolModule: ToolModule = { area: 'work', about: 'задачи и активность за день', tools: workPlanTools }
+
 /** «Моя работа» for the AI: the day's history, own tasks made, changed and listed, tasks taken into work (their blocks). */
 export function workPlanTools(c: ToolCtx): McpTool[] {
   const k = workKit(c)
@@ -25,8 +30,12 @@ export function workPlanTools(c: ToolCtx): McpTool[] {
     {
       name: 'activity_day',
       access: 'read',
-      description:
-        'История дня по часам — чтобы заполнить плашки занятости: открытые сайты, правки заметок, запуски, команды терминала, встречи, ходы ИИ (только названия), часы с вводом с клавиатуры / мыши и уже стоящие плашки (с рядом таймлайна). Потом work_block_add на свободное время.',
+      description: toolDoc({
+        does: 'История дня по часам',
+        when: 'заполнить плашки занятости: потом work_block_add на свободное время',
+        returns: 'открытые сайты, правки заметок, запуски, команды терминала, встречи, ходы ИИ (названия), часы с вводом с клавиатуры / мыши и уже стоящие плашки с их рядом',
+        rules: ['work.lanes'],
+      }),
       inputSchema: { type: 'object', properties: dayArg },
       run: async (a) => {
         const day = k.dayOf(a.day)
@@ -48,7 +57,7 @@ export function workPlanTools(c: ToolCtx): McpTool[] {
     {
       name: 'task_add',
       access: 'write',
-      description: 'Своя задача в «Моей работе» (получит номер Q-n): название, описание, срок YYYY-MM-DD, проект.',
+      description: toolDoc({ does: 'Создать свою задачу в «Моей работе»', returns: 'её номер Q-n' }),
       inputSchema: { type: 'object', properties: taskProps, required: ['title'] },
       run: async (a) => {
         const t = c.saveTask({ id: randomUUID(), title: str(a.title, 'title', 300), description: opt(a.description), due: dueOf(a.due), project: opt(a.project), status: 'todo', created: Date.now() })
@@ -58,7 +67,7 @@ export function workPlanTools(c: ToolCtx): McpTool[] {
     {
       name: 'task_edit',
       access: 'write',
-      description: `Изменить свою задачу (Q-n): название, описание, срок, проект, статус (${LOCAL_TASK_STATUSES.join(' | ')}). Пустая строка — убрать описание / срок / проект. Задачи Jira не меняются.`,
+      description: toolDoc({ does: 'Изменить свою задачу (Q-n): заданные поля меняются, пустая строка — убрать описание / срок / проект', returns: 'задача как стала', rules: ['work.take'] }),
       inputSchema: { type: 'object', properties: { key: { type: 'string', description: 'Q-n' }, ...taskProps, status: { type: 'string', enum: [...LOCAL_TASK_STATUSES] } }, required: ['key'] },
       run: async (a) => {
         const key = str(a.key, 'key', 30).toUpperCase()
@@ -76,8 +85,8 @@ export function workPlanTools(c: ToolCtx): McpTool[] {
     {
       name: 'task_list',
       access: 'read',
-      description: `Свои задачи «Моей работы» (Q-n). status — ${LOCAL_TASK_STATUSES.join(' | ')}; не задан — все, кроме done.`,
-      inputSchema: { type: 'object', properties: { status: { type: 'string', enum: [...LOCAL_TASK_STATUSES] } } },
+      description: toolDoc({ does: 'Свои задачи «Моей работы» (Q-n)', returns: 'номер, статус, название, срок, проект' }),
+      inputSchema: { type: 'object', properties: { status: { type: 'string', enum: [...LOCAL_TASK_STATUSES], description: 'Не задан — все, кроме done' } } },
       run: async (a) => {
         const st = opt(a.status)
         const list = c.tasks().filter((t) => (st ? t.status === st : t.status !== 'done'))
@@ -87,8 +96,13 @@ export function workPlanTools(c: ToolCtx): McpTool[] {
     {
       name: 'work_take',
       access: 'write',
-      description: `Взять задачи в работу на день (Jira-ключи и свои Q-n, по порядку): каждой, которой ещё нет на таймлайне дня, ставится плашка-черновик в ближайшее свободное рабочее время основного ряда (сегодня — с текущего момента), minutes — её длина (по умолчанию ${PLAN_BLOCK_MIN}). Нужно на конкретное время, сдвинув остальные — work_shift, потом work_block_add. Сами задачи в Jira не меняются.`,
-      inputSchema: { type: 'object', properties: { ...dayArg, keys: { type: 'array', items: { type: 'string' } }, minutes: { type: 'number' } }, required: ['keys'] },
+      description: toolDoc({
+        does: 'Взять задачи в работу на день: каждой, которой ещё нет на таймлайне, — плашка-черновик в ближайшее свободное рабочее время основного ряда (сегодня — с текущего момента)',
+        not: 'конкретного времени — work_shift, потом work_block_add',
+        returns: 'поставленные плашки',
+        rules: ['work.take'],
+      }),
+      inputSchema: { type: 'object', properties: { ...dayArg, keys: { type: 'array', items: { type: 'string' }, description: 'Jira-ключи и свои Q-n, по порядку' }, minutes: { type: 'number', description: `Длина плашки (по умолчанию ${PLAN_BLOCK_MIN})` } }, required: ['keys'] },
       run: async (a) => {
         const day = k.dayOf(a.day)
         const keys = Array.isArray(a.keys) ? a.keys.map(String).filter((x) => x.trim()) : []

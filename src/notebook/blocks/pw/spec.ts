@@ -2,6 +2,7 @@ import { emptyFuzz, fuzzLines } from '../../../shared/fuzz'
 import { isCodeLang } from '../../domain/blockInfo'
 import type { RunnableBlockSpec } from '../../domain/blockSpec'
 import { heightPerLine } from '../detectors'
+import { PW_GUIDE } from './ai'
 
 /** A browser scenario (```ts playwright): the installed Edge / Chrome driven in a process of its own. */
 export const pwSpec: RunnableBlockSpec<'pw'> = {
@@ -16,6 +17,7 @@ export const pwSpec: RunnableBlockSpec<'pw'> = {
   serialInLoop: true,
   test: { tally: 'Тесты в браузере' },
   rawEditable: true,
+  ai: { guide: PW_GUIDE },
   commands: [
     {
       id: 'pw',

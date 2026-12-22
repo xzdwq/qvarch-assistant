@@ -1,31 +1,42 @@
 import type { McpTool } from '../mcp'
+import type { ToolModule } from './toolModule'
 import type { ToolCtx } from '../mcpTools'
-import { noteArg, opt, str } from './toolArgs'
-import { RUN_GUIDE } from './runGuide'
+import { NOTE_PATH, noteArg, opt, str } from './toolArgs'
+import { toolDoc } from '../../shared/agent/spec/toolDoc'
+import { BLOCK_SPECS, RUNNABLE_KINDS } from '../../notebook/blocks/specs'
+import { qvarchGuide } from './runGuide'
 import { QA_CHECKS } from '../../shared/qaChecks'
 import { checkBlockIn } from '../../notebook/blocks/pw/model'
 import { checkValuesIn, type CheckValues, type MatrixValue } from '../../notebook/blocks/pw/modelCheckValues'
 import type { FuzzParam } from '../../shared/fuzz/spec'
 import { MATRIX_MODES, type MatrixMode } from '../../shared/qaMatrixQuery'
 
-/** The ready checks of a Playwright scenario, as the agent is told of them (from the list «Проверить ▾» shows). */
-const CHECKS_GUIDE = [
-  '## Готовые проверки сценария Playwright («Проверить ▾»)',
-  'Сценарий — действия пользователя в блоке ```ts playwright name=… (часто записанные им во встроенном браузере: «Записать»). Готовая проверка оборачивает эти действия и даёт отчёт (таблицы «до / после», снимки, дубли запросов). Навешивай её инструментом pw_check (path, block, kind), а не пиши такую проверку руками; потом note_run и вывод в документ.',
-  'Выбирай проверки по просьбе пользователя или сам — по тому, что делает сценарий (сохранение формы — leave, reload, double; таблица — load; поля — matrix; запрос поиска — fuzz; вёрстка — layout).',
-  ...QA_CHECKS.map((k) => `- ${k.id} — ${k.label}: ${k.hint}`),
-  'Матрица (matrix) и перебор (fuzz) работают только со значениями: после pw_check задай их инструментом pw_check_values — не пиши свои списки вариантов в коде рядом. Матрица — значения, вводимые в поле (каждое — отдельный прогон сценария: подходит для поля поиска и форм); перебор — параметры запроса, который отправил сценарий (API).',
-  'Вёрстка, респонсив, адаптив, мобильная версия, разные экраны и масштабы — только pw_check kind=layout. Свой цикл с page.setViewportSize и page.screenshot вместо неё не пиши: снимки каждого экрана с обведёнными проблемами и таблица проблем попадают в результат блока только от неё. Экраны задаются правкой строки: await qa.layout({ widths: [360, 390, 768, 1366, 1920], zooms: [100], height: 900 }) (по умолчанию ширины 375 / 768 / 1280 / 1920 и масштабы 80 / 100 / 125 %). Весь сценарий заново на каждом экране (меню прячется на узком) — await qa.layoutEach({ widths: […], zooms: [100] }, async () => { …действия… }).',
-  'Готовая проверка ставится после действий, но до return: pw_check ставит её перед завершающим return, а если правишь руками — не ставь строку qa.… после return (она не выполнится). Страница к этому месту должна быть открыта: на пустой вкладке проверка падает.',
-  'Свой снимок в результат блока — await shot(\'подпись\') (вся страница — shot(\'…\', { fullPage: true })): видны в блоке с подписями, рядом с проверками. page.screenshot({ path }) в результат не попадает никогда.',
-  'Экран сценария (setViewportSize, qa.window, layout) задаётся с поправкой на масштаб сайта в браузере Qvarch: страница видит ровно заданные CSS px. Проверить можно в сценарии: page.evaluate(() => innerWidth).',
-  'Найденные проблемы (вёрстка, матрица) роняют блок: у критерия «найти дефекты» ставь expect=complete — прогон до конца и есть результат.',
-  'Смена контекста одним сценарием: действия → pw_check kind=context (запомнить поля) → допиши в сценарий переключение контекста (note_edit) → pw_check kind=compare.',
-  'load и matrix меняют данные на сервере (строки, сохранения) — перед запуском скажи об этом пользователю. Сценарий пользователя правь бережно: его действия и локаторы — основа, меняй то, что падает.',
-].join('\n')
+/** What runs by its name (from the block registry): the runnable kinds and a loop. */
+const RUN_BY_NAME = [...RUNNABLE_KINDS.map((k) => BLOCK_SPECS[k].title), BLOCK_SPECS.loop.title].join(', ')
+/** A Playwright block of a note, by its name. */
+const PW_BLOCK = { type: 'string', description: 'Имя блока Playwright (name=…)' } as const
 
 /** Said over results that have not changed since this turn asked last (no run since). */
 export const RESULTS_UNCHANGED = 'Без изменений с прошлого вызова note_results: новых запусков не было, отчёт тот же. Не опрашивай по кругу — запусти note_run сам или спроси пользователя.'
+
+/** Running notes: the guide, a run, its results, Playwright checks, the page a scenario works on. */
+export const toolModule: ToolModule = {
+  area: 'notebook', about: 'запуск блоков заметки, проверки Playwright, разбор страницы',
+  tools: runTools,
+  rules: [
+    { id: 'nb.linked', text: 'Заметки по ссылкам — контекст: читай и выполняй (note_run меняет только результаты), не правь без нужды; нужны их значения — блок ```values с from: [[Заметка]].' },
+    {
+      id: 'nb.autotests',
+      text: 'Автотесты Playwright: как писать и готовые проверки — qvarch_guide, навешивать — pw_check (матрица поля — kind=matrix, перебор запроса — kind=fuzz, значения — pw_check_values); основа теста — записанный пользователем сценарий.',
+    },
+    { id: 'web.locators', text: 'Локаторы бери со страницы (page_look / page_read), не выдумывай.', alsoIn: ['browser'] },
+    {
+      id: 'web.profile',
+      text: 'Встроенный браузер — постоянный профиль пользователя: его входы (SSO, cookie, localStorage) сохраняются; вкладки, page_perf и сценарии Playwright с browser=qvarch (in=<браузер заметки> — в фоне) работают под его авторизацией. Внешний браузер получает вход только с флагом session.',
+      alsoIn: ['browser'],
+    },
+  ],
+}
 
 /** Running: the guide to runnable notes, a run, its results, the browser. */
 export function runTools(c: ToolCtx): McpTool[] {
@@ -35,15 +46,19 @@ export function runTools(c: ToolCtx): McpTool[] {
     {
       name: 'qvarch_guide',
       access: 'read',
-      description: 'Как писать исполняемые заметки Qvarch: блоки HTTP / JS-TS / Playwright / SQL / оболочка (PowerShell, cmd, bash — на ПК и по SSH) / текст по шаблону / данные, циклы, переменные {{ }}, флаги, отчёты, правила работы с серверами. Вызови перед созданием или правкой блоков.',
+      description: toolDoc({ does: 'Справка по исполняемым блокам заметок: как писать каждый, переменные {{ }}, флаги, циклы, отчёты, готовые проверки Playwright, работа с серверами', when: 'перед созданием или правкой исполняемых блоков', rules: ['nb.autotests'] }),
       inputSchema: { type: 'object', properties: {} },
-      run: async () => `${RUN_GUIDE}\n${CHECKS_GUIDE}`,
+      run: async () => qvarchGuide(),
     },
     {
       name: 'note_run',
       access: 'run',
-      description: 'Выполнить заметку: все блоки сверху вниз (как «Выполнить всё») или один исполняемый блок / цикл по имени (HTTP, код, Playwright, SQL, оболочка, текст по шаблону, цикл). Скрипт оболочки, изменённый тобой, пользователь сначала подтверждает в приложении. Ждёт конца и возвращает отчёт: статусы, шаги тестов, ошибки, результаты.',
-      inputSchema: { type: 'object', properties: { path: { type: 'string' }, block: { type: 'string', description: 'Имя блока или цикла (name=…); пусто — вся заметка' } }, required: ['path'] },
+      description: toolDoc({
+        does: `Выполнить заметку: все блоки сверху вниз (как «Выполнить всё») или один блок по имени — ${RUN_BY_NAME}; скрипт оболочки, изменённый тобой, пользователь сначала подтверждает`,
+        returns: 'отчёт после конца: статусы, шаги тестов, ошибки, результаты',
+        rules: ['nb.linked'],
+      }),
+      inputSchema: { type: 'object', properties: { path: NOTE_PATH, block: { type: 'string', description: 'Имя блока или цикла (name=…); пусто — вся заметка' } }, required: ['path'] },
       run: async (a) => {
         const path = noteArg(c.tree, a.path)
         return c.ui<string>('run', { path, block: opt(a.block) })
@@ -52,9 +67,12 @@ export function runTools(c: ToolCtx): McpTool[] {
     {
       name: 'note_results',
       access: 'read',
-      description:
-        'Последние результаты заметки без запуска: отчёт по блокам и значения переменных. Если по заметке идёт прогон — сначала дожидается его конца (до 5 мин), поэтому опрашивать по кругу не нужно; результат своего note_run бери из его ответа.',
-      inputSchema: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'] },
+      description: toolDoc({
+        does: 'Последние результаты заметки без запуска; идёт прогон — сначала дожидается его конца (до 5 мин)',
+        not: 'опроса по кругу; результата своего note_run — он в его ответе',
+        returns: 'отчёт по блокам и значения переменных',
+      }),
+      inputSchema: { type: 'object', properties: { path: NOTE_PATH }, required: ['path'] },
       run: async (a) => {
         const path = noteArg(c.tree, a.path)
         const report = await c.ui<string>('report', { path })
@@ -66,10 +84,14 @@ export function runTools(c: ToolCtx): McpTool[] {
     {
       name: 'pw_check',
       access: 'write',
-      description: `Навесить на сценарий Playwright (блок name=… в заметке) готовую проверку — так же, как пункт «Проверить ▾» у блока: ${QA_CHECKS.map((k) => k.id).join(', ')}. Что каждая делает и что ей нужно в сценарии — qvarch_guide, раздел «Готовые проверки». Не подходит — вернёт причину. Потом — note_run.`,
+      description: toolDoc({
+        does: 'Навесить на сценарий Playwright готовую проверку — как пункт «Проверить ▾» у блока (что каждая делает — qvarch_guide, «Готовые проверки»)',
+        returns: 'добавлена или почему не подходит; потом — note_run',
+        rules: ['nb.autotests'],
+      }),
       inputSchema: {
         type: 'object',
-        properties: { path: { type: 'string' }, block: { type: 'string', description: 'Имя блока Playwright (name=…)' }, kind: { type: 'string', enum: QA_CHECKS.map((k) => k.id) } },
+        properties: { path: NOTE_PATH, block: PW_BLOCK, kind: { type: 'string', enum: QA_CHECKS.map((k) => k.id) } },
         required: ['path', 'block', 'kind'],
       },
       run: async (a) => {
@@ -85,22 +107,30 @@ export function runTools(c: ToolCtx): McpTool[] {
     {
       name: 'pw_check_values',
       access: 'write',
-      description: [
-        'Значения готовой проверки сценария Playwright — как «Значения матрицы» и «Параметры перебора» у блока. Без них проверка ничего не перебирает.',
-        'kind=matrix (после pw_check kind=matrix): fields — { "<f1 или имя поля из qa.fieldMatrix>": [{ label, value — строка как есть, или expr — выражение gen.text(255) / gen.email() / gen.int(1, 9) …, bad: true — форма должна отклонить }] }. Каждое значение — отдельный прогон сценария с этим значением в поле (остальные поля — как записаны). mode — query: поле поиска / фильтра (судить по запросу, в котором уходит значение: статус, сколько найдено); save: форма с сохранением; не дан — определится сам.',
-        'kind=fuzz (после pw_check kind=fuzz): request — «GET /api/путь» (метод и путь без сайта и параметров), params — [{ path: "query.<имя>" или "body.<путь>", cases: [{ label, value — выражение: \'""\', \'null\', \'drop\' (без параметра), \'size(21)\' (массив из 21), \'gen.text(1000)\', \'"-1"\' }] }], found — где в ответе «сколько найдено» (meta.total…), можно не давать. Запрос, отправленный сценарием, повторяется с каждым значением.',
-      ].join('\n'),
+      description: toolDoc({
+        does: 'Значения готовой проверки сценария Playwright — как «Значения матрицы» и «Параметры перебора» у блока: без них проверка ничего не перебирает',
+        when: 'после pw_check kind=matrix или kind=fuzz',
+        rules: ['nb.autotests'],
+      }),
       inputSchema: {
         type: 'object',
         properties: {
-          path: { type: 'string' },
-          block: { type: 'string', description: 'Имя блока Playwright (name=…)' },
+          path: NOTE_PATH,
+          block: PW_BLOCK,
           kind: { type: 'string', enum: ['matrix', 'fuzz'] },
-          fields: { type: 'object', description: 'kind=matrix' },
-          mode: { type: 'string', enum: [...MATRIX_MODES], description: 'kind=matrix: query — поиск / фильтр, save — форма с сохранением' },
-          request: { type: 'string', description: 'kind=fuzz' },
-          params: { type: 'array', description: 'kind=fuzz', items: { type: 'object' } },
-          found: { type: 'string', description: 'kind=fuzz' },
+          fields: {
+            type: 'object',
+            description:
+              'kind=matrix: { "<f1 или имя поля из qa.fieldMatrix>": [{ label, value — строка как есть, или expr — выражение gen.text(255) / gen.email() / gen.int(1, 9) …, bad: true — форма должна отклонить }] }. Каждое значение — отдельный прогон сценария с ним в поле (остальные поля — как записаны)',
+          },
+          mode: { type: 'string', enum: [...MATRIX_MODES], description: 'kind=matrix: query — поле поиска / фильтра (судить по запросу со значением: статус, сколько найдено); save — форма с сохранением; не дан — определится сам' },
+          request: { type: 'string', description: 'kind=fuzz: «GET /api/путь» — метод и путь без сайта и параметров; запрос, отправленный сценарием, повторяется с каждым значением' },
+          params: {
+            type: 'array',
+            description: 'kind=fuzz: [{ path: "query.<имя>" или "body.<путь>", cases: [{ label, value — выражение: \'""\', \'null\', \'drop\' (без параметра), \'size(21)\' (массив из 21), \'gen.text(1000)\', \'"-1"\' }] }]',
+            items: { type: 'object' },
+          },
+          found: { type: 'string', description: 'kind=fuzz: где в ответе «сколько найдено» (meta.total…); можно не давать' },
         },
         required: ['path', 'block', 'kind'],
       },
@@ -120,9 +150,14 @@ export function runTools(c: ToolCtx): McpTool[] {
       name: 'page_look',
       access: 'run',
       areas: ['browser', 'notebook'],
-      description:
-        'Посмотреть страницу во встроенном браузере: что на ней можно нажать и заполнить, с готовыми локаторами (как пишет запись сценария) — не DOM, до 120 элементов. Вызывай сам, когда пишешь или правишь тест и не знаешь селекторов: не выдумывай их. Не нужно, если в записанном сценарии они уже есть. url — адрес страницы (из компонента «Браузер» в документе или из теста; вход — пользователя, тот же профиль браузера); пусто — страница, открытая у пользователя сейчас. Элементы, что появляются после действий (окна, шаги формы), — только когда это состояние открыто.',
-      inputSchema: { type: 'object', properties: { url: { type: 'string' } } },
+      description: toolDoc({
+        does: 'Что на странице встроенного браузера можно нажать и заполнить — не DOM, до 120 элементов; элементы после действий (окна, шаги формы) — только когда это состояние открыто',
+        when: 'пишешь или правишь тест и не знаешь локаторов',
+        not: 'локаторы уже есть в записанном сценарии; текст страницы — page_read',
+        returns: 'элементы с готовыми локаторами, как пишет запись сценария',
+        rules: ['web.locators', 'web.profile'],
+      }),
+      inputSchema: { type: 'object', properties: { url: { type: 'string', description: 'Адрес (из компонента «Браузер» или из теста); пусто — страница, открытая у пользователя' } } },
       run: async (a) => {
         const url = opt(a.url)
         if (url && !/^https?:\/\//i.test(url)) throw new Error('Только http(s) адреса')
@@ -133,9 +168,14 @@ export function runTools(c: ToolCtx): McpTool[] {
       name: 'page_inspect',
       access: 'run',
       areas: ['browser', 'notebook'],
-      description:
-        'Разбор страницы встроенным инспектором Qvarch (пользователь видит его в панели браузера): на чём сделан сайт (технологии с версиями), как отрисовывается (SSR / SSG / CSR, SPA, PWA), Web Vitals, проблемы (сеть, кэш, безопасность, cookie, DOM), журнал действий пользователя — что нажали, сколько заняло, какие запросы (медленные и с ошибками), ошибки консоли, занятость потока. Вызывай, когда спрашивают, как устроен сайт, почему тормозит или что сломалось после действия. url — адрес открытой вкладки; пусто — вкладка, открытая у пользователя сейчас. Инспектор включается сам, если был выключен (журнал действий тогда пуст — попроси пользователя повторить действие).',
-      inputSchema: { type: 'object', properties: { url: { type: 'string' } } },
+      description: toolDoc({
+        does: 'Разбор страницы встроенным инспектором (пользователь видит его в панели браузера); был выключен — включится, журнал действий тогда пуст: попроси пользователя повторить действие',
+        when: 'как устроен сайт, почему тормозит, что сломалось после действия',
+        returns:
+          'технологии с версиями, отрисовка (SSR / SSG / CSR, SPA, PWA), Web Vitals, проблемы (сеть, кэш, безопасность, cookie, DOM), журнал действий пользователя (что нажали, сколько заняло, запросы — медленные и с ошибками), ошибки консоли, занятость потока',
+        rules: ['web.check'],
+      }),
+      inputSchema: { type: 'object', properties: { url: { type: 'string', description: 'Адрес открытой вкладки; пусто — открытая у пользователя' } } },
       run: async (a) => {
         const url = opt(a.url)
         if (url && !/^https?:\/\//i.test(url)) throw new Error('Только http(s) адреса')
@@ -149,7 +189,7 @@ export function runTools(c: ToolCtx): McpTool[] {
       name: 'browser_open',
       access: 'run',
       areas: ['browser', 'notebook'],
-      description: 'Открыть адрес во встроенном браузере Qvarch (вход пользователя там же — тесты с флагом session его используют).',
+      description: toolDoc({ does: 'Открыть адрес во встроенном браузере', not: 'навигация во вкладке (назад, перезагрузка) — browser_go; только прочитать адрес — link_read (без вкладки)', rules: ['web.profile'] }),
       inputSchema: { type: 'object', properties: { url: { type: 'string' } }, required: ['url'] },
       run: async (a) => {
         const url = str(a.url, 'url', 4000)

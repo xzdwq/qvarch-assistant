@@ -9,6 +9,7 @@ function fileSetName(notePath: string): string {
 /** A set of test files for scenarios with uploads (```files, JSON: the set's name). */
 export const filesSpec: BlockSpec<'files'> = {
   kind: 'files',
+  ai: { sample: true },
   title: 'Тестовые файлы',
   detect: fenceOfLang('files'),
   estimateHeight: fixedHeight(220),

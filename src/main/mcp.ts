@@ -4,7 +4,9 @@ import { readJsonFile, writeJsonAtomic } from './fsAtomic'
 import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import type { ToolAccess } from '../shared/agent/turn'
-import type { ToolArea, ToolMeta } from '../shared/agent/toolPolicy'
+import { areasOf, type ToolArea, type ToolMeta } from '../shared/agent/toolPolicy'
+import { MCP_TURN_INSTRUCTIONS, mcpOutsideInstructions } from '../shared/agent/spec/compile'
+import { appAreaData } from './tools/areaData'
 
 /**
  * Qvarch as an MCP server for AI assistants (Claude Code in VS Code / the terminal, Claude Desktop): the
@@ -146,7 +148,8 @@ export class Mcp {
     if (origin && !/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(origin)) return json(403, { error: 'origin' })
     if (!(req.url ?? '').startsWith('/mcp')) return json(404)
     const bearer = (req.headers.authorization ?? '').replace(/^Bearer /, '')
-    const tools = bearer === this.cfg.token ? this.tools : this.turns.get(bearer)
+    const outside = bearer === this.cfg.token
+    const tools = outside ? this.tools : this.turns.get(bearer)
     if (!bearer || !tools) return json(401, { error: 'Нужен токен Qvarch (Настройки → ИИ-агенты)' })
     // (no server-sent stream, no session to end: only POST)
     if (req.method !== 'POST') return json(405)
@@ -164,12 +167,13 @@ export class Mcp {
     const list = Array.isArray(msg) ? msg : [msg]
     // (null, numbers… in a batch are not calls)
     const calls = list.filter((m): m is Rpc => !!m && typeof m === 'object')
-    const out = (await Promise.all(calls.map((m) => this.rpc(m, tools)))).filter((x) => x !== undefined)
+    const out = (await Promise.all(calls.map((m) => this.rpc(m, tools, outside)))).filter((x) => x !== undefined)
     if (!out.length) return json(202)
     json(200, Array.isArray(msg) ? out : out[0])
   }
 
-  private async rpc(m: Rpc, tools: () => McpTool[]): Promise<unknown> {
+  /** A call answered; `outside` — a client from outside the app (a turn of ours has its rules in its system part). */
+  private async rpc(m: Rpc, tools: () => McpTool[], outside: boolean): Promise<unknown> {
     const ok = (result: unknown) => ({ jsonrpc: '2.0', id: m.id, result })
     const fail = (code: number, message: string) => ({ jsonrpc: '2.0', id: m.id, error: { code, message } })
     // a notification / a response: nothing back
@@ -181,8 +185,7 @@ export class Mcp {
           protocolVersion: VERSIONS.includes(asked) ? asked : VERSIONS[0],
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: 'qvarch', title: 'Qvarch Assistant', version: this.version },
-          instructions:
-            'Qvarch — блокнот с исполняемыми заметками (HTTP, JS/TS, Playwright), «Моя работа» (учёт времени), Jira и встроенный браузер. Перед тем как писать блоки, вызови qvarch_guide. Автотесты по задаче — в папке задачи (task_folder). Учитывай время работы через work_track.',
+          instructions: outside ? mcpOutsideInstructions([...new Set(tools().flatMap((t) => areasOf(t)))], appAreaData(tools())) : MCP_TURN_INSTRUCTIONS,
         })
       }
       case 'ping':

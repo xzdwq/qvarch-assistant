@@ -1,6 +1,7 @@
 import type { BlockSpec } from '../../domain/blockSpec'
 import { fixedHeight } from '../detectors'
 import { dataValueOf } from './model'
+import { DATA_GUIDE } from './ai'
 
 /** Data of the note (```json name=… / ```yaml name=…): published as soon as it parses. */
 export const dataSpec: BlockSpec<'data'> = {
@@ -9,6 +10,7 @@ export const dataSpec: BlockSpec<'data'> = {
   detect: { by: 'fence', matches: ({ info }) => (info.lang === 'json' || info.lang === 'yaml') && !!info.name && info.ref === undefined },
   estimateHeight: fixedHeight(90),
   rawEditable: true,
+  ai: { guide: DATA_GUIDE },
   publishWithoutRun: { source: 'data', usesValues: false, valueOf: (body, info) => dataValueOf(info.lang, body) },
   commands: [
     {

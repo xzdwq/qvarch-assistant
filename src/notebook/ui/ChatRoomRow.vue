@@ -51,7 +51,7 @@ const removable = computed(() => !isComment(props.room) && !props.room.space)
   <span class="tw:flex tw:items-center tw:gap-8 tw:min-w-0">
     <!-- the chat's icon: its emoji, else what it is; its AI at work (seen from the list, the chat left) — a green frame pulsing -->
     <span
-      class="tw:relative tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-22 tw:h-22 tw:rounded-r2 tw:border tw:border-border-2 tw:bg-panel tw:text-muted tw:[&.picked]:border-accent/60 tw:[&.work]:border-up tw:[&.work]:text-up-fg tw:[&.work]:animate-[ChatRoomRow-work_1.6s_ease-in-out_infinite]"
+      class="tw:relative tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-22 tw:h-22 tw:rounded-r2 tw:border tw:border-border-2 tw:bg-panel tw:text-muted tw:[&.picked]:border-accent/60 tw:[&.work]:border-up tw:[&.work]:text-up-fg tw:[&.work]:animate-[ChatIcon-work_1.6s_ease-in-out_infinite]"
       :class="{ picked, work: status === 'working' }"
       :title="status === 'working' ? 'ИИ работает в этом чате' : undefined"
     >

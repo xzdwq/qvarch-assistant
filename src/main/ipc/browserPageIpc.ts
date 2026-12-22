@@ -33,6 +33,7 @@ export function registerBrowserPageIpc(browser: Browser): void {
   answerPage('rulerGet', (wc) => browser.rulers.of(wc))
   onPage('rulerSet', (wc, ruler) => browser.rulers.onPageSet(wc, ruler))
   onPage('lookReply', (wc, id, look) => browser.lookReply(wc, id, look))
+  onPage('agentReply', (wc, id, answer) => browser.agentReply(wc, id, answer))
   answerPage('inspectGet', (wc) => browser.inspector.isOnFor(wc))
   onPage('inspectReply', (wc, id, answer) => browser.inspector.ask.reply(wc, id, answer))
   const ext = browser.extensions.pages

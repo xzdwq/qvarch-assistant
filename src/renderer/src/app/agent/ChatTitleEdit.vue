@@ -10,11 +10,14 @@ import Icon from '@renderer/components/Icon.vue'
 import Popover from '@renderer/components/Popover.vue'
 import EmojiPick from '@renderer/components/EmojiPick.vue'
 import { renameChat } from '@renderer/lib/chatActions'
+import { chatStatus } from '@renderer/lib/agent/chatStatus'
 
 const props = defineProps<{ room: ChatRoom }>()
 const emit = defineEmits<{ say: [text: string] }>()
 
 const parts = computed(() => titleEmoji(props.room.title))
+/** Its AI at work: the icon framed green, pulsing — as its row in the list. */
+const working = computed(() => chatStatus(props.room) === 'working')
 /** A comment's chat is named by its note — not renamed here. */
 const canRename = computed(() => !isComment(props.room))
 
@@ -59,9 +62,10 @@ function done(keep: boolean): void {
     <button
       ref="iconBtn"
       type="button"
-      class="tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-24 tw:h-24 tw:p-0 tw:border tw:border-border-2 tw:rounded-r2 tw:bg-white/4 tw:text-muted tw:hover:border-accent/50 tw:hover:text-text tw:disabled:cursor-default tw:disabled:hover:border-border-2"
+      class="tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-24 tw:h-24 tw:p-0 tw:border tw:border-border-2 tw:rounded-r2 tw:bg-white/4 tw:text-muted tw:hover:border-accent/50 tw:hover:text-text tw:disabled:cursor-default tw:disabled:hover:border-border-2 tw:[&.work]:border-up tw:[&.work]:text-up-fg tw:[&.work]:animate-[ChatIcon-work_1.6s_ease-in-out_infinite]"
+      :class="{ work: working }"
       :disabled="!canRename"
-      :title="canRename ? (parts.emoji ? 'Сменить значок чата' : 'Поставить значок чата — эмодзи') : ''"
+      :title="[working ? 'ИИ работает в этом чате' : '', canRename ? (parts.emoji ? 'Сменить значок чата' : 'Поставить значок чата — эмодзи') : ''].filter(Boolean).join(' · ')"
       @click="picking = !picking"
     >
       <span v-if="parts.emoji" class="tw:font-emoji tw:text-[14px] tw:leading-none">{{ parts.emoji }}</span>

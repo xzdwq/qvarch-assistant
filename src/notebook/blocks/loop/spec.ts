@@ -1,6 +1,7 @@
 import type { BlockSpec } from '../../domain/blockSpec'
 import { LOOP_CLOSE_MD, LOOP_MAX, LOOP_TIMEOUT, loopOpenMd, loopStartAt } from '../../domain/loop'
 import { heightPerLine } from '../detectors'
+import { LOOP_GUIDE } from './ai'
 
 /**
  * A loop's start: its comment and the head fence under it (```js loop). The blocks down to its end run once per
@@ -19,6 +20,7 @@ export const loopSpec: BlockSpec<'loop'> = {
   },
   estimateHeight: heightPerLine(140, 20),
   rawEditable: true,
+  ai: { guide: LOOP_GUIDE, inRun: true },
   commands: [
     {
       id: 'loop',

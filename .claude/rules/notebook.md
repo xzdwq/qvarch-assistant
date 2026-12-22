@@ -1,7 +1,7 @@
 ---
 paths:
   - "src/notebook/**"
-  - "src/renderer/src/app/NotebookView.vue"
+  - "src/renderer/src/app/notebook/**"
   - "src/renderer/src/components/MdEditor.vue"
   - "src/main/vault.ts"
   - "src/main/vault/**"
@@ -12,13 +12,13 @@ paths:
 
 - `domain/` — чистый TS: строка ограды (`blockInfo`, `fence`), значения и шаблоны (`values`), циклы (`loop`), поиск блоков по реестру (`findBlocks`, `noteBlocks`), факты заметки.
 - `blocks/<kind>/` — один тип блока, вся его суть в одной папке:
-  - `spec.ts` — распознавание в Markdown, название, иконка, высота, команды «@»;
+  - `spec.ts` — распознавание в Markdown, название, иконка, высота, команды «@»; обязательное поле `ai` — что знает о блоке ИИ: `{ guide }` (как писать; длинный текст — в `ai.ts` рядом), `{ sample: true }` (хватает образца команды «@») или `{ none: 'почему' }`. Из него собираются `note_components` и `qvarch_guide`;
   - `model.ts` — разбор и запись (чистые операции блока тоже здесь — их видят тесты);
   - `run.ts` — исполнитель (только у запускаемых);
   - `view.ts` — компонент и его props;
   - `Block*.vue` (+ части и composables рядом).
 
-  Реестры: `blocks/specs.ts` (общий, его использует и main), `engine/runners.ts`, `ui/blockViews.ts`. Полноту каждого проверяет компилятор. Новый блок = одна папка + строка в трёх реестрах.
+  Реестры: `blocks/specs.ts` (общий, его использует и main), `engine/runners.ts`, `ui/blockViews.ts`. Полноту каждого проверяет компилятор; что каждая папка блока зарегистрирована — `tests/notebook/blockModules.test.ts`. Новый блок = одна папка + строка в трёх реестрах.
 - `engine/` — выполнение: `RunEnv` → `NoteEnv` / `PassEnv` (значения, публикация, хранение результатов, id остановки), хранилище результатов, циклы, «Выполнить всё», отчёты. Вход для renderer — `@nb/engine`; вызовы main — через `runApi()`, в тестах — заглушка `setRunApi`.
 - `commands/` — меню «@»: порядок, поиск, подменю. Команда возвращает эффект (`CommandEffect`), выполняет его редактор.
 - `ui/` — `NoteBlockHost`, `useBlockRun`, `useFenceSource`, `RunHead` / `RunView` / `LoopOut`.

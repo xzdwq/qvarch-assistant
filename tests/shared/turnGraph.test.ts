@@ -12,6 +12,8 @@ describe('what a turn touched', () => {
     expect(touchesOf('doc_section', { heading: '## Итоги' }, DOC, true, 0)[0]).toMatchObject({ kind: 'section', op: 'write', ref: `${DOC}#Итоги`, label: 'Итоги' })
     expect(touchesOf('link_read', { link: '[[План#Сроки]]' }, DOC, true, 1)[0]).toMatchObject({ kind: 'section', op: 'read', ref: 'План.md#Сроки' })
     expect(touchesOf('link_read', { link: '[ABC-1 Вход](qvarch://jira/ABC-1)' }, DOC, true, 2)[0]).toMatchObject({ kind: 'jira', ref: 'qvarch://jira/ABC-1' })
+    // (a bare web address — a web page, not a note named so)
+    expect(touchesOf('link_read', { link: ' https://example.com/a/b.md ' }, DOC, true, 3)[0]).toMatchObject({ kind: 'web', op: 'read', ref: 'https://example.com/a/b.md' })
     expect(touchesOf('note_run', { path: 'Тесты', block: 'login' }, DOC, false, 3)[0]).toMatchObject({ kind: 'component', op: 'run', ref: 'Тесты.md#login', ok: false })
     expect(touchesOf('jira_issue', { key: 'ABC-2' }, DOC, true, 4)[0]).toMatchObject({ kind: 'jira', ref: 'qvarch://jira/ABC-2' })
     expect(touchesOf('some_new_tool', {}, DOC, true, 5)[0]).toMatchObject({ kind: 'tool', label: 'some_new_tool' })

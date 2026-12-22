@@ -1,32 +1,20 @@
+/// <reference types="vite/client" />
 import type { ApiEndpoint } from '../shared/apiMap/model'
 import type { ApiMapHost } from '../shared/browser/api'
 import type { Entry, DayData, KindDef, LocalTask, WorkSchedule } from '../shared/types'
 import type { CheckProblem, CheckSettings, CheckState } from '../shared/check'
 import type { ActivityEvent } from '../shared/tracker/activity'
-import type { JiraIssue } from '../shared/jira'
+import type { JiraComment, JiraIssue } from '../shared/jira'
 import type { VaultNode } from '../shared/vault'
 import type { McpTool } from './mcp'
-import { notesTools } from './tools/notesTools'
-import { runTools } from './tools/runTools'
-import { cronTools } from './tools/cronTools'
 import type { CronSchedule } from './cron/cronSchedule'
-import { workTools } from './tools/workTools'
-import { workPlanTools } from './tools/workPlanTools'
-import { workBlockTools } from './tools/workBlockTools'
-import { shellTools } from './tools/shellTools'
 import type { SshSession } from '../shared/ssh/sessions'
-import { dbTools } from './tools/dbTools'
-import { knowledgeTools } from './tools/knowledgeTools'
-import { appTools } from './tools/appTools'
-import { inArea } from '../shared/agent/toolPolicy'
+import { inArea, type ToolArea } from '../shared/agent/toolPolicy'
+import type { Rule } from '../shared/agent/spec/rules'
+import { rulesOfModule, type ToolModule } from './tools/toolModule'
 import type { PageActions } from './browser/pageActions'
 import type { ExtensionsApi } from '../shared/extensions/api'
-import { browserTools } from './tools/browserTools'
-import { httpTools } from './tools/httpTools'
-import { termTools } from './tools/termTools'
-import { releaseTools } from './tools/releaseTools'
 import type { Terminals } from './terminal'
-import { extensionTools } from './tools/extensionTools'
 import type { ExportFormat } from '../shared/notebook/noteExport'
 import type { LinkCardData } from '../shared/notebook/linkCards'
 import { modelMask } from './agent/modelMask'
@@ -43,6 +31,10 @@ export interface ToolCtx {
   tree: () => VaultNode[]
   mkdir: (dir: string, name: string) => string
   issue: (key: string) => JiraIssue | undefined
+  /** A task from Jira now (not among the synced ones); none — not found or Jira not reachable. */
+  fetchIssue: (key: string) => Promise<JiraIssue | undefined>
+  /** A task's latest comments from Jira now (throws: Jira not reachable). */
+  issueComments: (key: string) => Promise<{ list: JiraComment[]; total: number }>
   findIssues: (q: string) => JiraIssue[]
   day: (day: string) => DayData
   saveEntry: (day: string, input: Omit<Entry, 'id'> & { id?: string }, opts?: { overlap?: boolean }) => Entry
@@ -93,24 +85,36 @@ export interface ToolCtx {
   exportNote: (rel: string, format: ExportFormat, out: string) => Promise<string>
   /** A page's card (its title, description, site), read through the browser's profile. */
   linkPreview: (url: string) => Promise<LinkCardData>
+  /**
+   * The notes' media kept in the vault (a picture → .images, a WebM recording → .audio; what it is — by its bytes): by
+   * an address (http(s), data:), or a file the app made for the agent (a page_shot); its vault path.
+   */
+  media: {
+    fromUrl: (url: string) => Promise<string>
+    fromShot: (file: string) => Promise<string>
+  }
+  /** A new board (.qboard) in a folder of the notebook; its path. */
+  newBoard: (dir: string, name: string) => string
 }
 
-/** Every tool, by area (their answers masked: the notes' hidden values never reach the AI). */
-export const qvarchTools = (c: ToolCtx): McpTool[] =>
-  modelMask.tools([
-    ...inArea('core', appTools(c)),
-    ...inArea('notebook', notesTools(c)),
-    ...inArea('notebook', knowledgeTools(c)),
-    ...inArea('notebook', runTools(c)),
-    ...inArea('browser', browserTools(c)),
-    ...inArea('http', httpTools(c)),
-    ...inArea('browser', extensionTools(c)),
-    ...inArea('tools', cronTools(c)),
-    ...inArea('work', workTools(c)),
-    ...inArea('work', workPlanTools(c)),
-    ...inArea('work', workBlockTools(c)),
-    ...inArea('terminal', shellTools(c)),
-    ...inArea('terminal', termTools(c)),
-    ...inArea('release', releaseTools()),
-    ...inArea('terminal', dbTools(c)),
-  ])
+/**
+ * The tool modules, found by the build: every `tools/*Tools.ts` is one (its `toolModule`). A file that gives none is
+ * a module left undescribed — `toolModuleFiles` says which (the tests fail on it).
+ */
+const FOUND = import.meta.glob<ToolModule | undefined>('./tools/*Tools.ts', { eager: true, import: 'toolModule' })
+/** Each module file and what it gives (none — the file is not a module yet). */
+export const toolModuleFiles = (): ReadonlyArray<readonly [string, ToolModule | undefined]> => Object.entries(FOUND)
+const MODULES = Object.values(FOUND).filter((m): m is ToolModule => !!m)
+
+/** What each area is: its modules' words (an area no module is in — none). */
+export const moduleAreaTitles = (): Partial<Record<ToolArea, string>> => {
+  const by = new Map<ToolArea, string[]>()
+  for (const m of MODULES) by.set(m.area, [...(by.get(m.area) ?? []), m.about])
+  return Object.fromEntries([...by].map(([a, said]) => [a, said.join('; ')]))
+}
+
+/** The rules of every module's area (the general ones — the turn's protocol and the context parts'). */
+export const moduleRules = (): Rule[] => MODULES.flatMap(rulesOfModule)
+
+/** Every tool, by its module's area (their answers masked: the notes' hidden values never reach the AI). */
+export const qvarchTools = (c: ToolCtx): McpTool[] => modelMask.tools(MODULES.flatMap((m) => inArea(m.area, m.tools(c))))

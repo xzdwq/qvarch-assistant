@@ -9,12 +9,12 @@ export const notesSpec: BlockSpec<'notes'> = {
   detect: fenceOfLang('notes'),
   estimateHeight: heightPerLine(60, 26),
   rawEditable: true,
-  guide: [
+  ai: { guide: [
     'Подборка заметок по их свойствам (front matter `---` в начале заметки: status, owner, due, tags…), тегам и папке — живая таблица, список или доска (канбан).',
     'Строки: folder: папка; tag: тег1, тег2 (все сразу); where: ключ оп значение — оп = != < > <= >= ~ (содержит), значение today / today+7 для дат, `where: ключ` — есть значение; несколько where — все сразу.',
     `sort: ключ или -ключ (по убыванию); columns: ключи через запятую; view: ${QUERY_VIEWS.join(' | ')}; group: ключ (колонки доски); limit: N.`,
     'Свои поля заметки: file.name, file.folder, file.modified, file.created. На доске карточку можно перетащить — свойство заметки поменяется.',
-  ].join('\n'),
+  ].join('\n') },
   commands: [
     {
       id: 'notes',

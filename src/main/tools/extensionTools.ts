@@ -4,8 +4,10 @@ import { extPutRisk } from '../../shared/extensions/extRisk'
 import { extensionsFor, type BrowserExtension } from '../../shared/extensions/model'
 import type { ExtensionsApi } from '../../shared/extensions/api'
 import type { McpTool } from '../mcp'
+import type { ToolModule } from './toolModule'
 import type { ToolCtx } from '../mcpTools'
-import { offsetArg, opt, str } from './toolArgs'
+import { OFFSET, TAB_ARG, offsetArg, opt, str } from './toolArgs'
+import { toolDoc } from '../../shared/agent/spec/toolDoc'
 
 const idArg = { id: { type: 'string', description: 'id расширения (ext_list)' } }
 
@@ -33,6 +35,9 @@ function brief(api: ExtensionsApi, x: BrowserExtension): string {
   return `- ${x.id}: «${x.name}» ${x.on ? 'вкл' : 'выкл'}; сайты: ${x.sites.join(', ') || '—'}; ${parts}; ${bg}${x.keepOpen ? `; в фоне: ${x.keepOpen}` : ''}`
 }
 
+/** The built-in browser's extensions: written, turned on, their logs. */
+export const toolModule: ToolModule = { area: 'browser', about: 'расширения сайтов: свой CSS / JS', tools: extensionTools }
+
 /**
  * The built-in browser's extensions for the agent: see them, read one (none — the API they are written with), save
  * one (background code or strict asks the person first), load the tabs again, read its console, remove one.
@@ -42,7 +47,7 @@ export function extensionTools(c: ToolCtx): McpTool[] {
     {
       name: 'ext_list',
       access: 'read',
-      description: 'Расширения встроенного браузера: id, сайты, части, состояние фона.',
+      description: toolDoc({ does: 'Расширения встроенного браузера', returns: 'id, сайты, части, состояние фона каждого' }),
       inputSchema: { type: 'object', properties: {} },
       run: async () => {
         const api = await c.extensions()
@@ -53,8 +58,8 @@ export function extensionTools(c: ToolCtx): McpTool[] {
     {
       name: 'ext_get',
       access: 'read',
-      description: 'Расширение целиком (css, js, фон). Без id — справка: из чего состоит расширение и API qa (страница) / ext (фон).',
-      inputSchema: { type: 'object', properties: { ...idArg, offset: { type: 'number' } } },
+      description: toolDoc({ does: 'Расширение целиком; без id — справка: из чего состоит расширение, API qa (страница) и ext (фон)', when: 'перед созданием или правкой расширения — справка', returns: 'css, js, фон' }),
+      inputSchema: { type: 'object', properties: { ...idArg, offset: OFFSET } },
       run: async (a) => {
         const id = opt(a.id)
         if (!id) return EXT_API_HELP
@@ -66,8 +71,11 @@ export function extensionTools(c: ToolCtx): McpTool[] {
     {
       name: 'ext_put',
       access: 'write',
-      description:
-        'Создать (без id) или изменить расширение: передай только меняемые поля. Сначала прочитай справку (ext_get без id). После сохранения открытые вкладки его сайтов перезагружаются (ext_reapply). Новый или изменённый фон и strict — с подтверждением пользователя.',
+      description: toolDoc({
+        does: 'Создать (без id) или изменить расширение — только меняемые поля; открытые вкладки его сайтов перезагружаются; новый или изменённый фон и strict — после подтверждения пользователя',
+        when: 'справка прочитана (ext_get без id)',
+        returns: 'расширение и перезагруженные вкладки',
+      }),
       inputSchema: {
         type: 'object',
         properties: {
@@ -104,8 +112,8 @@ export function extensionTools(c: ToolCtx): McpTool[] {
     {
       name: 'ext_reapply',
       access: 'run',
-      description: 'Перезагрузить страницу во вкладке, чтобы применились расширения. Без tabId — все открытые вкладки сайтов этого расширения (id) или любых включённых.',
-      inputSchema: { type: 'object', properties: { tabId: { type: 'string' }, ...idArg } },
+      description: toolDoc({ does: 'Перезагрузить вкладки, чтобы применились расширения: tabId — эту; иначе все открытые вкладки сайтов расширения id или любых включённых', returns: 'перезагруженные вкладки' }),
+      inputSchema: { type: 'object', properties: { ...TAB_ARG, ...idArg } },
       run: async (a) => {
         const api = await c.extensions()
         const tabId = opt(a.tabId)
@@ -121,8 +129,8 @@ export function extensionTools(c: ToolCtx): McpTool[] {
     {
       name: 'ext_log',
       access: 'read',
-      description: 'Консоль расширения: строки фона и его страниц (ошибки, console.log). Длинная — частями: offset.',
-      inputSchema: { type: 'object', properties: { ...idArg, offset: { type: 'number' } }, required: ['id'] },
+      description: toolDoc({ does: 'Консоль расширения', returns: 'строки фона и его страниц: ошибки, console.log' }),
+      inputSchema: { type: 'object', properties: { ...idArg, offset: OFFSET }, required: ['id'] },
       run: async (a) => {
         const api = await c.extensions()
         const id = str(a.id, 'id', 200)
@@ -136,7 +144,7 @@ export function extensionTools(c: ToolCtx): McpTool[] {
     {
       name: 'ext_remove',
       access: 'write',
-      description: 'Удалить расширение (с подтверждением пользователя).',
+      description: toolDoc({ does: 'Удалить расширение — после подтверждения пользователя' }),
       inputSchema: { type: 'object', properties: idArg, required: ['id'] },
       risk: 'risky',
       run: async (a) => {

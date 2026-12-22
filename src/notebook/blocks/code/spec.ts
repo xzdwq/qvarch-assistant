@@ -1,6 +1,7 @@
 import { isCodeLang } from '../../domain/blockInfo'
 import type { RunnableBlockSpec } from '../../domain/blockSpec'
 import { heightPerLine } from '../detectors'
+import { CODE_GUIDE } from './ai'
 
 /** JS / TS run apart from the app (```js run), or the note's shared functions (```ts lib — never run alone). */
 export const codeSpec: RunnableBlockSpec<'code'> = {
@@ -13,6 +14,7 @@ export const codeSpec: RunnableBlockSpec<'code'> = {
   serialInLoop: false,
   test: false,
   rawEditable: true,
+  ai: { guide: CODE_GUIDE },
   commands: [
     {
       id: 'js',

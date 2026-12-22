@@ -1,7 +1,7 @@
 import { attachForAgent } from '@shared/agent/attachLine'
 import type { AgentProfileView } from '@shared/agent/profiles'
 import { turnScope, type TurnRequest, type TurnSurface } from '@shared/agent/turn'
-import { shownArea } from '@shared/agent/appContext'
+import { shows } from '@shared/agent/appContext'
 import { notesInFolder, type ChatBound } from '@shared/agent/chatDocTabs'
 import type { ChatDocsSaid } from '@shared/agent/contextPack'
 import { openNotePath, snapshotNow } from './agent/appContextSources'
@@ -122,7 +122,7 @@ export async function turnRequestFor(o: { turn: string; room: ChatRoom; message:
   const scope = turnScope(o.caller, surface)
   // (what else the chat is given — its other notes, its folders — goes with it, the home note's chat too)
   const bound = scope.focusNote || home ? boundOf(o.room.id) : undefined
-  const path = home ?? bound?.docs[0] ?? (scope.focusNote && shownArea(snapshotNow(), 'notebook') ? openNotePath() : undefined)
+  const path = home ?? bound?.docs[0] ?? (scope.focusNote && shows(snapshotNow(), 'notebook') ? openNotePath() : undefined)
   const said = bound ? chatDocsSaid(bound, path) : undefined
   const chatDocs = said && (said.docs.length || said.folders.length) ? said : undefined
   const text = path ? await textOf(path).catch(() => undefined) : undefined

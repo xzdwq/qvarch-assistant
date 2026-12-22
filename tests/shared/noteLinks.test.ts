@@ -26,3 +26,17 @@ describe('a chat’s link', () => {
     expect(linksIn('вот qvarch://chat/abcd-1234 тут')).toEqual([{ kind: 'chat', raw: 'qvarch://chat/abcd-1234', target: 'qvarch://chat/abcd-1234' }])
   })
 })
+
+describe('the app’s addresses written bare', () => {
+  it('a task, an event, a shared note — found as their links; a sentence’s punctuation left out', () => {
+    expect(linksIn('см. qvarch://jira/AB-12.')).toEqual([{ kind: 'jira', raw: 'qvarch://jira/AB-12', target: 'qvarch://jira/AB-12' }])
+    expect(linksIn('(qvarch://jira/AB-12), и всё')).toEqual([])
+    expect(linksIn('событие qvarch://event/2026-12-22/e-1, потом')).toEqual([{ kind: 'event', raw: 'qvarch://event/2026-12-22/e-1', target: 'qvarch://event/2026-12-22/e-1' }])
+    const doc = 'qvarch://doc/0f0e0d0c-0b0a-0908-0706-050403020100'
+    expect(linksIn(`заметка ${doc}!`)).toEqual([{ kind: 'doc', raw: doc, target: doc }])
+  })
+  it('inside a Markdown link — once, as that link; not an address of the app — none', () => {
+    expect(linksIn('[AB-12 Задача](qvarch://jira/AB-12)')).toEqual([{ kind: 'jira', raw: '[AB-12 Задача](qvarch://jira/AB-12)', target: 'qvarch://jira/AB-12', label: 'AB-12 Задача' }])
+    expect(linksIn('qvarch://jira/не-ключ')).toEqual([])
+  })
+})

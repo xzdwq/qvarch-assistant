@@ -8,7 +8,8 @@ import ZoomChip from '../components/ZoomChip.vue'
 import { APP_ZOOM, appZoom, setAppZoom } from '../lib/appZoom'
 import { setKinds } from '../lib/palette'
 import { setAttrDefs } from '../lib/attributes'
-import { SECTION_VIEWS } from './sectionViews'
+import { viewOf } from './sectionViews'
+import { MENU_PLACES, sectionOf } from './sectionModules'
 import TermDock from './terminal/TermDock.vue'
 import TermSlot from './terminal/TermSlot.vue'
 import { listenTermKey, termEver, termTarget } from '../lib/termDock'
@@ -75,7 +76,7 @@ startSharedFolders()
 startSharedRunResults()
 startSharedAttachments()
 
-import { isKept, onScreen, openDay, openHttp, openPlace, orderedViews, scrollsAsPage, setMenu, showForRun, view, VIEWS } from '../lib/views'
+import { isKept, onScreen, openDay, openHttp, openPlace, orderedViews, scrollsAsPage, setMenu, showForRun, view } from '../lib/views'
 import { focusArea, split, splitHost } from '../lib/appSplit'
 import { splitAcross } from '@shared/appSplit'
 import PlainSection from './shell/PlainSection.vue'
@@ -83,7 +84,7 @@ import SectionNav from './shell/SectionNav.vue'
 import SplitPane from './shell/SplitPane.vue'
 import { placeOf } from '@shared/places'
 // the kept sections and the one terminal, loaded when first shown
-const { notebook: NotebookView, tools: ToolsView, terminal: TerminalView, browser: BrowserView } = SECTION_VIEWS
+const [NotebookView, ToolsView, TerminalView, BrowserView] = (['notebook', 'tools', 'terminal', 'browser'] as const).map((id) => viewOf(id).view)
 const settings = ref<PublicSettings>()
 const menuOpen = ref(false)
 
@@ -149,8 +150,8 @@ watch(
   () => settings.value?.ui.menu,
   (m) => {
     if (!m) return
-    if (placeOf(m, 'browser') === 'tools') brOpened.value = false
-    if (placeOf(m, 'notebook') === 'tools') nbOpened.value = false
+    if (placeOf(m, 'browser', MENU_PLACES) === 'tools') brOpened.value = false
+    if (placeOf(m, 'notebook', MENU_PLACES) === 'tools') nbOpened.value = false
   },
 )
 // Ctrl+` — the terminal's panel, from any section
@@ -159,7 +160,7 @@ onMounted(() => (stopTermKey = listenTermKey()))
 onBeforeUnmount(() => stopTermKey?.())
 const menu = computed(() => orderedViews(settings.value?.ui.menu).filter((v) => onScreen(v.id) || !settings.value?.ui.menu.hidden.includes(v.id)))
 
-const sectionName = computed(() => (view.value === 'settings' ? 'Настройки' : (VIEWS.find((v) => v.id === view.value)?.label ?? '')))
+const sectionName = computed(() => sectionOf(view.value).label)
 
 /** The window reloaded (as F5 in a browser): the notes' typing is saved first. */
 const reloading = ref(false)

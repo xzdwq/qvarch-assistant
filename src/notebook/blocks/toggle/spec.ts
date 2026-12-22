@@ -20,7 +20,7 @@ export const toggleSpec: BlockSpec<'toggle'> = {
   rawEditable: true,
   // (is a fold itself)
   fold: 'none',
-  guide: 'Сворачиваемый раздел: подробности, которые не нужны с первого взгляда (логи, длинные списки).',
+  ai: { guide:'Сворачиваемый раздел: подробности, которые не нужны с первого взгляда (логи, длинные списки).' },
   commands: [
     {
       id: 'toggle',

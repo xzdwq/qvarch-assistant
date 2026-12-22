@@ -2,6 +2,7 @@
  * The inspector's value sets and limits: what opens a group of the log, how long a group gathers, how much is kept —
  * all bounded, so a busy site never grows the app's memory or slows the window.
  */
+import type { Feature, FeatureAi } from '../../agent/featureAi'
 
 /** What opens a group of the log: a person's act on the page, a page opened, a route of a single-page app, the page by itself. */
 export const ACTION_KINDS = ['click', 'input', 'submit', 'key', 'scroll', 'nav', 'route', 'background'] as const
@@ -135,17 +136,20 @@ export type ProblemLevel = (typeof PROBLEM_LEVELS)[number]
 /** What the page's context menu copies about an element (the menu's order; `-` — a separator before it). */
 export const COPY_KINDS = ['html', 'text', 'css', 'computed', 'component', 'selector', 'xpath', 'jspath', 'locator', 'shot'] as const
 export type CopyKind = (typeof COPY_KINDS)[number]
-export const COPY_WORDS: Record<CopyKind, string> = {
-  html: 'HTML элемента',
-  text: 'Текст',
-  css: 'CSS (правила сайта)',
-  computed: 'Вычисленные стили',
-  component: 'Компонент целиком (HTML + CSS + JS)',
-  selector: 'CSS-селектор',
-  xpath: 'XPath',
-  jspath: 'JS-путь (document.querySelector)',
-  locator: 'Локатор Playwright',
-  shot: 'Снимок элемента (картинка)',
+/** What the page's code gives the agent as well. */
+const BY_EVAL: FeatureAi = { tools: ['page_eval'] }
+/** Each copy: its menu item, how the agent gets the same. */
+export const COPY_INFO: Record<CopyKind, Feature> = {
+  html: { label: 'HTML элемента', ai: BY_EVAL },
+  text: { label: 'Текст', ai: { tools: ['page_read'] } },
+  css: { label: 'CSS (правила сайта)', ai: BY_EVAL },
+  computed: { label: 'Вычисленные стили', ai: BY_EVAL },
+  component: { label: 'Компонент целиком (HTML + CSS + JS)', ai: { none: 'исходник компонента по картам кода собирается для человека — в буфер обмена' } },
+  selector: { label: 'CSS-селектор', ai: BY_EVAL },
+  xpath: { label: 'XPath', ai: BY_EVAL },
+  jspath: { label: 'JS-путь (document.querySelector)', ai: BY_EVAL },
+  locator: { label: 'Локатор Playwright', ai: { tools: ['page_look'] } },
+  shot: { label: 'Снимок элемента (картинка)', ai: { tools: ['page_shot'] } },
 }
 /** The copies a separator goes before in the menu. */
 export const COPY_GROUP_STARTS: readonly CopyKind[] = ['css', 'selector', 'shot']

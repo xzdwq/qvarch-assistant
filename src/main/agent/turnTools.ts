@@ -1,17 +1,22 @@
-import { noteForAgent } from '../../shared/agent/contextPack'
+import { noteForAgent } from '../../shared/agent/parts/document'
+import { moduleAreaTitles } from '../mcpTools'
 import { DOC_MEMORY_MAX } from '../../shared/agent/docAi'
 import type { AgentProfile } from '../../shared/agent/profiles'
 import { mayUse, turnScope, type TurnRequest } from '../../shared/agent/turn'
 import { clipText } from '../../shared/agent/clip'
-import { offsetArg } from '../tools/toolArgs'
+import { NOTE_PATH, OFFSET, offsetArg } from '../tools/toolArgs'
+import { toolDoc } from '../../shared/agent/spec/toolDoc'
 import { filterForScope, inArea, TOOL_AREAS } from '../../shared/agent/toolPolicy'
 import { findTools, loadedText, toolsToLoad } from '../../shared/agent/toolFinder'
-import { linksIn, sectionOf, withSection, type NoteLinkRef } from '../../shared/notebook/links'
+import { appAreaData } from '../tools/areaData'
+import { linkRefOf, sectionOf, withSection } from '../../shared/notebook/links'
+import { readWebText } from '../browser/webRead'
+import { parseNoteLink } from '../../shared/noteEvents'
 import { sharedDocOf } from '../../shared/transport/space'
 import { filesOf, resolveWiki, type VaultNode } from '../../shared/vault'
 import type { GraphReason, RelatedNote } from '../../shared/notebook/graph'
 import type { KbHit } from '../vault/graphStore'
-import { kbTools } from '../tools/kbTools'
+import { kbTools } from './kbTools'
 import { chatTools } from './chatTools'
 import { applyEdits, editsOf, TEXT_EDIT_PROPS, TEXT_EDITS_PROP } from '../../shared/agent/textEdits'
 import type { McpTool } from '../mcp'
@@ -61,13 +66,11 @@ export function turnTools(c: TurnToolsCtx): McpTool[] {
   /** The memory's version this turn saw (its own rewrite — the next one's). */
   let memoryBase = c.req.memory?.memory?.at ?? 0
   const read = (path: string) => c.ui<string>('read', { path })
-  /** A link as the model gave it (written as in the note, or just a note's name). */
-  const parse = (s: string): NoteLinkRef => linksIn(s)[0] ?? { kind: 'note', raw: s, target: s.replace(/^\[\[|\]\]$/g, '') }
 
-  /** What a link points to, read (a note, a part of it, a shared note, a task, an event, a file). */
-  async function openLink(raw: string): Promise<string> {
+  /** What a link points to, read (a note, a part of it, a shared note, a task, an event, a file, a web address — from `offset`). */
+  async function openLink(raw: string, offset: number): Promise<string> {
     const known = c.req.links.find((l) => l.raw === raw || l.raw.includes(raw))
-    const l = parse(known?.raw ?? raw)
+    const l = linkRefOf(known?.raw ?? raw)
     switch (l.kind) {
       case 'note': {
         const path = resolveWiki(l.target, filesOf(c.tree()))
@@ -80,16 +83,23 @@ export function turnTools(c: TurnToolsCtx): McpTool[] {
         const path = await c.ui<string>('docLink', { url: l.target })
         return cut(`Общая заметка ${path}:\n${noteForAgent(await read(path))}`)
       }
-      case 'jira':
-      case 'event':
+      case 'jira': {
+        // (read as jira_issue reads it: whole, with the people by roles and the comments — any task, not only the note's)
+        const ref = parseNoteLink(l.target)
+        const issueTool = c.base.find((t) => t.name === 'jira_issue')
+        if (ref?.kind === 'jira' && issueTool) return issueTool.run({ key: ref.key })
         return known?.full ?? known?.says ?? 'Нет данных'
+      }
+      case 'event':
+        return known?.full ?? known?.says ?? 'Нет данных о событии — события дня: work_today (day)'
       case 'file':
         return `Файл ${l.target} (содержимое файлов-картинок и записей не читается)`
       case 'chat':
         // (another chat of the owner's: read for the owner's own turns only — never for someone else's call)
         return c.req.caller === 'owner' ? cut(await c.ui<string>('chatRead', { url: l.target })) : 'Чужие чаты владельца по чужой просьбе не читаются'
       case 'web':
-        return `Внешняя ссылка ${l.target}${c.req.caller === 'owner' ? ' — открыть можно через browser_open' : ''}`
+        // (read through the owner's browser profile — their sign-ins: for the owner's own turns only)
+        return c.req.caller === 'owner' ? clipText(await readWebText(l.target), offset) : `Внешняя ссылка ${l.target}: адреса читаются только по просьбе владельца`
     }
   }
 
@@ -106,8 +116,8 @@ export function turnTools(c: TurnToolsCtx): McpTool[] {
     {
       name: 'doc_read',
       access: 'read',
-      description: 'Текущий документ (в котором идёт обсуждение), свежий текст; длинный — частями (offset — откуда).',
-      inputSchema: { type: 'object', properties: { offset: { type: 'number' } } },
+      description: toolDoc({ does: 'Текущий документ — в котором идёт обсуждение', when: 'в контексте он обрезан или мог измениться', returns: 'свежий текст' }),
+      inputSchema: { type: 'object', properties: { offset: OFFSET } },
       run: async (a) => {
         const path = docPath()
         return path ? clipText(noteForAgent(await read(path)), offsetArg(a.offset)) : 'Чат без документа'
@@ -116,17 +126,22 @@ export function turnTools(c: TurnToolsCtx): McpTool[] {
     {
       name: 'link_read',
       access: 'read',
-      description: 'Открыть ссылку из документа или чата: [[Заметка]], [[Заметка#Раздел]], общую заметку, задачу Jira (с описанием), событие, файл. link — ссылка как написана или имя заметки.',
-      inputSchema: { type: 'object', properties: { link: { type: 'string' } }, required: ['link'] },
-      run: (a) => openLink(str(a.link, 'link', 2000)),
+      description: toolDoc({
+        does: 'Открыть ссылку: [[Заметка]], [[Заметка#Раздел]], общую заметку, задачу Jira, событие, файл, чат; http(s)-адрес — прочитать без вкладки (через профиль браузера, скрипты страницы не выполняются)',
+        not: 'со страницей нужно действовать или её собирают скрипты — browser_go и page_read',
+        returns: 'что за ссылкой; задача Jira — как jira_issue: описание, люди по ролям, комментарии; адрес — текст страницы со ссылками ([текст](адрес)) или файл как есть, длинное — частями (offset)',
+        rules: ['tools.links'],
+      }),
+      inputSchema: { type: 'object', properties: { link: { type: 'string', description: 'Ссылка как написана (и голый адрес qvarch://… или https://…) или имя заметки' }, offset: OFFSET }, required: ['link'] },
+      run: (a) => openLink(str(a.link, 'link', 2000), offsetArg(a.offset)),
     },
     // the knowledge base: found by references, read by lines, related by the graph
     ...kbTools({ profile: c.profile, tree: c.tree, kb: c.kb, graph: c.graph, related: c.related, read, docPath: c.req.doc?.path }),
     {
       name: 'chat_history',
       access: 'read',
-      description: 'Более ранние сообщения обсуждения (которые не вошли в контекст): count — сколько, skip — сколько последних пропустить.',
-      inputSchema: { type: 'object', properties: { count: { type: 'number' }, skip: { type: 'number' } } },
+      description: toolDoc({ does: 'Более ранние сообщения обсуждения — не вошедшие в контекст', returns: 'сообщения «Имя: текст»' }),
+      inputSchema: { type: 'object', properties: { count: { type: 'number', description: 'Сколько (по умолчанию 50)' }, skip: { type: 'number', description: 'Сколько последних пропустить' } } },
       run: async (a) => {
         const before = c.req.messages.slice(0, c.req.question)
         const skip = Math.max(0, Number(a.skip) || 0)
@@ -138,7 +153,7 @@ export function turnTools(c: TurnToolsCtx): McpTool[] {
     {
       name: 'doc_section',
       access: 'doc',
-      description: 'Записать в текущий документ раздел «## heading»: заменить его текст, если раздел есть, иначе добавить в конец. Пиши свои результаты в свой раздел.',
+      description: toolDoc({ does: 'Записать в текущий документ раздел «## heading»: есть — заменить его текст, нет — добавить в конец', returns: 'ссылка на раздел [[Документ#Раздел]]' }),
       inputSchema: { type: 'object', properties: { heading: { type: 'string' }, text: { type: 'string' } }, required: ['heading', 'text'] },
       run: async (a) => {
         const heading = str(a.heading, 'heading', 200).replace(/^#+\s*/, '').trim()
@@ -153,8 +168,7 @@ export function turnTools(c: TurnToolsCtx): McpTool[] {
     {
       name: 'doc_edit',
       access: 'doc',
-      description:
-        'Точечная правка текущего документа: заменить фрагмент find на replace (find — ровно одно вхождение, например строка, куда вставить ссылку на задачу), или after — вставить text после строки, содержащей after, или append — дописать в конец. Несколько правок сразу — одним вызовом в edits.',
+      description: toolDoc({ does: 'Точечная правка текущего документа — как note_edit', returns: 'изменено или почему нет' }),
       inputSchema: { type: 'object', properties: { ...TEXT_EDIT_PROPS, edits: TEXT_EDITS_PROP } },
       run: async (a) => {
         const { path, text } = await docToWrite()
@@ -166,7 +180,7 @@ export function turnTools(c: TurnToolsCtx): McpTool[] {
     {
       name: 'doc_memory',
       access: 'doc',
-      description: `Переписать память текущего документа целиком (её видят все участники и ИИ; она входит в каждый ход). Только важное надолго: цель, договорённости, решения, кто что делает, как работать в документе — очень кратко, пунктами, до ${DOC_MEMORY_MAX} знаков. Сохраняй то, что дописали люди.`,
+      description: toolDoc({ does: `Переписать память текущего документа целиком — пунктами, до ${DOC_MEMORY_MAX} знаков, сохраняя дописанное людьми; не пересказ обсуждения`, returns: 'обновлена или чем её успели изменить' }),
       inputSchema: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] },
       run: async (a) => {
         const { path } = await docToWrite()
@@ -182,9 +196,8 @@ export function turnTools(c: TurnToolsCtx): McpTool[] {
     {
       name: 'share_to_chat',
       access: 'write',
-      description:
-        'Дать заметку участникам чата. mode=link — ссылка на общую заметку (если заметка не общая — она станет общей, участники получат доступ на чтение по ссылке); вставь возвращённую ссылку в ответ. mode=file — отправить в чат копию файлом.',
-      inputSchema: { type: 'object', properties: { path: { type: 'string' }, mode: { type: 'string', enum: ['link', 'file'] }, text: { type: 'string', description: 'Подпись к файлу' } }, required: ['path'] },
+      description: toolDoc({ does: 'Дать заметку участникам чата: ссылкой на общую (не общая — станет общей, участники читают по ссылке) или копией файлом', returns: 'link — ссылка: вставь её в ответ; file — отправлено' }),
+      inputSchema: { type: 'object', properties: { path: NOTE_PATH, mode: { type: 'string', enum: ['link', 'file'] }, text: { type: 'string', description: 'Подпись к файлу' } }, required: ['path'] },
       run: async (a) => {
         const path = noteArg(c.tree, a.path)
         if (a.mode === 'file') return `Отправлен файл ${await c.ui<string>('forward', { room: c.req.room, path, agent: c.req.agent, text: typeof a.text === 'string' ? a.text : '' })}`
@@ -194,8 +207,8 @@ export function turnTools(c: TurnToolsCtx): McpTool[] {
     {
       name: 'folder_create',
       access: 'write',
-      description: 'Папка для своей работы (документы исследования, сводки). folder — где («» — папка ИИ из настроек), name — имя. Возвращает путь.',
-      inputSchema: { type: 'object', properties: { folder: { type: 'string' }, name: { type: 'string' } }, required: ['name'] },
+      description: toolDoc({ does: 'Создать папку для своей работы (документы исследования, сводки)', returns: 'путь' }),
+      inputSchema: { type: 'object', properties: { folder: { type: 'string', description: 'Где («» — папка ИИ из настроек)' }, name: { type: 'string' } }, required: ['name'] },
       run: async (a) => {
         const dir = typeof a.folder === 'string' && a.folder.trim() ? a.folder.trim() : c.profile.workRoot
         const path = c.mkdir(dir, str(a.name, 'name', 120).replace(/[\\/:*?"<>|]+/g, ' ').trim())
@@ -206,20 +219,21 @@ export function turnTools(c: TurnToolsCtx): McpTool[] {
     {
       name: 'tools_find',
       access: 'read',
-      description: 'Найти инструменты приложения под задачу: query — слова задачи (или area — все инструменты области); без параметров — области. Даёт имя и строку описания; подключить нужные — tools_load.',
-      inputSchema: { type: 'object', properties: { query: { type: 'string' }, area: { type: 'string', enum: [...TOOL_AREAS] } } },
-      run: async (a) => findTools(c.catalog?.() ?? [], { query: typeof a.query === 'string' ? a.query : undefined, area: typeof a.area === 'string' ? a.area : undefined }, c.loaded ?? new Set()),
+      description: toolDoc({ does: 'Найти инструменты приложения под задачу', returns: 'имя и строка описания каждого; без параметров — области' }),
+      inputSchema: { type: 'object', properties: { query: { type: 'string', description: 'Слова задачи' }, area: { type: 'string', enum: [...TOOL_AREAS], description: 'Все инструменты области' } } },
+      run: async (a) => findTools(c.catalog?.() ?? [], { query: typeof a.query === 'string' ? a.query : undefined, area: typeof a.area === 'string' ? a.area : undefined }, c.loaded ?? new Set(), moduleAreaTitles()),
     },
     {
       name: 'tools_load',
       access: 'read',
-      description: 'Подключить инструменты по именам (из tools_find; или area — все инструменты области): их полное описание, параметры и правила; вызывать — со следующего шага. Подключай только нужные.',
-      inputSchema: { type: 'object', properties: { names: { type: 'array', items: { type: 'string' } }, area: { type: 'string', enum: [...TOOL_AREAS] } } },
+      description: toolDoc({ does: 'Подключить нужные инструменты: вызывать их — со следующего шага', returns: 'их полное описание, параметры, правила их областей и данные, о которых правила говорят' }),
+      inputSchema: { type: 'object', properties: { names: { type: 'array', items: { type: 'string' }, description: 'Имена из tools_find' }, area: { type: 'string', enum: [...TOOL_AREAS], description: 'Все инструменты области' } } },
       run: async (a) => {
         const names = Array.isArray(a.names) ? a.names.map(String) : typeof a.names === 'string' ? [a.names] : []
-        const got = toolsToLoad(c.catalog?.() ?? [], { names, area: typeof a.area === 'string' ? a.area : undefined })
+        const all = c.catalog?.() ?? []
+        const got = toolsToLoad(all, { names, area: typeof a.area === 'string' ? a.area : undefined })
         for (const t of got.tools) c.loaded?.add(t.name)
-        return loadedText(got.tools, got.unknown)
+        return loadedText(got.tools, got.unknown, appAreaData(all))
       },
     },
   ]

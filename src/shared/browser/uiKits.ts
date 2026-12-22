@@ -40,6 +40,8 @@ export const UI_ROLES = [
   'fieldError',
   /** A message the page pops up (a notification, an error toast, an alert). */
   'notice',
+  /** A hint shown over an element while the pointer is on it. */
+  'tooltip',
   /** A field marked required by its wrapper. */
   'required',
 ] as const
@@ -77,6 +79,7 @@ export const UI_KITS: readonly UiKit[] = [
       checkLabel: 'label',
       fieldError: '.error-message',
       notice: '[role="alert"], .toast-error',
+      tooltip: '[role="tooltip"]',
       required: '.required',
     },
     stateClasses: ['active', 'focus', 'hover', 'selected'],
@@ -103,6 +106,7 @@ export const UI_KITS: readonly UiKit[] = [
       chip: '.q-chip',
       fieldError: '.q-field--error .q-field__messages, .q-field__bottom .text-negative',
       notice: '.q-notification',
+      tooltip: '.q-tooltip',
     },
     stateClasses: ['q-focus', 'q-hover', 'q-ripple', 'q-transition'],
     generatedIds: ['f_', 'q-'],
@@ -110,7 +114,7 @@ export const UI_KITS: readonly UiKit[] = [
   {
     name: 'vuetify',
     description: 'Vuetify (Vue) with Material Design Icons',
-    roles: { dialogTitle: '.v-card-title', icon: '.v-icon' },
+    roles: { dialogTitle: '.v-card-title', icon: '.v-icon', tooltip: '.v-tooltip .v-overlay__content, .v-tooltip__content' },
     iconClasses: ['mdi-'],
   },
   {
@@ -126,12 +130,12 @@ export const UI_KITS: readonly UiKit[] = [
   {
     name: 'bootstrap',
     description: 'Bootstrap',
-    roles: { dialog: '.modal.show', fieldError: '.invalid-feedback' },
+    roles: { dialog: '.modal.show', fieldError: '.invalid-feedback', tooltip: '.tooltip.show' },
   },
   {
     name: 'ant',
     description: 'Ant Design',
-    roles: { dialog: '.ant-modal', fieldError: '.ant-form-item-explain-error' },
+    roles: { dialog: '.ant-modal', fieldError: '.ant-form-item-explain-error', tooltip: '.ant-tooltip:not(.ant-tooltip-hidden)' },
   },
   {
     name: 'vue-toastification',

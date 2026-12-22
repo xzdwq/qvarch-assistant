@@ -1,13 +1,16 @@
 import { runAgentLoop, type ModelSession, type ModelTrace, type ToolSpec, type TraceLine } from '../../shared/agent/agentLoop'
 import type { HistoryCompact } from './historyCompact'
 import { buildPack, type Pack, type PackInput } from '../../shared/agent/contextPack'
-import { appContextText, SECTION_BRIEF, type AppContextSnapshot } from '../../shared/agent/appContext'
-import { areasAtHand, inArea } from '../../shared/agent/toolPolicy'
+import { appContextText, sectionNow, type AppContextSnapshot } from '../../shared/agent/appContext'
+import { areasOf, inArea } from '../../shared/agent/toolPolicy'
+import type { ToolAccessMode } from '../../shared/agent/spec/rules'
+import { ruleAreas } from '../../shared/agent/spec/compile'
+import { sectionArea } from '../../shared/agent/spec/areas'
+import { sectionsSaid } from '../../renderer/src/app/sectionModules'
 import { clipText } from '../../shared/agent/clip'
 import { TurnPlace } from './turnPlace'
 import { withApproval } from './approval'
 import type { ApprovalAnswer, ApprovalRequest } from '../../shared/agent/approval'
-import { APP_SECTIONS, APP_SECTION_LABEL } from '../../shared/appSections'
 import { parseEnvLines } from '../../shared/agent/agentEnv'
 import { baseUrlOf, headersOf, modelOf, sessionHeaderOf, type AgentProfile } from '../../shared/agent/profiles'
 import { AGENT_PROVIDERS, type AgentProtocol } from '../../shared/agent/providers'
@@ -27,7 +30,7 @@ import { harnessTurn, type RemoteTool } from './sessions/harnessSession'
 import { openAiModels, OpenAiSession } from './sessions/openaiSession'
 import { turnTools, type TurnDoc } from './turnTools'
 import { tellApprovalWaits } from './approvalNotice'
-import { placeTools } from '../tools/placeTools'
+import { placeTools } from './placeTools'
 import { readPlaceRules } from './placeRules'
 import { CLAUDE_CODE_RULES, type AgentRuleFile } from '../../shared/agent/placeRules'
 import { modelMask } from './modelMask'
@@ -35,6 +38,7 @@ import { guidesReadTool, HarnessTurn, harnessGuarded } from './harnessTools'
 import type { OpenTurns } from './openTurns'
 import { steerText, takeSteer, type AgentStepNote } from '../../shared/agent/steer'
 import { guideCatalog, type HarnessGuide } from '../../shared/agent/harness/guides'
+import { appAreaData } from '../tools/areaData'
 import { existingNote, notePathOf, plannedNote } from '../../shared/agent/notePaths'
 import { filesOf } from '../../shared/vault'
 import { cleanTitle, TITLE_SYSTEM, titlePrompt } from '../../shared/agent/chatTitle'
@@ -73,8 +77,8 @@ const toldTool = (r: TurnRun) => (t: RemoteTool) => {
 }
 /** How each protocol runs a turn, lists its models, says its errors (the compiler checks none is missing). */
 interface ProtocolRunner {
-  /** It works with tools of its own (a harness elsewhere): it is not told of ours. */
-  ownTools?: boolean
+  /** How its model has our tools: loaded by it step by step (our loop), all at once (Claude Code), none (tools of its own). */
+  access: ToolAccessMode
   /** Its loop is ours: news (a message written meanwhile, where the person is) reach the model between its steps. */
   takesNews?: boolean
   /** The rule files of a project it reads by itself in the chat's folders (not given to it again). */
@@ -113,12 +117,16 @@ function touchedBy(into: Touch[], doc: () => string, tools: McpTool[]): McpTool[
     },
   }))
 }
-/** An app chat's part of the pack: where the person is, what each section offers (a document's chat — none). */
-const SECTIONS_SAID = APP_SECTIONS.map((s) => `- ${APP_SECTION_LABEL[s]} (${s}): ${SECTION_BRIEF[s]}`).join('\n')
-const appPack = (req: TurnRequest, guides: readonly HarnessGuide[]): Pick<PackInput, 'surface' | 'app' | 'sections' | 'guides'> => {
+/** An app chat's part of the pack: where the person is, the how-tos (a document's chat — none). */
+const appPack = (req: TurnRequest, guides: readonly HarnessGuide[]): Pick<PackInput, 'surface' | 'app' | 'guides'> => {
   if (req.surface !== 'app') return {}
   const catalog = guideCatalog(guides)
-  return { surface: 'app', sections: SECTIONS_SAID, ...(req.app ? { app: appContextText(req.app) } : {}), ...(catalog ? { guides: catalog } : {}) }
+  return { surface: 'app', ...(req.app ? { app: appContextText(req.app) } : {}), ...(catalog ? { guides: catalog } : {}) }
+}
+/** The areas whose rules the turn starts with: by how its model has the tools, the tools it was given, where the person is. */
+const turnAreas = (access: ToolAccessMode, req: TurnRequest, tools: readonly McpTool[]) => {
+  const section = req.surface === 'app' && req.app ? sectionArea(sectionsSaid(), sectionNow(req.app)) : undefined
+  return ruleAreas(access, { doc: !!req.doc, ...(section ? { section } : {}), given: tools.flatMap((t) => areasOf(t)) })
 }
 const needKey = (p: AgentProfile, key?: string): string => {
   if (!key && AGENT_PROVIDERS[p.provider].key === 'required') throw new Error(`Нет ключа для «${p.name}» — укажите его в Настройках → ИИ-агенты`)
@@ -127,6 +135,8 @@ const needKey = (p: AgentProfile, key?: string): string => {
 
 const RUNNERS: Record<AgentProtocol, ProtocolRunner> = {
   'claude-code': {
+    // (its tools are listed by the MCP server whole: no search, no loading)
+    access: 'all',
     ownRules: CLAUDE_CODE_RULES,
     async turn(r, host) {
       if (!host.mcp.info().listening) throw new Error('MCP-сервер Qvarch выключен — включите его (Настройки → ИИ-агенты): через него Claude Code работает с приложением')
@@ -163,6 +173,7 @@ const RUNNERS: Record<AgentProtocol, ProtocolRunner> = {
     error: () => undefined,
   },
   anthropic: {
+    access: 'lazy',
     takesNews: true,
     plain: (p, key, system, prompt) => new AnthropicSession({ key: needKey(p, key), baseUrl: baseUrlOf(p), model: modelOf(p), system, prompt, tools: [] }),
     async turn(r) {
@@ -173,6 +184,7 @@ const RUNNERS: Record<AgentProtocol, ProtocolRunner> = {
     error: anthropicError,
   },
   openai: {
+    access: 'lazy',
     takesNews: true,
     plain: (p, key, system, prompt) => new OpenAiSession({ baseUrl: baseUrlOf(p) ?? '', key: needKey(p, key) || undefined, headers: AGENT_PROVIDERS[p.provider].headers, model: modelOf(p), system, prompt, tools: [] }),
     async turn(r) {
@@ -190,7 +202,7 @@ const RUNNERS: Record<AgentProtocol, ProtocolRunner> = {
     error: () => undefined,
   },
   harness: {
-    ownTools: true,
+    access: 'none',
     async turn(r) {
       const p = r.profile
       const base = baseUrlOf(p)
@@ -325,7 +337,7 @@ export class AgentRunner {
           : { messages: req.messages, question: req.question }
       // (the projects' rules for AI agents in the chat's folders: AGENTS.md and the like, but what its AI reads itself)
       const placeRules = places.length ? await readPlaceRules(places, runner.ownRules ?? []) : undefined
-      const pack = masked(buildPack({ agentName: req.agentName, owner: req.owner, instructions: profile.instructions, doc: req.doc, links: req.links, folder: req.folder, ...(req.chatDocs ? { chatDocs: req.chatDocs } : {}), places, ...(placeRules ? { placeRules } : {}), ...talk, budget, tools: !runner.ownTools, areas: areasAtHand(!!req.doc), ...(req.memory ? { memory: req.memory } : {}), ...(req.harness ? { harness: req.harness.system } : {}), ...appPack(req, this.guides()) }))
+      const pack = masked(buildPack({ agentName: req.agentName, owner: req.owner, instructions: profile.instructions, doc: req.doc, links: req.links, folder: req.folder, ...(req.chatDocs ? { chatDocs: req.chatDocs } : {}), places, ...(placeRules ? { placeRules } : {}), ...talk, budget, access: runner.access, areas: turnAreas(runner.access, req, tools), areaData: appAreaData(tools), ...(req.memory ? { memory: req.memory } : {}), ...(req.harness ? { harness: { mode: req.harness.mode, text: req.harness.text, workRules: req.harness.workRules } } : {}), ...appPack(req, this.guides()) }))
       given = { system: pack.system, prompt: pack.prompt }
       traj.given(pack, Date.now() - t0, req.messages[req.question]?.text ?? '', { memory: !!req.memory?.memory, links: req.links.length, messages: req.messages.length, places, rules: placeRules?.files.map((f) => f.file) })
       const out = await runner.turn({ profile, key: this.store.key(profile.id), pack, tools, places, signal: ac.signal, onTrace: (t) => void trace.push(t), onModel: (m) => traj.model(m), onRemoteTool: (t) => traj.remote(t), clock: traj.clock, session: `qvarch-${req.room}-${profile.id}`, beforeAnswer: async () => [takeSteer(steers), await place.news()].filter(Boolean).join('\n\n') || undefined, toolsNow: place.toolsNow(tools) }, this.host)

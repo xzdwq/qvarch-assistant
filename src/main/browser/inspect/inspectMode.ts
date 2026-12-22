@@ -8,7 +8,8 @@ import { toPage } from '../../ipc/browserPageIpc'
 import type { BrowserHost, Tab } from '../tab'
 import { inspectCdpHandlers } from './inspectCdp'
 import { InspectMenu } from './inspectMenu'
-import { PageAsk } from './pageAsk'
+import { PageAsk } from '../pageAsk'
+import type { InspectCommand } from '../../../shared/browser/inspect/pageCommands'
 import { SitePassport } from './sitePassport'
 import { liteReq, newTabInspect, type TabInspect } from './tabInspect'
 import type { TechDetector } from './techDetector'
@@ -31,7 +32,8 @@ export class InspectMode {
   private timer?: NodeJS.Timeout
   private monitorTimer?: NodeJS.Timeout
   private refreshTimers = new WeakMap<TabInspect, NodeJS.Timeout>()
-  readonly ask = new PageAsk()
+  /** The inspector's commands to a page (one that does not answer in 1.5 s has nothing to say). */
+  readonly ask = new PageAsk<InspectCommand>((wc, id, cmd) => toPage(wc, 'inspectCmd', id, cmd), 1500)
   readonly passport: SitePassport
   readonly menu: InspectMenu
   private readonly handlers: ReturnType<typeof inspectCdpHandlers>

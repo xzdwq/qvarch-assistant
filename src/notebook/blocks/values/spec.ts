@@ -1,6 +1,7 @@
 import type { RunnableBlockSpec } from '../../domain/blockSpec'
 import { fixedHeight } from '../detectors'
 import { valuesMd } from './model'
+import { VALUES_GUIDE } from './ai'
 
 /** «Значения заметки» (```values): another note run (or its last results) — its values under this block's name. */
 export const valuesSpec: RunnableBlockSpec<'values'> = {
@@ -13,6 +14,7 @@ export const valuesSpec: RunnableBlockSpec<'values'> = {
   serialInLoop: false,
   test: false,
   rawEditable: true,
+  ai: { guide: VALUES_GUIDE },
   commands: [
     {
       id: 'values',

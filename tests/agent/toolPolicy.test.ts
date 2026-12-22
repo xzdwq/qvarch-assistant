@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { activeToolNames, filterForScope, inArea, riskOf, TOOL_AREAS, AREA_BRIEF, type ToolMeta } from '../../src/shared/agent/toolPolicy'
+import { activeToolNames, filterForScope, inArea, riskOf, type ToolMeta } from '../../src/shared/agent/toolPolicy'
+import { areaContents } from '../../src/shared/agent/spec/areas'
+import { featuresLine } from '../../src/shared/agent/featureAi'
+import { panelFeatures } from '../../src/renderer/src/app/browser/panels/browserPanels'
+import { sectionsSaid } from '../../src/renderer/src/app/sectionModules'
 
 const tools: ToolMeta[] = [
   { name: 'kb_search', areas: ['core'] },
@@ -20,8 +24,12 @@ describe('agent tools: the set of a step', () => {
     const g = inArea('work', [{ name: 'a' }, { name: 'b', areas: ['browser'] as const }])
     expect(g.map((t) => t.areas)).toEqual([['work'], ['browser']])
   })
-  it('each area is described for the catalog', () => {
-    for (const a of TOOL_AREAS) expect(AREA_BRIEF[a].length).toBeGreaterThan(5)
+  it('what an area has is its tools there are, by name — nothing listed by hand', () => {
+    const titles = { notebook: 'заметки', browser: 'страницы' }
+    const got = areaContents([{ name: 'note_read' }, { name: 'page_read', areas: ['browser'] }, { name: 'cron_list', areas: ['notebook'] }], { titles, sections: sectionsSaid() }, { notebook: 'компоненты: sql' })
+    expect(got.notebook).toBe(`${titles.notebook}; инструменты: note_read, cron_list; компоненты: sql`)
+    expect(got.browser).toBe(`${titles.browser}; инструменты: page_read; панели: ${featuresLine(panelFeatures())}`)
+    expect(got.release).toBe('')
   })
 })
 

@@ -1,6 +1,7 @@
 import { shellKindOf } from '../../../shared/shell/shells'
 import type { RunnableBlockSpec } from '../../domain/blockSpec'
 import { heightPerLine } from '../detectors'
+import { SHELL_GUIDE } from './ai'
 
 /**
  * A script run in a shell (```powershell run / ```cmd run / ```bash run): on this PC, or on a saved SSH session's
@@ -16,6 +17,7 @@ export const shellSpec: RunnableBlockSpec<'shell'> = {
   serialInLoop: false,
   test: false,
   rawEditable: true,
+  ai: { guide: SHELL_GUIDE },
   commands: [
     {
       id: 'shell',

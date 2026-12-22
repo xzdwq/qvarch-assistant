@@ -11,6 +11,8 @@ import './page/rulers'
 import './page/inspector'
 // the extensions' page scripts linked to their extensions (`qa`)
 import './page/extBridge'
+// an AI agent's work in the page: read it, point at its elements, watch what an action changed, scroll, wait
+import './agent/pageAgent'
 // no passkeys offered to pages (a hung Windows dialog would take the page's input with it)
 import './noPasskeys'
 // no page drags the app's window (a site's own app-region: drag)

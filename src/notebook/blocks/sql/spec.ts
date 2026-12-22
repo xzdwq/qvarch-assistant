@@ -1,5 +1,6 @@
 import type { RunnableBlockSpec } from '../../domain/blockSpec'
 import { heightPerLine } from '../detectors'
+import { SQL_GUIDE } from './ai'
 
 /** A new query block: its connection, name and text. */
 const sqlMd = (db: string, name: string, query: string) => [`\`\`\`sql db=${db} name=${name}`, query, '```'].join('\n')
@@ -15,6 +16,7 @@ export const sqlSpec: RunnableBlockSpec<'sql'> = {
   serialInLoop: false,
   test: false,
   rawEditable: true,
+  ai: { guide: SQL_GUIDE },
   commands: [
     {
       id: 'sql',

@@ -110,6 +110,13 @@ export type HarnessNext = { kind: 'turn'; mode: TurnMode } | { kind: 'checks'; b
 /** The kind of turn asked: the plan, work on a step, fixing what failed, the review. */
 export const TURN_MODES = ['plan', 'work', 'fix', 'review'] as const
 export type TurnMode = (typeof TURN_MODES)[number]
+/** What a harness turn is told besides the chat's own: its mode (its rules follow it), the work's data in tags. */
+export interface HarnessTold {
+  mode: TurnMode
+  text: string
+  /** The note has rules of its work (`<work-rules>`). */
+  workRules: boolean
+}
 
 export const LOG_MAX = 80
 

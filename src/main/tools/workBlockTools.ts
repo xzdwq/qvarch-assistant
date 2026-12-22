@@ -4,9 +4,11 @@ import { hhmm, placeBlock } from '../../shared/tracker/freeSlots'
 import { lanesOf, laneWord, shiftBlocks } from '../../shared/tracker/shiftBlocks'
 import type { Entry } from '../../shared/types'
 import type { McpTool } from '../mcp'
+import type { ToolModule } from './toolModule'
 import type { ToolCtx } from '../mcpTools'
 import { opt, str } from './toolArgs'
 import { dayArg, laneArg, laneOf, workKit } from './workKit'
+import { toolDoc } from '../../shared/agent/spec/toolDoc'
 
 const blockProps = {
   kind: { type: 'string', description: 'вид плашки (id из списка видов)' },
@@ -14,13 +16,24 @@ const blockProps = {
   description: { type: 'string' },
   task: { type: 'string', description: 'ключ задачи: Jira или своей (Q-n)' },
 }
-const LANES_NOTE = 'Таймлайн дня — ряды (lane): 0 — основной, 1, 2… — параллельные; ряд плашки виден в work_today («параллельный ряд N», без пометки — основной).'
 
 /** The ids the model gave (one or a list). */
 function idsOf(v: unknown): string[] {
   const list = (Array.isArray(v) ? v : [v]).map((x) => String(x ?? '').trim()).filter(Boolean)
   if (!list.length) throw new Error('Нужны id плашек (ids) — список: work_today')
   return list
+}
+
+/** The blocks of the day's timeline: placed, changed, shifted, deleted. */
+export const toolModule: ToolModule = {
+  area: 'work', about: 'блоки времени в дне',
+  tools: workBlockTools,
+  rules: [
+    {
+      id: 'work.lanes',
+      text: 'Таймлайн дня — ряды: 0 основной, 1, 2… параллельные (work_today). Поставить на время и подвинуть остальные — work_shift, потом work_block_add; переставить, сменить ряд — work_block_edit; удалить — work_block_delete.',
+    },
+  ],
 }
 
 /**
@@ -47,7 +60,12 @@ export function workBlockTools(c: ToolCtx): McpTool[] {
     {
       name: 'work_block_add',
       access: 'write',
-      description: `Плашка на таймлайн дня по времени HH:MM. ${LANES_NOTE} lane не задан — основной ряд: плашка ложится в его свободные куски (каждый не короче 5 мин). lane задан — время на этом ряду должно быть свободно целиком. Чтобы вставить плашку и подвинуть остальные — сначала work_shift.`,
+      description: toolDoc({
+        does: 'Поставить плашку на таймлайн дня: без lane — в свободные куски основного ряда (каждый не короче 5 мин), с lane — время на этом ряду должно быть свободно целиком',
+        not: 'вставки со сдвигом остальных — сначала work_shift',
+        returns: 'поставленные плашки',
+        rules: ['work.lanes'],
+      }),
       inputSchema: { type: 'object', properties: { ...dayArg, start: { type: 'string', description: 'HH:MM' }, end: { type: 'string', description: 'HH:MM (24:00 — конец дня)' }, ...laneArg, ...blockProps }, required: ['start', 'end', 'kind', 'label'] },
       run: async (a) => {
         const day = k.dayOf(a.day)
@@ -75,7 +93,7 @@ export function workBlockTools(c: ToolCtx): McpTool[] {
     {
       name: 'work_block_edit',
       access: 'write',
-      description: `Изменить плашку дня (любую, кроме встречи Outlook): время, ряд, вид, название, описание, задачу (task "" — убрать). ${LANES_NOTE} Новое время на ряду должно быть свободно целиком; подвинуть соседей — work_shift.`,
+      description: toolDoc({ does: 'Изменить плашку дня (любую, кроме встречи Outlook); новое время на ряду должно быть свободно целиком (task "" — убрать задачу)', returns: 'плашка как стала', rules: ['work.lanes'] }),
       inputSchema: { type: 'object', properties: { id: { type: 'string' }, ...dayArg, start: { type: 'string', description: 'HH:MM' }, end: { type: 'string', description: 'HH:MM' }, ...laneArg, ...blockProps }, required: ['id'] },
       run: async (a) => {
         const day = k.dayOf(a.day)
@@ -100,8 +118,23 @@ export function workBlockTools(c: ToolCtx): McpTool[] {
     {
       name: 'work_shift',
       access: 'write',
-      description: `Сдвинуть плашки дня на minutes минут (+ позже, − раньше) — например, освободить место под задачу и подвинуть остальные. Какие: ids — эти; иначе все с времени from (HH:MM), lane — только на этом ряду (не задан — на всех). ${LANES_NOTE} Каждая плашка остаётся на своём ряду. Встречи Outlook, звонки и идущая запись не двигаются; если сдвинутая плашка наедет на неподвижную — ничего не сдвигается и сказано, на что.`,
-      inputSchema: { type: 'object', properties: { ...dayArg, minutes: { type: 'number' }, from: { type: 'string', description: 'HH:MM' }, ids: { type: 'array', items: { type: 'string' } }, ...laneArg }, required: ['minutes'] },
+      description: toolDoc({
+        does: 'Сдвинуть плашки дня (каждая — на своём ряду); встречи Outlook, звонки и идущая запись не двигаются — наедет на них, ничего не сдвигается и сказано, на что',
+        when: 'освободить место под задачу и подвинуть остальные',
+        returns: 'сдвинутые плашки',
+        rules: ['work.lanes'],
+      }),
+      inputSchema: {
+        type: 'object',
+        properties: {
+          ...dayArg,
+          minutes: { type: 'number', description: '+ позже, − раньше' },
+          from: { type: 'string', description: 'HH:MM: все с этого времени (без ids)' },
+          ids: { type: 'array', items: { type: 'string' }, description: 'Только эти' },
+          lane: { ...laneArg.lane, description: `${laneArg.lane.description}; не задан — на всех` },
+        },
+        required: ['minutes'],
+      },
       run: async (a) => {
         const day = k.dayOf(a.day)
         const minutes = Math.round(Number(a.minutes))
@@ -118,7 +151,7 @@ export function workBlockTools(c: ToolCtx): McpTool[] {
     {
       name: 'work_block_delete',
       access: 'write',
-      description: 'Удалить плашки дня (ids). Черновики ИИ удаляются сразу, плашки пользователя — после его подтверждения; встречи Outlook не удаляются.',
+      description: toolDoc({ does: 'Удалить плашки дня: черновики ИИ — сразу, плашки пользователя — после его подтверждения; встречи Outlook не удаляются' }),
       inputSchema: { type: 'object', properties: { ...dayArg, ids: { type: 'array', items: { type: 'string' } } }, required: ['ids'] },
       risk: (a) => {
         try {

@@ -1,20 +1,20 @@
 import { describe, expect, it } from 'vitest'
+import { moduleRules } from '../../src/main/mcpTools'
 import { componentCatalog, componentsGuide } from '../../src/notebook/blocks/catalog'
 import { buildPack } from '../../src/shared/agent/contextPack'
 import { applyEdits, editsOf, EDITS_MAX } from '../../src/shared/agent/textEdits'
 
 describe('what an agent is told of the app', () => {
-  it('the components come from the registry: the work one with its periods and sample; a recording or a chat — not the agent’s', () => {
+  it('the components come from the registry: the work one with its periods and sample; pictures, recordings, boards too; a chat — not the agent’s', () => {
     const kinds = componentCatalog().map((c) => c.kind)
-    expect(kinds).toEqual(expect.arrayContaining(['work', 'chart', 'table', 'callout', 'http', 'sql']))
+    expect(kinds).toEqual(expect.arrayContaining(['work', 'chart', 'table', 'callout', 'http', 'sql', 'image', 'audio', 'board']))
     expect(kinds).not.toContain('chat')
-    expect(kinds).not.toContain('audio')
     const work = componentsGuide('work')
     expect(work).toContain('```work')
     expect(work).toContain('last-week')
   })
   it('the prompt says how components are found (the notebook at hand) and how links are written', () => {
-    const p = buildPack({ agentName: 'ИИ', owner: 'o', instructions: '', links: [], folder: [], messages: [{ name: 'o', text: 'q' }], question: 0, budget: 50_000, tools: true, areas: ['notebook'] })
+    const p = buildPack({ agentName: 'ИИ', owner: 'o', instructions: '', links: [], folder: [], messages: [{ name: 'o', text: 'q' }], question: 0, budget: 50_000, access: 'lazy', areas: ['notebook'], areaData: { rules: moduleRules() } })
     expect(p.system).toContain('note_components')
     expect(p.system).toContain('qvarch://jira/KEY-1')
   })

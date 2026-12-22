@@ -7,6 +7,7 @@ const CRON_MD = '```cron\n```'
 /** The notes' schedules: one made for this note, every one listed with its last run. */
 export const cronSpec: BlockSpec<'cron'> = {
   kind: 'cron',
+  ai: { sample: true },
   title: 'Расписания',
   detect: fenceOfLang('cron'),
   estimateHeight: heightPerLine(180, 26),

@@ -2,16 +2,16 @@ import { findBlocks } from '../../notebook/domain/findBlocks'
 import { fencedBlocksOf } from '../../notebook/domain/noteBlocks'
 import { findLoops } from '../../notebook/domain/loop'
 import { BLOCK_SPECS } from '../../notebook/blocks/specs'
-import { componentsGuide } from '../../notebook/blocks/catalog'
+import { componentCatalog, componentsGuide } from '../../notebook/blocks/catalog'
 import { filesOf, type VaultNode } from '../../shared/vault'
 import { applyEdits, editsOf, TEXT_EDIT_PROPS, TEXT_EDITS_PROP } from '../../shared/agent/textEdits'
 import { noteToWrite } from '../../shared/agent/notePaths'
 import type { McpTool } from '../mcp'
+import type { ToolModule } from './toolModule'
 import type { ToolCtx } from '../mcpTools'
-import { noteArg, opt, str } from './toolArgs'
+import { NOTE_PATH, noteArg, opt, str } from './toolArgs'
+import { toolDoc } from '../../shared/agent/spec/toolDoc'
 
-/** What every note's path is (said in the tools' schema). */
-const PATH = { type: 'string', description: 'Полный путь от корня блокнота: папка/Имя (как в строке «Документ (…)»); имя без папки — единственная заметка с таким именем' }
 
 function flat(nodes: VaultNode[], under = ''): Array<{ path: string; dir: boolean; board: boolean }> {
   const out: Array<{ path: string; dir: boolean; board: boolean }> = []
@@ -50,21 +50,33 @@ function itemArg(tree: () => VaultNode[], v: unknown): string {
   return flat(tree()).some((n) => n.path === path) ? path : noteArg(tree, path)
 }
 
+/** The notes: read, written, moved; their components. */
+export const toolModule: ToolModule = {
+  area: 'notebook', about: 'заметки и папки: чтение, запись, компоненты',
+  tools: notesTools,
+  rules: [
+    {
+      id: 'nb.components',
+      text: 'Документ — Markdown с компонентами из <components>: где компонент подходит, вставляй его, а не самодельную замену (таблицу Markdown, список, код в тексте); перед вставкой или правкой компонента — note_components kind=… (настройки и образец), исполняемых блоков — qvarch_guide.',
+    },
+  ],
+}
+
 /** The notes' tools: the list, a task's folder, reading, creating, writing, editing, moving, deleting, a note's data. */
 export function notesTools(c: ToolCtx): McpTool[] {
   return [
     {
       name: 'note_components',
       access: 'read',
-      description: 'Компоненты заметок Qvarch (работа за период, график, таблица, выноска, схема, запросы, SQL…): для чего каждый, его настройки и образец Markdown. kind — один компонент (work, chart…), пусто — все.',
-      inputSchema: { type: 'object', properties: { kind: { type: 'string' } } },
+      description: toolDoc({ does: 'Как писать компонент заметки', when: 'перед вставкой или правкой компонента', returns: 'для чего он, его настройки и образец Markdown', rules: ['nb.components'] }),
+      inputSchema: { type: 'object', properties: { kind: { type: 'string', enum: componentCatalog().map((x) => x.kind), description: 'Один компонент; пусто — все' } } },
       run: async (a) => componentsGuide(opt(a.kind)),
     },
     {
       name: 'notes_list',
       access: 'read',
-      description: 'Список папок и заметок блокнота (пути). folder — показать только эту папку.',
-      inputSchema: { type: 'object', properties: { folder: { type: 'string', description: 'Путь папки, например «ABC-123 Статусы»' } } },
+      description: toolDoc({ does: 'Папки и заметки блокнота', returns: 'пути (📁 папка, 📄 заметка, 🧩 доска)' }),
+      inputSchema: { type: 'object', properties: { folder: { type: 'string', description: 'Только эта папка (путь)' } } },
       run: async (a) => {
         const list = flat(c.tree(), opt(a.folder) ?? '')
         return list.length ? list.map((x) => `${x.dir ? '📁' : x.board ? '🧩' : '📄'} ${x.path}`).join('\n') : 'Пусто'
@@ -73,8 +85,8 @@ export function notesTools(c: ToolCtx): McpTool[] {
     {
       name: 'task_folder',
       access: 'write',
-      description: 'Папка задачи: находит папку, чьё имя начинается с ключа задачи (ABC-123), иначе создаёт «КЛЮЧ — название из Jira». Все тесты и документы по задаче — в ней.',
-      inputSchema: { type: 'object', properties: { key: { type: 'string', description: 'Ключ задачи Jira, например ABC-42' }, title: { type: 'string', description: 'Название, если задачи нет в Jira' } }, required: ['key'] },
+      description: toolDoc({ does: 'Найти папку задачи (имя начинается с её ключа) или создать «КЛЮЧ — название из Jira»', when: 'тесты и документы по задаче: все — в её папке', returns: 'путь и что в папке' }),
+      inputSchema: { type: 'object', properties: { key: { type: 'string', description: 'Ключ задачи Jira' }, title: { type: 'string', description: 'Название, если задачи нет в Jira' } }, required: ['key'] },
       run: async (a) => {
         const key = str(a.key, 'key', 50).trim().toUpperCase()
         const dirs = flat(c.tree()).filter((x) => x.dir)
@@ -94,8 +106,8 @@ export function notesTools(c: ToolCtx): McpTool[] {
     {
       name: 'note_read',
       access: 'read',
-      description: 'Текст заметки (Markdown с блоками) и список её блоков (вид, имя, строка).',
-      inputSchema: { type: 'object', properties: { path: PATH }, required: ['path'] },
+      description: toolDoc({ does: 'Прочитать заметку', not: 'текущий документ — doc_read', returns: 'текст (Markdown с компонентами) и её блоки: вид, имя, строка, выполняется ли' }),
+      inputSchema: { type: 'object', properties: { path: NOTE_PATH }, required: ['path'] },
       run: async (a) => {
         const path = noteArg(c.tree, a.path)
         const text = await c.ui<string>('read', { path })
@@ -106,8 +118,8 @@ export function notesTools(c: ToolCtx): McpTool[] {
     {
       name: 'note_create',
       access: 'write',
-      description: 'Новая заметка в папке (свободное имя). Текст — Markdown с блоками (см. qvarch_guide). Созданная из чата заметка сама привязывается к нему: ссылка на чат (chats) и папки компьютера чата (dirs) в её свойствах — писать их не нужно. Возвращает путь.',
-      inputSchema: { type: 'object', properties: { folder: { type: 'string', description: 'Папка ("" — корень)' }, name: { type: 'string' }, text: { type: 'string' } }, required: ['name', 'text'] },
+      description: toolDoc({ does: 'Создать заметку в папке (свободное имя); созданная из чата сама привязывается к нему — ссылку на чат и его папки в свойства не пиши', returns: 'путь', rules: ['nb.components'] }),
+      inputSchema: { type: 'object', properties: { folder: { type: 'string', description: 'Папка ("" — корень)' }, name: { type: 'string' }, text: { type: 'string', description: 'Markdown с компонентами' } }, required: ['name', 'text'] },
       run: async (a) => {
         const path = await c.ui<string>('create', { dir: opt(a.folder) ?? '', name: str(a.name, 'name', 150), text: str(a.text, 'text') })
         return `Создана: ${path}`
@@ -116,9 +128,8 @@ export function notesTools(c: ToolCtx): McpTool[] {
     {
       name: 'note_write',
       access: 'write',
-      description:
-        'Записать заметку целиком по полному пути (существующую — заменить весь текст; новой по этому пути — создать). В текущий документ пиши doc_section / doc_edit: note_write заменит его целиком, вместе с чатом.',
-      inputSchema: { type: 'object', properties: { path: { ...PATH, description: 'Полный путь от корня блокнота: папка/Имя (как в строке «Документ (…)»)' }, text: { type: 'string' } }, required: ['path', 'text'] },
+      description: toolDoc({ does: 'Записать заметку целиком: существующую — заменить весь текст, новую по этому пути — создать', not: 'текущий документ (заменит его вместе с чатом) — doc_section / doc_edit; точечная правка — note_edit', returns: 'создана или заменена', rules: ['nb.components'] }),
+      inputSchema: { type: 'object', properties: { path: { ...NOTE_PATH, description: 'Полный путь от корня блокнота: папка/Имя (как в строке «Документ (…)»)' }, text: { type: 'string' } }, required: ['path', 'text'] },
       run: async (a) => {
         const to = noteToWrite(str(a.path, 'path', 1000), filesOf(c.tree()))
         if ('error' in to) throw new Error(to.error)
@@ -129,8 +140,8 @@ export function notesTools(c: ToolCtx): McpTool[] {
     {
       name: 'note_edit',
       access: 'write',
-      description: 'Точечная правка: заменить фрагмент find на replace (find должен встречаться ровно один раз), или after — вставить text после строки, содержащей after, или append — дописать в конец. Несколько правок сразу — одним вызовом в edits.',
-      inputSchema: { type: 'object', properties: { path: PATH, ...TEXT_EDIT_PROPS, edits: TEXT_EDITS_PROP }, required: ['path'] },
+      description: toolDoc({ does: 'Точечная правка заметки: find → replace (ровно одно вхождение), text после строки с after, append — в конец; несколько правок — одним вызовом в edits', not: 'текущий документ — doc_edit', returns: 'изменено или почему нет' }),
+      inputSchema: { type: 'object', properties: { path: NOTE_PATH, ...TEXT_EDIT_PROPS, edits: TEXT_EDITS_PROP }, required: ['path'] },
       run: async (a) => {
         const path = noteArg(c.tree, a.path)
         const text = applyEdits(await c.ui<string>('read', { path }), editsOf(a), 'прочитай заметку заново (note_read)')
@@ -141,8 +152,8 @@ export function notesTools(c: ToolCtx): McpTool[] {
     {
       name: 'note_move',
       access: 'write',
-      description: 'Переместить и / или переименовать заметку или папку (как в дереве: открытые вкладки, запуски и ссылки на неё следуют за ней). folder — куда ("" — корень; не задана — та же папка), name — новое имя (не задано — прежнее). Возвращает новый путь.',
-      inputSchema: { type: 'object', properties: { path: PATH, folder: { type: 'string' }, name: { type: 'string' } }, required: ['path'] },
+      description: toolDoc({ does: 'Переместить и / или переименовать заметку или папку (как в дереве: вкладки, запуски и ссылки на неё следуют за ней)', returns: 'новый путь' }),
+      inputSchema: { type: 'object', properties: { path: NOTE_PATH, folder: { type: 'string', description: 'Куда ("" — корень; не задана — та же папка)' }, name: { type: 'string', description: 'Новое имя (не задано — прежнее)' } }, required: ['path'] },
       run: async (a) => {
         const path = itemArg(c.tree, a.path)
         const folder = a.folder === undefined ? path.split('/').slice(0, -1).join('/') : String(a.folder).replace(/^\/+|\/+$/g, '')
@@ -157,8 +168,8 @@ export function notesTools(c: ToolCtx): McpTool[] {
       name: 'note_delete',
       access: 'write',
       risk: 'risky',
-      description: 'Удалить заметку или папку (со всем внутри) в корзину — после подтверждения пользователя.',
-      inputSchema: { type: 'object', properties: { path: PATH }, required: ['path'] },
+      description: toolDoc({ does: 'Удалить заметку или папку (со всем внутри) в корзину — после подтверждения пользователя' }),
+      inputSchema: { type: 'object', properties: { path: NOTE_PATH }, required: ['path'] },
       run: async (a) => {
         const path = itemArg(c.tree, a.path)
         await c.ui('remove', { path })
@@ -168,8 +179,8 @@ export function notesTools(c: ToolCtx): McpTool[] {
     {
       name: 'data_set',
       access: 'write',
-      description: 'Мок-данные / настройки в заметку: блок данных с именем name (```json name=…) — заменяет значение, если такой есть, иначе добавляет блок (после заголовка «## Данные», если он есть, иначе в конец). Значение доступно другим блокам как переменная.',
-      inputSchema: { type: 'object', properties: { path: PATH, name: { type: 'string', description: 'Имя переменной (латиница)' }, value: { description: 'Любое JSON-значение' } }, required: ['path', 'name', 'value'] },
+      description: toolDoc({ does: 'Записать в заметку блок данных ```json name=…: есть — заменить значение, нет — добавить (после «## Данные», иначе в конец); значение — переменная для других блоков', when: 'мок-данные, настройки теста' }),
+      inputSchema: { type: 'object', properties: { path: NOTE_PATH, name: { type: 'string', description: 'Имя переменной (латиница)' }, value: { description: 'Любое JSON-значение' } }, required: ['path', 'name', 'value'] },
       run: async (a) => {
         const path = noteArg(c.tree, a.path)
         const name = str(a.name, 'name', 60)
