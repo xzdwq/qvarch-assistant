@@ -1,14 +1,13 @@
 <script setup lang="ts">
 /**
- * A list of chats (the notes' side, the agent panel): searched, the unread counted; as the feed (conversations with
- * their branches and forks under them, the shared notes' chats, the comments) or flat — the latest updated first (the
+ * The list of every chat (the agent panel): searched, the unread counted, the latest updated first or as picked (the
  * pinned on top), under the caller's heads, branches and forks under their chat. A click picks a chat; a double click
  * opens it where it lives. The right click / the row's icons — show, open, fork, delete.
  */
 import { computed, ref, watch } from 'vue'
 import { parseChatLink } from '@shared/notebook/links'
 import { copyChatLink } from '@renderer/lib/chatLinks'
-import { feedParts, feedSections, isComment, type ChatRoom, type FeedRow, type FeedRowKind } from '@shared/transport/chat'
+import { isComment, type ChatRoom, type FeedRow, type FeedRowKind } from '@shared/transport/chat'
 import Icon from '@renderer/components/Icon.vue'
 import Popover from '@renderer/components/Popover.vue'
 import { atPoint, openWhile } from '@renderer/lib/usePopover'
@@ -33,26 +32,22 @@ const props = withDefaults(
     acts: ChatRoomActions
     /** Where the search is kept. */
     draftKey: string
-    /** As the feed (sections, branches, forks) — else flat. */
-    sections?: boolean
-    /** A chat in no note is marked (and offered a note): the notes' feed; one's own chats are in none by design. */
-    notes?: boolean
     /** Said when there are no chats. */
     empty?: string
-    /** Flat: the chats grouped under heads by this (a project's folder; '' — the group with no head, last). */
+    /** The chats grouped under heads by this (a project's folder; '' — the group with no head, last). */
     groupOf?: (r: ChatRoom) => string
     /** The head of the chats with no group. */
     noneHead?: string
-    /** Flat: the heads in a fixed order (the days), else as their first chats come. */
+    /** The heads in a fixed order (the days), else as their first chats come. */
     groupOrder?: readonly string[]
-    /** Flat: how the chats are ordered (the pinned on top always). */
+    /** How the chats are ordered (the pinned on top always). */
     sort?: PanelSort
     /** What a chat is bound to, shown on its row (its notes, its folders). */
     badgesOf?: (r: ChatRoom) => RowBadge[]
-    /** A chat marked as lost (in no note while it should be in one); none — the notes' rule (`notes`). */
+    /** A chat marked as lost (in no note while it should be in one); none — any chat in no note. */
     lostOf?: (r: ChatRoom) => boolean
   }>(),
-  { sections: true, notes: true, empty: 'Чатов пока нет', noneHead: 'Без папки', sort: 'updated' },
+  { empty: 'Чатов пока нет', noneHead: 'Без папки', sort: 'updated' },
 )
 const emit = defineEmits<{ pick: [room: ChatRoom] }>()
 
@@ -73,13 +68,11 @@ const matches = (r: ChatRoom) => {
 /** Each listed chat's status now (waiting for the person, an agent at work…). */
 const statuses = computed(() => new Map(props.rooms.map((r) => [r.id, chatStatus(r)])))
 const statusOf = (r: ChatRoom): ChatStatus => statuses.value.get(r.id) ?? 'idle'
-/** A row: as the feed has it, or in the forks' tree (its lines drawn). */
-type ListRow = FeedRow & { tree?: { last: boolean; rails: boolean[]; kids: boolean } }
+/** A row in the forks' tree (its lines drawn). */
+type ListRow = FeedRow & { tree: { last: boolean; rails: boolean[]; kids: boolean } }
 const parts = computed((): Array<{ head: string; rows: ListRow[] }> => {
-  const list = props.rooms.filter(matches)
-  if (props.sections) return feedParts(feedSections(list))
-  // (flat: the pinned on top, then by the sort; a branch or a fork under its chat)
-  const rows = sortChats(list, pinnedChats.value, props.sort)
+  // (the pinned on top, then by the sort; a branch or a fork under its chat)
+  const rows = sortChats(props.rooms.filter(matches), pinnedChats.value, props.sort)
   const groups = props.groupOf ? chatGroups(rows, props.groupOf, props.noneHead, props.groupOrder) : [{ head: '', rows }]
   const kindOf = (r: ChatRoom, depth: number): FeedRowKind => (!depth ? 'main' : r.parent ? 'branch' : 'fork')
   return groups.map((g) => ({
@@ -87,14 +80,14 @@ const parts = computed((): Array<{ head: string; rows: ListRow[] }> => {
     rows: forkTree(g.rows, (r) => r.id, (r) => r.parent ?? r.forkOf).map((t) => ({ room: t.row, kind: kindOf(t.row, t.depth), depth: t.depth, tree: { last: t.last, rails: t.rails, kids: t.kids } })),
   }))
 })
-/** A row's left padding: the tree's step, or the feed's. */
-const padOf = (row: ListRow) => FORK_PAD + row.depth * (row.tree ? FORK_LEVEL : 14)
+/** A row's left padding: the tree's step. */
+const padOf = (row: ListRow) => FORK_PAD + row.depth * FORK_LEVEL
 /** «Today» for the chats' dates: taken anew as the rooms change (a day passing with the list open — at the next one). */
 const today = computed(() => {
   void props.rooms
   return new Date()
 })
-const lost = (r: ChatRoom) => (props.lostOf ? props.lostOf(r) : props.notes && homeless(r))
+const lost = (r: ChatRoom) => (props.lostOf ? props.lostOf(r) : homeless(r))
 const badges = (r: ChatRoom) => props.badgesOf?.(r) ?? []
 const tip = (r: ChatRoom) => {
   if (lost(r)) return 'Не вставлен ни в одну заметку · щелчок — показать'
@@ -126,7 +119,7 @@ const item = 'tw:flex tw:items-center tw:gap-8 tw:py-6 tw:px-10 tw:border-0 tw:r
       <slot name="tools" />
     </div>
     <div class="tw:flex-1 tw:min-h-0 tw:overflow-y-auto tw:px-6 tw:pb-12">
-      <p v-if="!chatOnline && !rooms.length && notes" class="tw:m-8 tw:text-muted tw:text-[12px]">Сервер не подключён — Настройки → Сервер и чат</p>
+      <p v-if="!chatOnline && !rooms.length" class="tw:m-8 tw:text-muted tw:text-[12px]">Сервер не подключён — Настройки → Сервер и чат</p>
       <template v-for="part in parts" :key="part.head">
         <div v-if="part.head && part.rows.length" class="tw:px-6 tw:pt-8 tw:pb-2 tw:text-muted tw:text-[10.5px] tw:font-semibold tw:uppercase tw:tracking-[0.06em] tw:whitespace-nowrap">{{ part.head }}</div>
         <div
@@ -140,12 +133,12 @@ const item = 'tw:flex tw:items-center tw:gap-8 tw:py-6 tw:px-10 tw:border-0 tw:r
           @dblclick="acts.open(row.room)"
           @contextmenu.prevent="openMenu($event, row.room)"
         >
-          <ForkLines v-if="row.tree" :depth="row.depth" v-bind="row.tree" />
+          <ForkLines :depth="row.depth" v-bind="row.tree" />
           <ChatRoomRow :room="row.room" :kind="row.kind" :picked="isPicked(row.room)" :status="statusOf(row.room)" :lost="lost(row.room)" :badges="badges(row.room)" :today="today" @remove="acts.remove(row.room)" />
         </div>
       </template>
       <p v-if="linked && !linkedRoom" class="tw:m-8 tw:text-muted tw:text-[12px]">Чата по этой ссылке нет среди ваших: вы не в нём или он удалён</p>
-      <p v-if="(chatOnline || !notes) && !rooms.length" class="tw:m-8 tw:text-muted tw:text-[12px]">{{ empty }}</p>
+      <p v-if="chatOnline && !rooms.length" class="tw:m-8 tw:text-muted tw:text-[12px]">{{ empty }}</p>
     </div>
     <Popover v-model:open="menuOpen" :anchor="menu" :place="atPoint" class="tw:fixed tw:z-5000 tw:min-w-200 tw:p-5 tw:rounded-[4px] tw:border tw:border-white/10 tw:bg-panel-2 tw:[box-shadow:var(--shadow-menu)] tw:flex tw:flex-col" @pointerdown.stop>
       <template v-if="menu">
@@ -153,7 +146,7 @@ const item = 'tw:flex tw:items-center tw:gap-8 tw:py-6 tw:px-10 tw:border-0 tw:r
         <button :class="item" title="Ссылка откроет чат у тех, кто в нём; путей компьютера в ней нет" @click="run(copyChatLink)"><Icon name="link" :size="13" />Копировать ссылку</button>
         <button :class="item" @click="run((r) => setPinned(r.id, !isPinned(r.id)))"><Icon name="pin" :size="13" />{{ isPinned(menu.r.id) ? 'Открепить' : 'Закрепить наверху' }}</button>
         <button v-if="isComment(menu.r) || !homeless(menu.r)" :class="item" @click="run(acts.open)"><Icon name="note" :size="13" />{{ isComment(menu.r) ? 'Открыть комментарий' : 'Открыть в заметке' }}</button>
-        <button v-else-if="notes" :class="item" :title="`Новая заметка ${acts.where()} с этим чатом`" @click="run(acts.makeNote)"><Icon name="filePlus" :size="13" />Создать заметку</button>
+        <button v-else :class="item" title="Новая заметка в корне Блокнота с этим чатом" @click="run(acts.makeNote)"><Icon name="filePlus" :size="13" />Создать заметку</button>
         <template v-if="!isComment(menu.r) && !menu.r.space">
           <button :class="item" title="Новый чат с этой историей — пойдёт своим путём" @click="run(acts.fork)"><Icon name="fork" :size="13" />Создать форк</button>
           <div class="tw:h-1 tw:my-4 tw:mx-6 tw:bg-white/8"></div>

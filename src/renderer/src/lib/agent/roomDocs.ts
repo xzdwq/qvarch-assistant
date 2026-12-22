@@ -5,7 +5,9 @@ import { propMap, type PropValue } from '@shared/notebook/noteProps'
 import type { VaultNode } from '@shared/vault'
 import { files, loadTree, tree } from '@nb/workspace/vaultTreeStore'
 import { docs, loadedDoc, save, setText } from '@nb/workspace/noteDocs'
-import { docPaths, readonlyPath } from '@nb/workspace/sharedDocs'
+import { docPaths, readonlyPath, sharedDocOfPath } from '@nb/workspace/sharedDocs'
+import { withDocDirs } from '@shared/agent/docBindings'
+import { placesOf } from './places'
 import { chatRoomsIn } from '@nb/blocks/chat/model'
 import { isRecord, readStored } from '../storedRef'
 import { roomOf } from '../chat'
@@ -96,8 +98,16 @@ async function rewrite(path: string, change: (text: string) => string): Promise<
   await save(path)
 }
 
-/** A note given to a chat (its link put into the note's properties). */
-export const bindDoc = (room: { id: string; title: string }, path: string): Promise<void> => rewrite(path, (t) => withChatDoc(t, room))
+/**
+ * A chat's folders written into a note's `dirs` — not in a shared note: the paths of this computer are not given to
+ * its other readers.
+ */
+const withDirs = (path: string, text: string, dirs: readonly string[]): string => (sharedDocOfPath(path) ? text : withDocDirs(text, dirs))
+/**
+ * A note given to a chat: the chat's link into its properties (`chats`), the chat's folders of the computer too
+ * (`dirs`) — the properties made when there are none, what is there kept, nothing written twice.
+ */
+export const bindDoc = (room: { id: string; title: string }, path: string): Promise<void> => rewrite(path, (t) => withDirs(path, withChatDoc(t, room), placesOf(room.id)))
 /** A note taken from a chat (its link out of the note's properties). */
 export const unbindDoc = (room: string, path: string): Promise<void> => rewrite(path, (t) => withoutChatDoc(t, room))
 /** A folder given to a chat. */
@@ -137,6 +147,25 @@ watch(staleTitles, (list) => {
       .finally(() => retitling.delete(path))
   }
 })
+
+// ---------- a chat given another folder of the computer: its notes' `dirs` get it too ----------
+/** Each chat's folders as last seen (a folder added since — written into the chat's notes; one taken away — left there). */
+let seenPlaces = new Map<string, readonly string[]>()
+watch(
+  () => new Map([...index.value.given.keys()].map((room) => [room, placesOf(room)] as const)),
+  (now) => {
+    for (const [room, list] of now) {
+      const before = seenPlaces.get(room)
+      // (a chat met for the first time: its notes were bound with its folders then — nothing new now)
+      if (!before) continue
+      const added = list.filter((p) => !before.some((b) => b.toLowerCase() === p.toLowerCase()))
+      if (!added.length) continue
+      for (const path of docsOf(room)) if (!readonlyPath(path)) void rewrite(path, (t) => withDirs(path, t, added)).catch(() => undefined)
+    }
+    seenPlaces = now
+  },
+  { immediate: true },
+)
 
 // ---------- the one document per chat kept before (on this computer): moved into the notes once ----------
 const OLD_KEY = 'qa.agent.roomDocs'

@@ -3,6 +3,7 @@ import type { SortMode } from '@shared/vaultTree'
 import { doc, save } from './noteDocs'
 import { isViewTab } from './viewTabs'
 import { storeLater } from '@renderer/lib/storedRef'
+import { PANEL_SIDES, ROW_SIDES, sideOr, type PanelSide, type RowSide } from '@shared/panelSides'
 
 /**
  * The notebook's panes and tabs, and the screen's layout (the side's width and tab, the tree's open folders and
@@ -17,15 +18,19 @@ export interface Pane {
   tabs: Tab[]
   active?: string
 }
-/** What the notes side shows: the tree, the search, the chats. */
-export const SIDE_TABS = ['files', 'search', 'chats'] as const
+/** What the notes side shows: the tree, the search. */
+export const SIDE_TABS = ['files', 'search'] as const
 export type SideTab = (typeof SIDE_TABS)[number]
 interface Layout {
   panes: Pane[]
   cur: number
-  /** The left pane's share when split. */
+  /** The first pane's share when split. */
   split: number
+  /** Where the second pane stands beside the first one. */
+  splitAt: PanelSide
   side: number
+  /** The window's side the notes' side is on. */
+  sideAt: RowSide
   open: string[]
   sideTab: SideTab
   /** The text's scale, % (Ctrl + wheel). */
@@ -46,12 +51,12 @@ interface Layout {
 }
 const KEY = 'qa.nb'
 function readLayout(): Layout {
-  const def: Layout = { panes: [{ id: 'p1', tabs: [] }], cur: 0, split: 0.5, side: 260, open: [], sideTab: 'files', zoom: 100, sort: 'name' }
+  const def: Layout = { panes: [{ id: 'p1', tabs: [] }], cur: 0, split: 0.5, splitAt: 'right', side: 260, sideAt: 'left', open: [], sideTab: 'files', zoom: 100, sort: 'name' }
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<Layout> | null
     if (!v?.panes?.length) return def
     // (a layout kept from before: the notebook was shown — whatever version kept it)
-    return { ...def, ...v, sideTab: SIDE_TABS.includes(v.sideTab as SideTab) ? v.sideTab! : 'files', cur: Math.min(v.cur ?? 0, v.panes.length - 1), shown: true }
+    return { ...def, ...v, sideTab: SIDE_TABS.includes(v.sideTab as SideTab) ? v.sideTab! : 'files', splitAt: sideOr(PANEL_SIDES, v.splitAt, 'right'), sideAt: sideOr(ROW_SIDES, v.sideAt, 'left'), cur: Math.min(v.cur ?? 0, v.panes.length - 1), shown: true }
   } catch {
     return def
   }
@@ -104,7 +109,7 @@ export function closeEverywhere(path: string): void {
   for (let i = layout.panes.length - 1; i >= 0; i--)
     for (const t of [...layout.panes[i].tabs]) if (t.path === path || t.path.startsWith(path + '/')) closeTab(i, t.path)
 }
-/** The active note in a second pane alongside (or the second pane closes). */
+/** The active note in a second pane alongside, at the split's side (or the second pane closes). */
 export function toggleSplit(): void {
   if (layout.panes.length > 1) {
     const [a, b] = layout.panes
@@ -117,6 +122,11 @@ export function toggleSplit(): void {
   layout.panes.push({ id: newPaneId(), tabs: path ? [{ path, mode: 'edit' }] : [], active: path })
   layout.cur = 1
 }
+/** The second pane put at a side: the window split there (the active note in it), or the split moved there. */
+export function splitAt(side: PanelSide): void {
+  layout.splitAt = side
+  if (layout.panes.length < 2) toggleSplit()
+}
 /** The active tab of a pane shows its linked file instead (a note ↔ its board), in the same place. */
 export function swapTab(pi: number, to: string): void {
   const p = layout.panes[pi]
@@ -128,17 +138,12 @@ export function swapTab(pi: number, to: string): void {
   p.active = to
   doc(to)
 }
-/** A tab dropped at the edge: the panes split, the tab goes to the new side. */
-export function splitWith(fromPane: number, path: string, side: 'left' | 'right'): void {
+/** A tab dropped at the edge: the panes split there, the tab goes to the new pane. */
+export function splitWith(fromPane: number, path: string, side: PanelSide): void {
   if (layout.panes.length > 1) return
-  const pane = { id: newPaneId(), tabs: [] as Tab[], active: undefined as string | undefined }
-  if (side === 'right') {
-    layout.panes.push(pane)
-    moveTab(fromPane, path, 1, 0)
-  } else {
-    layout.panes.unshift(pane)
-    moveTab(fromPane + 1, path, 0, 0)
-  }
+  layout.splitAt = side
+  layout.panes.push({ id: newPaneId(), tabs: [] as Tab[], active: undefined as string | undefined })
+  moveTab(fromPane, path, 1, 0)
 }
 /** A tab dragged onto another place (in its pane or the other one). */
 export function moveTab(fromPane: number, path: string, toPane: number, index: number): void {

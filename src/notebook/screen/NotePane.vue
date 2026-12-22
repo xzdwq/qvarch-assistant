@@ -34,7 +34,7 @@ const keptTabs = (p: Pane) => p.tabs.filter((t) => shownOnce.has(t.path) && !vie
 </script>
 
 <template>
-  <section class="pane tw:min-w-0 tw:flex tw:flex-col tw:relative tw:[&.cur]:after:content-[''] tw:[&.cur]:after:absolute tw:[&.cur]:after:top-0 tw:[&.cur]:after:left-0 tw:[&.cur]:after:right-0 tw:[&.cur]:after:h-2 tw:[&.cur]:after:bg-accent/80" :class="{ cur: layout.cur === pi && layout.panes.length > 1 }" :style="{ flex: layout.panes.length > 1 ? `${pi ? 1 - layout.split : layout.split} 1 0` : '1 1 0' }" @pointerdown.capture="layout.cur = pi">
+  <section class="pane tw:min-w-0 tw:min-h-0 tw:flex tw:flex-col tw:relative tw:[&.cur]:after:content-[''] tw:[&.cur]:after:absolute tw:[&.cur]:after:top-0 tw:[&.cur]:after:left-0 tw:[&.cur]:after:right-0 tw:[&.cur]:after:h-2 tw:[&.cur]:after:bg-accent/80" :class="{ cur: layout.cur === pi && layout.panes.length > 1 }" :style="{ flex: layout.panes.length > 1 ? `${pi ? 1 - layout.split : layout.split} 1 0` : '1 1 0' }" @pointerdown.capture="layout.cur = pi">
     <PaneTabs :p="p" :pi="pi" />
 
     <component :is="VIEW_BODY[viewKindOf(p.active)!]" v-if="tabOf(p) && viewKindOf(p.active)" :key="`${p.id}:${p.active}`" :pi="pi" :path="p.active!" />

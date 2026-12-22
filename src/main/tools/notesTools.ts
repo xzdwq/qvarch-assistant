@@ -106,7 +106,7 @@ export function notesTools(c: ToolCtx): McpTool[] {
     {
       name: 'note_create',
       access: 'write',
-      description: 'Новая заметка в папке (свободное имя). Текст — Markdown с блоками (см. qvarch_guide). Возвращает путь.',
+      description: 'Новая заметка в папке (свободное имя). Текст — Markdown с блоками (см. qvarch_guide). Созданная из чата заметка сама привязывается к нему: ссылка на чат (chats) и папки компьютера чата (dirs) в её свойствах — писать их не нужно. Возвращает путь.',
       inputSchema: { type: 'object', properties: { folder: { type: 'string', description: 'Папка ("" — корень)' }, name: { type: 'string' }, text: { type: 'string' } }, required: ['name', 'text'] },
       run: async (a) => {
         const path = await c.ui<string>('create', { dir: opt(a.folder) ?? '', name: str(a.name, 'name', 150), text: str(a.text, 'text') })

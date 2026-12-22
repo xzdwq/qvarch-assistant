@@ -188,7 +188,19 @@
   }
 }
 
-@keyframes ChatPreview-slide {
+/* a chat's icon while its AI works: a green frame breathing out */
+@keyframes ChatRoomRow-work {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--up) 55%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--up) 0%, transparent);
+  }
+}
+
+/* the agent panel over the screen on the left: in from its edge */
+@keyframes AgentPanel-slide-left {
   from {
     opacity: 0;
     transform: translateX(-24px);

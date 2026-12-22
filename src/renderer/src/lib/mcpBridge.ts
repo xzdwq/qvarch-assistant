@@ -8,7 +8,8 @@ import { docs, files, loadTree, openFile, save, setText } from './notebook'
 import { MemoryChanged, setDocMemory } from '@nb/workspace/docAiStore'
 import { saveAll } from '@nb/workspace/noteDocs'
 import { moveVaultItem, removeVaultItem } from '@nb/workspace/noteFiles'
-import { agentByOf, agentWrote, agentWroteMemory } from './agentWrites'
+import { agentByOf, agentWrote, agentWroteMemory, type AgentBy } from './agentWrites'
+import { withBindingsOf } from '@shared/agent/docBindings'
 import { isHeld, postMessage, roomOf, showRoom, talkOf } from './chat'
 import { parseChatLink } from '@shared/notebook/links'
 import { authorName } from '@shared/transport/chat'
@@ -49,7 +50,16 @@ function vars(path: string, text: string): string {
   return keys.length ? `Переменные: ${keys.map((k) => `${k} = ${summary(shown(k))}`).join('; ')}` : ''
 }
 
-const OPS: Record<string, (a: Record<string, unknown>) => Promise<unknown>> = {
+/**
+ * A note an agent made from a chat, bound to that chat by the app (not left to the AI to ask for): the chat's link and
+ * its folders of the computer in the note's properties. The note is made already — a bind that fails leaves it as it is.
+ */
+async function bindToAgentChat(by: AgentBy | undefined, path: string): Promise<void> {
+  const room = by?.room ? roomOf(by.room) : undefined
+  if (room) await bindDoc(room, path).catch(() => undefined)
+}
+
+const OPS: Record<string,(a: Record<string, unknown>) => Promise<unknown>> = {
   async refresh() {
     await loadTree()
     return true
@@ -65,8 +75,10 @@ const OPS: Record<string, (a: Record<string, unknown>) => Promise<unknown>> = {
   async write(a) {
     const path = String(a.path)
     const by = agentByOf(a)
-    // (what the AI read masked and left as it was gets its real values back)
-    const text = files.value.includes(path) ? restoreHidden(await textOf(path), String(a.text)) : String(a.text)
+    const existed = files.value.includes(path)
+    // (what the AI read masked and left as it was gets its real values back; the chats and folders the note was bound
+    // to stay bound, even when the whole text written anew leaves them out)
+    const text = existed ? await textOf(path).then((was) => withBindingsOf(was, restoreHidden(was, String(a.text)))) : String(a.text)
     // (an agent's write goes through the note as typed: a shared one gets its lines marked as the agent's)
     if (docs.has(path) || (by && files.value.includes(path))) {
       const before = await textOf(path)
@@ -75,6 +87,7 @@ const OPS: Record<string, (a: Record<string, unknown>) => Promise<unknown>> = {
       await save(path)
     } else await window.qa.vaultWrite(path, text)
     await loadTree()
+    if (!existed) await bindToAgentChat(by, path)
     // (an agent writing in the background never switches the note one is in)
     if (a.quiet !== true) openFile(path)
     return path
@@ -85,6 +98,7 @@ const OPS: Record<string, (a: Record<string, unknown>) => Promise<unknown>> = {
     const by = agentByOf(a)
     if (by) await agentWrote(by, path, '', text)
     await loadTree()
+    await bindToAgentChat(by, path)
     if (a.quiet !== true) openFile(path)
     return path
   },

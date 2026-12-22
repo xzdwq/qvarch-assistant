@@ -35,7 +35,6 @@ const docked = computed(() => p.mode.value === 'docked')
 const { shown: said, flash: say } = useFlash<string>(4000)
 const acts = chatRoomActions({
   say,
-  targetDir: () => '',
   show: (id) => p.show(id),
   hide: () => (p.room.value = undefined),
   shown: () => p.room.value ?? '',
@@ -102,7 +101,7 @@ const width = computed(() => `${clampPanelWidth(dragged.value ?? p.width.value, 
  * from it; its inner edge's grip — in the gap between it and the sections.
  */
 const SIDE_LOOK: Record<AgentPanelSide, { popup: string; grip: string }> = {
-  left: { popup: 'tw:left-6 tw:animate-[ChatPreview-slide_0.16s_ease-out]', grip: 'tw:-right-7' },
+  left: { popup: 'tw:left-6 tw:animate-[AgentPanel-slide-left_0.16s_ease-out]', grip: 'tw:-right-7' },
   right: { popup: 'tw:right-6 tw:animate-[AgentPanel-slide-right_0.16s_ease-out]', grip: 'tw:-left-7' },
 }
 const side = computed(() => SIDE_LOOK[p.side.value])

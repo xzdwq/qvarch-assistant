@@ -32,6 +32,26 @@ export const chatLink = (room: string, title: string): string => `[${title.repla
 const CHAT_URL = /^qvarch:\/\/chat\/([\w-]{4,64})\/?$/i
 /** A chat's link read: its room (none — not such a link). */
 export const parseChatLink = (url: string): string | undefined => CHAT_URL.exec(url.trim())?.[1]
+/**
+ * A folder of the computer's link (`qvarch://dir/C:/work/app`): the path with `/` for separators, encoded only where a
+ * Markdown link would break (spaces, brackets, `%`). It opens the folder in the system's explorer on this computer.
+ */
+export const dirUrl = (path: string): string =>
+  `qvarch://dir/${encodeURI(path.trim().replace(/\\/g, '/')).replace(/[()]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}`
+const DIR_URL = /^qvarch:\/\/dir\/(\S+)$/i
+/** A folder's link read: its path, Windows ones with `\` again (none — not such a link). */
+export function parseDirLink(url: string): string | undefined {
+  const m = DIR_URL.exec(url.trim())
+  if (!m) return undefined
+  let path: string
+  try {
+    path = decodeURI(m[1])
+  } catch {
+    return undefined
+  }
+  // (a drive's path or a network one is Windows': its separators back)
+  return /^[A-Za-z]:\/|^\/\/[^/]/.test(path) ? path.replace(/\//g, '\\') : path
+}
 const DOC_URL = /^qvarch:\/\/doc\/([0-9a-f-]{36})(?:\?join=([\w-]{4,32}))?(?:#([^\s)]+))?$/i
 /** A shared note's link read: its document, its code, its place (none — not such a link). */
 export function parseDocLink(url: string): { doc: string; join?: string; place?: string } | undefined {

@@ -11,10 +11,9 @@ import { pathOfShared } from './sharedAttachments'
 import { homeless } from './treeFacts'
 import { loadTree } from './vaultTreeStore'
 
-/** Where the actions show their outcome: a message, where new notes go, the chat looked at whole (shown / put away). */
+/** Where the actions show their outcome: a message, the chat looked at whole (shown / put away). */
 export interface ChatRoomActionsHost {
   say: (text: string) => void
-  targetDir: () => string
   show: (room: string) => void
   /** Whatever chat is looked at, put away. */
   hide: () => void
@@ -23,7 +22,7 @@ export interface ChatRoomActionsHost {
 }
 
 /**
- * What a chats' list does with a chat, wherever the list is (the notes' side, the agent panel): opened where it lives
+ * What the chats' list (the agent panel) does with a chat: opened where it lives
  * (its note at its block; a comment — its note at its place; in no note — looked at whole), given a note, forked,
  * deleted. Each says what went wrong.
  */
@@ -58,11 +57,11 @@ export function chatRoomActions(h: ChatRoomActionsHost) {
       fail(e)
     }
   }
-  /** A note made for a chat in none (where new notes go in the tree), the chat going on there. */
+  /** A note made for a chat in none (in the notebook's root), the chat going on there. */
   async function makeNote(r: ChatRoom): Promise<void> {
     try {
       const title = r.title.trim() || 'Чат'
-      const path = await window.qa.vaultCreate(h.targetDir(), 'note', title, `# ${title}\n\n${chatMd(r.id, r.title)}\n`)
+      const path = await window.qa.vaultCreate('', 'note', title, `# ${title}\n\n${chatMd(r.id, r.title)}\n`)
       await loadTree()
       h.hide()
       openFile(path)
@@ -70,7 +69,6 @@ export function chatRoomActions(h: ChatRoomActionsHost) {
       fail(e)
     }
   }
-  const where = () => (h.targetDir() ? `в «${h.targetDir()}»` : 'в корне')
   /** A fork made and looked at. */
   async function fork(r: ChatRoom): Promise<void> {
     try {
@@ -93,6 +91,6 @@ export function chatRoomActions(h: ChatRoomActionsHost) {
       fail(e)
     }
   }
-  return { open, makeNote, fork, remove, where, homeOf }
+  return { open, makeNote, fork, remove }
 }
 export type ChatRoomActions = ReturnType<typeof chatRoomActions>

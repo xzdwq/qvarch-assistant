@@ -271,7 +271,7 @@ export class AgentRunner {
     }
     try {
       // an agent writes in the background (the note one is in never switches), its lines marked as its
-      const ui = <T>(op: string, args: Record<string, unknown>) => this.host.toolCtx.ui<T>(op, { ...args, quiet: true, by: { turn: req.turn, name: req.agentName } })
+      const ui = <T>(op: string, args: Record<string, unknown>) => this.host.toolCtx.ui<T>(op, { ...args, quiet: true, by: { turn: req.turn, name: req.agentName, room: req.room } })
       const vault = this.app.vault
       // a harness turn: its plan and report tools (what they give goes back to the window, which leads the run)
       const files = () => filesOf(vault.tree())

@@ -10,6 +10,8 @@ export interface AgentBy {
   turn: string
   /** The agent's name as the chat shows it. */
   name: string
+  /** The chat the agent works from (the notes it makes are bound to it). */
+  room?: string
 }
 interface TurnWrites {
   /** Each note written → the place of its first change. */
@@ -39,5 +41,6 @@ export function takeTurnWrites(turn: string): TurnWrites {
 /** An agent's call of the window, read: who writes (none — not an agent's). */
 export function agentByOf(a: Record<string, unknown>): AgentBy | undefined {
   const by = a.by as Partial<AgentBy> | undefined
-  return by && typeof by.turn === 'string' && typeof by.name === 'string' && by.name ? { turn: by.turn, name: by.name.slice(0, 80) } : undefined
+  if (!by || typeof by.turn !== 'string' || typeof by.name !== 'string' || !by.name) return undefined
+  return { turn: by.turn, name: by.name.slice(0, 80), ...(typeof by.room === 'string' && by.room ? { room: by.room } : {}) }
 }

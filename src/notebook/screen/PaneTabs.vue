@@ -6,7 +6,10 @@ import AiSignalMark from '@renderer/components/AiSignalMark.vue'
 import { aiSignalOf } from '@renderer/lib/aiSignals'
 import { noteReport, noteRun, runAll, stopRunAll } from '@nb/engine'
 import { docs, isDirty } from '@nb/workspace/noteDocs'
-import { closeTab, layout, toggleSplit, type Pane } from '@nb/workspace/paneLayout'
+import { computed } from 'vue'
+import { closeTab, layout, splitAt, toggleSplit, type Pane } from '@nb/workspace/paneLayout'
+import SideMenuButton from '@renderer/components/SideMenuButton.vue'
+import { areaAtTopEdge, PANEL_SIDE_LOOK, PANEL_SIDES, type RowSide } from '@shared/panelSides'
 import { noteName } from '@nb/domain/notePaths'
 import { useNotebookScreen } from './notebookScreen'
 import { isRunnableText } from '@nb/domain/noteFacts'
@@ -21,10 +24,18 @@ import { isViewTab, viewIcon, viewTitle } from '@nb/workspace/viewTabs'
 
 /**
  * A pane's tab row: its tabs (dragged to reorder or to the other pane), «+»; for the active note — sharing, its
- * comments and links, its report, its variables, «Выполнить всё»; for the last pane — the text's width, the help, the split.
+ * comments and links, its report, its variables, «Выполнить всё»; for the pane at the window's top right corner — the text's
+ * width, the help, where the split is; the notes' side hidden — the button showing it, at that side's corner.
  * (Voice and pictures go in by «@» and by paste / drop in the text.)
  */
-defineProps<{ p: Pane; pi: number }>()
+const props = defineProps<{ p: Pane; pi: number }>()
+
+const split = computed(() => layout.panes.length > 1)
+/** The pane whose tab row reaches the window's top right corner (the panes' own buttons are there). */
+const corner = computed(() => areaAtTopEdge('right', layout.panes.length, layout.splitAt))
+/** The button showing the hidden notes' side: in the tab row at that side's top corner. */
+const showSideAt = (edge: RowSide) => layout.sideHidden && layout.sideAt === edge && props.pi === areaAtTopEdge(edge, layout.panes.length, layout.splitAt)
+const splitAfter = computed(() => (split.value ? [{ label: 'Без разделения', icon: 'x', run: toggleSplit }] : []))
 const { tabs, actions, vars, toast, helpOpen } = useNotebookScreen()
 const { tabDrag, onTabDragStart, onTabDragOver, onTabRowEnd, onTabDrop } = tabs
 const { newNote } = actions
@@ -41,7 +52,7 @@ async function copyNoteReport(path: string): Promise<void> {
 
 <template>
   <div class="tabs tw:flex-none tw:flex tw:items-center tw:gap-2 tw:h-38 tw:pt-0 tw:pr-6 tw:pb-0 tw:pl-4 tw:bg-bg tw:border-b tw:border-b-border">
-    <button v-if="layout.sideHidden && pi === 0" class="tb tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:enabled:bg-white/7 tw:hover:enabled:text-text tw:disabled:opacity-35 tw:[.zoom_&]:inline-flex tw:[.zoom_&]:items-center tw:[.zoom_&]:justify-center tw:[.zoom_&]:h-20 tw:[.zoom_&]:min-w-20 tw:[.zoom_&]:py-0 tw:[.zoom_&]:px-4 tw:[.zoom_&]:border-0 tw:[.zoom_&]:rounded-none tw:[.zoom_&]:bg-transparent tw:[.zoom_&]:text-muted tw:[.zoom_&]:text-[11px] tw:[.zoom_&]:hover:not-enabled:bg-white/8 tw:[.zoom_&]:hover:not-enabled:text-text tw:hover:enabled:not-[.zoom_&]:border-border-3" title="Показать панель" @click="layout.sideHidden = false"><Icon name="sidebar" :size="14" /></button>
+    <button v-if="showSideAt('left')" class="tb tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:enabled:bg-white/7 tw:hover:enabled:text-text tw:disabled:opacity-35 tw:[.zoom_&]:inline-flex tw:[.zoom_&]:items-center tw:[.zoom_&]:justify-center tw:[.zoom_&]:h-20 tw:[.zoom_&]:min-w-20 tw:[.zoom_&]:py-0 tw:[.zoom_&]:px-4 tw:[.zoom_&]:border-0 tw:[.zoom_&]:rounded-none tw:[.zoom_&]:bg-transparent tw:[.zoom_&]:text-muted tw:[.zoom_&]:text-[11px] tw:[.zoom_&]:hover:not-enabled:bg-white/8 tw:[.zoom_&]:hover:not-enabled:text-text tw:hover:enabled:not-[.zoom_&]:border-border-3" title="Показать панель" @click="layout.sideHidden = false"><Icon name="sidebar" :size="14" /></button>
     <div class="tscroll tw:flex-1 tw:min-w-0 tw:flex tw:items-end tw:self-stretch tw:gap-2 tw:overflow-x-auto tw:scrollbar-none">
       <TransitionGroup tag="div" name="tabmv" class="tlist tw:flex tw:items-end tw:gap-2 tw:min-w-0">
       <div
@@ -90,11 +101,12 @@ async function copyNoteReport(path: string): Promise<void> {
         <button v-else class="tb nrun tw:justify-center tw:h-28 tw:border-0 tw:hover:enabled:bg-white/7 tw:hover:enabled:text-text tw:disabled:opacity-35 tw:[.zoom_&]:justify-center tw:[.zoom_&]:h-20 tw:[.zoom_&]:min-w-20 tw:[.zoom_&]:border-0 tw:[.zoom_&]:hover:not-enabled:bg-white/8 tw:[.zoom_&]:hover:not-enabled:text-text tw:inline-flex tw:items-center tw:gap-5 tw:w-auto tw:py-0 tw:px-9 tw:rounded-r2 tw:bg-accent tw:text-on-accent tw:text-[12px] tw:hover:enabled:not-[.zoom_&]:border-border-3" title="Выполнить всё: запускаемые блоки и циклы сверху вниз (данные — сразу); первая ошибка останавливает" @click="runAll(p.active!, docs.get(p.active!)!.text)"><Icon name="play" :size="11" />Выполнить всё</button>
       </template>
     </template>
-    <button v-if="pi === layout.panes.length - 1" class="tb tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:[&&]:hover:enabled:bg-white/7 tw:[&&]:hover:enabled:text-text tw:[&.on]:bg-accent/22 tw:[&.on]:text-accent-fg tw:disabled:opacity-35 tw:[.zoom_&]:inline-flex tw:[.zoom_&]:items-center tw:[.zoom_&]:justify-center tw:[.zoom_&]:h-20 tw:[.zoom_&]:min-w-20 tw:[.zoom_&]:py-0 tw:[.zoom_&]:px-4 tw:[.zoom_&]:border-0 tw:[.zoom_&]:rounded-none tw:[.zoom_&]:not-[&.on]:bg-transparent tw:[.zoom_&]:not-[&.on]:text-muted tw:[.zoom_&]:text-[11px] tw:[.zoom_&]:hover:not-enabled:bg-white/8 tw:[.zoom_&]:hover:not-enabled:text-text tw:hover:enabled:not-[.zoom_&]:border-border-3" :class="{ on: layout.wide }" :title="layout.wide ? 'Обычная ширина текста (820 px)' : 'Текст на всю ширину (с отступами по краям)'" @click="layout.wide = !layout.wide"><Icon name="expand" :size="14" class="tw:rotate-90" /></button>
-    <button v-if="pi === layout.panes.length - 1" class="tb tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:[&&]:hover:enabled:bg-white/7 tw:[&&]:hover:enabled:text-text tw:[&.on]:bg-accent/22 tw:[&.on]:text-accent-fg tw:disabled:opacity-35 tw:[.zoom_&]:inline-flex tw:[.zoom_&]:items-center tw:[.zoom_&]:justify-center tw:[.zoom_&]:h-20 tw:[.zoom_&]:min-w-20 tw:[.zoom_&]:py-0 tw:[.zoom_&]:px-4 tw:[.zoom_&]:border-0 tw:[.zoom_&]:rounded-none tw:[.zoom_&]:not-[&.on]:bg-transparent tw:[.zoom_&]:not-[&.on]:text-muted tw:[.zoom_&]:text-[11px] tw:[.zoom_&]:hover:not-enabled:bg-white/8 tw:[.zoom_&]:hover:not-enabled:text-text tw:hover:enabled:not-[.zoom_&]:border-border-3" :class="{ on: helpOpen }" title="Инструкция: блокнот и тестирование" @click="helpOpen = true"><Icon name="book" :size="14" /></button>
-    <button class="tb tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:[&&]:hover:enabled:bg-white/7 tw:[&&]:hover:enabled:text-text tw:[&.on]:bg-accent/22 tw:[&.on]:text-accent-fg tw:disabled:opacity-35 tw:[.zoom_&]:inline-flex tw:[.zoom_&]:items-center tw:[.zoom_&]:justify-center tw:[.zoom_&]:h-20 tw:[.zoom_&]:min-w-20 tw:[.zoom_&]:py-0 tw:[.zoom_&]:px-4 tw:[.zoom_&]:border-0 tw:[.zoom_&]:rounded-none tw:[.zoom_&]:not-[&.on]:bg-transparent tw:[.zoom_&]:not-[&.on]:text-muted tw:[.zoom_&]:text-[11px] tw:[.zoom_&]:hover:not-enabled:bg-white/8 tw:[.zoom_&]:hover:not-enabled:text-text tw:hover:enabled:not-[.zoom_&]:border-border-3" :class="{ on: layout.panes.length > 1 }" :title="layout.panes.length > 1 ? 'Одна колонка (Ctrl+\\)' : 'Разделить'" @click="toggleSplit">
-      <Icon name="columns" :size="14" />
-    </button>
+    <button v-if="pi === corner" class="tb tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:[&&]:hover:enabled:bg-white/7 tw:[&&]:hover:enabled:text-text tw:[&.on]:bg-accent/22 tw:[&.on]:text-accent-fg tw:disabled:opacity-35 tw:[.zoom_&]:inline-flex tw:[.zoom_&]:items-center tw:[.zoom_&]:justify-center tw:[.zoom_&]:h-20 tw:[.zoom_&]:min-w-20 tw:[.zoom_&]:py-0 tw:[.zoom_&]:px-4 tw:[.zoom_&]:border-0 tw:[.zoom_&]:rounded-none tw:[.zoom_&]:not-[&.on]:bg-transparent tw:[.zoom_&]:not-[&.on]:text-muted tw:[.zoom_&]:text-[11px] tw:[.zoom_&]:hover:not-enabled:bg-white/8 tw:[.zoom_&]:hover:not-enabled:text-text tw:hover:enabled:not-[.zoom_&]:border-border-3" :class="{ on: layout.wide }" :title="layout.wide ? 'Обычная ширина текста (820 px)' : 'Текст на всю ширину (с отступами по краям)'" @click="layout.wide = !layout.wide"><Icon name="expand" :size="14" class="tw:rotate-90" /></button>
+    <button v-if="pi === corner" class="tb tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:[&&]:hover:enabled:bg-white/7 tw:[&&]:hover:enabled:text-text tw:[&.on]:bg-accent/22 tw:[&.on]:text-accent-fg tw:disabled:opacity-35 tw:[.zoom_&]:inline-flex tw:[.zoom_&]:items-center tw:[.zoom_&]:justify-center tw:[.zoom_&]:h-20 tw:[.zoom_&]:min-w-20 tw:[.zoom_&]:py-0 tw:[.zoom_&]:px-4 tw:[.zoom_&]:border-0 tw:[.zoom_&]:rounded-none tw:[.zoom_&]:not-[&.on]:bg-transparent tw:[.zoom_&]:not-[&.on]:text-muted tw:[.zoom_&]:text-[11px] tw:[.zoom_&]:hover:not-enabled:bg-white/8 tw:[.zoom_&]:hover:not-enabled:text-text tw:hover:enabled:not-[.zoom_&]:border-border-3" :class="{ on: helpOpen }" title="Инструкция: блокнот и тестирование" @click="helpOpen = true"><Icon name="book" :size="14" /></button>
+    <template v-if="pi === corner">
+      <SideMenuButton :sides="PANEL_SIDES" :side="split ? layout.splitAt : undefined" icon="columns" :active="split" :title="split ? `Разделено: вторая область ${PANEL_SIDE_LOOK[layout.splitAt].label.toLowerCase()} (Ctrl+\\ — без разделения)` : 'Разделить: где вторая область (Ctrl+\\)'" :after="splitAfter" btn-class="tw:[&&]:w-28 tw:[&&]:h-28 tw:[&&]:rounded-r2" @pick="splitAt" />
+      <button v-if="showSideAt('right')" class="tb tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:enabled:bg-white/7 tw:hover:enabled:text-text tw:disabled:opacity-35 tw:[.zoom_&]:inline-flex tw:[.zoom_&]:items-center tw:[.zoom_&]:justify-center tw:[.zoom_&]:h-20 tw:[.zoom_&]:min-w-20 tw:[.zoom_&]:py-0 tw:[.zoom_&]:px-4 tw:[.zoom_&]:border-0 tw:[.zoom_&]:rounded-none tw:[.zoom_&]:bg-transparent tw:[.zoom_&]:text-muted tw:[.zoom_&]:text-[11px] tw:[.zoom_&]:hover:not-enabled:bg-white/8 tw:[.zoom_&]:hover:not-enabled:text-text tw:hover:enabled:not-[.zoom_&]:border-border-3" title="Показать панель" @click="layout.sideHidden = false"><Icon name="panelRight" :size="14" /></button>
+    </template>
   </div>
 </template>
 

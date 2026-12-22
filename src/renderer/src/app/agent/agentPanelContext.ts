@@ -1,5 +1,6 @@
 import { inject, nextTick, onBeforeUnmount, onMounted, provide, ref, type InjectionKey, type Ref } from 'vue'
-import { AGENT_PANEL_MODES, AGENT_PANEL_SIDES, PANEL_WIDTH, isPanelKey, type AgentPanelMode, type AgentPanelSide } from '@shared/agent/panel'
+import { AGENT_PANEL_MODES, PANEL_WIDTH, isPanelKey, type AgentPanelMode, type AgentPanelSide } from '@shared/agent/panel'
+import { ROW_SIDES } from '@shared/panelSides'
 import { PANEL_GROUPINGS, PANEL_SORTS, type PanelGrouping, type PanelSort } from '@shared/agent/panelList'
 import { storedRef } from '@renderer/lib/storedRef'
 import { openChatsInPanel, roomOf } from '@renderer/lib/chat'
@@ -54,7 +55,7 @@ export function provideAgentPanel(): AgentPanelState {
   const state: AgentPanelState = {
     open,
     mode: oneOf(AGENT_PANEL_MODES, storedRef<AgentPanelMode>('qa.agent.panel.mode', 'popup'), 'popup'),
-    side: oneOf(AGENT_PANEL_SIDES, storedRef<AgentPanelSide>('qa.agent.panel.side', 'left'), 'left'),
+    side: oneOf(ROW_SIDES,storedRef<AgentPanelSide>('qa.agent.panel.side', 'left'), 'left'),
     group: oneOf(PANEL_GROUPINGS, storedRef<PanelGrouping>('qa.agent.panel.group', 'places'), 'places'),
     sort: oneOf(PANEL_SORTS, storedRef<PanelSort>('qa.agent.panel.sort', 'updated'), 'updated'),
     room,

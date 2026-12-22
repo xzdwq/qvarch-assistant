@@ -49,11 +49,14 @@ const removable = computed(() => !isComment(props.room) && !props.room.space)
 
 <template>
   <span class="tw:flex tw:items-center tw:gap-8 tw:min-w-0">
-    <!-- the chat's icon: its emoji, else what it is; its agent at work — a light on the corner -->
-    <span class="tw:relative tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-22 tw:h-22 tw:rounded-r2 tw:border tw:border-border-2 tw:bg-panel tw:text-muted" :class="{ 'tw:border-accent/60': picked }">
+    <!-- the chat's icon: its emoji, else what it is; its AI at work (seen from the list, the chat left) — a green frame pulsing -->
+    <span
+      class="tw:relative tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-22 tw:h-22 tw:rounded-r2 tw:border tw:border-border-2 tw:bg-panel tw:text-muted tw:[&.picked]:border-accent/60 tw:[&.work]:border-up tw:[&.work]:text-up-fg tw:[&.work]:animate-[ChatRoomRow-work_1.6s_ease-in-out_infinite]"
+      :class="{ picked, work: status === 'working' }"
+      :title="status === 'working' ? 'ИИ работает в этом чате' : undefined"
+    >
       <span v-if="emoji.emoji" class="tw:font-emoji tw:text-[13px] tw:leading-none">{{ emoji.emoji }}</span>
       <Icon v-else :name="MARKS[kind].icon ?? (isComment(room) ? 'quote' : 'chat')" :size="12" />
-      <span v-if="status === 'working'" class="tw:absolute tw:-right-3 tw:-bottom-3 tw:w-8 tw:h-8 tw:rounded-full tw:border-2 tw:border-panel tw:bg-accent tw:animate-pulse" title="ИИ работает"></span>
     </span>
     <span class="tw:flex-1 tw:min-w-0 tw:flex tw:flex-col tw:gap-1">
       <span class="tw:flex tw:items-center tw:gap-5 tw:min-w-0">
