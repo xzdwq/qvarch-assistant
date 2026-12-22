@@ -49,10 +49,10 @@ function setTitle(t: string): void {
   body.value = withTitle(body.value, t)
   fence.flush()
 }
-/** A query of the library: its text and connection taken (this block's name kept). */
+/** A query of the library: its text and connection taken (a plain one's — this block's own connection kept; its name too). */
 function take(t: SqlTemplate): void {
   body.value = t.sql
-  fence.patchInfo({ db: t.db })
+  if (t.db) fence.patchInfo({ db: t.db })
 }
 
 // ---------- completion: the connection's schemas, tables, columns (their types beside) ----------
@@ -182,7 +182,7 @@ const planItems = computed<MenuItem[]>(() => [
     <template v-if="!fold || fold.open">
     <div class="bs-bar tw:flex tw:items-center tw:gap-8 tw:min-w-0 tw:whitespace-nowrap tw:flex-wrap">
       <select class="db tw:h-26 tw:min-w-0 tw:py-0 tw:px-6 tw:border tw:border-border tw:rounded-[4px] tw:bg-field tw:text-text tw:[font-style:inherit] tw:[font-variant:inherit] tw:[font-weight:inherit] tw:font-stretch-[inherit] tw:[line-height:inherit] tw:font-[inherit] tw:[&&]:text-[12.5px] tw:max-w-360" :value="parts.info.db ?? ''" :title="conn ? `${kindTitle(conn.kind)} · ${connWhere(conn)}` : 'Через какое подключение'" @change="setDb(($event.target as HTMLSelectElement).value)">
-        <option value="" disabled>{{ dbConns.length ? 'подключение…' : 'нет подключений — ⚙ справа' }}</option>
+        <option v-if="!parts.info.db" value="" disabled>{{ dbConns.length ? 'подключение…' : 'нет подключений — ⚙ справа' }}</option>
         <option v-if="parts.info.db && !conn" :value="parts.info.db">{{ parts.info.db }} — нет здесь (⚙ — добавить)</option>
         <option v-for="c in dbConns" :key="c.id" :value="c.name">{{ c.name }} · {{ kindTitle(c.kind) }} · {{ connWhere(c) }}{{ c.prod ? ' · прод' : '' }}</option>
       </select>

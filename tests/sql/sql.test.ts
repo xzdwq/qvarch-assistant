@@ -7,7 +7,7 @@ import ExcelJS from 'exceljs'
 import { rowsXlsx } from '../../src/main/tableFiles/xlsx'
 import { rowsCsv } from '../../src/shared/tableData'
 import { formatCode } from '../../src/shared/codeformat'
-import { bindSql, guardSql, rowsAsObjects, sqlTemplates, sqlTitle, withTitle } from '../../src/shared/sql'
+import { bindSql, guardSql, rowsAsObjects, sqlFromTable, sqlTemplates, sqlTitle, withTitle } from '../../src/shared/sql'
 import { testDir } from '../testTemp'
 import { erCatalogOf, readEr } from '../../src/main/sql/erCatalog'
 
@@ -115,14 +115,22 @@ describe('formatting a query', () => {
 })
 
 describe('the library: the notebook\'s queries', () => {
-  it('each ```sql db=… block with its title (the first comment), plain ```sql — not', () => {
-    const text = ['# Запросы', '```sql db=app-dev name=items', '-- Позиции заказа', 'select * from items', '```', '```sql', 'select 1', '```', '```sql db=local', 'select count(*) from items', '```'].join('\n')
+  it('each ```sql block: one to a database with its title (the first comment), a plain one named by its info line', () => {
+    const text = ['# Запросы', '```sql db=app-dev name=items', '-- Позиции заказа', 'select * from items', '```', '```sql', 'select 1', '```', '```sql db=local', 'select count(*) from items', '```', '```sql Активные люди', 'select * from hr.person p', '```', '```sql', '', '```', '```sqlite', 'select 2', '```'].join('\n')
     const t = sqlTemplates('Работа/Запросы.md', text)
-    expect(t.map((x) => [x.title, x.db, x.line])).toEqual([
-      ['Позиции заказа', 'app-dev', 2],
-      ['select count(*) from items', 'local', 9],
+    expect(t.map((x) => [x.title, x.db, x.line, x.from])).toEqual([
+      ['Позиции заказа', 'app-dev', 2, 'items'],
+      ['select 1', '', 6, undefined],
+      ['select count(*) from items', 'local', 9, 'items'],
+      ['Активные люди', '', 12, 'hr.person'],
     ])
     expect(t[0].name).toBe('items')
+  })
+  it('the table a query reads: the first `from` met — past subqueries, comments, strings and the note’s values', () => {
+    expect(sqlFromTable('select * from (select id from inner_t) x join b on true')).toBe('inner_t')
+    expect(sqlFromTable("-- from comments\nselect 'from strings', {{ from.value }} from \"My Schema\" . \"Orders\" o")).toBe('"My Schema"."Orders"')
+    expect(sqlFromTable("/* it's from here */ with recursive r as (select 1) select * from r")).toBe('r')
+    expect(sqlFromTable('select 1')).toBeUndefined()
   })
   it('the title set, changed, taken away', () => {
     expect(withTitle('select 1', 'Один')).toBe('-- Один\nselect 1')

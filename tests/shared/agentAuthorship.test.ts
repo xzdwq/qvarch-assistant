@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agentLineMarks, agentLinesAfter, firstWrittenLine, lineHash } from '../../src/shared/notebook/agentLines'
+import { agentLineMarks, firstWrittenLine, followMarks, keptOfMarks, lineHash, marksAfterAgent, marksOfKept, unchangedLines } from '../../src/shared/notebook/agentLines'
 import { docLink, linkParts, parseDocLink, placeKey, placeLine, withPlaces } from '../../src/shared/notebook/links'
 import { SharedText } from '../../src/shared/transport/sharedText'
 
@@ -7,27 +7,53 @@ describe('the lines an agent wrote in a personal note', () => {
   it('its new lines are its; lines of signs only are nobody’s; a line changed is no longer its', () => {
     const before = '# План\nсвоё\n'
     const after = '# План\nсвоё\n\n## Итог\n```work\nperiod: this-week\n```\n---\n'
-    const kept = agentLinesAfter({}, before, after, 'ИИ · a')
-    expect([...agentLineMarks(after, kept)]).toEqual([
+    const marks = marksAfterAgent(new Map(), before, after, 'ИИ · a')
+    expect([...agentLineMarks(after, marks)]).toEqual([
       [3, 'ИИ · a'],
       [4, 'ИИ · a'],
       [5, 'ИИ · a'],
     ])
     const edited = after.replace('## Итог', '## Итог недели')
-    expect([...agentLineMarks(edited, kept).keys()]).toEqual([4, 5])
+    expect([...agentLineMarks(edited, followMarks(after, edited, marks)).keys()]).toEqual([4, 5])
   })
   it('a blank line between two of its lines is its too (one run); one before a person’s line is not', () => {
     const after = 'своё\n\nпервая\n\nвторая\n\nещё своё\n'
-    const kept = agentLinesAfter({}, 'своё\n\nещё своё\n', after, 'ИИ')
-    expect([...agentLineMarks(after, kept).keys()].sort()).toEqual([2, 3, 4])
+    const marks = marksAfterAgent(new Map(), 'своё\n\nещё своё\n', after, 'ИИ')
+    expect([...agentLineMarks(after, marks).keys()].sort()).toEqual([2, 3, 4])
+  })
+  it('a line typed by a person the same as the agent’s elsewhere is the person’s', () => {
+    const agentText = 'план\n```sql\nselect\n```\n'
+    const marks = marksAfterAgent(new Map(), 'план\n', agentText, 'ИИ')
+    expect([...agentLineMarks(agentText, marks).keys()]).toEqual([1, 2])
+    // the person's own query below, its «select» the same as the agent's: the person's
+    const own = `${agentText}\`\`\`sql\nselect\nfrom\n\`\`\`\n`
+    expect([...agentLineMarks(own, followMarks(agentText, own, marks)).keys()]).toEqual([1, 2])
+  })
+  it('the marks follow their lines: lines put in above, a line moved away from its neighbours', () => {
+    const text = 'своё\nот агента\nещё своё'
+    const marks = marksAfterAgent(new Map(), 'своё\nещё своё', text, 'ИИ')
+    const more = 'новое\nсвоё\n\nот агента\nещё своё'
+    expect([...followMarks(text, more, marks)]).toEqual([[3, 'ИИ']])
+  })
+  it('kept by places: a mark holds only while its line has the text marked; an old record — a text met once only', () => {
+    const text = 'своё\nот агента\nselect'
+    const kept = keptOfMarks(text, new Map([[1, 'ИИ'], [2, 'ИИ']]))
+    expect(kept).toEqual({ [`1:${lineHash('от агента')}`]: 'ИИ', [`2:${lineHash('select')}`]: 'ИИ' })
+    expect([...marksOfKept(text, kept)]).toEqual([[1, 'ИИ'], [2, 'ИИ']])
+    expect([...marksOfKept('своё\nот агента!\nselect', kept)]).toEqual([[2, 'ИИ']])
+    const old = { [lineHash('от агента')]: 'ИИ', [lineHash('select')]: 'ИИ' }
+    expect([...marksOfKept('select\nот агента\nselect', old)]).toEqual([[1, 'ИИ']])
+  })
+  it('the same lines matched in order; a big change matched by its ends only', () => {
+    expect([...unchangedLines('a\nb\nc\nd', 'a\nx\nc\nb\nd')].sort((p, q) => p[0] - q[0])).toEqual([
+      [0, 0],
+      [2, 2],
+      [3, 4],
+    ])
   })
   it('the place a change starts: its first new line with words', () => {
     expect(firstWrittenLine('# A\nb\n', '# A\nb\n\n---\n## Итоги\nтекст\n')).toBe('## Итоги')
     expect(firstWrittenLine('a', 'a\n```\n')).toBeUndefined()
-  })
-  it('the record keeps only what the text still has', () => {
-    const kept = agentLinesAfter({ [lineHash('старое')]: 'x' }, '', 'новое', 'y')
-    expect(kept).toEqual({ [lineHash('новое')]: 'y' })
   })
 })
 

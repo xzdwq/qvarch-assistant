@@ -138,10 +138,12 @@ function putTime(start: Ms, end: Ms): void {
   const [first, ...rest] = text.value.split('\n')
   text.value = [withTime(first, parseCtx(), formatHM(start), formatHM(end)), ...rest].join('\n')
 }
-// the range the line names, told out (the timeline's band follows it); none — no time in the line
+// the range the line names, told out (the timeline's band follows it); none — no time in the line. At once too: the
+// line kept as left (back from another section) brings its band back
 watch(
   () => (timed.value && finalDay.value === props.day ? `${range.value.start}|${range.value.end}` : ''),
   (k) => emit('range', k ? { start: range.value.start, end: range.value.end } : null),
+  { immediate: true },
 )
 /** The wheel: up — later (the next day), down — earlier. */
 const dirOf = (e: WheelEvent) => ((Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX) < 0 ? 1 : -1)

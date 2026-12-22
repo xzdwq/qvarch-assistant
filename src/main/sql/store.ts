@@ -188,7 +188,7 @@ export class SqlStore {
         } catch {
           continue
         }
-        const list = /```\s*sql\b[^\n]*\bdb=/i.test(text) ? sqlTemplates(n.path, text) : []
+        const list = /^(?:`{3,}|~{3,})\s*sql(?![\w-])/im.test(text) ? sqlTemplates(n.path, text) : []
         this.cache.set(n.path, { mtime, list })
         out.push(...list)
       }

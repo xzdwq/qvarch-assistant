@@ -7,6 +7,7 @@ import { BUNDLE_EXT, MAX_BUNDLE, parseBundle } from '../../shared/docBundle'
 import { isEmoji } from '../../shared/emoji'
 import { toVaultEntryKind } from '../../shared/vault'
 import { docAiOf } from '../../shared/agent/docAi'
+import { KEPT_KEY } from '../../shared/notebook/agentLines'
 import type { AppContext } from '../app/appContext'
 import { TraceServer } from '../traceServer'
 import { isExportFormat } from '../../shared/notebook/noteExport'
@@ -43,8 +44,8 @@ export function registerNotebookIpc(app: AppContext): void {
   handle('vaultGraph', () => vault.notebookGraph())
   handle('vaultAgentLines', (_e, p) => vault.agentLines(str(p)))
   handle('vaultSetAgentLines', (_e, p, lines) => {
-    // (hash → name, both short strings: anything else is not kept)
-    const clean = Object.fromEntries(Object.entries(lines && typeof lines === 'object' ? (lines as Record<string, unknown>) : {}).filter((e): e is [string, string] => /^[0-9a-z]{1,8}$/.test(e[0]) && typeof e[1] === 'string' && e[1].length <= 80))
+    // (line:hash → name, both short strings: anything else is not kept)
+    const clean = Object.fromEntries(Object.entries(lines && typeof lines === 'object' ? (lines as Record<string, unknown>) : {}).filter((e): e is [string, string] => KEPT_KEY.test(e[0]) && typeof e[1] === 'string' && e[1].length <= 80))
     vault.setAgentLines(str(p), clean)
   })
   handle('vaultDocAi', (_e, p) => vault.docAi(str(p)))
