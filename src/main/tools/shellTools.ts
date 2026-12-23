@@ -18,6 +18,7 @@ export function shellTools(c: ToolCtx): McpTool[] {
   return [
     {
       name: 'ssh_sessions',
+      touches: () => [{ kind: 'guide', op: 'read', ref: '', label: 'сессии SSH' }],
       access: 'read',
       description: toolDoc({
         does: 'Сохранённые сессии SSH пользователя; id сессии — в блок оболочки ```bash run ssh=<id> name=…',

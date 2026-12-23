@@ -1,12 +1,12 @@
 /// <reference types="vite/client" />
-import { isAppSection, type AppSection, type SectionSaid } from '../../../shared/appSections'
+import type { AppSection, SectionSaid } from '../../../shared/appSections'
 import type { MenuPlaces } from '../../../shared/places'
 import type { SectionModule } from './sectionModule'
 import { BENCH_TOOLS } from './tools/benchTools'
 
 /**
- * The window's sections, found by the build: every `app/<id>/section.ts` is one (its `section`). A file that gives
- * none, or a folder not among the ids main knows (`APP_SECTIONS`), is said by `sectionModuleFiles` (the tests fail).
+ * The window's sections, found by the build: every `app/<id>/section.ts` is one (its `section`; its folder names it).
+ * There is no list of ids elsewhere. A file that gives none is said by `sectionModuleFiles` (the tests fail).
  */
 const FOUND = import.meta.glob<SectionModule | undefined>('./*/section.ts', { eager: true, import: 'section' })
 const idOf = (file: string): string => file.split('/')[1]
@@ -17,11 +17,11 @@ export const sectionModuleFiles = (): ReadonlyArray<{ file: string; id: string; 
 export type Section = SectionModule & { id: AppSection }
 /** The sections, in their order. */
 export const SECTIONS: readonly Section[] = Object.entries(FOUND)
-  .flatMap(([file, s]) => {
-    const id = idOf(file)
-    return s && isAppSection(id) ? [{ ...s, id }] : []
-  })
+  .flatMap(([file, s]) => (s ? [{ ...s, id: idOf(file) }] : []))
   .sort((a, b) => a.order - b.order)
+
+/** There is such a section (a remembered or an asked id may name one gone). */
+export const isAppSection = (x: unknown): x is AppSection => typeof x === 'string' && SECTIONS.some((s) => s.id === x)
 
 /** A section's module (every id has one — the tests check it). */
 export function sectionOf(id: AppSection): Section {

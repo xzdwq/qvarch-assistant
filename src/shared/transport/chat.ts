@@ -66,6 +66,12 @@ export interface ChatAgent {
 }
 /** Who wrote a message, as shown: the agent, else the person. */
 export const authorName = (m: Pick<ChatMessage, 'author' | 'agent'>): string => m.agent?.name ?? m.author.name
+/** The reactions on a message in a line, each with who put it («👍 Анна; ❤ Борис»; none — ''). */
+export const reactionsLine = (m: Pick<ChatMessage, 'reactions'>): string =>
+  Object.entries(m.reactions ?? {})
+    .filter(([, who]) => who.length)
+    .map(([emoji, who]) => `${emoji} ${who.map((d) => d.name).join(', ')}`)
+    .join('; ')
 /** Who wrote it, as told apart (an agent and its owner are two). */
 export const authorKey = (m: Pick<ChatMessage, 'author' | 'agent'>): string => m.agent?.id ?? m.author.id
 /** An agent's chain step at most (kept as given). */

@@ -20,6 +20,10 @@ export interface SpecState {
   /** The areas whose rules hold (`ruleAreas`). */
   areas: readonly ToolArea[]
   doc: boolean
+  /** The document still has the name it was made with. */
+  untitledDoc?: boolean
+  /** The question is a reaction put on the agent's message. */
+  reaction?: boolean
   places: boolean
   projectRules: boolean
   memory?: 'write' | 'read'
@@ -37,6 +41,8 @@ export function holds(w: When, s: SpecState): boolean {
   if (w.access && !w.access.includes(s.access)) return false
   if (w.area && !w.area.some((a) => s.areas.includes(a))) return false
   if (w.doc !== undefined && w.doc !== s.doc) return false
+  if (w.untitledDoc !== undefined && w.untitledDoc !== !!s.untitledDoc) return false
+  if (w.reaction !== undefined && w.reaction !== !!s.reaction) return false
   if (w.places !== undefined && w.places !== s.places) return false
   if (w.projectRules !== undefined && w.projectRules !== s.projectRules) return false
   if (w.memory !== undefined && w.memory !== s.memory) return false

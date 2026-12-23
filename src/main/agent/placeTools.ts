@@ -15,6 +15,7 @@ export function placeTools(roots: readonly string[]): McpTool[] {
   return [
     {
       name: 'fs_list',
+      atHand: true,
       access: 'read',
       areas: ['core'],
       description: toolDoc({ does: `Содержимое папки компьютера, открытой этому чату (${where})`, returns: 'файлы и папки (папки помечены «/»)', rules: ['places.read'] }),
@@ -27,6 +28,7 @@ export function placeTools(roots: readonly string[]): McpTool[] {
     },
     {
       name: 'fs_read',
+      atHand: true,
       access: 'read',
       areas: ['core'],
       description: toolDoc({ does: 'Прочитать текстовый файл из папки чата по частям (двоичные и очень большие не читаются)', returns: 'часть текста и откуда читать дальше', rules: ['places.read'] }),
@@ -35,6 +37,7 @@ export function placeTools(roots: readonly string[]): McpTool[] {
     },
     {
       name: 'fs_find',
+      atHand: true,
       access: 'read',
       areas: ['core'],
       description: toolDoc({

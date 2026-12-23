@@ -3,6 +3,7 @@ import { docRunOf, docRunsOf, DOC_RUNS_MAX, runWhoOf, withRun, type DocRun } fro
 import { docAiOf } from '../../src/shared/agent/docAi'
 import { PromptWatch } from '../../src/shared/shell/promptWatch'
 import * as engine from '../../src/notebook/engine'
+import { runnableKind } from '../../src/notebook/blocks/specs'
 import { setRunApi } from '../../src/notebook/engine/runApi'
 import { takeRunWaited } from '../../src/notebook/engine/runWaits'
 
@@ -103,7 +104,7 @@ describe('the journal of runs', () => {
   afterEach(() => engine.setRunJournalHost(undefined))
   it('a block run by hand and by the AI: who, which block, how it ended', async () => {
     const text = '# T\n\n```ts run name=total\nreturn 1\n```\n'
-    const block = { kind: 'code' as const, info: { lang: 'ts', run: true, lib: false, name: 'total' }, body: 'return 1', line: 3 }
+    const block = { kind: runnableKind('code'), info: { lang: 'ts', run: true, lib: false, name: 'total' }, body: 'return 1', line: 3 }
     await engine.runBlockAt('j/a.md', text, block)
     const item = engine.runItemNamed(text, 'total')!
     await engine.runItemWhereItStands('j/a.md', text, item, { by: 'ai', at: Date.now(), who: 'Claude' })

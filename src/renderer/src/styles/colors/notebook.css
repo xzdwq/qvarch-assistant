@@ -157,8 +157,6 @@
   /* the buttons over a picture */
   --image-tool-bg: rgba(15, 17, 23, 0.78);
   --image-tool-fg: #e6e9f2;
-  /* the open tab's top highlight */
-  --pane-tab-on-edge: rgba(255, 255, 255, 0.06);
   /* the SQL library's popover, the notebook's toast */
   --sql-library-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
   --notebook-toast-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);

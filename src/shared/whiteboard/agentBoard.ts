@@ -1,5 +1,5 @@
 import { IMAGE_REL } from '../vault'
-import { DEFAULT_INK, isLineKind, itemId, SHAPES, type Board, type BoardItem, type ShapeItem, type ShapeKind, type TextItem } from './model'
+import { DEFAULT_INK, isDarkPaper, isLineKind, itemId, SHAPES, type Board, type BoardItem, type ShapeItem, type ShapeKind, type TextItem } from './model'
 
 /**
  * A board as an AI agent reads and draws it: what is on it in a line each (the ink as strokes counted — it is the
@@ -30,6 +30,8 @@ const SHAPE_KINDS: ReadonlySet<string> = new Set(SHAPES.map((s) => s.kind))
 export const SHAPES_SAID = SHAPES.map((s) => `${s.kind} (${s.label.toLowerCase()})`).join(', ')
 const TEXT_SIZE = 20
 const BOX = { w: 160, h: 80 }
+/** The room a label keeps from its shape's edge. */
+const LABEL_PAD = 8
 /** A text's box, as near as can be told without measuring it (the board measures it again when it is edited). */
 const textBox = (text: string, size: number) => {
   const lines = text.split('\n')
@@ -37,56 +39,104 @@ const textBox = (text: string, size: number) => {
 }
 const r1 = (n: number) => Math.round(n * 10) / 10
 
-/** A text item at x, y. */
-function textItem(text: string, x: number, y: number, size: number, color: string): TextItem {
-  return { id: itemId(), type: 'text', x: r1(x), y: r1(y), text, size, color, ...textBox(text, size) }
+/**
+ * What the window knows of drawing on this board: a text's real box (the board's font) and the ink that shows on its
+ * paper (light on a dark one). Without the window — an estimate and the file's default ink.
+ */
+export interface BoardLook {
+  measure: (text: string, size: number) => { w: number; h: number }
+  ink: string
+}
+const ESTIMATED: BoardLook = { measure: textBox, ink: DEFAULT_INK }
+/** The texts of the asks (labels and texts alone) at the size each is drawn — what the window measures. */
+export const textsOf = (asks: readonly DrawAsk[]): Array<{ text: string; size: number }> =>
+  asks.filter((a) => !a.image && a.text?.trim()).map((a) => ({ text: a.text!, size: a.size ?? TEXT_SIZE }))
+
+/** Where a shape's label stands: the part of its box it fits in, below it, or over a line's middle (none). */
+const textAreaOf = (kind: ShapeKind): readonly [number, number] | 'below' | undefined => {
+  const s = SHAPES.find((x) => x.kind === kind)
+  return s && 'text' in s ? s.text : undefined
+}
+
+/** A text item at x, y, of its box. */
+function textItem(text: string, x: number, y: number, size: number, color: string, box: { w: number; h: number }): TextItem {
+  return { id: itemId(), type: 'text', x: r1(x), y: r1(y), text, size, color, w: box.w, h: box.h }
+}
+
+/** An ask's items; `tight` — its label does not fit its shape (said back: the size it needs). */
+interface Made {
+  items: BoardItem[]
+  tight?: string
+}
+
+/** A shape's label: centred in the part of its box it stands in (below an actor; over a line's middle), checked to fit. */
+function labelOf(a: DrawAsk, kind: ShapeKind, w: number, h: number, color: string, look: BoardLook): Made {
+  const size = a.size ?? TEXT_SIZE
+  const t = look.measure(a.text!, size)
+  const area = textAreaOf(kind)
+  if (area === 'below') return { items: [textItem(a.text!, a.x + w / 2 - t.w / 2, a.y + h + LABEL_PAD, size, color, t)] }
+  const item = textItem(a.text!, a.x + w / 2 - t.w / 2, a.y + h / 2 - t.h / 2, size, color, t)
+  if (!area) return { items: [item] }
+  const [fw, fh] = area
+  if (t.w <= w * fw - 2 * LABEL_PAD && t.h <= h * fh - 2 * LABEL_PAD) return { items: [item] }
+  const need = { w: Math.max(w, Math.ceil((t.w + 2 * LABEL_PAD) / fw)), h: Math.max(h, Math.ceil((t.h + 2 * LABEL_PAD) / fh)) }
+  const said = a.text!.replace(/\s+/g, ' ').slice(0, 30)
+  return { items: [item], tight: `${kind} ${r1(w)}×${r1(h)}: подпись «${said}» не помещается — нужно не меньше ${need.w}×${need.h} (или текст короче, size меньше)` }
 }
 
 /** Each ask, by what it is: the items it makes (an error — said back, nothing drawn). */
-const MAKERS: ReadonlyArray<{ is: (a: DrawAsk) => boolean; make: (a: DrawAsk) => BoardItem[] }> = [
+const MAKERS: ReadonlyArray<{ is: (a: DrawAsk) => boolean; make: (a: DrawAsk, look: BoardLook) => Made }> = [
   {
     is: (a) => !!a.image,
     make: (a) => {
       if (!IMAGE_REL.test(a.image!)) throw new Error(`Картинка доски — файл хранилища .images/… (media_add), а не «${a.image}»`)
-      return [{ id: itemId(), type: 'image', x: r1(a.x), y: r1(a.y), w: a.w ?? 320, h: a.h ?? 240, src: a.image! }]
+      return { items: [{ id: itemId(), type: 'image', x: r1(a.x), y: r1(a.y), w: a.w ?? 320, h: a.h ?? 240, src: a.image! }] }
     },
   },
   {
     is: (a) => !!a.shape,
-    make: (a) => {
+    make: (a, look) => {
       if (!SHAPE_KINDS.has(a.shape!)) throw new Error(`Нет фигуры «${a.shape}». Есть: ${SHAPES_SAID}`)
       const kind = a.shape as ShapeKind
       const line = isLineKind(kind)
       if (line && !a.to) throw new Error(`${kind}: нужен конец to: [x, y]`)
       const w = line ? a.to![0] - a.x : (a.w ?? BOX.w)
       const h = line ? a.to![1] - a.y : (a.h ?? BOX.h)
-      const color = a.color ?? DEFAULT_INK
+      const color = a.color ?? look.ink
       const shape: ShapeItem = { id: itemId(), type: 'shape', kind, x: r1(a.x), y: r1(a.y), w: r1(w), h: r1(h), color, width: 2, ...(a.fill && !line ? { fill: a.fill } : {}), ...(a.dash ? { dash: true } : {}) }
-      if (!a.text?.trim()) return [shape]
-      // (a label: centred in the box; on a line — over its middle)
-      const size = a.size ?? TEXT_SIZE
-      const t = textBox(a.text, size)
-      return [shape, textItem(a.text, a.x + w / 2 - t.w / 2, a.y + h / 2 - t.h / 2, size, color)]
+      if (!a.text?.trim()) return { items: [shape] }
+      const label = labelOf(a, kind, w, h, color, look)
+      return { items: [shape, ...label.items], tight: label.tight }
     },
   },
   {
     is: (a) => !!a.text?.trim(),
-    make: (a) => [textItem(a.text!, a.x, a.y, a.size ?? TEXT_SIZE, a.color ?? DEFAULT_INK)],
+    make: (a, look) => {
+      const size = a.size ?? TEXT_SIZE
+      return { items: [textItem(a.text!, a.x, a.y, size, a.color ?? look.ink, look.measure(a.text!, size))] }
+    },
   },
 ]
 
-/** The asks drawn on the board: the new board and the ids made, an ask each (all or nothing: one wrong — an error). */
-export function drawOnBoard(board: Board, asks: readonly DrawAsk[]): { board: Board; ids: string[][] } {
+/**
+ * The asks drawn on the board: the new board, the ids made (an ask each) and the labels that do not fit their shapes
+ * (`tight`, «N. …» by the ask's number). All or nothing: one wrong ask — an error.
+ */
+export function drawOnBoard(board: Board, asks: readonly DrawAsk[], look: BoardLook = ESTIMATED): { board: Board; ids: string[][]; tight: string[] } {
   const made = asks.map((a, i) => {
     if (!Number.isFinite(a.x) || !Number.isFinite(a.y)) throw new Error(`Элемент ${i + 1}: нужны числа x и y`)
     const maker = MAKERS.find((m) => m.is(a))
     if (!maker) throw new Error(`Элемент ${i + 1}: нужно shape, text или image`)
-    return maker.make(a)
+    return maker.make(a, look)
   })
   // (pictures under everything else, as the board keeps them)
-  const items = made.flat()
+  const items = made.flatMap((m) => m.items)
   const pictures = items.filter((i) => i.type === 'image')
-  return { board: { ...board, items: [...pictures, ...board.items, ...items.filter((i) => i.type !== 'image')] }, ids: made.map((list) => list.map((i) => i.id)) }
+  return {
+    board: { ...board, items: [...pictures, ...board.items, ...items.filter((i) => i.type !== 'image')] },
+    ids: made.map((m) => m.items.map((i) => i.id)),
+    tight: made.flatMap((m, i) => (m.tight ? [`${i + 1}. ${m.tight}`] : [])),
+  }
 }
 
 /** The board without these items; the ids not found. */
@@ -103,13 +153,20 @@ const SAID: { [K in Exclude<BoardItem['type'], 'ink'>]: (i: Extract<BoardItem, {
   image: (im) => `${im.id} · картинка ${im.src} ${r1(im.x)},${r1(im.y)} ${r1(im.w)}×${r1(im.h)}`,
 }
 
-/** What is on the board, a line an item; its extent (where to draw next — right of it or under it). */
+/** The board's paper as the agent is told of it: on a dark one — light lines and text, dark fills (or none). */
+export const paperSaid = (board: Board) =>
+  isDarkPaper(board.bg.color)
+    ? `Бумага тёмная (${board.bg.color}): линии и текст — светлые (без color так и рисуется), заливка — тёмная или без неё`
+    : `Бумага светлая (${board.bg.color})`
+
+/** What is on the board, a line an item; its paper; its extent (where to draw next — right of it or under it). */
 export function boardText(board: Board): string {
   const ink = board.items.filter((i) => i.type === 'ink').length
   const lines = board.items.flatMap((i) => (i.type === 'ink' ? [] : [(SAID[i.type] as (x: BoardItem) => string)(i)]))
   const ext = extentOf(board)
   return [
     lines.length || ink ? `Элементов: ${board.items.length}${ink ? ` (штрихов от руки: ${ink})` : ''}` : 'Доска пуста',
+    paperSaid(board),
     ext ? `Занято: x ${r1(ext.x0)}…${r1(ext.x1)}, y ${r1(ext.y0)}…${r1(ext.y1)}` : '',
     ...lines,
   ]

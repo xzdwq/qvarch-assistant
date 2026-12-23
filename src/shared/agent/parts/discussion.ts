@@ -5,8 +5,11 @@ import { parts, tag } from '../spec/text'
 /** The discussion before the question — people and agents alike, «Name: text» — as many messages as fit. */
 
 const MESSAGE_MAX = 4000
-/** A message's words (a long one cut), its attachment in a line. */
-export const messageWords = (m: PackMessage): string => `${m.text.length > MESSAGE_MAX ? `${m.text.slice(0, MESSAGE_MAX)}…` : m.text}${m.attach ? `\n  ${m.attach}` : ''}`
+/** A message's words (a long one cut) — or the reaction it is; its attachment and the reactions on it, a line each. */
+export const messageWords = (m: PackMessage): string => {
+  const words = m.reaction ? `[реакция «${m.reaction.emoji}» на сообщение перед этим]` : m.text.length > MESSAGE_MAX ? `${m.text.slice(0, MESSAGE_MAX)}…` : m.text
+  return `${words}${m.attach ? `\n  ${m.attach}` : ''}${m.reactions ? `\n  реакции: ${m.reactions}` : ''}`
+}
 const line = (m: PackMessage) => `${m.name}: ${messageWords(m)}`
 
 /** The discussion said: its summary, the latest messages before the question that fit its share; how many were left out. */

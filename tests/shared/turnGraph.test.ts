@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { touchesOf } from '../../src/shared/agent/touches'
+import { notesWritten, TOUCH_KINDS, touchesOf as touchesOfTool } from '../../src/shared/agent/touches'
 import { leafGone, leafTarget, mainOp, radialLayout, turnGraph } from '../../src/shared/agent/turnGraph'
 import { docTurnOf, docAiOf } from '../../src/shared/agent/docAi'
+import { everyTool } from '../agent/everyTool'
+
+// The real tools: each says itself what its call touches
+const TOOLS = everyTool()
+const touchesOf = (name: string, a: Record<string, unknown>, doc: string, ok: boolean, step: number) =>
+  touchesOfTool(TOOLS.find((t) => t.name === name) ?? { name }, a, doc, ok, step)
 
 const DOC = 'Работа/Релиз.md'
 const turn = (id: string, at: number, calls: Array<[string, Record<string, unknown>, boolean?]>, error?: string) =>
@@ -17,6 +23,29 @@ describe('what a turn touched', () => {
     expect(touchesOf('note_run', { path: 'Тесты', block: 'login' }, DOC, false, 3)[0]).toMatchObject({ kind: 'component', op: 'run', ref: 'Тесты.md#login', ok: false })
     expect(touchesOf('jira_issue', { key: 'ABC-2' }, DOC, true, 4)[0]).toMatchObject({ kind: 'jira', ref: 'qvarch://jira/ABC-2' })
     expect(touchesOf('some_new_tool', {}, DOC, true, 5)[0]).toMatchObject({ kind: 'tool', label: 'some_new_tool' })
+  })
+})
+
+describe('every tool’s own `touches`', () => {
+  it('a note deleted or moved away — its call says the note is gone', () => {
+    expect(touchesOf('note_delete', { path: 'A' }, DOC, true, 0).every((s) => s.gone)).toBe(true)
+    expect(touchesOf('note_create', { path: 'A' }, DOC, true, 0).some((s) => s.gone)).toBe(false)
+  })
+  it('a note renamed in the turn after it was written: the turn’s note — under its new name, the old one gone', () => {
+    const steps: Array<[string, Record<string, unknown>]> = [
+      ['doc_section', { heading: 'Схема' }],
+      ['note_move', { path: 'Работа/Релиз', name: 'План релиза' }],
+      ['note_move', { path: 'Доски/Схема.qboard', folder: 'Архив', name: 'Старая' }],
+    ]
+    const touches = steps.flatMap(([tool, a], i) => touchesOf(tool, a, DOC, true, i))
+    expect(touches.filter((t) => !t.gone).map((t) => t.ref)).toEqual([`${DOC}#Схема`, 'Работа/План релиза.md', 'Архив/Старая.qboard'])
+    expect(notesWritten(touches)).toEqual(['Работа/План релиза.md', 'Архив/Старая.qboard'])
+  })
+  it('answers for any arguments (even none) with known kinds', () => {
+    for (const t of TOOLS.filter((x) => x.touches)) {
+      const seen = touchesOfTool(t, {}, DOC, true, 0)
+      for (const s of seen) expect(TOUCH_KINDS, t.name).toContain(s.kind)
+    }
   })
 })
 

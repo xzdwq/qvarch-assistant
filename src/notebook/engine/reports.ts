@@ -2,7 +2,7 @@ import { blockSpec, isRunnableKind, runnableSpec, type RunnableKind } from '../b
 import type { BlockInfo } from '../domain/blockInfo'
 import { fencedBlocksOf } from '../domain/noteBlocks'
 import { cutText, indentText, momentText, STATE_MARK, tookText } from './reportText'
-import { BLOCK_RUNNERS } from './runners'
+import { runnerOf } from './runners'
 import { hiddenMask, runForModel } from './hiddenValues'
 import { noteRun } from './runStore'
 import type { LoopRun, PassRun, RunState } from './runTypes'
@@ -26,7 +26,7 @@ export function blockReport(path: string, key: string, kind: RunnableKind, info:
   const title = `${spec.reportTitle ?? spec.title} «${info.name ?? key}»${info.skip ? ' (не участвует в «Выполнить всё»)' : ''}`
   if (!r) return `⏸ ${title} — не запускался`
   const brief = !!opts.brief
-  const runner = BLOCK_RUNNERS[kind]
+  const runner = runnerOf(kind)
   const ctx = { info, body, brief }
   const out = [`${stateMark(r.state, info.soft)} ${title} — ${runner.reportHeadline(r, ctx)}`, ...(runner.reportDetails?.(r, ctx) ?? [])]
   if (r.error) out.push(brief ? `Ошибка: ${cutText(r.error.split('\n')[0], 300)}` : `Ошибка:\n${indentText(cutText(r.error.split('\n').slice(0, 14).join('\n'), 2000))}`)

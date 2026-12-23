@@ -1,7 +1,27 @@
 import { inject, provide, reactive, ref, watch, type InjectionKey, type Ref } from 'vue'
 import type { PublicSettings, SettingsPatch, UiPrefs } from '@shared/types'
 import { settingsFormFrom, settingsPatchFrom, type SettingsForm } from '@shared/settingsForm'
-import { readSettingsCategory, rememberSettingsCategory, type SettingsCategoryId } from './settingsCategories'
+import { SETTINGS_PAGES, settingsPageOf } from './settingsPages'
+
+const CATEGORY_KEY = 'qa.settingsCat'
+/** The section open last time (the first one when unknown — gone since, say). */
+function readSettingsCategory(): string {
+  const first = SETTINGS_PAGES[0]?.id ?? ''
+  try {
+    const v = localStorage.getItem(CATEGORY_KEY)
+    return v && settingsPageOf(v) ? v : first
+  } catch {
+    return first
+  }
+}
+/** Remembers the open section for the next time. */
+function rememberSettingsCategory(id: string): void {
+  try {
+    localStorage.setItem(CATEGORY_KEY, id)
+  } catch {
+    // not remembered — fine
+  }
+}
 
 /** What every settings section shares: the form, the interface prefs, the open section and the ways to keep them. */
 export interface SettingsContext {
@@ -10,7 +30,8 @@ export interface SettingsContext {
   f: SettingsForm
   /** What the interface shows — applied at once, every window follows. */
   ui: UiPrefs
-  cat: Ref<SettingsCategoryId>
+  /** The open section (its module's id — app/settings/pages/<id>). */
+  cat: Ref<string>
   saved: Ref<boolean>
   saveError: Ref<string>
   /** Keeps the whole form (and a newly typed Jira secret). */
@@ -25,7 +46,7 @@ const SETTINGS_CONTEXT: InjectionKey<SettingsContext> = Symbol('settings')
 export function provideSettingsContext(initial: PublicSettings, onChanged: (s: PublicSettings) => void): SettingsContext {
   const f = reactive(settingsFormFrom(initial))
   const ui = reactive<UiPrefs>(JSON.parse(JSON.stringify(initial.ui)) as UiPrefs)
-  const cat = ref<SettingsCategoryId>(readSettingsCategory())
+  const cat = ref(readSettingsCategory())
   watch(cat, (v) => rememberSettingsCategory(v))
   const saved = ref(false)
   const saveError = ref('')

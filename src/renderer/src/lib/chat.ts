@@ -8,6 +8,8 @@ import { onServerEvents, type ServerEventHandlers } from './serverEvents'
 import { historyOf, roomOfLocal, type LocalChat, type LocalPost } from '@shared/transport/localChat'
 import { changeLocal, dropLocal, isLocal, loadLocals, localChat, localChats, makeLocal, postToLocal } from './localChatRooms'
 import { countReaction } from './quickReactions'
+import { reactionsPut } from '@shared/agent/trigger'
+import type { DeviceInfo } from '@shared/transport/protocol'
 import { serverCall, serverOnline, useTransport } from './transport'
 import { nextWaitingSeq, replySeqFor, waitingMessage, type ChatCacheData } from '@shared/transport/chatOffline'
 import { startChatCache } from './chatCache'
@@ -324,20 +326,30 @@ export function tellTyping(room: string): void {
   typedAt.set(room, now)
   void serverCall('chat.typing', { room }).catch(() => undefined)
 }
+/** Who hears a reaction put — by anyone (one's agents: a reaction on an agent's question may be an answer to it). */
+type ReactionHearer = (m: ChatMessage, emoji: string, by: DeviceInfo) => void
+const reactionHearers = new Set<ReactionHearer>()
+export function onReactionPut(hear: ReactionHearer): () => void {
+  reactionHearers.add(hear)
+  return () => reactionHearers.delete(hear)
+}
 /** A reaction of this device's on a message put / taken back (already its — taken back); one put — counted. */
 export async function toggleReaction(m: ChatMessage, emoji: string): Promise<void> {
   const mine = !!m.reactions?.[emoji]?.some((d) => d.id === chatMe.value)
   if (!mine) countReaction(emoji)
-  if (!isHeld(m.room)) return edited(await serverCall('chat.react', { room: m.room, seq: m.seq, emoji, on: !mine }))
-  // a local chat: one's own reactions kept here
-  const reactions = { ...m.reactions, [emoji]: mine ? [] : [meInfo()] }
-  const next = { ...m, reactions }
-  await changeLocal(m.room, (c) => ({ ...c, messages: mergeMessages(c.messages, [next]) }))
-  edited(next)
+  if (!isHeld(m.room)) edited(await serverCall('chat.react', { room: m.room, seq: m.seq, emoji, on: !mine }))
+  else {
+    // a local chat: one's own reactions kept here
+    const next = { ...m, reactions: { ...m.reactions, [emoji]: mine ? [] : [meInfo()] } }
+    await changeLocal(m.room, (c) => ({ ...c, messages: mergeMessages(c.messages, [next]) }))
+    edited(next)
+  }
 }
-/** A message changed (its reactions): shown anew in its room — no unread, no notice. */
+/** A message changed (its reactions): shown anew in its room — no unread, no notice; the reactions put — heard. */
 function edited(m: ChatMessage): void {
+  const put = reactionsPut(messages.value.get(m.room)?.find((x) => x.seq === m.seq), m)
   if (messages.value.has(m.room)) setMessages(m.room, mergeMessages(messages.value.get(m.room)!, [m]))
+  for (const p of put) for (const hear of reactionHearers) hear(m, p.emoji, p.by)
   const r = roomOf(m.room)
   if (r?.last?.seq === m.seq) setRoom({ ...r, last: m })
 }

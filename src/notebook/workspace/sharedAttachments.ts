@@ -1,5 +1,5 @@
 import { watch } from 'vue'
-import { boardBlocksOf, boardMd } from '@nb/blocks/board/model'
+import { boardBlocksOf, withBoardDoc } from '@nb/blocks/board/model'
 import { formatOf, sharedDocOfFile } from '@shared/transport/sharedFormats'
 import { toB64 } from '@shared/transport/sharedText'
 import { docTitleOf, ROLE_RIGHTS } from '@shared/transport/space'
@@ -59,7 +59,7 @@ async function attachAll(): Promise<void> {
       try {
         const doc = await attachBoard(b.path, sh.space, sp.kind)
         const now = docs.get(path)!.text
-        if (doc && now.includes(b.src)) setText(path, now.replace(b.src, boardMd(b.path, b.mode, doc)))
+        if (doc && now.includes(b.src)) setText(path, now.replace(b.src, withBoardDoc(b.src, doc)))
       } catch (e) {
         console.warn('shared board:', (e as Error).message)
       } finally {

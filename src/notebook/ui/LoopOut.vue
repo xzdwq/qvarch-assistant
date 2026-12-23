@@ -11,7 +11,7 @@ import Icon from '@renderer/components/Icon.vue'
 import Markdown from '@renderer/components/Markdown.vue'
 import MenuButton from '@renderer/components/MenuButton.vue'
 import RunView from './RunView.vue'
-import { BLOCK_VIEWS } from './blockViews'
+import { runnableViewOf } from './blockViews'
 
 /**
  * A block inside a loop, under it: its results over the loop's passes, shown one of three ways (kept in the block's
@@ -21,7 +21,7 @@ import { BLOCK_VIEWS } from './blockViews'
 const props = defineProps<{ path: string; loopKey: string; kind: RunnableKind; blockKey: string; name?: string; out?: LoopOutMode; onMode: (out: LoopOutMode | undefined) => void }>()
 const lr = computed(() => noteRun(props.path).loops[props.loopKey])
 /** How a pass's result reads (a text, rows, an answer, a value). */
-const shape = computed(() => BLOCK_VIEWS[props.kind].passResult)
+const shape = computed(() => runnableViewOf(props.kind).passResult)
 /** A text per pass (a template): its texts are shown together, always. */
 const tpl = computed(() => shape.value === 'markdown')
 /** How it is shown: a template — together, always. */

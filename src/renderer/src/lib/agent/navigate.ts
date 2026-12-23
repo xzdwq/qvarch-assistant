@@ -1,5 +1,5 @@
 import type { AppContextSnapshot } from '@shared/agent/appContext'
-import { isAppSection } from '@shared/appSections'
+import { isAppSection } from '../../app/sectionModules'
 import { openPlace } from '../views'
 import { viewOf } from '../../app/sectionViews'
 import { snapshotNow } from './appContextSources'

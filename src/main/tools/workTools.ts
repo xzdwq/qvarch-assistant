@@ -13,6 +13,7 @@ import { isAiDraft } from '../../shared/tracker/aiBlocks'
 import { JIRA_KEY } from '../../shared/jira'
 import { clipText } from '../../shared/agent/clip'
 import { jiraIssueLink, jiraIssueText, type JiraCommentsRead } from '../../shared/agent/jiraIssueText'
+import { TOUCH } from '../../shared/agent/touches'
 
 const hm = (t: number) => new Date(t).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
 const hours = (ms: number) => `${Math.floor(ms / 3_600_000)} ч ${String(Math.round((ms % 3_600_000) / 60_000)).padStart(2, '0')} мин`
@@ -36,6 +37,7 @@ export function workTools(c: ToolCtx): McpTool[] {
   return [
     {
       name: 'jira_issue',
+      touches: (a) => (TOUCH.s(a.key) ? TOUCH.jiraKey(TOUCH.s(a.key)) : [{ kind: 'search', op: 'search', ref: TOUCH.s(a.query), label: `Jira «${TOUCH.cut(TOUCH.s(a.query), 30)}»` }]),
       access: 'read',
       description: toolDoc({
         does: 'Прочитать задачу Jira целиком (из Jira сейчас — и не из синхронизации: закрытую, другого проекта) или найти по тексту среди синхронизированных',
@@ -60,6 +62,7 @@ export function workTools(c: ToolCtx): McpTool[] {
     },
     {
       name: 'work_today',
+      touches: (a) => [{ kind: 'work', op: 'read', ref: TOUCH.s(a.day), label: TOUCH.s(a.day) ? `работа ${TOUCH.s(a.day)}` : 'работа сегодня' }],
       access: 'read',
       description: toolDoc({ does: 'Плашки таймлайна дня', returns: 'id, время, ссылка на событие для документа, задача, ряд, чья (Outlook, черновик ИИ)', rules: ['work.lanes'] }),
       inputSchema: { type: 'object', properties: { ...dayArg } },
@@ -74,6 +77,7 @@ export function workTools(c: ToolCtx): McpTool[] {
     },
     {
       name: 'work_period',
+      touches: (a) => [{ kind: 'work', op: 'read', ref: TOUCH.s(a.period), label: `работа: ${TOUCH.s(a.period) || [TOUCH.s(a.from), TOUCH.s(a.to)].join('–')}` }],
       access: 'read',
       description: toolDoc({ does: 'Итоги работы за период', not: 'показа итогов в документе — там компонент work', returns: 'всего, по дням, по видам, по задачам и готовый компонент work для документа' }),
       inputSchema: { type: 'object', properties: { period: { type: 'string', enum: WORK_PERIODS.map((p) => p.id) }, from: { type: 'string', description: 'custom: YYYY-MM-DD' }, to: { type: 'string', description: 'custom: YYYY-MM-DD' } } },
@@ -96,6 +100,7 @@ export function workTools(c: ToolCtx): McpTool[] {
     },
     {
       name: 'work_track',
+      touches: (a) => [{ kind: 'work', op: 'write', ref: TOUCH.s(a.key), label: TOUCH.s(a.label) || TOUCH.s(a.key) || 'работа' }],
       access: 'write',
       description: toolDoc({
         does: 'Учесть время своей работы: запись сегодня по этой задаче или с этим названием, идущую или законченную не больше 30 минут назад, продлить до текущего времени, иначе создать от текущего момента (15 мин); ничего не удаляет и не переносит',

@@ -35,10 +35,10 @@ const copy = () => void navigator.clipboard.writeText(props.m.text).then(() => f
 
 <template>
   <div class="tw:group/msg tw:flex tw:items-end tw:gap-6" :data-msg="`${m.room}:${m.seq}`" :class="[mine ? 'tw:flex-row-reverse' : 'tw:flex-row', first ? 'tw:mt-8' : 'tw:mt-2']" @dblclick="!readonly && emit('reply', m)">
-    <!-- an agent's answer reads as a document: the whole width, a line on its side (no bubble's tail) -->
+    <!-- an agent's answer reads as a document: the whole width, a line on its side; the last of a group — the tail, as everyone's -->
     <div
       class="bubble tw:relative tw:min-w-0 tw:py-6 tw:px-12"
-      :class="m.agent ? 'agent tw:flex-1 tw:rounded-[8px] tw:border-l-2 tw:border-l-accent/45' : ['tw:max-w-[78%] tw:rounded-[16px]', { mine, tail: last, 'tw:rounded-br-[5px]': mine && last, 'tw:rounded-bl-[5px]': !mine && last }]"
+      :class="m.agent ? ['agent tw:flex-1 tw:rounded-[8px] tw:border-l-2 tw:border-l-accent/45', { tail: last, 'tw:rounded-bl-[3px]': last }] : ['tw:max-w-[78%] tw:@max-[450px]/chatwall:max-w-full tw:rounded-[16px]', { mine, tail: last, 'tw:rounded-br-[5px]': mine && last, 'tw:rounded-bl-[5px]': !mine && last }]"
     >
       <div v-if="first && (!mine || branch)" class="tw:flex tw:items-center tw:gap-6 tw:mb-1 tw:text-[11.5px] tw:font-semibold">
         <span v-if="!mine" class="tw:inline-flex tw:items-center tw:gap-4 tw:text-accent-fg" :title="m.agent ? `ИИ участника ${m.author.name}` : undefined"><Icon v-if="m.agent" name="sparkles" :size="11" />{{ authorName(m) }}</span>
@@ -69,8 +69,11 @@ const copy = () => void navigator.clipboard.writeText(props.m.text).then(() => f
           {{ e }}<span class="tw:text-muted tw:font-data tw:text-[11px]">{{ who.length }}</span>
         </button>
       </div>
-      <!-- the corner's buttons: answer, the reactions to put (shown on hover, and while open); over the next message's bubble -->
-      <span v-if="!readonly" class="tw:absolute tw:z-2 tw:-bottom-8 tw:flex tw:gap-2 tw:opacity-0 tw:group-hover/msg:opacity-100 tw:has-[.on]:opacity-100" :class="mine ? 'tw:-left-8 tw:flex-row-reverse' : 'tw:-right-8'">
+      <!-- a narrow chat: the time inside the bubble, not a column beside it -->
+      <span v-if="last" class="tw:hidden tw:@max-[450px]/chatwall:block tw:mt-2 tw:text-right tw:text-dim tw:text-[10.5px] tw:font-data tw:leading-none" :title="new Date(m.at).toLocaleString('ru-RU')">{{ hm(m.at) }}</span>
+      <!-- the corner's buttons: answer, the reactions to put (shown on hover, and while open); over the next message's
+           bubble, at its left on every message — the time stays free on the right -->
+      <span v-if="!readonly" class="tw:absolute tw:z-2 tw:-bottom-8 tw:-left-6 tw:flex tw:flex-row-reverse tw:gap-2 tw:opacity-0 tw:group-hover/msg:opacity-100 tw:has-[.on]:opacity-100">
         <button v-if="m.text" class="tw:inline-flex tw:items-center tw:justify-center tw:w-22 tw:h-22 tw:p-0 tw:border tw:border-border-2 tw:rounded-full tw:bg-pop tw:text-muted tw:hover:text-text tw:[&.on]:text-up-fg" :class="{ on: copied }" :title="copied ? 'Скопировано' : 'Копировать текст'" @click="copy">
           <Icon :name="copied ? 'check' : 'copy'" :size="12" />
         </button>
@@ -82,7 +85,7 @@ const copy = () => void navigator.clipboard.writeText(props.m.text).then(() => f
         </button>
       </span>
     </div>
-    <span class="tw:flex-none tw:pb-2 tw:text-dim tw:text-[10.5px] tw:font-data tw:opacity-0 tw:group-hover/msg:opacity-100" :class="{ 'tw:opacity-100': last }" :title="new Date(m.at).toLocaleString('ru-RU')">{{ hm(m.at) }}</span>
+    <span class="tw:flex-none tw:@max-[450px]/chatwall:hidden tw:pb-2 tw:text-dim tw:text-[10.5px] tw:font-data tw:opacity-0 tw:group-hover/msg:opacity-100" :class="{ 'tw:opacity-100': last }" :title="new Date(m.at).toLocaleString('ru-RU')">{{ hm(m.at) }}</span>
     <ReactionPicker v-if="!readonly" v-model:open="picking" :anchor="addBtn" @pick="react" />
   </div>
 </template>

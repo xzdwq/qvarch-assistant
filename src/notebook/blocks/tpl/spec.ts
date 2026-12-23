@@ -4,7 +4,7 @@ import { heightPerLine } from '../detectors'
 import { TPL_GUIDE } from './ai'
 
 /** A text by a template (```md template name=…): Markdown with {{ values }}, published filled. */
-export const tplSpec: RunnableBlockSpec<'tpl'> = {
+export const spec: RunnableBlockSpec<'tpl'> = {
   kind: 'tpl',
   title: 'Шаблон',
   reportTitle: 'Текст по шаблону',
@@ -28,6 +28,8 @@ export const tplSpec: RunnableBlockSpec<'tpl'> = {
   commands: [
     {
       id: 'tpl',
+      order: 110,
+      group: 'data',
       title: 'Текст по шаблону',
       hint: 'Markdown с {{ значениями }}: эмодзи, жирный, списки, таблицы — заполняется данными и копируется с оформлением; в цикле — текст на каждый проход',
       icon: 'note',

@@ -108,10 +108,10 @@ function touchedBy(into: Touch[], doc: () => string, tools: McpTool[]): McpTool[
       const at = step++
       try {
         const out = await t.run(a)
-        into.push(...touchesOf(t.name, a, doc(), true, at))
+        into.push(...touchesOf(t, a, doc(), true, at))
         return out
       } catch (e) {
-        into.push(...touchesOf(t.name, a, doc(), false, at))
+        into.push(...touchesOf(t, a, doc(), false, at))
         throw e
       }
     },

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { DOC_TAB } from '@renderer/lib/tabLook'
 import { computed } from 'vue'
 import type { TabGroup } from '@shared/browser'
 import { tabControls } from '@shared/extensions/controls'
@@ -34,8 +35,8 @@ function onMiddle(): void {
 
 <template>
   <div
-    class="tab sitem tw:group/tab tw:flex tw:items-center tw:gap-7 tw:h-30 tw:pt-0 tw:pr-6 tw:pb-0 tw:pl-10 tw:rounded-[6px_6px_0_0] tw:text-muted tw:text-[12px] tw:cursor-pointer tw:select-none tw:touch-none tw:hover:not-[&.on]:not-[&.dragging]:bg-white/4 tw:hover:not-[&.on]:text-text tw:[&.on]:not-[&.dragging]:bg-panel tw:[&.on]:text-text-hi tw:[&.dragging]:bg-accent/16 tw:[&.grouped]:shadow-[inset_0_-2px_0_var(--tg)] tw:[&.drop]:outline-2 tw:[&.drop]:outline-accent tw:[&.drop]:-outline-offset-2"
-    :class="[pinned ? 'pinned tw:relative tw:flex-none tw:w-36 tw:justify-center tw:px-0' : 'tw:flex-[0_1_200px] tw:w-200 tw:min-w-90', { on: active, dragging: tabDrag?.id === id, asleep: t?.asleep, grouped: !!group, drop: groupDrop?.tab === id }]"
+    class="tab sitem tw:group/tab tw:flex tw:items-center tw:gap-7 tw:h-30 tw:pt-0 tw:pr-6 tw:pb-0 tw:pl-10 tw:text-[12px] tw:cursor-pointer tw:select-none tw:touch-none tw:[&.dragging]:bg-accent/16 tw:[&.on.dragging]:bg-accent/16 tw:[&.grouped]:shadow-[inset_0_-2px_0_var(--tg)] tw:[&.drop]:outline-2 tw:[&.drop]:outline-accent tw:[&.drop]:-outline-offset-2"
+    :class="[DOC_TAB, pinned ? 'pinned tw:relative tw:flex-none tw:w-36 tw:justify-center tw:px-0' : 'tw:flex-[0_1_200px] tw:w-200 tw:min-w-90', { on: active, dragging: tabDrag?.id === id, asleep: t?.asleep, grouped: !!group, drop: groupDrop?.tab === id }]"
     :style="group ? { '--tg': `var(--tab-group-${group.color})` } : undefined"
     :data-id="id"
     data-span="1"

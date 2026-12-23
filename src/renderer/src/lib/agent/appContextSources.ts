@@ -1,9 +1,9 @@
 import type { AppContextSnapshot, AreaSnapshot } from '@shared/agent/appContext'
-import { isAppSection, type AppSection } from '@shared/appSections'
+import type { AppSection } from '@shared/appSections'
 import { focusedArea, split } from '../appSplit'
 import { curPane } from '@nb/workspace/paneLayout'
 import { view } from '../views'
-import { sectionOf } from '../../app/sectionModules'
+import { isAppSection, sectionOf } from '../../app/sectionModules'
 import { viewOf } from '../../app/sectionViews'
 
 /** A section as the agent is told of it: its name and what is open there — its module says (nothing asked of main). */

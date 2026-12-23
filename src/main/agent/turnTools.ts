@@ -21,6 +21,7 @@ import { chatTools } from './chatTools'
 import { applyEdits, editsOf, TEXT_EDIT_PROPS, TEXT_EDITS_PROP } from '../../shared/agent/textEdits'
 import type { McpTool } from '../mcp'
 import { noteArg } from '../tools/toolArgs'
+import { TOUCH } from '../../shared/agent/touches'
 
 /**
  * The tools of one agent's turn: the app's tools (MCP's) and the turn's own — the note the chat is in, its links,
@@ -115,6 +116,8 @@ export function turnTools(c: TurnToolsCtx): McpTool[] {
   const own: McpTool[] = [
     {
       name: 'doc_read',
+      touches: (_a, doc) => [{ kind: 'doc', op: 'read', ref: doc, label: TOUCH.noteName(doc) }],
+      atHand: true,
       access: 'read',
       description: toolDoc({ does: 'Текущий документ — в котором идёт обсуждение', when: 'в контексте он обрезан или мог измениться', returns: 'свежий текст' }),
       inputSchema: { type: 'object', properties: { offset: OFFSET } },
@@ -125,6 +128,12 @@ export function turnTools(c: TurnToolsCtx): McpTool[] {
     },
     {
       name: 'link_read',
+      touches: (a) => {
+        const raw = TOUCH.s(a.link)
+        const l = TOUCH.linkRefOf(raw)
+        return raw ? [TOUCH.linked[l.kind](l)] : []
+      },
+      atHand: true,
       access: 'read',
       description: toolDoc({
         does: 'Открыть ссылку: [[Заметка]], [[Заметка#Раздел]], общую заметку, задачу Jira, событие, файл, чат; http(s)-адрес — прочитать без вкладки (через профиль браузера, скрипты страницы не выполняются)',
@@ -139,6 +148,7 @@ export function turnTools(c: TurnToolsCtx): McpTool[] {
     ...kbTools({ profile: c.profile, tree: c.tree, kb: c.kb, graph: c.graph, related: c.related, read, docPath: c.req.doc?.path }),
     {
       name: 'chat_history',
+      touches: () => [{ kind: 'chat', op: 'read', ref: '', label: 'история чата' }],
       access: 'read',
       description: toolDoc({ does: 'Более ранние сообщения обсуждения — не вошедшие в контекст', returns: 'сообщения «Имя: текст»' }),
       inputSchema: { type: 'object', properties: { count: { type: 'number', description: 'Сколько (по умолчанию 50)' }, skip: { type: 'number', description: 'Сколько последних пропустить' } } },
@@ -152,6 +162,8 @@ export function turnTools(c: TurnToolsCtx): McpTool[] {
     },
     {
       name: 'doc_section',
+      touches: (a, doc) => [{ kind: 'section', op: 'write', ref: `${doc}#${TOUCH.s(a.heading).replace(/^#+\s*/, '')}`, label: TOUCH.s(a.heading).replace(/^#+\s*/, '') }],
+      atHand: true,
       access: 'doc',
       description: toolDoc({ does: 'Записать в текущий документ раздел «## heading»: есть — заменить его текст, нет — добавить в конец', returns: 'ссылка на раздел [[Документ#Раздел]]' }),
       inputSchema: { type: 'object', properties: { heading: { type: 'string' }, text: { type: 'string' } }, required: ['heading', 'text'] },
@@ -167,6 +179,8 @@ export function turnTools(c: TurnToolsCtx): McpTool[] {
     },
     {
       name: 'doc_edit',
+      touches: (_a, doc) => [{ kind: 'doc', op: 'write', ref: doc, label: TOUCH.noteName(doc) }],
+      atHand: true,
       access: 'doc',
       description: toolDoc({ does: 'Точечная правка текущего документа — как note_edit', returns: 'изменено или почему нет' }),
       inputSchema: { type: 'object', properties: { ...TEXT_EDIT_PROPS, edits: TEXT_EDITS_PROP } },
@@ -179,6 +193,8 @@ export function turnTools(c: TurnToolsCtx): McpTool[] {
     },
     {
       name: 'doc_memory',
+      touches: () => [{ kind: 'memory', op: 'write', ref: '', label: 'память документа' }],
+      atHand: true,
       access: 'doc',
       description: toolDoc({ does: `Переписать память текущего документа целиком — пунктами, до ${DOC_MEMORY_MAX} знаков, сохраняя дописанное людьми; не пересказ обсуждения`, returns: 'обновлена или чем её успели изменить' }),
       inputSchema: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] },
@@ -195,6 +211,7 @@ export function turnTools(c: TurnToolsCtx): McpTool[] {
     },
     {
       name: 'share_to_chat',
+      touches: (a) => TOUCH.note('write', TOUCH.s(a.path)),
       access: 'write',
       description: toolDoc({ does: 'Дать заметку участникам чата: ссылкой на общую (не общая — станет общей, участники читают по ссылке) или копией файлом', returns: 'link — ссылка: вставь её в ответ; file — отправлено' }),
       inputSchema: { type: 'object', properties: { path: NOTE_PATH, mode: { type: 'string', enum: ['link', 'file'] }, text: { type: 'string', description: 'Подпись к файлу' } }, required: ['path'] },
@@ -206,6 +223,7 @@ export function turnTools(c: TurnToolsCtx): McpTool[] {
     },
     {
       name: 'folder_create',
+      touches: (a) => [{ kind: 'folder', op: 'write', ref: [TOUCH.s(a.folder), TOUCH.s(a.name)].filter(Boolean).join('/'), label: TOUCH.s(a.name) }],
       access: 'write',
       description: toolDoc({ does: 'Создать папку для своей работы (документы исследования, сводки)', returns: 'путь' }),
       inputSchema: { type: 'object', properties: { folder: { type: 'string', description: 'Где («» — папка ИИ из настроек)' }, name: { type: 'string' } }, required: ['name'] },
@@ -218,6 +236,7 @@ export function turnTools(c: TurnToolsCtx): McpTool[] {
     },
     {
       name: 'tools_find',
+      atHand: true,
       access: 'read',
       description: toolDoc({ does: 'Найти инструменты приложения под задачу', returns: 'имя и строка описания каждого; без параметров — области' }),
       inputSchema: { type: 'object', properties: { query: { type: 'string', description: 'Слова задачи' }, area: { type: 'string', enum: [...TOOL_AREAS], description: 'Все инструменты области' } } },
@@ -225,6 +244,7 @@ export function turnTools(c: TurnToolsCtx): McpTool[] {
     },
     {
       name: 'tools_load',
+      atHand: true,
       access: 'read',
       description: toolDoc({ does: 'Подключить нужные инструменты: вызывать их — со следующего шага', returns: 'их полное описание, параметры, правила их областей и данные, о которых правила говорят' }),
       inputSchema: { type: 'object', properties: { names: { type: 'array', items: { type: 'string' }, description: 'Имена из tools_find' }, area: { type: 'string', enum: [...TOOL_AREAS], description: 'Все инструменты области' } } },

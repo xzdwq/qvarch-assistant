@@ -1,4 +1,5 @@
-import { fenceBodyLines } from '../../domain/fence'
+import { fenceBodyLines, withBodyField } from '../../domain/fence'
+import { BLOCK_H } from '../../domain/blockInfo'
 
 /** How a board stands in a note: only shown (always whole), or drawn on right there. */
 export const BOARD_MODES = ['view', 'edit'] as const
@@ -29,3 +30,15 @@ export function boardBlocksOf(text: string): Array<{ src: string; path: string; 
 }
 /** How the board stands in the note. */
 export const boardModeOf = (src: string): BoardMode => ((BOARD_MODES as readonly string[]).includes(field(src, 'mode')) ? (field(src, 'mode') as BoardMode) : 'view')
+/** The block's text showing the board by its shared document (the rest of it as it was). */
+export const withBoardDoc = (src: string, doc: string) => withBodyField(src, 'doc', doc)
+/** The block's text standing so (the rest of it — its path, document, height — as it was). */
+export const withBoardMode = (src: string, mode: BoardMode) => withBodyField(src, 'mode', mode === 'edit' ? 'edit' : '')
+
+/** The board's height in the note, px (`height:` — its bottom edge dragged; none — the default), within a block's bounds. */
+export const BOARD_H = 480
+export function boardHeightOf(src: string): number {
+  const n = Number(field(src, 'height'))
+  return n > 0 ? Math.round(Math.min(BLOCK_H.max, Math.max(BLOCK_H.min, n))) : BOARD_H
+}
+export const withBoardHeight = (src: string, px: number) => withBodyField(src, 'height', String(Math.round(px)))

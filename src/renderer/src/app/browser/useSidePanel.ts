@@ -5,7 +5,7 @@ import { pointerTravel } from '../../lib/cssZoom'
 import { askedPanel } from '../../lib/browserPanelAsk'
 import type { PanelMode } from '@shared/browser/sidePanel'
 
-export { PANEL_MODES, type PanelMode } from '@shared/browser/sidePanel'
+export type { PanelMode } from '@shared/browser/sidePanel'
 const REC = 'qa.browser.rec'
 
 /** The side panel at the right: open or not and its width (remembered, dragged), its mode, «Проверка»'s news. */

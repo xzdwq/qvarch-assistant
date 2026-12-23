@@ -1,5 +1,5 @@
 import { computed, type ComputedRef } from 'vue'
-import type { RunnableKind } from '@nb/blocks/specs'
+import { runnableKind as runnable, type BlockKind } from '@nb/blocks/specs'
 import type { BlockInfo } from '@nb/domain/blockInfo'
 import type { FenceParts } from '@nb/domain/fence'
 import { blockRunKey } from '@nb/domain/noteBlocks'
@@ -11,7 +11,8 @@ import { doc } from '@nb/workspace/noteDocs'
  * A runnable block's run as its component sees it: its key, its last run (in a loop — the pass shown), run / stop
  * where it stands, its report, the values it sees.
  */
-export function useBlockRun(props: { path: string; line: number }, kind: RunnableKind, block: { info: ComputedRef<BlockInfo>; current: () => FenceParts }) {
+export function useBlockRun(props: { path: string; line: number }, ownKind: BlockKind, block: { info: ComputedRef<BlockInfo>; current: () => FenceParts }) {
+  const kind = runnable(ownKind)
   const key = computed(() => blockRunKey(block.info.value.name, kind, props.line, block.info.value.id))
   const run = computed<BlockRun | undefined>(() => noteRun(props.path).runs[key.value])
   const noteText = () => doc(props.path).text

@@ -3,7 +3,7 @@ import { moduleRules } from '../../src/main/mcpTools'
 import { findTools, loadedText, toolBrief, toolsToLoad, type FoundTool } from '../../src/shared/agent/toolFinder'
 
 const all: FoundTool[] = [
-  { name: 'tools_find', areas: ['core'], description: 'Найти инструменты.' },
+  { name: 'tools_find', areas: ['core'], atHand: true, description: 'Найти инструменты.' },
   { name: 'http_save', areas: ['http'], description: 'Создать запрос в разделе HTTP или изменить: поля.', inputSchema: { properties: { id: {}, url: {} }, required: ['url'] } },
   { name: 'http_run', areas: ['http'], description: 'Выполнить сохранённый запрос раздела HTTP.' },
   { name: 'term_run', areas: ['terminal'], description: 'Выполнить команду в терминале приложения.' },

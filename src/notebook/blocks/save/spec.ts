@@ -4,7 +4,7 @@ import { saveMd } from './model'
 import { SAVE_GUIDE } from './ai'
 
 /** «Сохранить в файл» (```save): a variable kept as a file each run, when it changed. */
-export const saveSpec: RunnableBlockSpec<'save'> = {
+export const spec: RunnableBlockSpec<'save'> = {
   kind: 'save',
   title: 'Сохранить в файл',
   detect: { by: 'fence', matches: ({ info }) => info.lang === 'save' },
@@ -18,6 +18,8 @@ export const saveSpec: RunnableBlockSpec<'save'> = {
   commands: [
     {
       id: 'save',
+      order: 130,
+      group: 'run',
       title: 'Сохранить в файл',
       hint: 'Каждый прогон — новый файл с переменной (Excel / CSV / JSON / текст), только если данные изменились',
       icon: 'download',

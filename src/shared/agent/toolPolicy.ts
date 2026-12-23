@@ -14,23 +14,21 @@ export interface ToolMeta {
   areas?: readonly ToolArea[]
   /** None — by its access: reading is read, the rest — write. A function — by the call's arguments (and what it changes). */
   risk?: ToolRisk | ((args: Record<string, unknown>) => ToolRisk | Promise<ToolRisk>)
+  /**
+   * Always in the model's context (the tool says it of itself): the way to the others (tools_find, tools_load), a link
+   * opened, the chat's document and folders, a harness run's own. Every other tool is there only once loaded.
+   */
+  atHand?: boolean
 }
 
 export const areasOf = (t: Pick<ToolMeta, 'areas'>): readonly ToolArea[] => t.areas ?? ['notebook']
 /** A group of tools put in an area (a tool that says its own areas keeps them). */
 export const inArea = <T extends Omit<ToolMeta, 'areas'> & { areas?: readonly ToolArea[] }>(area: ToolArea, tools: readonly T[]): T[] => tools.map((t) => (t.areas ? t : { ...t, areas: [area] }))
 
-/**
- * The tools always at hand: the way to the others (found — `tools_find`, loaded by name — `tools_load`), a link
- * opened, the chat's document and folders (made only when it has them), a harness run's own. Every other tool is in
- * the model's context only once loaded.
- */
-export const ALWAYS_TOOLS = ['tools_find', 'tools_load', 'link_read', 'doc_read', 'doc_section', 'doc_edit', 'doc_memory', 'fs_list', 'fs_find', 'fs_read', 'harness_plan', 'harness_report', 'harness_guides_read'] as const
-const ALWAYS: ReadonlySet<string> = new Set(ALWAYS_TOOLS)
-
-/** The tools of a step: the ones always at hand and the ones the agent loaded. */
-export function activeToolNames(all: readonly ToolMeta[], loaded: ReadonlySet<string>): Set<string> {
-  return new Set(all.filter((t) => ALWAYS.has(t.name) || loaded.has(t.name)).map((t) => t.name))
+/** The tools of a step: the ones always at hand (`atHand`) and the ones the agent loaded. */
+export function activeToolNames(all: readonly ToolMeta[], loaded: readonly string[] | ReadonlySet<string>): Set<string> {
+  const on = new Set(loaded)
+  return new Set(all.filter((t) => t.atHand || on.has(t.name)).map((t) => t.name))
 }
 
 /** How risky this call is. */

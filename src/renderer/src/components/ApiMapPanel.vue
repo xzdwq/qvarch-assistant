@@ -171,14 +171,15 @@ async function clear(): Promise<void> {
   open.value = undefined
   await load()
 }
-const setOn = () => window.qa.browser('checkSet', { on: true })
+/** «Проверка»'s watching — the map's source: turned on and off right here too. */
+const setWatching = (on: boolean) => window.qa.browser('checkSet', { on })
 </script>
 
 <template>
   <div class="am tw:flex tw:flex-col tw:gap-8 tw:min-h-0 tw:p-10 tw:text-[12.5px]">
     <p v-if="!checkState.settings.on" class="am-off tw:flex tw:items-center tw:gap-8 tw:m-0 tw:py-8 tw:px-10 tw:rounded-[6px] tw:bg-accent/10 tw:text-text-2">
       <Icon name="map" :size="13" /><span>Карта собирается, пока включено слежение «Проверки». Работайте с сайтом как обычно — сюда попадёт каждый запрос его страниц.</span>
-      <button class="primary tw:flex-none tw:[.am-seg_button+&]:border-l tw:[.am-seg_button+&]:border-l-border-2 tw:hover:enabled:border-accent-hi" @click="setOn">Включить</button>
+      <button class="primary tw:flex-none tw:[.am-seg_button+&]:border-l tw:[.am-seg_button+&]:border-l-border-2 tw:hover:enabled:border-accent-hi" @click="setWatching(true)">Включить</button>
     </p>
     <div class="am-top tw:flex tw:items-center tw:gap-6 tw:min-w-0">
       <select class="tw:min-w-0 tw:max-w-full tw:flex-[0_1_auto] tw:h-26 tw:py-0 tw:px-6 tw:border tw:border-border tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit]" v-model="host" :disabled="!hostOptions.length" title="Сайт">
@@ -190,6 +191,7 @@ const setOn = () => window.qa.browser('checkSet', { on: true })
         <button class="tw:h-24 tw:py-0 tw:px-9 tw:border-0 tw:bg-transparent tw:text-text-2 tw:text-[12px] tw:whitespace-nowrap tw:[.am-seg_button+&]:border-l tw:[.am-seg_button+&]:border-l-border-2 tw:[&.on]:bg-accent/16 tw:[&.on]:text-text" :class="{ on: view === 'swagger' }" title="Swagger / OpenAPI сайта: найти, перенести в HTTP и в блокнот" @click="((view = 'swagger'), (onlyNotCalled = false))">Swagger<b v-if="api"> {{ api.info.ops.length }}</b></button>
       </span>
       <span class="grow tw:flex-1"></span>
+      <button v-if="checkState.settings.on" class="ib tw:inline-grid tw:flex-none tw:place-items-center tw:w-26 tw:h-26 tw:p-0 tw:border-0 tw:rounded-[5px] tw:bg-accent/14 tw:text-accent-fg tw:hover:enabled:bg-hover tw:hover:enabled:text-text" title="Карта пополняется: включено слежение «Проверки». Выключить слежение" @click="setWatching(false)"><Icon name="eye" :size="14" /></button>
       <!-- (the clearing first: its «Очистить?» grows to the left, into the free room — nothing moves under the cursor) -->
       <button v-if="sure && view === 'traffic'" class="sure tw:[.am-seg_button+&]:border-l tw:[.am-seg_button+&]:border-l-border-2 tw:inline-flex tw:flex-none tw:items-center tw:gap-4 tw:h-26 tw:py-0 tw:px-8 tw:border tw:border-down-fg tw:rounded-[6px] tw:bg-[color-mix(in_srgb,var(--down-fg)_14%,transparent)] tw:text-down-fg tw:text-[12px] tw:whitespace-nowrap tw:hover:enabled:bg-hover tw:hover:enabled:not-[.am-seg_button+&]:border-border-3" title="Карта этого сайта будет очищена" @click="clear" @mouseenter="holdSure" @mouseleave="releaseSure"><Icon name="trash" :size="12" />Очистить?</button>
       <button v-else-if="view === 'traffic'" class="ib tw:[.am-seg_button+&]:border-l tw:[.am-seg_button+&]:border-l-border-2 tw:inline-grid tw:place-items-center tw:w-26 tw:h-26 tw:p-0 tw:border-0 tw:rounded-[5px] tw:bg-transparent tw:text-text-2 tw:hover:enabled:bg-hover tw:hover:enabled:text-text tw:hover:enabled:not-[.am-seg_button+&]:border-border-3" :disabled="!list.length" title="Очистить карту этого сайта" @click="clear"><Icon name="trash" :size="14" /></button>

@@ -51,7 +51,7 @@ const quietRun = (env: RunEnv) => ((env.values()[TRIGGER_NAME] as RunTrigger | u
  * emit() gathered as it goes.
  * (One at a time per block — its files are the block's: a loop with one goes pass by pass.)
  */
-export const pwRunner: BlockRunner = {
+export const runner: BlockRunner = {
   run({ env, item, noteText, recheck }) {
     listenToProgress()
     const key = item.key

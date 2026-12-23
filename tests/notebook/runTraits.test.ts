@@ -3,7 +3,7 @@ import type { QaApi } from '../../src/shared/api'
 import { parseInfo } from '../../src/notebook/domain/blockInfo'
 import { findLoops } from '../../src/notebook/domain/loop'
 import { dataValueOf } from '../../src/notebook/blocks/data/model'
-import { runnableSpec } from '../../src/notebook/blocks/specs'
+import { runnableKind, runnableSpec } from '../../src/notebook/blocks/specs'
 import { setRunApi } from '../../src/notebook/engine/runApi'
 import { NoteEnv, PassEnv } from '../../src/notebook/engine/runEnv'
 import { loopGoesSerial } from '../../src/notebook/engine/runItems'
@@ -25,8 +25,8 @@ describe('run traits from the specs', () => {
     const withCode = loop(fence('js run name=c', 'return 1'))
     expect(loopGoesSerial(withPw, findLoops(withPw.split('\n'))[0])).toBe(true)
     expect(loopGoesSerial(withCode, findLoops(withCode.split('\n'))[0])).toBe(false)
-    expect(runnableSpec('pw').test).toBeTruthy()
-    expect(runnableSpec('http').test).toBe(false)
+    expect(runnableSpec(runnableKind('pw')).test).toBeTruthy()
+    expect(runnableSpec(runnableKind('http')).test).toBe(false)
   })
   it('a data block gives its value as it parses — or why not', () => {
     expect(dataValueOf('json', '[1,2]')).toEqual({ value: [1, 2] })
@@ -89,7 +89,7 @@ describe('a block run again before its first run answered', () => {
     }
     setRunApi(qa as unknown as Parameters<typeof setRunApi>[0])
     const path = fresh()
-    const block = { kind: 'code' as const, info: parseInfo('js run name=c'), body: 'return 1', line: 1 }
+    const block = { kind: runnableKind('code'), info: parseInfo('js run name=c'), body: 'return 1', line: 1 }
     const first = runBlockAt(path, '', block)
     const second = await runBlockAt(path, '', block)
     release()

@@ -16,7 +16,7 @@ const tools: ToolMeta[] = [
 
 describe('agent tools: the set of a step', () => {
   it('only the ones always at hand until the agent loads more — by name', () => {
-    const all = [...tools, { name: 'tools_find', areas: ['core'] as const }, { name: 'link_read', areas: ['core'] as const }]
+    const all: ToolMeta[] = [...tools, { name: 'tools_find', areas: ['core'], atHand: true }, { name: 'link_read', areas: ['core'], atHand: true }]
     expect([...activeToolNames(all, new Set())].sort()).toEqual(['link_read', 'tools_find'])
     expect([...activeToolNames(all, new Set(['page_click', 'nope']))].sort()).toEqual(['link_read', 'page_click', 'tools_find'])
   })

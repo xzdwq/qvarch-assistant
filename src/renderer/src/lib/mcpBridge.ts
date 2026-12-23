@@ -1,5 +1,5 @@
 import { summary } from '@nb/domain/values'
-import { hiddenMask, noteReport, noteRun, noteRunsSettled, refreshHidden, runAll, runItemNamed, runItemWhereItStands, runWaitsIn, syncNoteData } from '@nb/engine'
+import { hiddenMask, isLoopItem, noteReport, noteRun, noteRunsSettled, refreshHidden, runAll, runItemNamed, runItemWhereItStands, runWaitsIn, syncNoteData } from '@nb/engine'
 import { fencedBlocksOf } from '@nb/domain/noteBlocks'
 import { maskValue, restoreHidden } from '@shared/notebook/hiddenFields'
 import type { RunTrigger } from '@shared/cronJobs'
@@ -20,13 +20,14 @@ import { navigateTo, type NavTarget } from './agent/navigate'
 import { askApproval, dropApprovals } from './agent/approvals'
 import { askBrowserPanel } from './browserPanelAsk'
 import { httpOps } from './agent/httpOps'
+import { boardOps } from './agent/boardOps'
 import { addTab, termLayout } from './terminal'
 import { showDockQuietly } from './termDock'
 import { sendToFork } from './agentTurns'
 import { renameChat } from './chatActions'
 import { bindDoc, bindFolder, boundOf, isVaultFolder, unbindAll, unbindDoc, unbindFolder } from './agent/roomDocs'
 import { existingNote } from '@shared/agent/notePaths'
-import { isPanelMode } from '@shared/browser/sidePanel'
+import { isPanelMode } from '../app/browser/panels/browserPanels'
 import { doneOrWaiting, waitWords } from './runWaitWords'
 
 /**
@@ -133,7 +134,7 @@ const OPS: Record<string,(a: Record<string, unknown>) => Promise<unknown>> = {
     const item = runItemNamed(text, want)
     if (!item) throw new Error(`В заметке нет исполняемого блока или цикла «${want}» (name=…)`)
     // (a loop: any of its blocks may ask; a block — itself)
-    const r = await doneOrWaiting(path, runItemWhereItStands(path, text, item, trigger), item.kind === 'loop' ? undefined : new Set([item.key]))
+    const r = await doneOrWaiting(path, runItemWhereItStands(path, text, item, trigger), isLoopItem(item) ? undefined : new Set([item.key]))
     if ('wait' in r) return waitWords(text, r.wait)
     await refreshHidden()
     return `${itemReport(path, item)}\n\n${vars(path, text)}`.trim()
@@ -266,6 +267,8 @@ const OPS: Record<string,(a: Record<string, unknown>) => Promise<unknown>> = {
   },
   // the HTTP section's collection (`http_*`)
   ...httpOps,
+  // the notebook's boards (`board_*`): made with one's background, their texts measured
+  ...boardOps,
   /** A side panel of the browser shown (the check, the inspector): the section stays as it is. */
   async browserPanel(a) {
     if (!isPanelMode(a.mode)) throw new Error(`Нет панели «${String(a.mode)}»`)

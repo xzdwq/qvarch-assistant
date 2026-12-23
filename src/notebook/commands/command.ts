@@ -1,4 +1,6 @@
 import type { FormatEdit } from '../editor/toolbar/formatEdits'
+import type { AiPart } from '../../shared/agent/aiPart'
+import type { ComponentGroup } from './commandGroups'
 
 /**
  * A command of the note's «@» menu (as Notion's «/»): what it is called, how it is found, and what it does — as
@@ -53,7 +55,12 @@ export interface CommandWithArg {
 }
 
 export interface NoteCommand {
+  /** Unique among all the «@» commands (a test checks). */
   id: string
+  /** Its place in the «@» menu (ascending; a test keeps them distinct). */
+  order: number
+  /** Its group in the components' menu. */
+  group: ComponentGroup
   title: string
   hint: string
   /** An icon name of the Icon component. */
@@ -73,4 +80,12 @@ export interface NoteCommand {
    * is; false — not offered in templates (what it needs is picked each time: an emoji, a picture, a recording).
    */
   preset?: false | ((ctx: CommandContext) => CommandEffect)
+}
+
+/**
+ * An «@» command that is no block kind's (plain Markdown, a sub-menu): a module of its own, `commands/general/<id>.ts`
+ * (its `command`). It says what the AI is told of it — a block kind's command is told by its spec.
+ */
+export interface GeneralCommand extends NoteCommand {
+  ai: AiPart
 }

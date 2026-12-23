@@ -1,4 +1,4 @@
-import { ALWAYS_TOOLS, areasOf, TOOL_AREAS, type ToolArea, type ToolMeta } from './toolPolicy'
+import { areasOf, TOOL_AREAS, type ToolArea, type ToolMeta } from './toolPolicy'
 import type { AreaTitles } from './spec/areas'
 import { areaRules, rulesText, type AreaData } from './spec/compile'
 import { componentsText } from './parts/components'
@@ -14,7 +14,6 @@ export type FoundTool = ToolMeta & { description: string; inputSchema?: { proper
 
 const FOUND_MAX = 15
 const BRIEF_MAX = 140
-const ALWAYS: ReadonlySet<string> = new Set(ALWAYS_TOOLS)
 
 /** A tool's line: its description's first sentence. */
 export function toolBrief(description: string): string {
@@ -29,7 +28,7 @@ const wordsOf = (s: string) => s.toLowerCase().match(/[\p{L}\p{N}_]{3,}/gu) ?? [
 
 /** The tools that fit: by words of the task (the best first), or an area's all; with no ask — the areas. */
 export function findTools(all: readonly FoundTool[], ask: { query?: string; area?: string }, loaded: ReadonlySet<string>, titles: AreaTitles): string {
-  const pool = all.filter((t) => !ALWAYS.has(t.name))
+  const pool = all.filter((t) => !t.atHand)
   if (ask.area) {
     const area = TOOL_AREAS.find((a) => a === ask.area)
     if (!area) throw new Error(`Нет области «${ask.area}» — tools_find без параметров покажет области`)
@@ -64,7 +63,7 @@ export function toolsToLoad(all: readonly FoundTool[], ask: { names?: readonly s
   const names = ask.names ?? []
   const area = ask.area ? TOOL_AREAS.find((a) => a === ask.area) : undefined
   if (ask.area && !area) throw new Error(`Нет области «${ask.area}»`)
-  const tools = [...names.map((n) => byName.get(n)).filter((t): t is FoundTool => !!t), ...(area ? all.filter((t) => areasOf(t).includes(area) && !ALWAYS.has(t.name)) : [])]
+  const tools = [...names.map((n) => byName.get(n)).filter((t): t is FoundTool => !!t), ...(area ? all.filter((t) => areasOf(t).includes(area) && !t.atHand) : [])]
   return { tools: [...new Map(tools.map((t) => [t.name, t])).values()], unknown: names.filter((n) => !byName.has(n)) }
 }
 

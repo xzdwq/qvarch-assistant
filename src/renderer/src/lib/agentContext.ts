@@ -3,7 +3,7 @@ import type { AgentProfileView } from '@shared/agent/profiles'
 import { turnScope, type TurnRequest, type TurnSurface } from '@shared/agent/turn'
 import { shows } from '@shared/agent/appContext'
 import { notesInFolder, type ChatBound } from '@shared/agent/chatDocTabs'
-import type { ChatDocsSaid } from '@shared/agent/contextPack'
+import type { ChatDocsSaid, PackMessage } from '@shared/agent/contextPack'
 import { openNotePath, snapshotNow } from './agent/appContextSources'
 import { placesOf, places } from './agent/places'
 import { boundOf } from './agent/roomDocs'
@@ -12,7 +12,7 @@ import { turnPlaces } from '@shared/agent/places'
 import type { Caller } from '@shared/agent/trigger'
 import { durText, parseNoteLink, periodText } from '@shared/noteEvents'
 import { linksIn, parseChatLink, type LinkKind, type NoteLinkRef } from '@shared/notebook/links'
-import { authorName, isChatFile, type ChatAttach, type ChatFile, type ChatMessage, type ChatRoom } from '@shared/transport/chat'
+import { authorName, isChatFile, reactionsLine, type ChatAttach, type ChatFile, type ChatMessage, type ChatRoom } from '@shared/transport/chat'
 import { voiceTextOf } from './voiceText'
 import type { RefCard } from '@shared/transport/refCards'
 import { resolveWiki } from '@shared/vault'
@@ -109,7 +109,11 @@ function chatDocsSaid(bound: ChatBound, path: string | undefined): ChatDocsSaid 
     folders: bound.folders.map((f) => ({ path: f, notes: notesInFolder(f, files.value).slice(0, FOLDER_MAX).map(noMd) })),
   }
 }
-export async function turnRequestFor(o: { turn: string; room: ChatRoom; message: ChatMessage; profile: AgentProfileView; caller: Caller }): Promise<TurnRequest> {
+/**
+ * `reaction` — the turn answers a reaction (this emoji, put by the person it answered) on its agent's message —
+ * `message` — instead of words.
+ */
+export async function turnRequestFor(o: { turn: string; room: ChatRoom; message: ChatMessage; profile: AgentProfileView; caller: Caller; reaction?: { emoji: string; by: string } }): Promise<TurnRequest> {
   if (!files.value.length) await loadTree()
   await showRoom(o.room.id).catch(() => undefined)
   const home = await noteOfRoom(o.room)
@@ -136,6 +140,18 @@ export async function turnRequestFor(o: { turn: string; room: ChatRoom; message:
   // the document's memory: changed by one's own call, or in a shared note (where anyone's agent works for all)
   const memory = path && text !== undefined ? await docAiFor(path).then((ai) => ai.memory, () => undefined) : undefined
   const folder = path ? files.value.filter((p) => p !== path && dirOf(p) === dirOf(path)).slice(0, FOLDER_MAX).map(noteName) : []
+  const talk: PackMessage[] = await Promise.all(
+    list.map(async (m, i) => {
+      // (the voice messages near the question are heard: their words given — the agent reads no sound)
+      const attach = m.attach && isVoice(m.attach) && i > question - VOICE_HEARD && i <= question ? await voiceLine(m.room, m.attach) : m.attach && attachForAgent(m.attach)
+      const reactions = reactionsLine(m)
+      return { name: authorName(m), text: m.text, seq: m.seq, ...(attach ? { attach } : {}), ...(reactions ? { reactions } : {}) }
+    }),
+  )
+  // (a reaction put on the agent's message instead of words: the answer — after the message it is put on)
+  const owner = useTransport().value.name || 'владелец'
+  const messages = o.reaction ? [...talk.slice(0, question + 1), { name: o.reaction.by, text: '', reaction: { emoji: o.reaction.emoji } }] : talk
+  const asked = o.reaction ? messages.length - 1 : question
   return {
     turn: o.turn,
     profile: o.profile.id,
@@ -143,19 +159,13 @@ export async function turnRequestFor(o: { turn: string; room: ChatRoom; message:
     agentName: o.room.agents?.find((a) => a.id === agentIdOfProfile(o.profile))?.name ?? o.profile.name,
     caller: o.caller,
     room: o.room.id,
-    owner: useTransport().value.name || 'владелец',
+    owner,
     ...(path && text !== undefined ? { doc: { title: noteName(path), path, text }, memory: { ...(memory ? { memory } : {}), writable: o.caller === 'owner' || !!sharedDocOf(text) } } : {}),
     links,
     folder,
     ...(chatDocs ? { chatDocs } : {}),
-    messages: await Promise.all(
-      list.map(async (m, i) => {
-        // (the voice messages near the question are heard: their words given — the agent reads no sound)
-        const attach = m.attach && isVoice(m.attach) && i > question - VOICE_HEARD && i <= question ? await voiceLine(m.room, m.attach) : m.attach && attachForAgent(m.attach)
-        return { name: authorName(m), text: m.text, seq: m.seq, ...(attach ? { attach } : {}) }
-      }),
-    ),
-    question,
+    messages,
+    question: asked,
     surface,
     ...(scope.app ? { app: snapshotNow() } : {}),
     // (the chat's folders of the computer and the pinned ones the message names: read by the owner's calls only — main checks it again)

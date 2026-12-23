@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { SPLIT_SIDES, splitAcross, splitSizeAt, type SplitSide } from '@shared/appSplit'
+import { PANEL_SIDE_LOOK } from '@shared/panelSides'
 import type { PublicSettings } from '@shared/types'
 import Icon from '../../components/Icon.vue'
+import type { MenuItem } from '../../components/MenuButton.vue'
+import SideMenuButton from '../../components/SideMenuButton.vue'
 import { focusArea, focusedArea, setSplitHost, split } from '../../lib/appSplit'
 import { closeSplit, isKept, sectionLook, swapSplit, view, type BarView } from '../../lib/views'
 import PlainSection from './PlainSection.vue'
@@ -23,14 +26,10 @@ const host = ref<HTMLElement>()
 onMounted(() => setSplitHost(host.value))
 onBeforeUnmount(() => setSplitHost(undefined, host.value))
 
-/** Each side's name in the menu. */
-/** Each side's arrow (a click moves the area there) and its hint. */
-const SIDE_ARROWS: Record<SplitSide, { icon: string; label: string }> = {
-  left: { icon: 'arrowLeft', label: 'Слева' },
-  right: { icon: 'arrowRight', label: 'Справа' },
-  top: { icon: 'arrowUp', label: 'Сверху' },
-  bottom: { icon: 'arrowDown', label: 'Снизу' },
-}
+/** Where the area stands — the common side button; its menu also swaps the two areas (settings never go to the main one). */
+const placeItems = computed((): MenuItem[] => [{ label: 'Поменять местами с основной', icon: 'repeat', disabled: view.value === 'settings', run: swapSplit }])
+const placeTitle = computed(() => `Положение области: ${PANEL_SIDE_LOOK[split.side].label.toLowerCase()}`)
+const pickSide = (s: SplitSide) => (split.side = s)
 const across = computed(() => splitAcross(split.side))
 /**
  * The area's flow: its edge (a gutter of its own, in the flow — a browser's page, a native view drawn over the window,
@@ -81,10 +80,7 @@ function onEdgeDown(e: PointerEvent): void {
       <Icon :name="look.icon" :size="13" class="tw:text-accent-fg" />
       <span class="tw:min-w-0 tw:truncate tw:font-data tw:text-[11px] tw:font-semibold tw:tracking-[0.08em] tw:uppercase tw:text-text-2">{{ look.label }}</span>
       <span class="tw:flex-1"></span>
-      <button class="tw:inline-flex tw:items-center tw:justify-center tw:w-24 tw:h-24 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:enabled:bg-hover tw:hover:enabled:text-text tw:disabled:opacity-40" :disabled="view === 'settings'" title="Поменять местами с основной областью" @click="swapSplit"><Icon name="repeat" :size="13" /></button>
-      <span class="tw:inline-flex tw:items-center tw:gap-1 tw:mx-2 tw:p-1 tw:rounded-r2 tw:bg-bg" role="radiogroup" aria-label="Положение области">
-        <button v-for="s in SPLIT_SIDES" :key="s" class="tw:inline-flex tw:items-center tw:justify-center tw:w-22 tw:h-22 tw:p-0 tw:border-0 tw:rounded-r1 tw:bg-transparent tw:text-muted tw:hover:not-[&.on]:bg-hover tw:hover:not-[&.on]:text-text tw:[&.on]:bg-accent/22 tw:[&.on]:text-accent-fg" :class="{ on: split.side === s }" role="radio" :aria-checked="split.side === s" :title="split.side === s ? `Область ${SIDE_ARROWS[s].label.toLowerCase()}` : `Переместить область: ${SIDE_ARROWS[s].label.toLowerCase()}`" @click="split.side = s"><Icon :name="SIDE_ARROWS[s].icon" :size="12" /></button>
-      </span>
+      <SideMenuButton :sides="SPLIT_SIDES" :side="split.side" :title="placeTitle" :before="placeItems" :width="230" btn-class="tw:[&&]:w-24 tw:[&&]:h-24 tw:[&&]:rounded-r2" @pick="pickSide" />
       <button class="tw:inline-flex tw:items-center tw:justify-center tw:w-24 tw:h-24 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:bg-hover tw:hover:text-text" title="Закрыть сплит (раздел вернётся на своё место)" @click="closeSplit"><Icon name="x" :size="14" /></button>
     </header>
     <div ref="host" class="splithost tw:relative tw:flex-1 tw:min-w-0 tw:min-h-0 tw:overflow-auto">

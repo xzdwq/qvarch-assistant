@@ -1,29 +1,27 @@
 import { ALL_BLOCK_SPECS } from '../blocks/specs'
 import type { NoteCommand } from './command'
-import { codeFenceCommand, dateCommand, dividerCommand, emojiCommand, propsCommand, todoCommand } from './generalCommands'
+import { GENERAL_COMMANDS } from './generalCommands'
 
 /**
- * The «@» menu: every command — the block kinds' own (from their specs) and the general ones — in the menu's
- * order. Each is found by its words, Russian or English, and synonyms («ауд», «aud», «запис» → «Аудио»; «curl» → HTTP);
- * some take what they are about right in the query («@get https://…» — a request to that address).
+ * The «@» menu: every command — the block kinds' own (from their specs) and the general ones (`general/*.ts`) — in
+ * the order each says of itself. Each is found by its words, Russian or English, and synonyms («ауд», «aud», «запис»
+ * → «Аудио»; «curl» → HTTP); some take what they are about right in the query («@get https://…» — a request to that
+ * address).
  */
-const BY_ID = new Map<string, NoteCommand>([...ALL_BLOCK_SPECS.flatMap((s) => s.commands ?? []), emojiCommand, todoCommand, codeFenceCommand, dividerCommand, dateCommand, propsCommand].map((c) => [c.id, c]))
+export const NOTE_COMMANDS: readonly NoteCommand[] = [...ALL_BLOCK_SPECS.flatMap((s) => s.commands ?? []), ...GENERAL_COMMANDS].sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
 
-/** The menu's order (ids; every command once — checked by a test). */
-export const MENU_ORDER = ['audio', 'emoji', 'http', 'pw', 'sql', 'fuzz', 'files', 'regress', 'browser', 'loop', 'tpl', 'values', 'save', 'cron', 'js', 'shell', 'data', 'ref', 'work', 'notes', 'props', 'board', 'chat', 'table', 'chart', 'mermaid', 'callout', 'toggle', 'toc', 'image', 'todo', 'code', 'divider', 'date'] as const
+const BY_ID = new Map<string, NoteCommand>(NOTE_COMMANDS.map((c) => [c.id, c]))
 
-export type NoteCommandId = (typeof MENU_ORDER)[number]
-
-/** Every «@» command in the menu's order. */
-export const NOTE_COMMANDS: readonly NoteCommand[] = MENU_ORDER.map((id) => {
+/** An «@» command's id (a block kind's or a general one's). */
+export type NoteCommandId = string
+/** Some command has this id. */
+export const isNoteCommandId = (id: unknown): id is NoteCommandId => typeof id === 'string' && BY_ID.has(id)
+/** A command by its id (one named in code — the toolbar's — is checked by a test). */
+export function noteCommand(id: NoteCommandId): NoteCommand {
   const c = BY_ID.get(id)
   if (!c) throw new Error(`«@»: no command «${id}»`)
   return c
-})
-/** A command by its id (every id of the menu's order has one). */
-export const noteCommand = (id: NoteCommandId): NoteCommand => BY_ID.get(id)!
-/** Commands registered but missing from the menu's order (a test keeps this empty). */
-export const unorderedCommandIds = () => [...BY_ID.keys()].filter((id) => !(MENU_ORDER as readonly string[]).includes(id))
+}
 
 /** How well a query names a command: a whole word above a word's start, above a part of a word (0 — not at all). */
 const MATCH_WEIGHT = { whole: 10000, start: 1000, wordStart: 500, part: 100 } as const

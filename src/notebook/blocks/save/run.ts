@@ -15,7 +15,7 @@ const baseName = (file: string) => file.split(/[\\/]/).pop() ?? file
  * new file — only when it changed since the block's last file; empty — nothing; partial (its run stopped or failed) —
  * with a mark in its name, or nothing (`partial: skip`). In a loop's pass — a file per pass (its number in the name).
  */
-export const saveRunner: BlockRunner = {
+export const runner: BlockRunner = {
   async run({ env, item }) {
     const t0 = performance.now()
     const s = saveOf(item.body)

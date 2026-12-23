@@ -196,8 +196,8 @@ export class Browser extends BrowserCore implements BrowserApi {
     if (typeof patch.pageSandbox === 'boolean') setPagesSandboxed((s.pageSandbox = patch.pageSandbox))
     // (put on at the next start)
     if (typeof patch.switches === 'string') s.switches = patch.switches.slice(0, SWITCHES_MAX)
-    if (typeof patch.inspectFrame === 'boolean' && patch.inspectFrame !== s.inspectFrame) {
-      s.inspectFrame = patch.inspectFrame
+    if (typeof patch.elementFrame === 'boolean' && patch.elementFrame !== s.elementFrame) {
+      s.elementFrame = patch.elementFrame
       this.inspector.frameChanged()
     }
     if (typeof patch.ua === 'string') {

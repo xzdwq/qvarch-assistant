@@ -1,4 +1,4 @@
-import { QA_CHECK_TIMEOUT, wrapCheck, type QaCheckKind } from '../../../shared/qaChecks'
+import { qaCheckTimeout, wrapCheck, type QaCheckKind } from '../../../shared/qaChecks'
 import { joinFence, splitFence } from '../../domain/fence'
 import { fencedBlocksOf } from '../../domain/noteBlocks'
 import type { BlockInfo } from '../../domain/blockInfo'
@@ -12,7 +12,7 @@ import type { BlockInfo } from '../../domain/blockInfo'
 export function withCheck(info: BlockInfo, code: string, kind: QaCheckKind): { info: BlockInfo; code: string } | { error: string } {
   const r = wrapCheck(code, kind)
   if ('error' in r) return r
-  const least = QA_CHECK_TIMEOUT[kind]
+  const least = qaCheckTimeout(kind)
   return { code: r.code, info: least && (info.timeout ?? 0) < least ? { ...info, timeout: least } : info }
 }
 

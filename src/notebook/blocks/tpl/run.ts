@@ -22,7 +22,7 @@ function sendToChat(text: string, noteText: string, trigger: RunTrigger | undefi
  * as Markdown; `chat` — sent into the note's chat too (an `@ИИ · …` in it calls that AI). A value missing — an error
  * (no text with holes in it).
  */
-export const tplRunner: BlockRunner = {
+export const runner: BlockRunner = {
   async run({ env, item, noteText }) {
     const t0 = performance.now()
     const values = env.values()

@@ -4,7 +4,7 @@ import { docRunOf, runWhoOf, type DocRun } from '../../shared/agent/docRuns'
 import { runnableSpec } from '../blocks/specs'
 import type { RunEnv } from './runEnv'
 import { runItem } from './runItem'
-import { itemError, itemName, type RunItem } from './runItems'
+import { isLoopItem, itemError, itemName, type RunItem } from './runItems'
 import { takeRunWaited } from './runWaits'
 
 /**
@@ -22,7 +22,7 @@ export const setRunJournalHost = (h: RunJournalHost | undefined): void => void (
 
 /** An item as a person reads it: its kind's title and its name («Оболочка «logs»»); unnamed — the title only. */
 export function itemLabel(item: RunItem): string {
-  const title = item.kind === 'loop' ? 'Цикл' : runnableSpec(item.kind).title
+  const title = isLoopItem(item) ? 'Цикл' : runnableSpec(item.kind).title
   const name = itemName(item)
   return name ? `${title} «${name}»` : title
 }

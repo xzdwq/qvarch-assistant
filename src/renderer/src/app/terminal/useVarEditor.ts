@@ -5,7 +5,7 @@ import { remoteError } from '../../../../shared/remoteError'
 import { useFlash } from '../../lib/useFlash'
 import type { TermConfigState } from './useTermConfig'
 import type { TermShells } from './useTermShells'
-import type { SideTab } from './useTermViewPrefs'
+import type { SideTab } from './termSideTabs'
 
 /** The names a variable of one's own would hide (the built-in ones and the helpers). */
 export const BUILTIN_NAMES = [...BUILTIN_VARS.map((b) => b.name), 'ask', 'sh']

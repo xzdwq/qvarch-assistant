@@ -2,7 +2,8 @@
 import FoldHead from '../../ui/FoldHead.vue'
 import { useBlockFold } from '../../ui/blockFold'
 import { computed, ref } from 'vue'
-import { BOARD_MODES, boardDocOf, boardMd, boardModeOf, boardPathOf, type BoardMode } from './model'
+import { BOARD_MODES, boardDocOf, boardHeightOf, boardModeOf, boardPathOf, withBoardHeight, withBoardMode, type BoardMode } from './model'
+import HeightGrip from '../../ui/HeightGrip.vue'
 import { pathOfShared } from '@nb/workspace/sharedAttachments'
 import { imageEmbed } from '@shared/vault'
 import { doc, setText } from '@nb/workspace/noteDocs'
@@ -43,7 +44,14 @@ const MODE_TITLE: Record<BoardMode, string> = {
 }
 function setMode(m: BoardMode): void {
   // the path stays as written (the others' notebooks know it so)
-  if (m !== mode.value) props.onChange?.(boardMd(written.value, m, boardDocOf(props.src)))
+  if (m !== mode.value) props.onChange?.(withBoardMode(props.src, m))
+}
+/** Its height in the note: as the block keeps it; while its edge is dragged — as dragged. */
+const dragH = ref<number>()
+const height = computed(() => dragH.value ?? boardHeightOf(props.src))
+function keepHeight(px: number): void {
+  dragH.value = undefined
+  props.onChange?.(withBoardHeight(props.src, px))
 }
 const d = computed(() => (path.value ? doc(path.value) : undefined))
 const exists = computed(() => inTree(path.value))
@@ -84,11 +92,12 @@ async function snapshot(): Promise<void> {
     </div>
     <template v-if="!fold || fold.open">
     <div v-if="!exists" class="bb-miss tw:p-16 tw:text-muted tw:text-[13px]">{{ sharedDoc ? `Доска «${name}» общая — она появится здесь, как только придёт с сервера.` : `Доска «${name || path}» не найдена — её удалили, переименовали или она не в общей папке.` }}</div>
-    <div v-else-if="d?.loaded" class="bb-view tw:h-480 tw:overflow-hidden tw:rounded-[6px]">
+    <div v-else-if="d?.loaded" class="bb-view tw:overflow-hidden tw:rounded-[6px]" :style="{ height: `${height}px` }">
       <BoardView v-if="mode === 'edit'" ref="view" :key="`e:${path}`" :path="path" :text="d.text" inline @change="(t) => setText(path, t)" @warn="(t) => (error = t)" />
       <BoardView v-else ref="view" :key="`v:${path}`" :path="path" :text="d.text" preview />
     </div>
     <div v-else class="bb-miss tw:p-16 tw:text-muted tw:text-[13px]">Загружаю…</div>
+    <HeightGrip v-if="exists && d?.loaded && onChange" :height="height" @drag="(h) => (dragH = h)" @done="keepHeight" />
     </template>
   </div>
 </template>

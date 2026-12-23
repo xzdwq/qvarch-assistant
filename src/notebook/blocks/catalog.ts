@@ -1,12 +1,13 @@
-import type { CommandContext } from '../commands/command'
+import type { CommandContext, GeneralCommand } from '../commands/command'
+import { GENERAL_COMMANDS } from '../commands/generalCommands'
 import { ALL_BLOCK_SPECS } from './specs'
 import type { BlockSpec } from '../domain/blockSpec'
 import { aiGuide, forAi } from '../../shared/agent/aiPart'
 
 /**
- * The note's components as an AI agent is told of them — from the registry: each kind's name, what it is for, a
- * sample (what its «@» command inserts) and how to set it (its spec's `ai`). A kind whose `ai` says none (a
- * recording, a picture, a chat) is not the agent's to write.
+ * The note's components as an AI agent is told of them — from the modules: each block kind's (blocks/<kind>/spec.ts)
+ * and each general «@» command's (commands/general/*.ts) name, what it is for, a sample (what its «@» command inserts)
+ * and how to set it (its `ai`). One whose `ai` says none (a recording, a picture, plain Markdown) is not told.
  */
 export interface ComponentEntry {
   kind: string
@@ -34,13 +35,27 @@ export function sampleOf(spec: BlockSpec): string | undefined {
   return effect?.kind === 'insertBlock' ? effect.markdown : undefined
 }
 
+/** What a general command inserts (none — it opens a sub-menu or asks the app). */
+export function commandSampleOf(c: GeneralCommand): string | undefined {
+  const effect = c.run(SAMPLE_CTX)
+  return effect.kind === 'insertBlock' ? effect.markdown : undefined
+}
+
+/** The components the AI is told of: every block kind's and every general «@» command's that says it is the AI's. */
 export function componentCatalog(): ComponentEntry[] {
-  return ALL_BLOCK_SPECS.flatMap((spec) => {
+  const blocks = ALL_BLOCK_SPECS.flatMap((spec): ComponentEntry[] => {
     if (!forAi(spec.ai)) return []
     const sample = sampleOf(spec)
     const guide = aiGuide(spec.ai)
     return [{ kind: spec.kind, title: spec.title, hint: spec.commands?.[0]?.hint ?? '', ...(sample ? { sample } : {}), ...(guide ? { guide } : {}) }]
   })
+  const general = GENERAL_COMMANDS.flatMap((c): ComponentEntry[] => {
+    if (!forAi(c.ai)) return []
+    const sample = commandSampleOf(c)
+    const guide = aiGuide(c.ai)
+    return [{ kind: c.id, title: c.title, hint: c.hint, ...(sample ? { sample } : {}), ...(guide ? { guide } : {}) }]
+  })
+  return [...blocks, ...general]
 }
 /** The components in a line each — kind, name, what for (an agent knows what there is; in full — `componentsGuide`). */
 export const componentsList = (): string =>

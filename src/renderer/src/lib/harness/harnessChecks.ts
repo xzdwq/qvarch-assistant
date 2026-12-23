@@ -1,4 +1,4 @@
-import { itemLabel, noteRun, runItemNamed, runItemWhereItStands, stopBlockAt, stopLoopAt, syncNoteData, whenRunWaits, type RunItem } from '@nb/engine'
+import { isLoopItem, itemLabel, noteRun, runItemNamed, runItemWhereItStands, stopBlockAt, stopLoopAt, syncNoteData, whenRunWaits, type RunItem } from '@nb/engine'
 import { keyNow } from '@nb/engine/runKeys'
 import type { CheckResult, HarnessCriterion } from '@shared/agent/harness/model'
 import { standingResult } from '@shared/agent/harness/reuse'
@@ -88,7 +88,7 @@ export async function runHarnessChecks(
  * scenario went through): their failed verdicts in a line each; else none (the test itself broke).
  */
 function findingsOf(path: string, item: RunItem): string | undefined {
-  if (item.kind === 'loop') return undefined
+  if (isLoopItem(item)) return undefined
   const r = noteRun(path).runs[keyNow(path, item.key)]
   if (!r?.error || !/^Проверка «/.test(r.error) || !r.checks?.length) return undefined
   const bad = r.checks.filter((c) => c.state === 'fail')
@@ -100,7 +100,7 @@ function findingsOf(path: string, item: RunItem): string | undefined {
  * when that is over (none) — the run itself is not stopped by it: it goes on once they have typed.
  */
 async function untilDone(path: string, item: RunItem, run: Promise<boolean>, onInput: (what?: string) => void): Promise<boolean> {
-  const w = whenRunWaits(path, item.kind === 'loop' ? undefined : new Set([item.key]))
+  const w = whenRunWaits(path, isLoopItem(item) ? undefined : new Set([item.key]))
   let over = false
   let told = false
   void w.wait.then((x) => {
@@ -119,7 +119,7 @@ async function untilDone(path: string, item: RunItem, run: Promise<boolean>, onI
 
 /** Whether a block's failed run had to ask the person (a server's sudo) and had no terminal to ask on. */
 function askedWithoutTerminal(path: string, item: RunItem): boolean {
-  return item.kind !== 'loop' && !!noteRun(path).runs[keyNow(path, item.key)]?.noTerminal
+  return !isLoopItem(item) && !!noteRun(path).runs[keyNow(path, item.key)]?.noTerminal
 }
 
 /** The room's checks stopped: the block running stopped, the rest not run. */
@@ -129,6 +129,6 @@ export function stopHarnessChecks(room: string): void {
   g.stopped = true
   const x = g.item
   if (!x) return
-  if (x.kind === 'loop') stopLoopAt(g.path, g.text, x.line, x.key)
+  if (isLoopItem(x)) stopLoopAt(g.path, g.text, x.line, x.key)
   else stopBlockAt(g.path, g.text, { kind: x.kind, info: x.info, line: x.line })
 }

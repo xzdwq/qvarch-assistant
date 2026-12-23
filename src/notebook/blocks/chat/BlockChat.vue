@@ -97,7 +97,9 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="el" class="tw:flex tw:flex-col tw:gap-6 tw:pt-8 tw:px-10 tw:pb-8 tw:border tw:border-border tw:rounded-[18px] tw:bg-panel" :class="{ 'tw:h-full tw:min-h-0': fill }">
+  <!-- the frame measures itself: a narrow chat keeps only thin edges -->
+  <div ref="el" class="tw:@container/chat tw:border tw:border-border tw:rounded-[18px] tw:bg-panel" :class="{ 'tw:flex tw:flex-col tw:h-full tw:min-h-0': fill }">
+  <div class="tw:flex tw:flex-col tw:gap-6 tw:pt-8 tw:px-10 tw:@max-[450px]/chat:px-4 tw:pb-8" :class="{ 'tw:flex-1 tw:min-h-0': fill }">
     <ChatHeader v-if="room" :room="room" :folded="folded" :unread="unread" @fold="(on) => setFolded(room!.id, on)" @switched="(id) => onChange?.(withChatRoom(src, id))" @origin="(id) => panel?.show(id)" />
     <span v-else class="tw:inline-flex tw:items-center tw:gap-6 tw:text-muted tw:text-[12.5px]"><Icon name="chat" :size="14" />Чат</span>
     <template v-if="!folded">
@@ -107,5 +109,6 @@ onBeforeUnmount(() => {
       <span v-if="error" class="tw:text-down-fg tw:text-[12px]">{{ error }}</span>
       <RowsGrip v-if="room && !fill" :rows="rows" @drag="(n) => (rows = n)" @done="(n) => onChange?.(withRows(src, n))" />
     </template>
+  </div>
   </div>
 </template>

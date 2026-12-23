@@ -32,7 +32,7 @@ function readSettings(st: Partial<BrowserSettings>): BrowserSettings {
     acceptBadCerts: typeof st.acceptBadCerts === 'boolean' ? st.acceptBadCerts : DEFAULT_BROWSER_SETTINGS.acceptBadCerts,
     sleepMin: typeof st.sleepMin === 'number' && st.sleepMin >= 0 ? Math.min(240, Math.round(st.sleepMin)) : DEFAULT_BROWSER_SETTINGS.sleepMin,
     sitePermissions: typeof st.sitePermissions === 'boolean' ? st.sitePermissions : DEFAULT_BROWSER_SETTINGS.sitePermissions,
-    inspectFrame: typeof st.inspectFrame === 'boolean' ? st.inspectFrame : DEFAULT_BROWSER_SETTINGS.inspectFrame,
+    elementFrame: typeof st.elementFrame === 'boolean' ? st.elementFrame : DEFAULT_BROWSER_SETTINGS.elementFrame,
     pageSandbox: typeof st.pageSandbox === 'boolean' ? st.pageSandbox : DEFAULT_BROWSER_SETTINGS.pageSandbox,
     switches: typeof st.switches === 'string' ? st.switches.slice(0, SWITCHES_MAX) : DEFAULT_BROWSER_SETTINGS.switches,
   }

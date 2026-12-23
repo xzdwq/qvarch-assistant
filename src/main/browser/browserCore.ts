@@ -123,7 +123,7 @@ export class BrowserCore implements TabEventsHost {
     this.pageZoom = new PageZoom(this, this.store)
     this.pages = new PageLayout(this, (t) => void this.devices.apply(t, true))
     this.linkStatus = new LinkStatus({ window: () => this.win, pageBox: (id) => this.pages.boxOf(id) })
-    this.inspector = new InspectMode(this, new TechDetector(files.inspectWorker), (tab, x, y) => (this.devTools.open(tab), tab.view.webContents.inspectElement(x, y)), () => this.store.settings.inspectFrame)
+    this.inspector = new InspectMode(this, new TechDetector(files.inspectWorker), (tab, x, y) => (this.devTools.open(tab), tab.view.webContents.inspectElement(x, y)), () => this.store.settings.elementFrame)
     this.setupSession()
     // the tabs not looked at for a while fall asleep (each page is a process of its own: memory)
     setInterval(() => this.sleepIdle(), 60_000)

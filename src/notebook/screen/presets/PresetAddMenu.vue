@@ -3,8 +3,7 @@ import { computed, nextTick, ref } from 'vue'
 import Icon from '@renderer/components/Icon.vue'
 import Popover from '@renderer/components/Popover.vue'
 import { PRESET_COMMANDS, type PresetItemDraft } from '@nb/commands/notePresets'
-import { COMPONENT_GROUP_OF, COMPONENT_GROUP_TITLE, COMPONENT_GROUPS } from '@nb/editor/toolbar/toolbarItems'
-import type { NoteCommandId } from '@nb/commands/registry'
+import { COMPONENT_GROUP_TITLE, COMPONENT_GROUPS } from '@nb/commands/commandGroups'
 
 /**
  * «+» at the bottom of the templates' panel: what to add to the template — a line of text (Enter) or a word glued
@@ -17,7 +16,7 @@ const open = ref(false)
 const text = ref('')
 
 const groups = computed(() =>
-  COMPONENT_GROUPS.map((g) => ({ id: g, title: COMPONENT_GROUP_TITLE[g], commands: PRESET_COMMANDS.filter((c) => COMPONENT_GROUP_OF[c.id as NoteCommandId] === g) })).filter((g) => g.commands.length),
+  COMPONENT_GROUPS.map((g) => ({ id: g, title: COMPONENT_GROUP_TITLE[g], commands: PRESET_COMMANDS.filter((c) => c.group === g) })).filter((g) => g.commands.length),
 )
 async function toggle(): Promise<void> {
   open.value = !open.value
@@ -70,7 +69,7 @@ const ROW = 'tw:flex tw:flex-none tw:items-center tw:gap-6 tw:h-26 tw:px-6 tw:bo
     <div class="tw:flex tw:flex-col tw:gap-1 tw:min-h-0 tw:overflow-y-auto">
       <template v-for="g in groups" :key="g.id">
         <span class="tw:flex-none tw:pt-4 tw:px-6 tw:pb-2 tw:text-muted tw:text-[11px]">{{ g.title }}</span>
-        <button v-for="c in g.commands" :key="c.id" :class="ROW" :title="c.hint" @click="add({ kind: 'component', command: c.id as NoteCommandId })"><Icon :name="c.icon" :size="13" /><span class="tw:min-w-0 tw:truncate">{{ c.title }}</span></button>
+        <button v-for="c in g.commands" :key="c.id" :class="ROW" :title="c.hint" @click="add({ kind: 'component', command: c.id })"><Icon :name="c.icon" :size="13" /><span class="tw:min-w-0 tw:truncate">{{ c.title }}</span></button>
       </template>
     </div>
   </Popover>

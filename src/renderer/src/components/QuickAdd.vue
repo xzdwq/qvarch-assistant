@@ -69,6 +69,14 @@ watch(kindSel, (v) => {
   }
 })
 const shownKinds = computed(() => kinds.value.filter((k) => !k.hidden))
+/** The kind button: its icon — the kind the line gets now; its menu — the kinds (the one picked is kept). */
+const kindOpen = ref(false)
+const kindBtn = ref<HTMLElement>()
+const kindNow = computed(() => kinds.value.find((k) => k.id === kind.value))
+function pickKind(id: string): void {
+  kindSel.value = id
+  kindOpen.value = false
+}
 
 /** «@» task / «#» kind suggestions: a picked one becomes a chip (the kind / the task). */
 const { summaryOf, sug, active, sugOpen, updateSug, pickSug, onSugKey } = useQuickSuggest({
@@ -238,11 +246,14 @@ defineExpose({ focus, setTime })
 <template>
   <div class="qa tw:group/qa tw:border tw:border-border-2 tw:rounded-r3 tw:bg-panel tw:[transition:border-color_0.12s] tw:[&.focused]:border-accent-line tw:[&.focused]:[box-shadow:0_0_0_3px_var(--accent-soft)]" :class="{ focused }">
     <div class="qrow tw:flex tw:items-center tw:gap-8 tw:pt-8 tw:pr-8 tw:pb-6 tw:pl-8">
-      <span class="qkinds tw:inline-flex tw:flex-none tw:gap-2">
-        <button v-for="k in shownKinds" :key="k.id" class="qk tw:inline-flex tw:items-center tw:justify-center tw:w-30 tw:h-30 tw:p-0 tw:border tw:border-transparent tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:not-[&.on]:text-(--c) tw:[&.on]:border-(--c) tw:[&.on]:bg-[color-mix(in_srgb,var(--c)_18%,transparent)] tw:[&.on]:text-(--c) tw:hover:enabled:not-[&.on]:bg-hover tw:hover:enabled:not-[&.on]:border-border-3" :class="{ on: kind === k.id }" :style="{ '--c': k.color }" :title="k.label" @click="kindSel = k.id">
-          <Icon :name="k.icon" :size="14" />
+      <button ref="kindBtn" class="qk tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:gap-2 tw:w-42 tw:h-34 tw:p-0 tw:border tw:border-(--c) tw:rounded-r2 tw:bg-[color-mix(in_srgb,var(--c)_18%,transparent)] tw:text-(--c) tw:hover:bg-[color-mix(in_srgb,var(--c)_28%,transparent)]" :style="{ '--c': kindColor(kind) }" :title="`Вид события: ${kindLabel(kind)} — выбрать другой`" @mousedown.prevent @click="kindOpen = !kindOpen">
+        <Icon :name="kindNow?.icon ?? 'tag'" :size="14" /><Icon name="chevronDown" :size="10" />
+      </button>
+      <Popover v-model:open="kindOpen" :anchor="kindBtn" :width="210" align-left :chrome="0" class="tw:flex tw:flex-col tw:p-4 tw:border tw:border-border-2 tw:rounded-r3 tw:bg-pop tw:shadow-pop">
+        <button v-for="k in shownKinds" :key="k.id" class="tw:flex tw:items-center tw:gap-8 tw:h-30 tw:px-8 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text tw:text-[12.5px] tw:text-left tw:whitespace-nowrap tw:hover:not-[&.on]:bg-hover tw:[&.on]:bg-accent/18" :class="{ on: kind === k.id }" @mousedown.prevent @click="pickKind(k.id)">
+          <span class="tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-20 tw:h-20 tw:rounded-r2 tw:text-text-hi" :style="{ background: k.color }"><Icon :name="k.icon" :size="12" :stroke="2.2" /></span>{{ k.label }}
         </button>
-      </span>
+      </Popover>
       <div ref="fieldEl" class="qfield tw:flex-1 tw:min-w-0 tw:flex tw:items-start tw:gap-8 tw:min-h-34 tw:py-0 tw:px-10 tw:border tw:border-border-2 tw:rounded-r2 tw:bg-field tw:group-[.focused]/qa:border-accent">
         <button class="qclear tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-22 tw:h-22 tw:mt-6 tw:-ml-4 tw:mr-6 tw:p-0 tw:border-0 tw:rounded-r1 tw:bg-transparent tw:text-muted tw:hover:enabled:text-text tw:hover:enabled:bg-hover tw:disabled:opacity-40" title="Очистить поле (Esc)" :disabled="!text && !attached && !attrChips.length" @mousedown.prevent @click="clear"><Icon name="x" :size="13" /></button>
         <span v-for="a in attrChips" :key="a.id" class="tw:inline-flex tw:items-center tw:gap-4 tw:flex-none tw:h-22 tw:mt-6 tw:pt-0 tw:pr-2 tw:pb-0 tw:pl-7 tw:rounded-r2 tw:bg-(--c)/16 tw:text-(--c) tw:text-[11.5px]" :style="{ '--c': a.color }" :title="`${a.name}: ${a.label}`">

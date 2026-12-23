@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { VIEW_TAB } from '@renderer/lib/tabLook'
 /** The open request: name, method and address, its tabs (params, headers, auth, body, before, after), the answer. */
 import { computed } from 'vue'
 import { buildUrl, findNode, HTTP_METHODS, type HttpRequest } from '@shared/http'
@@ -47,7 +48,7 @@ const backName = computed(() => {
       <div v-if="fullUrl && fullUrl !== req.url" class="full tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap tw:text-muted tw:font-data tw:text-[11.5px]" :title="fullUrl">→ {{ fullUrl }}</div>
 
       <div class="tabs tw:flex tw:gap-0 tw:border-b tw:border-b-border">
-        <button class="tw:relative tw:inline-flex tw:items-center tw:gap-5 tw:h-30 tw:py-0 tw:px-12 tw:border-0 tw:rounded-none tw:bg-transparent tw:text-muted tw:text-[12.5px] tw:[&.on]:text-accent-fg tw:[.seg_button+&]:border-l tw:[.seg_button+&]:border-l-border-2 tw:[&.on]:after:content-[''] tw:[&.on]:after:absolute tw:[&.on]:after:left-8 tw:[&.on]:after:right-8 tw:[&.on]:after:-bottom-1 tw:[&.on]:after:h-2 tw:[&.on]:after:bg-accent" v-for="t in TABS" :key="t.id" :class="{ on: tab === t.id }" @click="tab = t.id">{{ t.label }}<i class="tw:py-0 tw:px-5 tw:rounded-r1 tw:bg-panel-3 tw:text-text-2 tw:not-italic tw:font-data tw:text-[10px]" v-if="count(req, t.id)">{{ count(req, t.id) }}</i></button>
+        <button class="tw:relative tw:inline-flex tw:items-center tw:gap-5 tw:h-30 tw:py-0 tw:px-12 tw:border-0 tw:rounded-none tw:bg-transparent tw:text-[12.5px] tw:[.seg_button+&]:border-l tw:[.seg_button+&]:border-l-border-2" v-for="t in TABS" :key="t.id" :class="[VIEW_TAB, { on: tab === t.id }]" @click="tab = t.id">{{ t.label }}<i class="tw:py-0 tw:px-5 tw:rounded-r1 tw:bg-panel-3 tw:text-text-2 tw:not-italic tw:font-data tw:text-[10px]" v-if="count(req, t.id)">{{ count(req, t.id) }}</i></button>
       </div>
       <div class="pane tw:flex-[1_1_45%] tw:min-h-0 tw:overflow-y-auto tw:py-2 tw:px-0">
         <KvEditor v-if="tab === 'params'" :rows="req.params" key-hint="параметр" />

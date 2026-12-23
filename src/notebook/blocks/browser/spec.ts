@@ -6,7 +6,7 @@ import { browserBlockMd } from './model'
 const browserHeightOf = (src: string) => Number(/height:\s*(\d+)/.exec(src)?.[1]) || 560
 
 /** Live pages in tabs right in the note (```browser, any attributes: name=…; a new one — browser1: `browser` is Playwright's own). */
-export const browserSpec: BlockSpec<'browser'> = {
+export const spec: BlockSpec<'browser'> = {
   kind: 'browser',
   title: 'Браузер',
   detect: { by: 'fence', matches: (h) => h.lang === 'browser' },
@@ -16,6 +16,8 @@ export const browserSpec: BlockSpec<'browser'> = {
   commands: [
     {
       id: 'browser',
+      order: 90,
+      group: 'run',
       title: 'Браузер',
       hint: 'Живые страницы во вкладках прямо в заметке; запросы и время загрузки',
       icon: 'browser',

@@ -1,4 +1,5 @@
-import { isAppSection, type AppSection } from '@shared/appSections'
+import type { AppSection } from '@shared/appSections'
+import { isAppSection } from '../../app/sectionModules'
 import { ROOM_SECTIONS_KEY } from '@shared/agent/panelList'
 import { isRecord } from '../storedRef'
 import { sectionNow } from './appContextSources'

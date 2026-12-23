@@ -38,7 +38,29 @@ describe('a board as the agent draws it', () => {
     const r = eraseFromBoard(withInk, [ids[0][0], 'nope'])
     expect(r.board.items).toHaveLength(2)
     expect(r.missing).toEqual(['nope'])
-    expect(boardText(newBoard())).toBe('Доска пуста')
+    expect(boardText(newBoard())).toMatch(/^Доска пуста\nБумага светлая/)
+  })
+  it('on a dark paper: light ink by default (the window’s), the paper said; a colour asked — kept', () => {
+    const dark = { ...newBoard(), bg: { ...newBoard().bg, color: '#1f2937' } }
+    const look = { ink: '#f3f4f6', measure: (t: string, s: number) => ({ w: t.length * s * 0.5, h: s * 1.25 }) }
+    const { board } = drawOnBoard(dark, [{ shape: 'rect', text: 'A', x: 0, y: 0 }, { text: 'B', x: 0, y: 200, color: '#ff0000' }], look)
+    expect(board.items.map((i) => ('color' in i ? i.color : ''))).toEqual(['#f3f4f6', '#f3f4f6', '#ff0000'])
+    expect(boardText(board)).toContain('Бумага тёмная (#1f2937)')
+  })
+  it('a label measured as the window measures it: fits — nothing said; too wide — the size its shape needs', () => {
+    const look = { ink: '#111827', measure: (t: string) => ({ w: t.length * 10, h: 25 }) }
+    expect(drawOnBoard(newBoard(), [{ shape: 'rect', text: 'короткая', x: 0, y: 0, w: 200, h: 80 }], look).tight).toEqual([])
+    const r = drawOnBoard(newBoard(), [{ shape: 'arrow', x: 0, y: 0, to: [10, 0] }, { shape: 'hexagon', text: 'x'.repeat(30), x: 0, y: 0, w: 200, h: 80 }], look)
+    // (a hexagon's label has 0.6 of its width: 300 + 16 → 527)
+    expect(r.tight).toEqual([expect.stringMatching(/^2\. hexagon 200×80: подпись .* не меньше 527×80/)])
+    const label = r.board.items.find((i) => i.type === 'text')!
+    expect(label).toMatchObject({ w: 300, h: 25 })
+  })
+  it('an actor’s label stands under the figure, not over it', () => {
+    const look = { ink: '#111827', measure: () => ({ w: 60, h: 25 }) }
+    const { board, tight } = drawOnBoard(newBoard(), [{ shape: 'actor', text: 'Люди', x: 0, y: 0, w: 40, h: 80 }], look)
+    expect(board.items[1]).toMatchObject({ type: 'text', x: -10, y: 88 })
+    expect(tight).toEqual([])
   })
 })
 

@@ -4,39 +4,32 @@ let focusSeen = 0
 </script>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { VIEW_TAB } from '@renderer/lib/tabLook'
+import { computed, ref, watch } from 'vue'
 import type { PublicSettings } from '@shared/types'
-import TaskList from './TaskList.vue'
-import ReportsView from './ReportsView.vue'
-import TaskCalendar from '../../components/TaskCalendar.vue'
-import WorkBoard from './WorkBoard.vue'
-import WorkList from './WorkList.vue'
+import { WORK_TABS } from './workTabs'
+import { workTabViewOf } from './workTabViews'
 
 /**
- * Моя работа: the week and the day in one place (Работа), everything as a filtered list (Список), Jira, the
- * calendar of the weeks (Календарь) and the analytics (Аналитика).
+ * Моя работа: its tabs are modules (work/tabs/<id>: tab.ts says what it is, view.ts — its screen) — the week and the
+ * day in one place, a filtered list, the analytics, the calendar, Jira.
  */
 const props = defineProps<{ settings: PublicSettings; focus?: { day: string; entryId?: string; n: number } }>()
 const emit = defineEmits<{ settings: [] }>()
-/** The tabs of «Моя работа» in their row order (the first one is the default). */
-const TABS = [
-  { id: 'work', label: 'Работа' },
-  { id: 'list', label: 'Список' },
-  { id: 'reports', label: 'Аналитика' },
-  { id: 'calendar', label: 'Календарь' },
-  { id: 'jira', label: 'Jira' },
-] as const
-type Tab = (typeof TABS)[number]['id']
+/** The tab of the day's board — where a day asked for is shown. */
+const BOARD_TAB = 'work'
 const KEY = 'qa.work.tab'
-const read = (): Tab => {
+/** The tab open last time (the first one when unknown — gone since, say). */
+const read = (): string => {
+  const first = WORK_TABS[0]?.id ?? BOARD_TAB
   try {
     const v = localStorage.getItem(KEY)
-    return TABS.find((t) => t.id === v)?.id ?? 'work'
+    return WORK_TABS.find((t) => t.id === v)?.id ?? first
   } catch {
-    return 'work'
+    return first
   }
 }
-const tab = ref<Tab>(read())
+const tab = ref(read())
 watch(tab, (v) => {
   try {
     localStorage.setItem(KEY, v)
@@ -49,11 +42,11 @@ const boardFocus = ref<{ day: string; entryId?: string; n: number }>()
 let n = 0
 const open = (day: string, entryId?: string) => {
   boardFocus.value = { day, entryId, n: ++n }
-  tab.value = 'work'
+  tab.value = BOARD_TAB
 }
 // the ask is taken once: Работа is made anew each time its tab is opened, and an old ask must not pull it back to
 // that day over the one chosen there since (the board remembers its own day)
-watch(tab, (t) => t !== 'work' && (boardFocus.value = undefined))
+watch(tab, (t) => t !== BOARD_TAB && (boardFocus.value = undefined))
 // a day asked for from outside — once: coming back to the section later keeps what was chosen here
 watch(
   () => props.focus?.n,
@@ -64,17 +57,18 @@ watch(
   },
   { immediate: true },
 )
+/** The open tab's screen with what it is given. */
+const shown = computed(() => {
+  const v = workTabViewOf(tab.value)
+  return { view: v.view, attrs: v.bind({ settings: props.settings, focus: boardFocus.value, open, openSettings: () => emit('settings') }) }
+})
 </script>
 
 <template>
   <div class="work tw:flex tw:flex-col tw:h-full tw:min-h-0">
     <div class="wtabs tw:flex-none tw:flex tw:gap-0 tw:py-0 tw:px-14 tw:border-b tw:border-b-border">
-      <button class="tw:relative tw:h-34 tw:py-0 tw:px-14 tw:border-0 tw:rounded-none tw:bg-transparent tw:text-muted tw:font-data tw:text-[11px] tw:font-semibold tw:tracking-[0.08em] tw:uppercase tw:hover:not-[&.on]:text-text tw:hover:bg-transparent tw:[&.on]:text-accent-fg tw:[&.on]:after:content-[''] tw:[&.on]:after:absolute tw:[&.on]:after:left-8 tw:[&.on]:after:right-8 tw:[&.on]:after:-bottom-1 tw:[&.on]:after:h-2 tw:[&.on]:after:bg-accent" v-for="t in TABS" :key="t.id" :class="{ on: tab === t.id }" @click="tab = t.id">{{ t.label }}</button>
+      <button class="tw:relative tw:h-34 tw:py-0 tw:px-14 tw:border-0 tw:rounded-none tw:bg-transparent tw:font-data tw:text-[11px] tw:font-semibold tw:tracking-[0.08em] tw:uppercase tw:hover:bg-transparent" v-for="t in WORK_TABS" :key="t.id" :class="[VIEW_TAB, { on: tab === t.id }]" @click="tab = t.id">{{ t.label }}</button>
     </div>
-    <WorkBoard v-if="tab === 'work'" class="wbody tw:flex-1 tw:[&&]:min-h-0" :settings="settings" :focus="boardFocus" @open-day="open" />
-    <WorkList v-else-if="tab === 'list'" class="wbody tw:flex-1 tw:[&&]:min-h-0" @open-day="open" />
-    <TaskList v-else-if="tab === 'jira'" class="wbody tw:flex-1 tw:min-h-0" @settings="emit('settings')" @open-day="(d) => open(d)" />
-    <TaskCalendar v-else-if="tab === 'calendar'" class="wbody tw:flex-1 tw:min-h-0" fill :work-days="settings.schedule.workDays" @open-day="(d) => open(d)" />
-    <ReportsView v-else class="wbody rep-in tw:flex-1 tw:[&&]:min-h-0" @go="(d, id) => open(d, id)" />
+    <component :is="shown.view" :key="tab" class="wbody tw:flex-1 tw:[&&]:min-h-0" v-bind="shown.attrs" />
   </div>
 </template>

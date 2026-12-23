@@ -9,6 +9,11 @@ export type VaultEntryKind = (typeof VAULT_ENTRY_KINDS)[number]
 /** A kind from outside (IPC): a known one as is, anything else — a note. */
 export const toVaultEntryKind = (v: unknown): VaultEntryKind => VAULT_ENTRY_KINDS.find((k) => k === v) ?? 'note'
 
+/** A new note's name when none was given (the next free ones — «… 2», «… 3»). */
+export const UNTITLED_NOTE = 'Без названия'
+/** A note's name is still the one it was made with — no one has named it. */
+export const isUntitledName = (name: string) => new RegExp(`^${UNTITLED_NOTE}(?: \\d+)?$`).test(name.trim())
+
 export interface VaultNode {
   /** Relative to the vault, "/" separated, with ".md" for notes. */
   path: string

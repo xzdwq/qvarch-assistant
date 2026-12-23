@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { chatGroups, ownChatRooms, withPin } from '../../src/shared/agent/ownChats'
-import { APP_SECTIONS, isAppSection } from '../../src/shared/appSections'
+import { isAppSection, SECTIONS } from '../../src/renderer/src/app/sectionModules'
 import type { ChatMessage, ChatRoom } from '../../src/shared/transport/chat'
 
 const me = { id: 'me', name: 'Я' } as ChatRoom['members'][number]
@@ -29,7 +29,7 @@ describe('agent: own chats', () => {
 
 describe('app sections', () => {
   it('knows every section of the window and nothing else', () => {
-    expect(APP_SECTIONS).toContain('browser')
+    expect(SECTIONS.map((s) => s.id)).toContain('browser')
     expect(isAppSection('settings')).toBe(true)
     expect(isAppSection('nope')).toBe(false)
     expect(isAppSection(3)).toBe(false)

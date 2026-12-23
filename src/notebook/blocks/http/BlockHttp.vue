@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { SEG_TAB } from '@renderer/lib/tabLook'
 import { useBlockFold } from '../../ui/blockFold'
 import { computed, ref } from 'vue'
 import ValueView from '../../ui/ValueView.vue'
@@ -69,9 +70,9 @@ const open = useFold(() => `${props.path}#${key.value}#result`, true)
           <b class="st tw:font-data tw:[&.ok]:not-[&.warn]:not-[&.err]:text-up-fg tw:[&.warn]:not-[&.err]:text-warn-fg tw:[&.err]:text-down-fg tw:[&.sent]:max-h-260 tw:[&.sent]:m-0 tw:[&.sent]:py-8 tw:[&.sent]:px-10 tw:[&.sent]:overflow-auto tw:[&.sent]:rounded-[6px] tw:[&.sent]:bg-bg tw:[&.sent]:not-[&.ok]:not-[&.warn]:not-[&.err]:text-text-2 tw:[&.sent]:font-data tw:[&.sent]:text-[12px] tw:[&.sent]:whitespace-pre-wrap tw:[&.sent]:break-all" :class="statusCls">{{ run.response.status }} {{ run.response.statusText }}</b>
           <span class="mt tw:text-muted tw:font-data">{{ run.response.time }} мс · {{ size(run.response.size) }}</span>
           <span class="tabs tw:inline-flex tw:gap-2 tw:ml-auto">
-            <button class="tw:h-22 tw:py-0 tw:px-8 tw:border-0 tw:rounded-[5px] tw:bg-transparent tw:text-muted tw:text-[11.5px] tw:[&.on]:bg-panel-3 tw:[&.on]:text-text" :class="{ on: tab === 'body' }" @mousedown.prevent @click="tab = 'body'">Тело</button>
-            <button class="tw:h-22 tw:py-0 tw:px-8 tw:border-0 tw:rounded-[5px] tw:bg-transparent tw:text-muted tw:text-[11.5px] tw:[&.on]:bg-panel-3 tw:[&.on]:text-text" :class="{ on: tab === 'headers' }" @mousedown.prevent @click="tab = 'headers'">Заголовки · {{ run.response.headers.length }}</button>
-            <button class="tw:h-22 tw:py-0 tw:px-8 tw:border-0 tw:rounded-[5px] tw:bg-transparent tw:text-muted tw:text-[11.5px] tw:[&.on]:bg-panel-3 tw:[&.on]:text-text tw:[&.sent]:max-h-260 tw:[&.sent]:m-0 tw:[&.sent]:overflow-auto tw:[&.sent]:font-data tw:[&.sent]:whitespace-pre-wrap tw:[&.sent]:break-all" :class="{ on: tab === 'sent' }" @mousedown.prevent @click="tab = 'sent'">Отправлено</button>
+            <button class="tw:h-22 tw:py-0 tw:px-8 tw:border-0 tw:rounded-[5px] tw:bg-transparent tw:text-[11.5px]" :class="[SEG_TAB, { on: tab === 'body' }]" @mousedown.prevent @click="tab = 'body'">Тело</button>
+            <button class="tw:h-22 tw:py-0 tw:px-8 tw:border-0 tw:rounded-[5px] tw:bg-transparent tw:text-[11.5px]" :class="[SEG_TAB, { on: tab === 'headers' }]" @mousedown.prevent @click="tab = 'headers'">Заголовки · {{ run.response.headers.length }}</button>
+            <button class="tw:h-22 tw:py-0 tw:px-8 tw:border-0 tw:rounded-[5px] tw:bg-transparent tw:text-[11.5px] tw:[&.sent]:max-h-260 tw:[&.sent]:m-0 tw:[&.sent]:overflow-auto tw:[&.sent]:font-data tw:[&.sent]:whitespace-pre-wrap tw:[&.sent]:break-all" :class="[SEG_TAB, { on: tab === 'sent' }]" @mousedown.prevent @click="tab = 'sent'">Отправлено</button>
           </span>
         </template>
         <span v-if="run.error" class="er tw:text-down-fg tw:overflow-hidden tw:text-ellipsis" :title="run.error">{{ run.error }}</span>

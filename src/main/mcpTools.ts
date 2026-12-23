@@ -93,8 +93,6 @@ export interface ToolCtx {
     fromUrl: (url: string) => Promise<string>
     fromShot: (file: string) => Promise<string>
   }
-  /** A new board (.qboard) in a folder of the notebook; its path. */
-  newBoard: (dir: string, name: string) => string
 }
 
 /**

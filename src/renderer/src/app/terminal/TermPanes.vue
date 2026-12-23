@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { DOC_TAB } from '@renderer/lib/tabLook'
 /** One or two panes of shells, each with its tabs: switch, rename, close, drag between panes or to split; the split's width. */
 import { ref } from 'vue'
 import { shellLight } from '@shared/terminalEdit'
@@ -60,8 +61,8 @@ function onSplitResize(e: PointerEvent): void {
                   <div
                     v-for="id in p.tabs"
                     :key="id"
-                    class="tab tw:group/tab tw:flex-[0_1_170px] tw:min-w-90 tw:flex tw:items-center tw:gap-7 tw:h-31 tw:pt-0 tw:pr-6 tw:pb-0 tw:pl-10 tw:rounded-[4px_4px_0_0] tw:text-muted tw:font-data tw:text-[11.5px] tw:cursor-pointer tw:select-none tw:hover:not-[&.on]:not-[&.dragging]:bg-white/4 tw:hover:not-[&.on]:text-text tw:[&.on]:not-[&.dragging]:bg-panel tw:[&.on]:text-text-hi tw:[&.on]:[box-shadow:inset_0_2px_0_var(--accent)] tw:[&.dead]:not-[&.dragging]:opacity-[0.55] tw:[&.dragging]:bg-accent/16 tw:[&.dragging]:opacity-100"
-                    :class="{ on: p.active === id, dragging: tabDrag?.id === id, dead: byId(id)?.exited !== undefined }"
+                    class="tab tw:group/tab tw:flex-[0_1_170px] tw:min-w-90 tw:flex tw:items-center tw:gap-7 tw:h-31 tw:pt-0 tw:pr-6 tw:pb-0 tw:pl-10 tw:font-data tw:text-[11.5px] tw:cursor-pointer tw:select-none tw:[&.dead]:not-[&.dragging]:opacity-[0.55] tw:[&.dragging]:bg-accent/16 tw:[&.on.dragging]:bg-accent/16 tw:[&.dragging]:opacity-100"
+                    :class="[DOC_TAB, { on: p.active === id, dragging: tabDrag?.id === id, dead: byId(id)?.exited !== undefined }]"
                     :data-id="id"
                     @pointerdown="onTabDown($event, pi, id)"
                     @click="onTabClick(pi, id)"

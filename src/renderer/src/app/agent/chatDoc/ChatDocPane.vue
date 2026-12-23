@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { SEG_TAB } from '@renderer/lib/tabLook'
 /**
  * A panel chat's documents over its talk: read, scrolled and edited in place (the notebook's own editor and document —
  * the same text wherever it is open: here, in the notebook, by the agent). Its tabs: the notes given to the chat, the
@@ -68,7 +69,7 @@ function onGrip(e: PointerEvent): void {
 }
 
 const btn = 'tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-24 tw:h-24 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:bg-hover tw:hover:text-text tw:[&.on]:bg-accent-soft tw:[&.on]:text-accent-fg'
-const tab = 'tw:inline-flex tw:flex-none tw:items-center tw:gap-4 tw:max-w-150 tw:h-24 tw:px-7 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:text-[12px] tw:whitespace-nowrap tw:hover:bg-hover tw:hover:text-text tw:[&.on]:bg-accent-soft tw:[&.on]:text-accent-fg'
+const tab = 'tw:inline-flex tw:flex-none tw:items-center tw:gap-4 tw:max-w-150 tw:h-24 tw:px-7 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-[12px] tw:whitespace-nowrap ' + SEG_TAB
 </script>
 
 <template>

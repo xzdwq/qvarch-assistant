@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { nameTakenIn, renameBrowserIn } from '../../src/notebook/blocks/browser/model'
-import { BLOCK_SPECS } from '../../src/notebook/blocks/specs'
+import { ALL_BLOCK_SPECS, blockSpec } from '../../src/notebook/blocks/specs'
 
 const NOTE = ['# Тест', '', '```browser name=site', 'url: https://x.test', '```', '', '```ts playwright name=smoke browser=qvarch in=site', "await page.goto('/')", '```', '', '```ts playwright name=other browser=qvarch in=site2', '```'].join('\n')
 
@@ -24,7 +24,7 @@ describe('a note’s browser renamed', () => {
 
 describe('how components fold', () => {
   it('every component folds to its own head — but the chat (its own fold), a toggle, a loop’s end, a player, a picture', () => {
-    expect(Object.values(BLOCK_SPECS).filter((s) => s.fold === 'none').map((s) => s.kind).sort()).toEqual(['audio', 'chat', 'image', 'loopEnd', 'toggle'])
-    expect(BLOCK_SPECS.browser.fold).toBeUndefined()
+    expect(ALL_BLOCK_SPECS.filter((s) => s.fold === 'none').map((s) => s.kind).sort()).toEqual(['audio', 'chat', 'image', 'loopEnd', 'toggle'])
+    expect(blockSpec('browser').fold).toBeUndefined()
   })
 })

@@ -108,6 +108,14 @@ const withDirs = (path: string, text: string, dirs: readonly string[]): string =
  * (`dirs`) — the properties made when there are none, what is there kept, nothing written twice.
  */
 export const bindDoc = (room: { id: string; title: string }, path: string): Promise<void> => rewrite(path, (t) => withDirs(path, withChatDoc(t, room), placesOf(room.id)))
+/**
+ * The notes a chat's AI made or changed in a turn — the chat's: each gets the chat's link (its home and the notes given
+ * already aside; a read-only one — left). A board holds no properties: it comes to the chat in a note's block.
+ */
+export async function bindWritten(room: { id: string; title: string }, paths: readonly string[]): Promise<void> {
+  const have = new Set([homeOf(room.id), ...docsOf(room.id)])
+  for (const p of paths) if (p.endsWith('.md') && !have.has(p) && !readonlyPath(p)) await bindDoc(room, p).catch(() => undefined)
+}
 /** A note taken from a chat (its link out of the note's properties). */
 export const unbindDoc = (room: string, path: string): Promise<void> => rewrite(path, (t) => withoutChatDoc(t, room))
 /** A folder given to a chat. */

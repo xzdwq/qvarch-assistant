@@ -1,35 +1,29 @@
 <script setup lang="ts">
 /** The terminal's side panel: presets / variables / reactions (one list at a time), the profile switch, the guide. */
-import type { Component } from 'vue'
+import { computed } from 'vue'
 import Icon from '../../components/Icon.vue'
-import TermPresetList from './TermPresetList.vue'
-import TermSessionList from './TermSessionList.vue'
-import TermVarList from './TermVarList.vue'
-import TermWatchList from './TermWatchList.vue'
 import { useTermView } from './termViewContext'
-import { SIDE_TAB_IDS, type SideTab } from './useTermViewPrefs'
+import { TERM_SIDE_TABS } from './termSideTabs'
+import { termSideTabViewOf } from './termSideTabViews'
 
-const { prefs, alerts, config, runner, helpOpen } = useTermView()
+const term = useTermView()
+const { prefs, config, runner, helpOpen } = term
 const { sideTab, sideHidden, dragSide } = prefs
 const { cfg, setProfile } = config
 const { runError } = runner
-/** Each side tab's icon, its name (the tooltip) and the list it shows. */
-const SIDE_TABS: Record<SideTab, { label: string; icon: string; list: Component }> = {
-  ssh: { label: 'Сессии SSH', icon: 'monitor', list: TermSessionList },
-  presets: { label: 'Пресеты — команды в один клик', icon: 'zap', list: TermPresetList },
-  vars: { label: 'Переменные для пресетов', icon: 'braces', list: TermVarList },
-  watch: { label: 'Реакции на слова в выводе', icon: 'bell', list: TermWatchList },
-}
+/** The side tabs (modules: sideTabs/<id>) with what blinks on each now. */
+const tabs = computed(() => TERM_SIDE_TABS.map((t) => ({ ...t, badge: termSideTabViewOf(t.id).badge?.(term) })))
+const list = computed(() => termSideTabViewOf(prefs.sideTab.value).list)
 </script>
 
 <template>
     <aside class="ps tw:relative tw:flex tw:flex-col tw:min-h-0 tw:border-r tw:border-r-border tw:bg-panel">
       <div class="stabs tw:flex tw:flex-none tw:h-38 tw:border-b tw:border-b-border">
-        <button v-for="t in SIDE_TAB_IDS" :key="t" class="tw:relative tw:flex-1 tw:min-w-0 tw:inline-flex tw:items-center tw:justify-center tw:py-0 tw:px-4 tw:border-0 tw:rounded-none tw:bg-transparent tw:text-muted tw:hover:not-[&.on]:text-text tw:[&.on]:text-text-hi tw:[&.on]:[box-shadow:var(--shadow-underline)]" :class="{ on: sideTab === t }" :title="SIDE_TABS[t].label" :aria-label="SIDE_TABS[t].label" @click="sideTab = t"><Icon :name="SIDE_TABS[t].icon" :size="14" /><i v-if="t === 'watch' && alerts.length" class="sdot tw:absolute tw:top-9 tw:right-[calc(50%-12px)] tw:w-6 tw:h-6 tw:rounded-[50%] tw:animate-[Shared-blink-25_0.36s_steps(2)_infinite]" :style="{ background: alerts[0].color }"></i></button>
+        <button v-for="t in tabs" :key="t.id" class="tw:relative tw:flex-1 tw:min-w-0 tw:inline-flex tw:items-center tw:justify-center tw:py-0 tw:px-4 tw:border-0 tw:rounded-none tw:bg-transparent tw:text-muted tw:hover:not-[&.on]:text-text tw:[&.on]:text-text-hi tw:[&.on]:[box-shadow:var(--shadow-underline)]" :class="{ on: sideTab === t.id }" :title="t.label" :aria-label="t.label" @click="sideTab = t.id"><Icon :name="t.icon" :size="14" /><i v-if="t.badge" class="sdot tw:absolute tw:top-9 tw:right-[calc(50%-12px)] tw:w-6 tw:h-6 tw:rounded-[50%] tw:animate-[Shared-blink-25_0.36s_steps(2)_infinite]" :style="{ background: t.badge }"></i></button>
         <button class="shide tw:flex-none tw:w-34 tw:relative tw:min-w-0 tw:py-0 tw:px-4 tw:border-0 tw:rounded-none tw:bg-transparent tw:text-muted tw:text-[12px] tw:whitespace-nowrap tw:overflow-hidden tw:text-ellipsis tw:hover:text-text" title="Скрыть панель" @click="sideHidden = true"><Icon name="sidebar" :size="14" /></button>
       </div>
 
-      <component :is="SIDE_TABS[sideTab].list" />
+      <component :is="list" />
 
       <p v-if="runError" class="perr tw:my-6 tw:mx-10 tw:text-down-fg tw:text-[12px] tw:wrap-anywhere">{{ runError }}</p>
       <label class="prof tw:flex tw:items-center tw:gap-7 tw:mt-6 tw:mr-10 tw:mb-0 tw:ml-10 tw:text-text-2 tw:text-[12px]" title="Профиль PowerShell (для новых оболочек)"><input type="checkbox" :checked="cfg.profile" @change="setProfile(($event.target as HTMLInputElement).checked)" />Загружать профиль PowerShell</label>

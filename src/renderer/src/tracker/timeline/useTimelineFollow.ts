@@ -74,11 +74,13 @@ export function useTimelineFollow(props: TimelineFollowProps, scale: TimelineSca
     },
   )
 
-  // back on today (now appears): following puts now at its place at once, at the current scale
+  // back on today (now appears): following puts now at its place at once, at the current scale — unless the person
+  // moved the window just before (then it stays as left, and following comes back after idleSec as usual)
   watch(
     () => props.now !== undefined,
     (has) => {
-      if (has && props.follow?.follow) applyFollow(true, to.value - from.value)
+      const f = props.follow
+      if (has && f?.follow && Date.now() - lastManual >= f.idleSec * 1000) applyFollow(true, to.value - from.value)
     },
   )
 

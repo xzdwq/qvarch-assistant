@@ -7,7 +7,7 @@ import { LOOP_GUIDE } from './ai'
  * A loop's start: its comment and the head fence under it (```js loop). The blocks down to its end run once per
  * pass. (It runs as a whole — see the run engine's loop runner — not as a block of a pass.)
  */
-export const loopSpec: BlockSpec<'loop'> = {
+export const spec: BlockSpec<'loop'> = {
   kind: 'loop',
   title: 'Цикл',
   detect: {
@@ -24,6 +24,8 @@ export const loopSpec: BlockSpec<'loop'> = {
   commands: [
     {
       id: 'loop',
+      order: 100,
+      group: 'run',
       title: 'Цикл',
       hint: 'Повторить блоки для каждого элемента: заголовок — обычный JS (for…of, for…in, Object.entries, while), await body({ … }) — проход; результаты — по одному, вместе (одна таблица / один текст) или каждый отдельно',
       icon: 'repeat',

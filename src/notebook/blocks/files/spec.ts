@@ -7,7 +7,7 @@ function fileSetName(notePath: string): string {
 }
 
 /** A set of test files for scenarios with uploads (```files, JSON: the set's name). */
-export const filesSpec: BlockSpec<'files'> = {
+export const spec: BlockSpec<'files'> = {
   kind: 'files',
   ai: { sample: true },
   title: 'Тестовые файлы',
@@ -17,6 +17,8 @@ export const filesSpec: BlockSpec<'files'> = {
   commands: [
     {
       id: 'files',
+      order: 70,
+      group: 'run',
       title: 'Тестовые файлы',
       hint: 'Набор файлов для сценариев с загрузкой: свои, записанные, сгенерированные; у каждого — принять / отклонить. Сценарий прогоняется по всему набору',
       icon: 'folder',

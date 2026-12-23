@@ -1,17 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { ALL_BLOCK_SPECS, BLOCK_SPECS, RUNNABLE_KINDS } from '../../src/notebook/blocks/specs'
+import { ALL_BLOCK_SPECS, blockSpec, RUNNABLE_KINDS } from '../../src/notebook/blocks/specs'
 import { fenceHeaderOf } from '../../src/notebook/domain/findBlocks'
 import type { BlockKind } from '../../src/notebook/domain/blockSpec'
-import { matchCommands, MENU_ORDER, NOTE_COMMANDS, pickerMode, unorderedCommandIds } from '../../src/notebook/commands/registry'
+import { matchCommands, NOTE_COMMANDS, pickerMode } from '../../src/notebook/commands/registry'
 import type { CommandContext } from '../../src/notebook/commands/command'
 
 describe('block registry', () => {
-  it('has one spec per kind, keyed by its kind', () => {
-    for (const [k, s] of Object.entries(BLOCK_SPECS)) expect(s.kind).toBe(k)
-    expect(ALL_BLOCK_SPECS).toHaveLength(29)
-    expect([...RUNNABLE_KINDS].sort()).toEqual(['code', 'http', 'pw', 'save', 'shell', 'sql', 'tpl', 'values'])
+  it('has one spec per kind, found by its kind; the runnable ones are the specs that say so', () => {
+    for (const s of ALL_BLOCK_SPECS) expect(blockSpec(s.kind)).toBe(s)
+    expect(RUNNABLE_KINDS).toEqual(ALL_BLOCK_SPECS.filter((s) => s.runnable).map((s) => s.kind))
   })
   it('a fence is recognized by one spec at most', () => {
     const infos = ['http', 'rest name=x', 'md template', 'markdown template name=t', 'md', 'sql', 'sql db=', 'sql db=a name=b', 'js', 'js run', 'ts lib', 'ts playwright', 'ts playwright lib', 'ts playwright run', 'javascript pw headed', 'typescript run lib', 'json', 'json name=a', 'json ref=a', 'json ref=a name=b', 'yaml name=a', 'yaml ref=a', 'chart', 'chart x', 'mermaid', 'toc', 'work', 'board', 'regress', 'files', 'browser', 'browser name=x', 'BROWSER', 'Chart']
@@ -24,7 +23,7 @@ describe('block registry', () => {
   })
   it('estimates heights as the editor did', () => {
     const lines = (n: number) => Array(n).fill('x').join('\n')
-    const h = (k: BlockKind, src: string) => BLOCK_SPECS[k].estimateHeight(src)
+    const h = (k: BlockKind, src: string) => blockSpec(k).estimateHeight(src)
     expect(h('http', lines(3))).toBe(200)
     expect(h('code', lines(3))).toBe(200)
     expect(h('sql', lines(3))).toBe(200)
@@ -70,8 +69,8 @@ describe('«@» commands', () => {
   })
   const run = (id: string, o?: Partial<CommandContext>) => NOTE_COMMANDS.find((c) => c.id === id)!.run(ctx(o))
   it('every command is in the menu once, in its order', () => {
-    expect(unorderedCommandIds()).toEqual([])
-    expect(new Set(MENU_ORDER).size).toBe(MENU_ORDER.length)
+    expect(new Set(NOTE_COMMANDS.map((c) => c.id)).size).toBe(NOTE_COMMANDS.length)
+    expect(new Set(NOTE_COMMANDS.map((c) => c.order)).size).toBe(NOTE_COMMANDS.length)
     expect(NOTE_COMMANDS.map((c) => c.title)).toEqual(['Аудио', 'Эмодзи', 'HTTP-запрос', 'Playwright', 'Запрос к БД', 'Перебор параметров запроса', 'Тестовые файлы', 'Регрессия', 'Браузер', 'Цикл', 'Текст по шаблону', 'Значения заметки', 'Сохранить в файл', 'Расписание (cron)', 'Код JS / TS', 'Оболочка — PowerShell / cmd / bash', 'Данные JSON', 'Значение переменной', 'Работа', 'Подборка', 'Свойства', 'Доска', 'Чат', 'Таблица', 'График', 'Схема', 'Выноска', 'Свёртка', 'Оглавление', 'Изображение', 'Чек-лист', 'Код', 'Разделитель', 'Дата'])
   })
   it('finds commands by a word start, Russian or English', () => {

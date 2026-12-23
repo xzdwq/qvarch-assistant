@@ -64,26 +64,30 @@ export interface TextItem {
 }
 
 /** Shapes: the basic ones and those of schemes / software architecture (flowchart, UML, C4) — in the menu's order. */
+/**
+ * The shapes. `text` — where a label stands: the part of the box it fits in (width, height — the rest is the shape's
+ * slants, caps, folds), or `below` the figure (an actor); a line has none (its label goes over its middle).
+ */
 export const SHAPES = [
-  { kind: 'rect', label: 'Прямоугольник', group: 'basic' },
-  { kind: 'round', label: 'Скруглённый', group: 'basic' },
-  { kind: 'ellipse', label: 'Круг / эллипс', group: 'basic' },
-  { kind: 'diamond', label: 'Ромб — решение', group: 'basic' },
+  { kind: 'rect', label: 'Прямоугольник', group: 'basic', text: [1, 1] },
+  { kind: 'round', label: 'Скруглённый', group: 'basic', text: [0.94, 1] },
+  { kind: 'ellipse', label: 'Круг / эллипс', group: 'basic', text: [0.7, 0.7] },
+  { kind: 'diamond', label: 'Ромб — решение', group: 'basic', text: [0.5, 0.5] },
   { kind: 'line', label: 'Линия', group: 'basic' },
   { kind: 'arrow', label: 'Стрелка', group: 'basic' },
   { kind: 'arrow2', label: 'Двусторонняя стрелка', group: 'basic' },
-  { kind: 'terminator', label: 'Начало / конец', group: 'scheme' },
-  { kind: 'parallelogram', label: 'Ввод / вывод данных', group: 'scheme' },
-  { kind: 'hexagon', label: 'Подготовка / сервис', group: 'scheme' },
-  { kind: 'doc', label: 'Документ', group: 'scheme' },
-  { kind: 'note', label: 'Заметка', group: 'scheme' },
-  { kind: 'db', label: 'База данных', group: 'scheme' },
-  { kind: 'queue', label: 'Очередь / шина', group: 'scheme' },
-  { kind: 'server', label: 'Сервер', group: 'scheme' },
-  { kind: 'component', label: 'Компонент (UML)', group: 'scheme' },
-  { kind: 'cloud', label: 'Облако / внешняя система', group: 'scheme' },
-  { kind: 'actor', label: 'Пользователь (актор)', group: 'scheme' },
-] as const satisfies ReadonlyArray<{ kind: string; label: string; group: 'basic' | 'scheme' }>
+  { kind: 'terminator', label: 'Начало / конец', group: 'scheme', text: [0.8, 1] },
+  { kind: 'parallelogram', label: 'Ввод / вывод данных', group: 'scheme', text: [0.7, 1] },
+  { kind: 'hexagon', label: 'Подготовка / сервис', group: 'scheme', text: [0.6, 0.9] },
+  { kind: 'doc', label: 'Документ', group: 'scheme', text: [1, 0.8] },
+  { kind: 'note', label: 'Заметка', group: 'scheme', text: [0.85, 1] },
+  { kind: 'db', label: 'База данных', group: 'scheme', text: [1, 0.6] },
+  { kind: 'queue', label: 'Очередь / шина', group: 'scheme', text: [0.75, 1] },
+  { kind: 'server', label: 'Сервер', group: 'scheme', text: [0.8, 0.8] },
+  { kind: 'component', label: 'Компонент (UML)', group: 'scheme', text: [0.8, 1] },
+  { kind: 'cloud', label: 'Облако / внешняя система', group: 'scheme', text: [0.6, 0.6] },
+  { kind: 'actor', label: 'Пользователь (актор)', group: 'scheme', text: 'below' },
+] as const satisfies ReadonlyArray<{ kind: string; label: string; group: 'basic' | 'scheme'; text?: readonly [number, number] | 'below' }>
 export type ShapeKind = (typeof SHAPES)[number]['kind']
 
 /** Lines / arrows: drawn from one end to the other, never turned or filled. */

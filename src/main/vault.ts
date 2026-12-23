@@ -1,7 +1,7 @@
 import { shell } from 'electron'
 import { existsSync, mkdirSync, renameSync, statSync } from 'node:fs'
 import { basename, extname, join, sep } from 'node:path'
-import { audiosOf, imagesOf, type VaultEntryKind, type VaultHit, type VaultNode } from '../shared/vault'
+import { audiosOf, imagesOf, UNTITLED_NOTE, type VaultEntryKind, type VaultHit, type VaultNode } from '../shared/vault'
 import { findNode } from '../shared/vaultTree'
 import { BOARD_EXT } from '../shared/whiteboard'
 import type { DocBundle, PlacedDoc } from '../shared/docBundle'
@@ -22,7 +22,7 @@ import type { KbHit } from './vault/graphStore'
 
 /** A new thing's default name and extension, by its kind. */
 const NEW_KIND: Record<VaultEntryKind, { name: string; ext: string }> = {
-  note: { name: 'Без названия', ext: '.md' },
+  note: { name: UNTITLED_NOTE, ext: '.md' },
   board: { name: 'Доска', ext: BOARD_EXT },
   folder: { name: 'Новая папка', ext: '' },
 }

@@ -1,5 +1,6 @@
 import { computed, shallowRef, watch } from 'vue'
-import { agentsCalled, chainAfter, type Caller } from '@shared/agent/trigger'
+import { agentsCalled, chainAfter, reactionCall, reactionKey, type Caller } from '@shared/agent/trigger'
+import type { DeviceInfo } from '@shared/transport/protocol'
 import type { TraceLine } from '@shared/agent/agentLoop'
 import type { TurnAnswer } from '@shared/agent/turn'
 import type { HarnessTold } from '@shared/agent/harness/model'
@@ -20,7 +21,8 @@ import { parseDocLink, withPlaces, type NoteLinkRef } from '@shared/notebook/lin
 import { resolveWiki } from '@shared/vault'
 import { docPaths } from '@nb/workspace/sharedDocs'
 import { files } from './notebook'
-import { chatMe, chatRooms, isHeld, messagesOf, onRoomMessage, postMessage, roomOf, showRoom, tellAgentWorking } from './chat'
+import { bindWritten } from './agent/roomDocs'
+import { chatMe, chatRooms, isHeld, messagesOf, onReactionPut, onRoomMessage, talkOf, postMessage, roomOf, showRoom, tellAgentWorking } from './chat'
 import { forkChat, renameChat } from './chatActions'
 import { forkReportText, forkTaskText } from '@shared/agent/forkWork'
 import { questionTitle, wantsTitle } from '@shared/agent/chatTitle'
@@ -38,6 +40,8 @@ interface Job {
   harness?: { told: HarnessTold; checks?: Array<{ path: string; block: string }>; done: (a: TurnAnswer) => void }
   /** Work sent into a fork: the chat it came from — its result goes back there (and this turn sends no forks). */
   reportTo?: string
+  /** The person the agent's message (`message`) answered put this reaction on it instead of words. */
+  reaction?: { emoji: string; by: string }
 }
 /**
  * The harness running in a room takes the person's messages there (an answer to its question, a hint meanwhile): the
@@ -86,6 +90,25 @@ function consider(m: ChatMessage): void {
   if (!room) return
   const taken = harnessTakes?.(m, room)
   for (const c of agentsCalled(m, room, chatMe.value)) if (c.agent !== taken) void steerOrEnqueue(c.agent, { room, message: m, caller: c.caller })
+}
+/** The reactions answered already (one answer per message and emoji — kept after a restart too). */
+const ANSWERED_KEY = 'qa.agent.reactionAnswers'
+const ANSWERED_MAX = 500
+const isKeys = (v: unknown): v is string[] => Array.isArray(v) && v.every((k) => typeof k === 'string')
+/**
+ * A reaction on one's agent's last message in a room by the person it answered (it asked, it waits): the answer — its
+ * turn, once per emoji there. Anyone else's, an older message's, one put while the agent works there — only seen (the
+ * agent reads the reactions in the discussion).
+ */
+function considerReaction(m: ChatMessage, emoji: string, by: DeviceInfo): void {
+  const room = roomOf(m.room)
+  const call = room && reactionCall(m, by, talkOf(m.room), room, chatMe.value)
+  if (!room || !call || workIn(room.id).some((w) => w.agent === call.agent)) return
+  const answered = readStored(ANSWERED_KEY, [], isKeys)
+  const key = reactionKey(m, emoji)
+  if (answered.includes(key)) return
+  writeStored(ANSWERED_KEY, [...answered, key].slice(-ANSWERED_MAX))
+  enqueue(call.agent, { room, message: m, caller: call.caller, reaction: { emoji, by: by.name } })
 }
 /**
  * A message to an agent already at work in this room: given to its turn (its model reads it at the next step) when
@@ -180,7 +203,7 @@ async function runTurn(agent: string, job: Job): Promise<void> {
   let answer: TurnAnswer
   let docPath: string | undefined
   try {
-    const req = { ...(await turnRequestFor({ turn, room, message: job.message, profile, caller: job.caller })), ...(job.reportTo ? { forked: true } : {}) }
+    const req = { ...(await turnRequestFor({ turn, room, message: job.message, profile, caller: job.caller, ...(job.reaction ? { reaction: job.reaction } : {}) })), ...(job.reportTo ? { forked: true } : {}) }
     docPath = req.doc?.path
     // (the document's hidden values known to the main process before the model is given it)
     if (docPath) await noteRunsLoaded(docPath)
@@ -204,11 +227,13 @@ async function runTurn(agent: string, job: Job): Promise<void> {
   const journals = new Set([...(docPath ? [docPath] : []), ...notesWritten(answer.touches ?? []).filter((p) => files.value.includes(p))])
   const logged = docTurnOf({ id: turn, at: t0, ms: Date.now() - t0, agent: name, owner: chatMeName(), asker: authorName(job.message), question: job.message.text, trace: answer.trace, wrote: wrote.lines, error: answer.stopped ? undefined : answer.error, stopped: answer.stopped, memory: wrote.memory, touches: answer.touches, steps: answer.steps, usage: answer.usage })
   for (const p of journals) void addDocTurn(p, logged).catch(() => undefined)
+  // (the notes it made or changed are the chat's from now on: their properties get its link)
+  void bindWritten(roomOf(room.id) ?? room, notesWritten(answer.touches ?? []).filter((p) => files.value.includes(p)))
   if (job.harness) return job.harness.done(answer)
   await post({ id: agent, name }, room, job.message, { ...answer, text: withPlaces(answer.text, placesOf(wrote.places)) })
   // (a fork's work done: its result back where it was sent from)
   if (job.reportTo && roomOf(job.reportTo)) await reportFork(job.reportTo, agent, nameIn(job.reportTo, agent, profile.name), forkReportText(roomOf(room.id) ?? room, answer).slice(0, CHAT_TEXT_MAX))
-  if (job.caller === 'owner' && !answer.error && !answer.stopped && answer.text.trim()) nameRoom(room.id, profile.id, job.message.text, answer.text)
+  if (job.caller === 'owner' && !job.reaction && !answer.error && !answer.stopped && answer.text.trim()) nameRoom(room.id, profile.id, job.message.text, answer.text)
 }
 /** The rooms being named now (one naming at a time: two agents answering at once ask once). */
 const naming = new Set<string>()
@@ -322,6 +347,7 @@ export function startAgents(): void {
     agentSteps.value = new Map(agentSteps.value).set(s.turn, s)
   })
   onRoomMessage(consider)
+  onReactionPut(considerReaction)
   watch(chatRooms, (rooms) => {
     void catchUp(rooms)
     // (one's agents in line with the profiles: a deleted one's never hangs in a chat; profiles unread — nothing done)

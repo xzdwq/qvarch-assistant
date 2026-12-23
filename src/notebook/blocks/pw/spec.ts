@@ -5,7 +5,7 @@ import { heightPerLine } from '../detectors'
 import { PW_GUIDE } from './ai'
 
 /** A browser scenario (```ts playwright): the installed Edge / Chrome driven in a process of its own. */
-export const pwSpec: RunnableBlockSpec<'pw'> = {
+export const spec: RunnableBlockSpec<'pw'> = {
   kind: 'pw',
   title: 'Playwright',
   reportTitle: 'Тест',
@@ -21,6 +21,8 @@ export const pwSpec: RunnableBlockSpec<'pw'> = {
   commands: [
     {
       id: 'pw',
+      order: 40,
+      group: 'run',
       title: 'Playwright',
       hint: 'Сценарий в браузере (Edge / Chrome): шаги, скриншот, трассировка, Allure',
       icon: 'globe',
@@ -29,6 +31,8 @@ export const pwSpec: RunnableBlockSpec<'pw'> = {
     },
     {
       id: 'fuzz',
+      order: 60,
+      group: 'run',
       title: 'Перебор параметров запроса',
       hint: 'Запрос сайта (поиск, фильтр, выгрузка) с перебором параметров: массивы 0 / 1 / 20 / 21 / 100, пусто, null, длинные строки, числа. Таблица: статус, время, сколько найдено; где ломается',
       icon: 'api',

@@ -4,7 +4,7 @@ import { jsonClone } from '../domain/values'
 import { errorText, runApi } from './runApi'
 import { followEmits } from './runEmits'
 import { PassEnv, type RunEnv } from './runEnv'
-import { itemError, itemIsSoft, itemName, libsOf, loopGoesSerial, runItemsIn, type RunItem } from './runItems'
+import { isLoopItem, itemError, itemIsSoft, itemName, libsOf, loopGoesSerial, runItemsIn, type RunItem } from './runItems'
 import { noteRun, saveRunsSoon } from './runStore'
 import type { LoopRun, PassRun } from './runTypes'
 
@@ -125,7 +125,7 @@ async function runLoopOnce(loop: LoopRange, env: RunEnv, noteText: string, runId
         }
         const ok = await runChild(x, pe, noteText)
         if (!ok && !itemIsSoft(x)) {
-          error = `${x.kind === 'loop' ? 'цикл' : 'блок'} «${x.key}»: ${itemError(x, pe).split('\n')[0]}`
+          error = `${isLoopItem(x) ? 'цикл' : 'блок'} «${x.key}»: ${itemError(x, pe).split('\n')[0]}`
           break
         }
       }

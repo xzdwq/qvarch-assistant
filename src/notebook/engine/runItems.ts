@@ -14,6 +14,8 @@ import { noteRun } from './runStore'
 export type BlockItem = { kind: RunnableKind; info: BlockInfo; body: string; key: string; line: number }
 export type LoopItem = { kind: 'loop'; loop: LoopRange; key: string; line: number }
 export type RunItem = BlockItem | LoopItem
+/** The item is a loop (a block kind is a string — this is what tells the two apart for the compiler). */
+export const isLoopItem = (x: RunItem): x is LoopItem => x.kind === 'loop'
 
 /**
  * The runnable things right inside a loop (none — the note's top): its blocks, the loops in it (not their insides).
@@ -38,13 +40,13 @@ export function runItemsIn(text: string, loop?: LoopRange, opts: { withSkipped?:
   return out
 }
 /** An item's published name (a block's name=, a loop's name=). */
-export const itemName = (x: RunItem) => (x.kind === 'loop' ? x.loop.info.name : x.info.name)
+export const itemName = (x: RunItem) => (isLoopItem(x) ? x.loop.info.name : x.info.name)
 /** An item is left out of batch runs (skip). */
-export const itemIsSkipped = (x: RunItem) => (x.kind === 'loop' ? !!x.loop.info.skip : !!x.info.skip)
+export const itemIsSkipped = (x: RunItem) => (isLoopItem(x) ? !!x.loop.info.skip : !!x.info.skip)
 /** An item's error does not stop the run (soft). */
-export const itemIsSoft = (x: RunItem) => (x.kind === 'loop' ? !!x.loop.info.soft : !!x.info.soft)
+export const itemIsSoft = (x: RunItem) => (isLoopItem(x) ? !!x.loop.info.soft : !!x.info.soft)
 /** What went wrong with an item's last run in an env. */
-export const itemError = (x: RunItem, env: RunEnv) => (x.kind === 'loop' ? env.loops[env.keyNow(x.key)]?.error : env.runs[env.keyNow(x.key)]?.error) ?? 'Ошибка'
+export const itemError = (x: RunItem, env: RunEnv) => (isLoopItem(x) ? env.loops[env.keyNow(x.key)]?.error : env.runs[env.keyNow(x.key)]?.error) ?? 'Ошибка'
 
 /** A block anywhere in a loop (in a loop inside it too) whose runs share its files (serialInLoop): passes one by one. */
 export function loopGoesSerial(text: string, loop: LoopRange): boolean {

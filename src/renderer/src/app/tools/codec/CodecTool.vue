@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { VIEW_TAB } from '@renderer/lib/tabLook'
 import { computed, ref, watch, type Component } from 'vue'
 import CodecBase64 from './CodecBase64.vue'
 import CodecHash from './CodecHash.vue'
@@ -31,7 +32,7 @@ const copied = clip.note
 <template>
   <div class="ct tw:flex tw:flex-col tw:h-full tw:min-h-0">
     <div class="tabs tw:flex-none tw:flex tw:items-center tw:h-38 tw:py-0 tw:px-14 tw:border-b tw:border-b-border">
-      <button class="tw:h-38 tw:py-0 tw:px-14 tw:border-0 tw:rounded-none tw:bg-transparent tw:text-muted tw:font-data tw:text-[11px] tw:font-semibold tw:tracking-[0.08em] tw:uppercase tw:[&.on]:text-text-hi tw:[&.on]:[box-shadow:var(--shadow-underline)]" v-for="t in TABS" :key="t.id" :class="{ on: tab === t.id }" @click="tab = t.id">{{ t.label }}</button>
+      <button class="tw:h-38 tw:py-0 tw:px-14 tw:border-0 tw:rounded-none tw:bg-transparent tw:font-data tw:text-[11px] tw:font-semibold tw:tracking-[0.08em] tw:uppercase" v-for="t in TABS" :key="t.id" :class="[VIEW_TAB, { on: tab === t.id }]" @click="tab = t.id">{{ t.label }}</button>
       <span class="grow tw:flex-1"></span>
       <span v-if="copied" class="copied tw:text-up-fg tw:text-[12px]">{{ copied }}</span>
     </div>

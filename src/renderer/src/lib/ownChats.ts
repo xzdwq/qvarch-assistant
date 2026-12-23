@@ -4,6 +4,7 @@ import { NEW_CHAT_TITLE } from '@shared/agent/chatTitle'
 import { chatRooms, showKept } from './chat'
 import { isLocal, makeLocal } from './localChatRooms'
 import { storedRef } from './storedRef'
+import { pickLastIn } from '@nb/blocks/chat/pickedAddressees'
 
 /** The rooms made in the agent panel (on this computer; the local chats are one's own anyway). */
 const marked = storedRef<string[]>(OWN_CHATS_KEY, [])
@@ -19,6 +20,8 @@ export function markOwnChat(id: string): void {
 /** A new empty chat of one's own, kept on this computer (one's agents come into it by themselves); its id. */
 export async function newOwnChat(): Promise<string> {
   const id = crypto.randomUUID()
+  // (it starts with the AI picked last; the chats there were keep theirs)
+  pickLastIn(id)
   showKept(await makeLocal(id, NEW_CHAT_TITLE))
   markOwnChat(id)
   return id

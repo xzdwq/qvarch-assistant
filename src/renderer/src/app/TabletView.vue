@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { SEG_TAB } from '@renderer/lib/tabLook'
 import { computed, onMounted, ref, watch } from 'vue'
 import { activeArea, comboOf, HOP_MS_RANGE, isModifiersOnly, isQuarterTurn, monitorsBounds, pressureCurve, TABLET_BUTTONS, TABLET_MM, TABLET_ROTATIONS, type TabletButton, type TabletMonitor, type TabletPrefs } from '@shared/tablet'
 import Icon from '../components/Icon.vue'
@@ -214,10 +215,10 @@ const statusText = computed(() => {
             </button>
           </div>
           <div class="seg tw:inline-flex tw:flex-wrap tw:max-w-full tw:gap-2 tw:p-2 tw:rounded-[4px] tw:bg-white/5">
-            <button class="tw:inline-flex tw:items-center tw:gap-5 tw:h-26 tw:py-0 tw:px-10 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:text-[12px] tw:whitespace-nowrap tw:[&.on]:bg-accent/22 tw:[&.on]:text-text-hi" :class="{ on: prefs?.target.kind === 'monitor' }" @click="set({ target: { kind: 'monitor', name: prefs?.target.kind === 'monitor' ? prefs.target.name : undefined } })"><Icon name="monitor" :size="13" />Монитор</button>
-            <button class="tw:inline-flex tw:items-center tw:gap-5 tw:h-26 tw:py-0 tw:px-10 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:text-[12px] tw:whitespace-nowrap tw:[&.on]:bg-accent/22 tw:[&.on]:text-text-hi" :class="{ on: prefs?.target.kind === 'all' }" @click="set({ target: { kind: 'all' } })"><Icon name="display" :size="13" />Все</button>
-            <button class="tw:inline-flex tw:items-center tw:gap-5 tw:h-26 tw:py-0 tw:px-10 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:text-[12px] tw:whitespace-nowrap tw:[&.on]:bg-accent/22 tw:[&.on]:text-text-hi" :class="{ on: prefs?.target.kind === 'window' }" title="Когда окно скрыто — главный монитор" @click="set({ target: { kind: 'window' } })"><Icon name="layers" :size="13" />Окно Qvarch</button>
-            <button class="tw:inline-flex tw:items-center tw:gap-5 tw:h-26 tw:py-0 tw:px-10 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:text-[12px] tw:whitespace-nowrap tw:[&.on]:bg-accent/22 tw:[&.on]:text-text-hi" :class="{ on: prefs?.target.kind === 'canvas' }" title="Только видимая область открытой доски, как бы её ни двигали и ни масштабировали; доски нет — всё окно Qvarch" @click="set({ target: { kind: 'canvas' } })"><Icon name="penTool" :size="13" />Полотно Qvarch</button>
+            <button class="tw:inline-flex tw:items-center tw:gap-5 tw:h-26 tw:py-0 tw:px-10 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-[12px] tw:whitespace-nowrap" :class="[SEG_TAB, { on: prefs?.target.kind === 'monitor' }]" @click="set({ target: { kind: 'monitor', name: prefs?.target.kind === 'monitor' ? prefs.target.name : undefined } })"><Icon name="monitor" :size="13" />Монитор</button>
+            <button class="tw:inline-flex tw:items-center tw:gap-5 tw:h-26 tw:py-0 tw:px-10 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-[12px] tw:whitespace-nowrap" :class="[SEG_TAB, { on: prefs?.target.kind === 'all' }]" @click="set({ target: { kind: 'all' } })"><Icon name="display" :size="13" />Все</button>
+            <button class="tw:inline-flex tw:items-center tw:gap-5 tw:h-26 tw:py-0 tw:px-10 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-[12px] tw:whitespace-nowrap" :class="[SEG_TAB, { on: prefs?.target.kind === 'window' }]" title="Когда окно скрыто — главный монитор" @click="set({ target: { kind: 'window' } })"><Icon name="layers" :size="13" />Окно Qvarch</button>
+            <button class="tw:inline-flex tw:items-center tw:gap-5 tw:h-26 tw:py-0 tw:px-10 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-[12px] tw:whitespace-nowrap" :class="[SEG_TAB, { on: prefs?.target.kind === 'canvas' }]" title="Только видимая область открытой доски, как бы её ни двигали и ни масштабировали; доски нет — всё окно Qvarch" @click="set({ target: { kind: 'canvas' } })"><Icon name="penTool" :size="13" />Полотно Qvarch</button>
           </div>
           <label v-if="prefs?.target.kind === 'canvas'" class="sl tw:flex tw:items-center tw:gap-8 tw:mt-10 tw:text-muted tw:text-[11.5px] tw:whitespace-nowrap" title="Несколько досок на экране (в заметке): ручка, не касаясь планшета, подведена к краю доски и задержана там — переходит на соседнюю доску за этим краем">
             <span>Переход между досками</span>
@@ -237,7 +238,7 @@ const statusText = computed(() => {
           </div>
           <div class="row tw:flex tw:items-center tw:gap-10 tw:mt-8 tw:whitespace-nowrap">
             <span class="seg sm tw:inline-flex tw:flex-wrap tw:max-w-full tw:gap-2 tw:p-2 tw:rounded-[4px] tw:bg-white/5">
-              <button class="tw:inline-flex tw:items-center tw:gap-5 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:text-[12px] tw:whitespace-nowrap tw:h-24 tw:py-0 tw:px-8 tw:[&.on]:bg-accent/22 tw:[&.on]:text-text-hi" v-for="r in ROTS" :key="r" :class="{ on: prefs?.rotation === r }" :title="`Планшет повёрнут на ${r}°`" @click="set({ rotation: r })">{{ r }}°</button>
+              <button class="tw:inline-flex tw:items-center tw:gap-5 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-[12px] tw:whitespace-nowrap tw:h-24 tw:py-0 tw:px-8" v-for="r in ROTS" :key="r" :class="[SEG_TAB, { on: prefs?.rotation === r }]" :title="`Планшет повёрнут на ${r}°`" @click="set({ rotation: r })">{{ r }}°</button>
             </span>
             <label class="chk tw:inline-flex tw:items-center tw:gap-6 tw:text-text-2 tw:text-[12px]"><input class="tw:[accent-color:var(--accent)]" type="checkbox" :checked="prefs?.keepAspect" @change="set({ keepAspect: !prefs?.keepAspect })" />Пропорции экрана</label>
           </div>
@@ -283,11 +284,11 @@ const statusText = computed(() => {
           <h4 class="tw:flex tw:items-center tw:justify-between tw:mt-0 tw:mr-0 tw:mb-10 tw:ml-0 tw:whitespace-nowrap tw:text-[11px] tw:font-data tw:font-semibold tw:tracking-[0.08em] tw:uppercase tw:text-text-2">Перо</h4>
           <div class="row tw:flex tw:items-center tw:gap-10 tw:mt-8 tw:whitespace-nowrap">
             <span class="lbl tw:w-66 tw:text-muted tw:text-[12px]">Кнопка 1</span>
-            <span class="seg sm tw:inline-flex tw:flex-wrap tw:max-w-full tw:gap-2 tw:p-2 tw:rounded-[4px] tw:bg-white/5"><button class="tw:inline-flex tw:items-center tw:gap-5 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:text-[12px] tw:whitespace-nowrap tw:h-24 tw:py-0 tw:px-8 tw:[&.on]:bg-accent/22 tw:[&.on]:text-text-hi" v-for="b in BUTTONS" :key="b.id" :class="{ on: prefs?.button1 === b.id }" @click="set({ button1: b.id })">{{ b.label }}</button></span>
+            <span class="seg sm tw:inline-flex tw:flex-wrap tw:max-w-full tw:gap-2 tw:p-2 tw:rounded-[4px] tw:bg-white/5"><button class="tw:inline-flex tw:items-center tw:gap-5 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-[12px] tw:whitespace-nowrap tw:h-24 tw:py-0 tw:px-8" v-for="b in BUTTONS" :key="b.id" :class="[SEG_TAB, { on: prefs?.button1 === b.id }]" @click="set({ button1: b.id })">{{ b.label }}</button></span>
           </div>
           <div class="row tw:flex tw:items-center tw:gap-10 tw:mt-8 tw:whitespace-nowrap">
             <span class="lbl tw:w-66 tw:text-muted tw:text-[12px]">Кнопка 2</span>
-            <span class="seg sm tw:inline-flex tw:flex-wrap tw:max-w-full tw:gap-2 tw:p-2 tw:rounded-[4px] tw:bg-white/5"><button class="tw:inline-flex tw:items-center tw:gap-5 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:text-[12px] tw:whitespace-nowrap tw:h-24 tw:py-0 tw:px-8 tw:[&.on]:bg-accent/22 tw:[&.on]:text-text-hi" v-for="b in BUTTONS" :key="b.id" :class="{ on: prefs?.button2 === b.id }" @click="set({ button2: b.id })">{{ b.label }}</button></span>
+            <span class="seg sm tw:inline-flex tw:flex-wrap tw:max-w-full tw:gap-2 tw:p-2 tw:rounded-[4px] tw:bg-white/5"><button class="tw:inline-flex tw:items-center tw:gap-5 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-[12px] tw:whitespace-nowrap tw:h-24 tw:py-0 tw:px-8" v-for="b in BUTTONS" :key="b.id" :class="[SEG_TAB, { on: prefs?.button2 === b.id }]" @click="set({ button2: b.id })">{{ b.label }}</button></span>
           </div>
           <div class="row tw:flex tw:items-center tw:gap-10 tw:mt-8 tw:whitespace-nowrap">
             <label class="chk tw:inline-flex tw:items-center tw:gap-6 tw:text-text-2 tw:text-[12px]"><input class="tw:[accent-color:var(--accent)]" type="checkbox" :checked="prefs?.tilt" @change="set({ tilt: !prefs?.tilt })" />Наклон в рисовании Qvarch</label>

@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import type { BlockKind } from '@nb/domain/blockSpec'
 import type { LoopOutMode } from '@nb/domain/blockInfo'
-import { BLOCK_SPECS, isRunnableKind } from '@nb/blocks/specs'
+import { blockSpec, isRunnableKind } from '@nb/blocks/specs'
 import { joinFence, splitFence } from '@nb/domain/fence'
 import { blockRunKey } from '@nb/domain/noteBlocks'
 import Icon from '@renderer/components/Icon.vue'
@@ -13,7 +13,7 @@ import { blockActionsFor, type BlockActionId, type BlockCaps } from '@nb/command
 import type { BlockSelectHow } from '@nb/editor/components/blockSelection'
 import BlockOrigin from './BlockOrigin.vue'
 import LoopOut from './LoopOut.vue'
-import { BLOCK_VIEWS } from './blockViews'
+import { blockViewOf } from './blockViews'
 import { pickHostProps } from './blockView'
 import { provideBlockFold } from './blockFold'
 
@@ -48,12 +48,12 @@ const props = defineProps<{
   /** The loop it is in (its key): its results over the passes shown under it. */
   loop?: string
 }>()
-const spec = computed(() => BLOCK_SPECS[props.kind])
+const spec = computed(() => blockSpec(props.kind))
 /** A fenced block's info line (its name, its id); none — not a fenced block. */
 const fenceInfo = computed(() => (/^(`{3,}|~{3,})/.test(props.src) ? splitFence(props.src).info : undefined))
 /** Open or folded, kept per block: by its id or name (they follow it when lines move), else its kind and line. */
 provideBlockFold(() => `${props.path}#fold#${props.kind}:${fenceInfo.value?.id ?? fenceInfo.value?.name ?? `@${props.line}`}`)
-const view = computed(() => BLOCK_VIEWS[props.kind])
+const view = computed(() => blockViewOf(props.kind))
 /** The props the kind's component takes. */
 const viewProps = computed(() =>
   pickHostProps(view.value, {

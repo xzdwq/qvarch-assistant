@@ -1,65 +1,22 @@
-import type { RunnableKind } from '@nb/blocks/specs'
-import type { BlockKind } from '@nb/domain/blockSpec'
-import { audioView } from '../blocks/audio/view'
-import { boardView } from '../blocks/board/view'
-import { browserView } from '../blocks/browser/view'
-import { calloutView } from '../blocks/callout/view'
-import { chartView } from '../blocks/chart/view'
-import { chatView } from '../blocks/chat/view'
-import { chatfeedView } from '../blocks/chatfeed/view'
-import { codeView } from '../blocks/code/view'
-import { dataView } from '../blocks/data/view'
-import { filesView } from '../blocks/files/view'
-import { httpView } from '../blocks/http/view'
-import { imageView } from '../blocks/image/view'
-import { loopView } from '../blocks/loop/view'
-import { loopEndView } from '../blocks/loopEnd/view'
-import { mermaidView } from '../blocks/mermaid/view'
-import { pwView } from '../blocks/pw/view'
-import { refView } from '../blocks/ref/view'
-import { regressView } from '../blocks/regress/view'
-import { sqlView } from '../blocks/sql/view'
-import { tableView } from '../blocks/table/view'
-import { tocView } from '../blocks/toc/view'
-import { cronView } from '../blocks/cron/view'
-import { saveView } from '../blocks/save/view'
-import { shellView } from '../blocks/shell/view'
-import { valuesView } from '../blocks/values/view'
-import { toggleView } from '../blocks/toggle/view'
-import { tplView } from '../blocks/tpl/view'
-import { workView } from '../blocks/work/view'
-import { notesView } from '../blocks/notes/view'
+import { isRunnableKind, type BlockKind, type RunnableKind } from '@nb/blocks/specs'
 import type { BlockView, RunnableBlockView } from './blockView'
 
-/** The registry of the block kinds' views (the compiler checks every kind has one; a runnable one — its pass result's shape). */
-export const BLOCK_VIEWS: { readonly [K in BlockKind]: K extends RunnableKind ? RunnableBlockView : BlockView } = {
-  table: tableView,
-  chart: chartView,
-  mermaid: mermaidView,
-  toc: tocView,
-  cron: cronView,
-  save: saveView,
-  shell: shellView,
-  values: valuesView,
-  callout: calloutView,
-  toggle: toggleView,
-  work: workView,
-  notes: notesView,
-  audio: audioView,
-  image: imageView,
-  board: boardView,
-  chat: chatView,
-  chatfeed: chatfeedView,
-  http: httpView,
-  code: codeView,
-  data: dataView,
-  ref: refView,
-  pw: pwView,
-  browser: browserView,
-  regress: regressView,
-  files: filesView,
-  sql: sqlView,
-  tpl: tplView,
-  loop: loopView,
-  loopEnd: loopEndView,
+/** The views, found by the build: every `blocks/<kind>/view.ts` gives its `view` (its folder names the kind). */
+const FOUND = import.meta.glob<BlockView | undefined>('../blocks/*/view.ts', { eager: true, import: 'view' })
+const kindOfFile = (file: string) => file.split('/').at(-2) ?? ''
+const BY_KIND = new Map<string, BlockView>()
+for (const [file, v] of Object.entries(FOUND)) {
+  const kind = kindOfFile(file)
+  if (!v) throw new Error(`blocks: ${file} gives no view`)
+  if (isRunnableKind(kind) && !('passResult' in v)) throw new Error(`blocks: «${kind}» runs — its view is a runnableView`)
+  BY_KIND.set(kind, v)
 }
+
+/** A kind's view. */
+export function blockViewOf(kind: BlockKind): BlockView {
+  const v = BY_KIND.get(kind)
+  if (!v) throw new Error(`blocks: no view for «${kind}» (blocks/${kind}/view.ts)`)
+  return v
+}
+/** A runnable kind's view: also how its pass's result is shown. */
+export const runnableViewOf = (kind: RunnableKind): RunnableBlockView => blockViewOf(kind) as RunnableBlockView

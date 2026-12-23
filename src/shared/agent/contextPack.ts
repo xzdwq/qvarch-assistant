@@ -1,4 +1,5 @@
 import type { DocMemory } from './docAi'
+import { isUntitledName } from '../vault'
 import type { ToolArea } from './toolPolicy'
 import type { PlaceRules } from './placeRules'
 import type { ToolAccessMode } from './spec/rules'
@@ -25,6 +26,10 @@ export interface PackMessage {
   attach?: string
   /** Its place in the room (the summary of the history says up to which it folded). */
   seq?: number
+  /** The reactions put on it, in a line («👍 Анна; ❤ Борис»). */
+  reactions?: string
+  /** Not words but a reaction put on the message before it — an answer to it. */
+  reaction?: { emoji: string }
 }
 /** A link of the note, said in a line: what it is and what it points to. */
 export interface PackLink {
@@ -105,6 +110,8 @@ function stateOf(p: PackInput): SpecState {
     access: p.access,
     areas: p.areas ?? [],
     doc: !!p.doc,
+    ...(p.doc && isUntitledName(p.doc.title) ? { untitledDoc: true } : {}),
+    ...(p.messages[p.question]?.reaction ? { reaction: true } : {}),
     places: !!p.places?.length,
     projectRules: !!p.placeRules && (!!p.placeRules.files.length || !!p.placeRules.dirs.length),
     ...(memory ? { memory } : {}),

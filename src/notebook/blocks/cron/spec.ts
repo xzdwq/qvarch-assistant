@@ -5,7 +5,7 @@ import { fenceOfLang, heightPerLine } from '../detectors'
 const CRON_MD = '```cron\n```'
 
 /** The notes' schedules: one made for this note, every one listed with its last run. */
-export const cronSpec: BlockSpec<'cron'> = {
+export const spec: BlockSpec<'cron'> = {
   kind: 'cron',
   ai: { sample: true },
   title: 'Расписания',
@@ -15,6 +15,8 @@ export const cronSpec: BlockSpec<'cron'> = {
   commands: [
     {
       id: 'cron',
+      order: 140,
+      group: 'run',
       title: 'Расписание (cron)',
       hint: 'Выполнять документ по расписанию; список всех расписаний и их последних запусков',
       icon: 'clock',

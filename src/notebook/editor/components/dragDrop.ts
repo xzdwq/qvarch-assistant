@@ -1,6 +1,6 @@
 import { Transaction } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
-import { BLOCK_SPECS } from '@nb/blocks/specs'
+import { blockSpec } from '@nb/blocks/specs'
 import { cssZoomOf } from '@renderer/lib/cssZoom'
 import { markOrigin, originsIn } from '@nb/workspace/sharedPlaces'
 import { COMPONENT_MOVE, editorHost } from '../editorHost'
@@ -44,7 +44,7 @@ export function dragComponent(view: EditorView, dom: HTMLElement, e0: PointerEve
   document.body.append(line)
   const ghost = document.createElement('div')
   ghost.className = 'cm-comp-ghost'
-  ghost.textContent = BLOCK_SPECS[r.kind].title
+  ghost.textContent = blockSpec(r.kind).title
   document.body.append(ghost)
   dom.classList.add('cm-comp-moving')
   let target: number | undefined

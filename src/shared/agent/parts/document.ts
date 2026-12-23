@@ -36,6 +36,11 @@ export const part: ContextPart = {
     { id: 'doc.truth', when: { doc: true }, text: 'Главное — текущий текст <document>: люди его правят; память и прежние сообщения, которые ему противоречат, устарели — верь документу.' },
     { id: 'doc.results', when: { doc: true, access: WITH_TOOLS }, text: 'Итоги и описание работы — в документ чата: длинное — раздел (doc_section), точечно — doc_edit; в ответе — итог и ссылка [[Документ#Раздел]].' },
     {
+      id: 'doc.name',
+      when: { doc: true, untitledDoc: true, access: WITH_TOOLS },
+      text: 'У документа ещё имя по умолчанию (title <document>): когда из разговора и работы ясно, о чём он, — дай ему короткое имя по смыслу (note_move с name); не ясно — не трогай.',
+    },
+    {
       id: 'app.new-doc',
       when: { surface: 'app', access: WITH_TOOLS, doc: false },
       text: 'Работа останется (тест, описание, отчёт), а документа у чата нет — создай заметку (note_create, в папке проекта) и привяжи к чату (chat_doc); дальше пиши в неё, цель и договорённости — в её память (doc_memory).',

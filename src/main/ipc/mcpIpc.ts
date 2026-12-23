@@ -3,7 +3,6 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { writeJsonAtomic } from '../fsAtomic'
 import { isAbsolute, join, relative, resolve } from 'node:path'
 import { readFile } from 'node:fs/promises'
-import { newBoard, serializeBoard } from '../../shared/whiteboard'
 import type { McpClient } from '../../shared/api'
 import { contentsOf, type AppContext } from '../app/appContext'
 import { Mcp, type McpTool } from '../mcp'
@@ -116,7 +115,6 @@ export function registerMcpIpc(app: AppContext, crons: CronSchedule): McpHost {
         return app.vault.saveMedia(new Uint8Array(await readFile(join(shotsDir, rel))))
       },
     },
-    newBoard: (dir, name) => app.vault.create(dir, 'board', name, serializeBoard(newBoard())),
   }
   const mcp: Mcp = new Mcp(app.store.root, (): McpTool[] => qvarchTools(toolCtx), electronApp.getVersion())
   void mcp.restart()

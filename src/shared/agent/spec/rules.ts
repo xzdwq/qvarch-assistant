@@ -24,6 +24,10 @@ export interface When {
   /** One of these areas at hand. */
   area?: readonly ToolArea[]
   doc?: boolean
+  /** The chat's document still has the name it was made with («Без названия»). */
+  untitledDoc?: boolean
+  /** The question is a reaction put on the agent's message (an answer to it). */
+  reaction?: boolean
   /** The chat has folders of the computer. */
   places?: boolean
   /** Rules of a project were found in them. */

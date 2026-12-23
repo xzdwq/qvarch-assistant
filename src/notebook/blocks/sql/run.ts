@@ -14,7 +14,7 @@ const latest = new LatestRuns()
  * process of its own; its rows published under its name (an array of objects — {{ name[0].id }}). A plan (`plan`,
  * `analyze`) publishes nothing.
  */
-export const sqlRunner: BlockRunner = {
+export const runner: BlockRunner = {
   async run({ env, item, sqlMode = 'run' }) {
     const ctx = env.values()
     const db = item.info.db ?? ''

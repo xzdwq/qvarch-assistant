@@ -3,7 +3,7 @@ import { fenceOfLang, heightPerLine } from '../detectors'
 import { QUERY_VIEWS, queryMd } from '../../../shared/notebook/noteQuery'
 
 /** A collection: the notes picked by folder, tags and properties, as a table, a list or a board (```notes). */
-export const notesSpec: BlockSpec<'notes'> = {
+export const spec: BlockSpec<'notes'> = {
   kind: 'notes',
   title: 'Подборка',
   detect: fenceOfLang('notes'),
@@ -18,6 +18,8 @@ export const notesSpec: BlockSpec<'notes'> = {
   commands: [
     {
       id: 'notes',
+      order: 200,
+      group: 'data',
       title: 'Подборка',
       hint: 'Заметки по свойствам, тегам и папке: таблица, список или доска',
       icon: 'layers',

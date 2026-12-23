@@ -9,7 +9,7 @@ import { isShellAsk, type ShellAsk } from '@shared/shell/trust'
 import { shellKindOf, type ShellKind } from '@shared/shell/shells'
 import { runsInTerminal } from '@shared/shell/terminalInput'
 import { newestLinesFirst, type ShellValue } from '@shared/shell/output'
-import { BLOCK_H, infoMd, matchOf, type BlockInfo } from '@nb/domain/blockInfo'
+import { infoMd, matchOf, type BlockInfo } from '@nb/domain/blockInfo'
 import CodeArea from '@renderer/components/CodeArea.vue'
 import Icon from '@renderer/components/Icon.vue'
 import MenuButton, { type MenuItem } from '@renderer/components/MenuButton.vue'
@@ -26,7 +26,7 @@ import { blockPasswordAskOf } from '@nb/engine/sshPasswordAsks'
 import ShellPasswordAsk from './ShellPasswordAsk.vue'
 import { useBlockFold } from '../../ui/blockFold'
 import { noteRun, runWaitOf } from '@nb/engine'
-import { pointerTravel } from '@renderer/lib/cssZoom'
+import HeightGrip from '../../ui/HeightGrip.vue'
 
 const props = defineProps<{ src: string; path: string; line: number; onChange?: (src: string) => void }>()
 const fence = useFenceSource(props)
@@ -115,20 +115,6 @@ watch(
   () => info.value.h,
   (h) => (outH.value = h ?? 260),
 )
-function dragOut(e: PointerEvent): void {
-  const el = e.currentTarget as HTMLElement
-  el.setPointerCapture(e.pointerId)
-  const d = pointerTravel(e)
-  const h0 = outH.value
-  const move = (m: PointerEvent) => (outH.value = Math.round(Math.min(BLOCK_H.max, Math.max(BLOCK_H.min, h0 + d(m).y))))
-  const up = () => {
-    el.removeEventListener('pointermove', move)
-    el.removeEventListener('pointerup', up)
-    if (outH.value !== h0) fence.patchInfo({ h: outH.value })
-  }
-  el.addEventListener('pointermove', move)
-  el.addEventListener('pointerup', up)
-}
 
 /** The line filter typed: taken when it is a /pattern/flags (empty — none); a bad one stays red. */
 const matchDraft = ref(info.value.match ?? '')
@@ -219,7 +205,7 @@ const showValue = useFold(() => `${props.path}#${key.value}#value`, false)
         </div>
         <pre v-if="live !== undefined" class="tw:m-0 tw:overflow-auto tw:py-6 tw:px-8 tw:rounded-[6px] tw:bg-bg tw:text-text-2 tw:font-data tw:text-[12px] tw:whitespace-pre-wrap tw:[word-break:break-word]" :style="{ maxHeight: `${outH}px` }">{{ liveShown || '…' }}</pre>
         <pre v-else class="tw:m-0 tw:overflow-auto tw:py-6 tw:px-8 tw:rounded-[6px] tw:bg-bg tw:font-data tw:text-[12px] tw:whitespace-pre-wrap tw:[word-break:break-word]" :style="{ maxHeight: `${outH}px` }"><template v-if="newestFirst"><span v-if="value?.stderr" class="tw:block tw:text-down-fg">{{ ordered(value.stderr) }}</span><span class="tw:text-text-2">{{ ordered(value?.stdout) }}</span></template><template v-else><span class="tw:text-text-2">{{ value?.stdout }}</span><span class="tw:text-down-fg">{{ value?.stderr }}</span></template></pre>
-        <div class="tw:group/grip tw:flex tw:flex-none tw:items-center tw:justify-center tw:h-8 tw:-mt-4 tw:cursor-ns-resize tw:select-none tw:touch-none" title="Потяните — выше или ниже" @pointerdown.prevent="dragOut"><span class="tw:w-36 tw:h-3 tw:rounded-[2px] tw:bg-border-2 tw:group-hover/grip:bg-accent"></span></div>
+        <HeightGrip class="tw:-mt-4" :height="outH" @drag="(h) => (outH = h)" @done="(h) => fence.patchInfo({ h })" />
       </template>
     </template>
     <p v-if="open && live === undefined && run && run.state !== 'run' && run.error" class="tw:m-0 tw:text-down-fg tw:font-data tw:text-[12px] tw:whitespace-pre-wrap">{{ run.error }}</p>

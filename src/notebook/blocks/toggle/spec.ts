@@ -3,7 +3,7 @@ import { heightPerLine } from '../detectors'
 import { TOGGLE_CLOSE, TOGGLE_OPEN, toggleMd } from './model'
 
 /** A fold: `<details>` … `</details>` (an unclosed one is plain text). */
-export const toggleSpec: BlockSpec<'toggle'> = {
+export const spec: BlockSpec<'toggle'> = {
   kind: 'toggle',
   title: 'Свёртка',
   detect: {
@@ -24,6 +24,8 @@ export const toggleSpec: BlockSpec<'toggle'> = {
   commands: [
     {
       id: 'toggle',
+      order: 280,
+      group: 'text',
       title: 'Свёртка',
       hint: 'Заголовок, который раскрывает скрытый текст',
       icon: 'chevronRight',

@@ -8,15 +8,19 @@
 |---|---|---|---|
 | Раздел окна | `renderer/src/app/<id>/section.ts` (`section`) + `view.ts` (`view`) | `app/sectionModules.ts`, `app/sectionViews.ts` | `tests/agent/appModules.test.ts` |
 | Инструмент «Инструментов» | `app/tools/<id>/tool.ts` (`tool`) + `view.ts` | `app/tools/benchTools.ts` | то же |
+| Вкладка «Моей работы» | `app/work/tabs/<id>/tab.ts` (`tab`) + `view.ts` (`view` + `bind`) | `work/workTabs.ts`, `work/workTabViews.ts` | `tests/agent/appModules.test.ts` |
+| Вкладка панели терминала | `app/terminal/sideTabs/<id>/tab.ts` (`tab`) + `view.ts` (`list`, `badge`) | `terminal/termSideTabs.ts`, `terminal/termSideTabViews.ts` | `tests/agent/appModules.test.ts` |
+| Раздел настроек | `app/settings/pages/<id>/page.ts` (`page`) + `view.ts` (`view`: панели) | `settings/settingsPages.ts`, `settings/settingsPageViews.ts` | `tests/agent/appModules.test.ts` |
 | Панель браузера | `app/browser/panels/<id>/panel.ts` (`panel`) + `view.ts` | `panels/browserPanels.ts`, `panels/panelViews.ts` | то же |
-| Блок заметки | `notebook/blocks/<kind>/spec.ts` (обязательное `ai`) | `notebook/blocks/catalog.ts` | `tests/notebook/…` |
+| Блок заметки | `notebook/blocks/<kind>/spec.ts` (`spec`, обязательное `ai`, команды «@» с `order` и `group`) + `view.ts` (`view`) + `run.ts` (`runner`, у запускаемых) | `blocks/specs.ts`, `ui/blockViews.ts`, `engine/runners.ts`; для ИИ — `blocks/catalog.ts` | `tests/notebook/blockModules.test.ts` |
+| Команда «@» без блока | `notebook/commands/general/<id>.ts` (`command`: `order`, `group`, обязательное `ai`) | `commands/generalCommands.ts`; для ИИ — `blocks/catalog.ts` | то же |
 | Инструменты ИИ (MCP) | `main/tools/*Tools.ts` (`toolModule`: область, `about`, инструменты, правила) | `main/mcpTools.ts` | `tests/main/toolModules.test.ts` |
 | Часть контекста ИИ | `shared/agent/parts/*.ts` (`part`: тег, сторона, порядок, правила, `say`) | `shared/agent/spec/contextParts.ts` | `tests/agent/contextParts.test.ts` |
 
 ## Правила
 
 - **Входной файл модуля** (`section.ts`, `tool.ts`, `panel.ts`, `spec.ts`) — чистый TypeScript. Импорты в нём только относительные: без `@/`, без Vue и без `.vue`. Этот файл читают окно, main (для описания ИИ) и тесты. Он подключён в `tsconfig.node.json`. Экран и всё, что нужно только окну, лежит рядом во `view.ts`.
-- **id — имя папки.** Если код называет модули по id (разделы `APP_SECTIONS`, панели `PANEL_MODES`), список id — это контракт, и только он. Страж проверяет, что набор папок совпадает с контрактом. Описаний в контракте нет.
+- **id — имя папки, и только оно.** Никаких списков id отдельно от модулей — ни «контрактов», ни перечней в `shared`, ни литеральных типов-перечислений: какие модули есть, знает только сборщик (что он нашёл). Тип id — строка; проверка «есть такой» (`isAppSection`, `isPanelMode`, `isRunnableKind`) — по найденным модулям. Признак, который отличает модули (запускается, открывается первым, всегда под рукой у ИИ), — поле в самом модуле, а не список имён. Код, которому нужен конкретный модуль, берёт его по id через сборщик (`blockSpec('loop')`), и тот падает, если модуля нет. Страж проверяет папки против найденного, а не против списка.
 - **Описание для ИИ обязательно** и задаётся типом поля. Варианты:
   - `{ tools: [...] }` — какими инструментами ИИ это делает;
   - `{ none: 'почему' }` — возможность есть только у человека;

@@ -2,7 +2,7 @@ import { asGrid, type GridData } from '../../shared/gridData'
 import { isRecord } from '../../shared/guards'
 import type { RunnableKind } from '../blocks/specs'
 import { isPlainValue } from './reports'
-import { BLOCK_RUNNERS } from './runners'
+import { runnerOf } from './runners'
 import type { PassRun } from './runTypes'
 
 /**
@@ -16,7 +16,7 @@ export function passValue(kind: RunnableKind, p: PassRun, key: string, name?: st
   if (name && name in p.values) return p.values[name]
   const r = p.runs?.[key]
   if (!r || r.state !== 'ok') return undefined
-  return BLOCK_RUNNERS[kind].resultOf(r)
+  return runnerOf(kind).resultOf(r)
 }
 /** A pass's plain values (numbers, texts — the id, the counter) as columns beside its rows. */
 const passVarColumns = (p: PassRun) => Object.fromEntries(Object.entries(p.vars).filter(([, v]) => isPlainValue(v)))
@@ -24,7 +24,7 @@ const passVarColumns = (p: PassRun) => Object.fromEntries(Object.entries(p.vars)
 /** Every pass's result as one table: «№» (the pass), its plain values, then the result's own columns. */
 export function accGrid(kind: RunnableKind, passes: PassRun[], key: string, name?: string): GridData {
   const rows: Array<Record<string, unknown>> = []
-  const toRow = BLOCK_RUNNERS[kind].loopRow
+  const toRow = runnerOf(kind).loopRow
   for (const p of passes) {
     const head = { '№': p.n, ...passVarColumns(p) }
     if (p.state === 'error' && !(name && name in p.values)) {

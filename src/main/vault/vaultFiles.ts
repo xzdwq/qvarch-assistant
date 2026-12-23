@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
+import { UNTITLED_NOTE } from '../../shared/vault'
 
 /** The text being saved, kept whole beside its note until the note is written (`.tmp`: the watcher and tree skip it). */
 const sideOf = (file: string) => `${file}.tmp`
@@ -108,5 +109,5 @@ export class VaultFiles {
 
 /** A file name without what Windows does not allow. */
 export function cleanName(s: string): string {
-  return s.replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '').slice(0, 120) || 'Без названия'
+  return s.replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '').slice(0, 120) || UNTITLED_NOTE
 }

@@ -3,7 +3,7 @@ import { fenceOfLang, heightPerLine } from '../detectors'
 import { WORK_PERIODS, WORK_VIEWS, workMd } from './model'
 
 /** The work done over a day or a period, by days, with totals (```work). */
-export const workSpec: BlockSpec<'work'> = {
+export const spec: BlockSpec<'work'> = {
   kind: 'work',
   title: 'Работа',
   detect: fenceOfLang('work'),
@@ -17,6 +17,8 @@ export const workSpec: BlockSpec<'work'> = {
   commands: [
     {
       id: 'work',
+      order: 190,
+      group: 'data',
       title: 'Работа',
       hint: 'Вся работа за день или период: по дням, итог по видам и всего',
       icon: 'briefcase',

@@ -62,7 +62,7 @@ async function allowed(env: RunEnv, item: BlockItem, slot: string): Promise<stri
  * session's server (a password asked when the connection needs one, then once more); its value — exit code, streams,
  * lines, matches — published under its name even when the exit code is not 0 (a condition may read it).
  */
-export const shellRunner: BlockRunner = {
+export const runner: BlockRunner = {
   run({ env, item }) {
     const ctx = env.values()
     const kind = shellKindOf(item.info.lang) ?? 'powershell'

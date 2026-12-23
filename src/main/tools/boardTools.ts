@@ -4,7 +4,7 @@ import type { ToolCtx } from '../mcpTools'
 import { noteArg, opt, str } from './toolArgs'
 import { toolDoc } from '../../shared/agent/spec/toolDoc'
 import { BOARD_EXT, isBoard, parseBoard, serializeBoard } from '../../shared/whiteboard'
-import { boardText, drawOnBoard, eraseFromBoard, SHAPES_SAID, type DrawAsk } from '../../shared/whiteboard/agentBoard'
+import { boardText, drawOnBoard, eraseFromBoard, paperSaid, SHAPES_SAID, textsOf, type DrawAsk } from '../../shared/whiteboard/agentBoard'
 
 /** A board's path as the schema says it. */
 const BOARD_PATH = { type: 'string', description: `Путь доски от корня блокнота: папка/Имя${BOARD_EXT}` } as const
@@ -26,7 +26,7 @@ export const toolModule: ToolModule = {
   rules: [
     {
       id: 'nb.board',
-      text: 'Схему, эскиз, процесс, архитектуру, которые просят нарисовать, рисуй на доске: board_create → board_draw (фигуры с подписями, стрелки, текст, картинки), в заметку — блок ```board с её path; перед правкой готовой доски — board_read.',
+      text: 'Схему, эскиз, процесс, архитектуру, которые просят нарисовать, рисуй на доске: board_create → board_draw (фигуры с подписями, стрелки, текст, картинки), в заметку — блок ```board с её path; перед правкой готовой доски — board_read. Цвета — под бумагу доски (её называют ответы инструментов); подписи, которые board_draw назвал непоместившимися, перерисуй в фигурах нужного размера.',
     },
   ],
 }
@@ -36,12 +36,13 @@ export function boardTools(c: ToolCtx): McpTool[] {
     {
       name: 'board_create',
       access: 'write',
-      description: toolDoc({ does: 'Создать пустую доску в папке блокнота', returns: 'путь доски' }),
+      description: toolDoc({ does: 'Создать пустую доску в папке блокнота (фон — тот, что человек выбирал последним)', returns: 'путь доски и её бумага (тёмная — рисовать светлым)' }),
       inputSchema: { type: 'object', properties: { folder: { type: 'string', description: 'Папка ("" — корень)' }, name: { type: 'string' } }, required: ['name'] },
       run: async (a) => {
-        const path = c.newBoard(opt(a.folder) ?? '', str(a.name, 'name', 150))
+        // (made by the window — as the person's own board is: with the background picked last)
+        const path = await c.ui<string>('boardNew', { dir: opt(a.folder) ?? '', name: str(a.name, 'name', 150) })
         await c.ui('refresh', {})
-        return `Создана доска: ${path}`
+        return `Создана доска: ${path}\n${paperSaid(parseBoard(await c.ui<string>('read', { path })))}`
       },
     },
     {
@@ -56,7 +57,7 @@ export function boardTools(c: ToolCtx): McpTool[] {
       access: 'write',
       description: toolDoc({
         does: 'Нарисовать на доске: фигуры (с подписью внутри), линии и стрелки от точки до точки, текст, картинки хранилища; координаты — единицы доски, y вниз',
-        returns: 'id добавленного — по элементу',
+        returns: 'id добавленного — по элементу; бумага; подписи, которые не поместились в свои фигуры (с нужным размером — перерисовать: board_erase + board_draw)',
         rules: ['nb.board'],
       }),
       inputSchema: {
@@ -77,7 +78,7 @@ export function boardTools(c: ToolCtx): McpTool[] {
                 h: { type: 'number', description: 'Высота (фигура — 80, картинка — 240)' },
                 to: { type: 'array', items: { type: 'number' }, description: 'line / arrow / arrow2: второй конец [x, y]' },
                 color: { type: 'string', description: 'Цвет линии и текста (#rrggbb); на тёмной бумаге — светлый' },
-                fill: { type: 'string', description: 'Заливка фигуры (#rrggbb)' },
+                fill: { type: 'string', description: 'Заливка фигуры (#rrggbb); на тёмной бумаге — тёмная (текст на ней светлый)' },
                 dash: { type: 'boolean', description: 'Пунктир' },
                 size: { type: 'number', description: 'Размер текста (20)' },
               },
@@ -91,13 +92,19 @@ export function boardTools(c: ToolCtx): McpTool[] {
         const path = boardArg(c, a.path)
         const asks = Array.isArray(a.items) ? (a.items as DrawAsk[]) : []
         if (!asks.length) throw new Error('Нужен items — что нарисовать')
-        let ids: string[][] = []
-        await changeBoard(c, path, (text) => {
-          const r = drawOnBoard(parseBoard(text), asks)
-          ids = r.ids
-          return serializeBoard(r.board)
-        })
-        return `Нарисовано на ${path}:\n${ids.map((list, i) => `${i + 1}. ${list.join(', ')}`).join('\n')}`
+        const board = parseBoard(await c.ui<string>('read', { path }))
+        // (the texts measured by the window in the board's font; the ink that shows on this paper)
+        const texts = textsOf(asks)
+        const look = await c.ui<{ boxes: Array<{ w: number; h: number }>; ink: string }>('boardLook', { texts, paper: board.bg.color })
+        const boxes = new Map(texts.map((t, i) => [`${t.size}\n${t.text}`, look.boxes[i]]))
+        const r = drawOnBoard(board, asks, { ink: look.ink, measure: (text, size) => boxes.get(`${size}\n${text}`) ?? { w: 0, h: 0 } })
+        await c.ui('write', { path, text: serializeBoard(r.board), quiet: true })
+        return [
+          `Нарисовано на ${path}:`,
+          ...r.ids.map((list, i) => `${i + 1}. ${list.join(', ')}`),
+          paperSaid(r.board),
+          ...(r.tight.length ? ['Не помещаются подписи:', ...r.tight] : []),
+        ].join('\n')
       },
     },
     {

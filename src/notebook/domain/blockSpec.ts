@@ -10,8 +10,15 @@ export type BlockAi = AiPart<{ inRun?: true }>
  * A component of a note: what kinds there are, where one is in the text, and the description every kind
  * registers (`BlockSpec`) — how it is recognized, its name, its size before it is drawn, its «@» commands.
  */
-export const BLOCK_KINDS = ['table', 'chart', 'mermaid', 'toc', 'callout', 'toggle', 'work', 'notes', 'audio', 'image', 'board', 'chat', 'chatfeed', 'http', 'code', 'data', 'ref', 'pw', 'browser', 'regress', 'files', 'sql', 'tpl', 'loop', 'loopEnd', 'cron', 'save', 'shell', 'values'] as const
-export type BlockKind = (typeof BLOCK_KINDS)[number]
+/** A block kind: its module's folder name (blocks/<kind>/). What kinds there are — only the modules found (blocks/specs.ts). */
+export type BlockKind = string
+
+declare const RUNNABLE: unique symbol
+/**
+ * A kind its spec says runs (a step of «Выполнить всё» and of a loop's pass): got only through `isRunnableKind`, so
+ * a kind known to run is never a plain string (and never the loop: `item.kind === 'loop'` tells a loop's item apart).
+ */
+export type RunnableKind = BlockKind & { readonly [RUNNABLE]: true }
 
 /** A component found in the note's text. */
 export interface NoteBlock {

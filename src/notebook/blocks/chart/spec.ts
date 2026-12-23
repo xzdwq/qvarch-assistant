@@ -3,7 +3,7 @@ import { fenceOfLang, fixedHeight } from '../detectors'
 import { CHART_TYPES, chartMd, NEW_CHART } from './model'
 
 /** A chart drawn from its own table of data (```chart). */
-export const chartSpec: BlockSpec<'chart'> = {
+export const spec: BlockSpec<'chart'> = {
   kind: 'chart',
   title: 'График',
   detect: fenceOfLang('chart'),
@@ -13,6 +13,8 @@ export const chartSpec: BlockSpec<'chart'> = {
   commands: [
     {
       id: 'chart',
+      order: 250,
+      group: 'data',
       title: 'График',
       hint: 'Столбцы, линии, области или круговая — по своей таблице данных',
       icon: 'chart',

@@ -1,7 +1,7 @@
 import { createApp, h, reactive, type App } from 'vue'
 import { StateEffect, StateField } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from '@codemirror/view'
-import { BLOCK_SPECS } from '@nb/blocks/specs'
+import { blockSpec } from '@nb/blocks/specs'
 import type { BlockKind } from '@nb/domain/blockSpec'
 import { blockLabel } from '@nb/domain/blockLabel'
 import NoteBlockHost from '../../ui/NoteBlockHost.vue'
@@ -53,7 +53,7 @@ class ComponentWidget extends WidgetType {
     return a.kind === b.kind && a.src === b.src && a.headings === b.headings && a.line === b.line && a.loop === b.loop && a.band === b.band
   }
   get estimatedHeight(): number {
-    return BLOCK_SPECS[this.r.kind].estimateHeight(this.r.src)
+    return blockSpec(this.r.kind).estimateHeight(this.r.src)
   }
   /** Its name in the minimap's box (MinimapLabeled). */
   get minimapLabel(): string {

@@ -1,4 +1,4 @@
-import { BLOCK_SPECS, isRunnableKind } from '../blocks/specs'
+import { blockSpec, isRunnableKind } from '../blocks/specs'
 import type { BlockKind } from '../domain/blockSpec'
 
 /**
@@ -16,7 +16,7 @@ export interface BlockCaps {
   rawEditable: boolean
 }
 export function blockCaps(kinds: readonly BlockKind[]): BlockCaps {
-  return { count: kinds.length, runnable: kinds.filter(isRunnableKind).length, rawEditable: kinds.every((k) => !!BLOCK_SPECS[k].rawEditable) }
+  return { count: kinds.length, runnable: kinds.filter(isRunnableKind).length, rawEditable: kinds.every((k) => !!blockSpec(k).rawEditable) }
 }
 
 /** The actions, in the menu's order. */

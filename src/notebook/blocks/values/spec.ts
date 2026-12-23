@@ -4,7 +4,7 @@ import { valuesMd } from './model'
 import { VALUES_GUIDE } from './ai'
 
 /** «Значения заметки» (```values): another note run (or its last results) — its values under this block's name. */
-export const valuesSpec: RunnableBlockSpec<'values'> = {
+export const spec: RunnableBlockSpec<'values'> = {
   kind: 'values',
   title: 'Значения заметки',
   detect: { by: 'fence', matches: ({ info }) => info.lang === 'values' },
@@ -18,6 +18,8 @@ export const valuesSpec: RunnableBlockSpec<'values'> = {
   commands: [
     {
       id: 'values',
+      order: 120,
+      group: 'data',
       title: 'Значения заметки',
       hint: 'Выполнить другую заметку (её текст не меняется) и взять её значения: {{имя.employees.body}}',
       icon: 'link',

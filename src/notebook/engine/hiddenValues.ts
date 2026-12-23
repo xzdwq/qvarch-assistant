@@ -4,7 +4,7 @@ import { isRunnableKind } from '../blocks/specs'
 import type { BlockInfo } from '../domain/blockInfo'
 import { fencedBlocksOf } from '../domain/noteBlocks'
 import { noteSource } from './noteSource'
-import { BLOCK_RUNNERS } from './runners'
+import { runnerOf } from './runners'
 import { loadedNoteRun, loadedNotePaths, onRunsChanged } from './runStore'
 import type { BlockRun, NoteRun } from './runTypes'
 
@@ -41,7 +41,7 @@ export function noteHiddenLeaves(text: string, n: NoteRun): string[] {
     const published = b.info.name ? n.ctx[b.info.name]?.value : undefined
     if (published !== undefined) hiddenLeaves(published, p, [], false, out)
     const run = n.runs[b.key]
-    if (run && isRunnableKind(b.kind)) hiddenLeaves(BLOCK_RUNNERS[b.kind].resultOf(run), p, [], false, out)
+    if (run && isRunnableKind(b.kind)) hiddenLeaves(runnerOf(b.kind).resultOf(run), p, [], false, out)
   }
   return out
 }

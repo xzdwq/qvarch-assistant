@@ -7,6 +7,7 @@ import type { McpTool } from '../mcp'
 import type { KbHit } from '../vault/graphStore'
 import { OFFSET, noteArg, offsetArg } from '../tools/toolArgs'
 import { toolDoc } from '../../shared/agent/spec/toolDoc'
+import { TOUCH } from '../../shared/agent/touches'
 
 /** What the knowledge base's tools reach: the notes the agent may see, the index, the graph, a note's text. */
 export interface KbCtx {
@@ -39,6 +40,7 @@ export function kbTools(c: KbCtx): McpTool[] {
   return [
     {
       name: 'kb_search',
+      touches: (a) => [{ kind: 'search', op: 'search', ref: TOUCH.s(a.query), label: `«${TOUCH.cut(TOUCH.s(a.query), 40)}»` }],
       access: 'read',
       description: toolDoc({
         does: 'Поиск по базе знаний — все заметки, словоформы',
@@ -60,6 +62,7 @@ export function kbTools(c: KbCtx): McpTool[] {
     },
     {
       name: 'kb_read',
+      touches: (a) => TOUCH.note('read', TOUCH.s(a.ref).replace(/#L\d+(?:-L?\d+)?$/, '')),
       access: 'read',
       description: toolDoc({ does: 'Прочитать найденное kb_search', returns: 'строки по ссылке с номерами и свойства заметки; путь без строк — заметка целиком' }),
       inputSchema: { type: 'object', properties: { ref: { type: 'string', description: 'Ссылка из kb_search (`путь#L10-L24`) или путь' }, offset: OFFSET }, required: ['ref'] },
@@ -84,6 +87,7 @@ export function kbTools(c: KbCtx): McpTool[] {
     },
     {
       name: 'kb_related',
+      touches: (a, doc) => TOUCH.note('read', TOUCH.s(a.ref).replace(/#L\d+(?:-L?\d+)?$/, '') || doc),
       access: 'read',
       description: toolDoc({ does: 'Связанное с заметкой по графу', returns: 'кто ссылается сюда, куда ссылается она, общие теги, таблицы SQL, запросы, задачи — сильнейшие первыми, с причинами' }),
       inputSchema: { type: 'object', properties: { ref: { type: 'string', description: 'Ссылка или путь; «» — текущий документ' } } },

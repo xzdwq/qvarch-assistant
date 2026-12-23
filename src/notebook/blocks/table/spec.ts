@@ -3,7 +3,7 @@ import { heightPerLine } from '../detectors'
 import { isSepRow, isTableRow, NEW_TABLE_SIZE, newTable, TABLE_META, TABLE_VAR_BASE, tableMd } from './model'
 
 /** A GFM table (its settings comment over it belongs to it); «@таблица» opens the size picker. */
-export const tableSpec: BlockSpec<'table'> = {
+export const spec: BlockSpec<'table'> = {
   kind: 'table',
   title: 'Таблица',
   detect: {
@@ -23,6 +23,8 @@ export const tableSpec: BlockSpec<'table'> = {
   commands: [
     {
       id: 'table',
+      order: 240,
+      group: 'data',
       title: 'Таблица',
       hint: 'Таблица — выберите размер',
       icon: 'table',

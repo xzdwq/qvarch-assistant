@@ -1,4 +1,5 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
+import type { ToolTouches } from '../shared/agent/touches'
 import { writeFileSync } from 'node:fs'
 import { readJsonFile, writeJsonAtomic } from './fsAtomic'
 import { join } from 'node:path'
@@ -26,6 +27,10 @@ export interface McpTool {
   areas?: readonly ToolArea[]
   /** How risky a call is (none — by `access`): a risky one waits for its owner's yes. */
   risk?: ToolMeta['risk']
+  /** Always in the model's context, unloaded (see ToolMeta). */
+  atHand?: ToolMeta['atHand']
+  /** What a call touches, for the turn's journal (none — the tool itself). */
+  touches?: ToolTouches
 }
 export interface McpConfig {
   on: boolean

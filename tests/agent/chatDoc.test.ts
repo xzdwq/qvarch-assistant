@@ -76,7 +76,7 @@ describe('a chat renamed, a link typed, the notes a turn wrote', () => {
     expect(linkItemFrom('  ', rooms)).toBeUndefined()
   })
   it('the notes a turn made or changed, each once; failed, read, deleted or moved ones — not', () => {
-    const t = (tool: string, kind: string, op: string, ref: string, ok = true) => ({ tool, kind, op, ref, ok, label: '', step: 0 }) as never
+    const t = (tool: string, kind: string, op: string, ref: string, ok = true, gone = false) => ({ tool, kind, op, ref, ok, gone, label: '', step: 0 }) as never
     expect(
       notesWritten([
         t('note_create', 'note', 'write', 'Тесты/Сайт.md'),
@@ -84,7 +84,7 @@ describe('a chat renamed, a link typed, the notes a turn wrote', () => {
         t('pw_check', 'component', 'write', 'Другое.md#pw'),
         t('note_read', 'note', 'read', 'Чтение.md'),
         t('note_write', 'note', 'write', 'Сбой.md', false),
-        t('note_delete', 'note', 'write', 'Удалена.md'),
+        t('note_delete', 'note', 'write', 'Удалена.md', true, true),
       ]),
     ).toEqual(['Тесты/Сайт.md', 'Другое.md'])
   })

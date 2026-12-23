@@ -15,12 +15,13 @@
 import { keepOf } from './emits'
 import { isShellAsk, type ShellAsk } from '../../shared/shell/trust'
 import { hideMd, parseHide } from '../../shared/notebook/hiddenFields'
+import type { BlockKind } from './blockSpec'
 
 /**
  * Where a value of the note's context came from (a block kind, set() of code, the browser component); `run` — what
  * started «Выполнить всё» (its `trigger`).
  */
-export type ValueSource = 'http' | 'code' | 'data' | 'ref' | 'pw' | 'sql' | 'tpl' | 'loop' | 'set' | 'browser' | 'table' | 'run' | 'save' | 'shell' | 'values'
+export type ValueSource = BlockKind | 'set' | 'run'
 /** The values the note's text itself gives (data, a table): nothing to clear — they come back from the text at once. */
 export const TEXT_VALUE_SOURCES: ReadonlySet<ValueSource> = new Set<ValueSource>(['data', 'table'])
 /** The value «Выполнить всё» gives of what started it (by hand, by the AI, by a schedule) — no block may take its name. */

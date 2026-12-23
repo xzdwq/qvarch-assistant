@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { infoMd, matchOf, parseInfo } from '../../src/notebook/domain/blockInfo'
-import { shellSpec } from '../../src/notebook/blocks/shell/spec'
+import { spec as shellSpec } from '../../src/notebook/blocks/shell/spec'
 
 const detects = (info: string) => shellSpec.detect.by === 'fence' && shellSpec.detect.matches({ info: parseInfo(info), body: '' } as never)
 

@@ -5,7 +5,7 @@ import { fenceOfLang, heightPerLine, singleLine } from '../detectors'
 const TOC_MD = '```toc\n```'
 
 /** The note's table of contents (its headings; a click goes to the section). */
-export const tocSpec: BlockSpec<'toc'> = {
+export const spec: BlockSpec<'toc'> = {
   kind: 'toc',
   ai: { sample: true },
   title: 'Оглавление',
@@ -17,6 +17,8 @@ export const tocSpec: BlockSpec<'toc'> = {
   commands: [
     {
       id: 'toc',
+      order: 290,
+      group: 'text',
       title: 'Оглавление',
       hint: 'Список заголовков заметки — клик ведёт к разделу',
       icon: 'list',

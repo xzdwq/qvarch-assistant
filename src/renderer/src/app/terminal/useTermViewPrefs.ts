@@ -1,10 +1,7 @@
 import { computed, ref, watch } from 'vue'
 import { pointerTravel } from '../../lib/cssZoom'
 
-/** The side panel's tabs, in order. */
-export const SIDE_TAB_IDS = ['ssh', 'presets', 'vars', 'watch'] as const
-export type SideTab = (typeof SIDE_TAB_IDS)[number]
-const isSideTab = (v: unknown): v is SideTab => (SIDE_TAB_IDS as readonly unknown[]).includes(v)
+import { firstSideTab, isSideTab, type SideTab } from './termSideTabs'
 
 const PREFS_KEY = 'qa.term'
 type StoredPrefs = { zoom?: number; side?: number; tab?: SideTab; hidden?: boolean }
@@ -20,7 +17,7 @@ export function useTermViewPrefs() {
   })()
   const zoom = ref(saved.zoom ?? 100)
   const sideW = ref(saved.side ?? 260)
-  const sideTab = ref<SideTab>(isSideTab(saved.tab) ? saved.tab : 'presets')
+  const sideTab = ref<SideTab>(isSideTab(saved.tab) ? saved.tab : firstSideTab())
   /** The left panel hidden (like the notebook's): the terminals take the width. */
   const sideHidden = ref(!!saved.hidden)
   watch([zoom, sideW, sideTab, sideHidden], () => {

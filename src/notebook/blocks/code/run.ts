@@ -13,7 +13,7 @@ const latest = new LatestRuns()
  * set('x', v) — published as x, emit('x', part) — x gathered as it goes. Its process is killed by stop and by its
  * time limit.
  */
-export const codeRunner: BlockRunner = {
+export const runner: BlockRunner = {
   run({ env, item, noteText }) {
     // (the process is known by the block's slot: run again, the old one is killed)
     return trackedRun(latest, env, item.key, { state: 'run', at: Date.now() }, ({ slot }) =>

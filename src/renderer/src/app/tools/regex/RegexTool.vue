@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { VIEW_TAB } from '@renderer/lib/tabLook'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { EditorView, Decoration, keymap, placeholder, WidgetType, type DecorationSet } from '@codemirror/view'
 import { EditorState, StateEffect, StateField } from '@codemirror/state'
@@ -226,7 +227,7 @@ const CHEAT: Array<[string, string]> = [
       <div ref="host" class="text tw:min-w-0 tw:min-h-0 tw:overflow-hidden"></div>
       <aside class="side tw:flex tw:flex-col tw:min-w-0 tw:min-h-0 tw:border-l tw:border-l-border">
         <div class="tabs tw:flex-none tw:flex tw:h-36 tw:py-0 tw:px-8 tw:border-b tw:border-b-border">
-          <button v-for="t in TABS" :key="t.id" class="tw:h-36 tw:py-0 tw:px-12 tw:border-0 tw:rounded-none tw:bg-transparent tw:text-muted tw:text-[12.5px] tw:[&.on]:text-text-hi tw:[&.on]:[box-shadow:var(--shadow-underline)]" :class="{ on: tab === t.id }" @click="tab = t.id">{{ t.label }}</button>
+          <button v-for="t in TABS" :key="t.id" class="tw:h-36 tw:py-0 tw:px-12 tw:border-0 tw:rounded-none tw:bg-transparent tw:text-[12.5px]" :class="[VIEW_TAB, { on: tab === t.id }]" @click="tab = t.id">{{ t.label }}</button>
         </div>
         <div v-if="tab === 'matches'" class="list tw:flex-1 tw:min-h-0 tw:flex tw:flex-col tw:gap-6 tw:py-10 tw:px-12 tw:overflow-auto">
           <div v-for="(m, i) in res?.matches ?? []" :key="i" class="mt tw:flex-none tw:flex tw:flex-col tw:gap-3 tw:py-6 tw:px-8 tw:border tw:border-border tw:rounded-r2 tw:bg-panel tw:cursor-pointer tw:[&.cur]:border-accent/60" :class="{ cur: sel === i }" @click="goMatch(i)">

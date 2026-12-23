@@ -1,7 +1,6 @@
 import type { Component } from 'vue'
-import { isAppSection } from '@shared/appSections'
 import { isKept } from '../../lib/views'
-import { MENU_PLACES, sectionOf } from '../sectionModules'
+import { isAppSection, MENU_PLACES, sectionOf } from '../sectionModules'
 import { viewOf } from '../sectionViews'
 import { BENCH_TOOLS } from './benchTools'
 

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { QaApi } from '../../src/shared/api'
 import type { HttpRunResult } from '../../src/shared/http'
 import * as engine from '../../src/notebook/engine'
+import { runnableKind } from '../../src/notebook/blocks/specs'
 import { setRunApi } from '../../src/notebook/engine/runApi'
 import { loadedNoteRun } from '../../src/notebook/engine/runStore'
 import { parseInfo } from '../../src/notebook/domain/blockInfo'
@@ -90,7 +91,7 @@ setRunApi(qa as unknown as Parameters<typeof setRunApi>[0])
 /** The engine as the app uses it (and a request run where it stands — the stale-answer case). */
 const E = {
   ...engine,
-  runHttp: (path: string, _key: string, name: string, body: string) => engine.runBlockAt(path, '', { kind: 'http', info: parseInfo(`http name=${name}`), body, line: 1 }),
+  runHttp: (path: string, _key: string, name: string, body: string) => engine.runBlockAt(path, '', { kind: runnableKind('http'), info: parseInfo(`http name=${name}`), body, line: 1 }),
 }
 beforeEach(() => {
   vi.clearAllMocks()
@@ -508,11 +509,11 @@ describe('run engine: where a block stands', () => {
     const text = LOOP('')
     h.loopPasses = () => [{ u: { id: 1 } }, { u: { id: 2 } }]
     await E.runAll(path, text)
-    engine.stopBlockAt(path, text, { kind: 'pw', info: parseInfo('ts playwright name=shot'), line: 8 })
+    engine.stopBlockAt(path, text, { kind: runnableKind('pw'), info: parseInfo('ts playwright name=shot'), line: 8 })
     expect(qa.runPwStop).toHaveBeenCalledWith(`${path}#shot@passes#2`)
     expect(qa.runCodeStop).not.toHaveBeenCalled()
     engine.pickPass(path, 'passes', 0)
-    engine.stopBlockAt(path, text, { kind: 'pw', info: parseInfo('ts playwright name=shot'), line: 8 })
+    engine.stopBlockAt(path, text, { kind: runnableKind('pw'), info: parseInfo('ts playwright name=shot'), line: 8 })
     expect(qa.runPwStop).toHaveBeenLastCalledWith(`${path}#shot@passes#1`)
   })
   it('the values where a line stands: in a loop — the pass shown over the note', async () => {
@@ -637,7 +638,7 @@ describe('run engine: reports', () => {
       ['rows', 'sql', { lang: 'sql', name: 'rows', run: false, lib: false, db: 'main' }, 'select 1'],
       ['shot', 'pw', { lang: 'ts', name: 'shot', run: false, lib: false, pw: true }, 'x'],
     ] as const)
-      expect(norm(E.blockReport(path, key, kind, info, body))).toMatchSnapshot(kind)
+      expect(norm(E.blockReport(path, key, runnableKind(kind), info, body))).toMatchSnapshot(kind)
     vi.useRealTimers()
   })
 })

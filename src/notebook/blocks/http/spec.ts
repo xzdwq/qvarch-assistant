@@ -6,7 +6,7 @@ import { HTTP_GUIDE } from './ai'
 const httpMd = (name: string, method: string, url: string) => `\`\`\`http name=${name}\n${method} ${url}\n\`\`\``
 
 /** An HTTP request run from the note (```http / ```rest); its answer published under its name. */
-export const httpSpec: RunnableBlockSpec<'http'> = {
+export const spec: RunnableBlockSpec<'http'> = {
   kind: 'http',
   title: 'HTTP-запрос',
   detect: { by: 'fence', matches: ({ info }) => info.lang === 'http' || info.lang === 'rest' },
@@ -20,6 +20,8 @@ export const httpSpec: RunnableBlockSpec<'http'> = {
   commands: [
     {
       id: 'http',
+      order: 30,
+      group: 'run',
       title: 'HTTP-запрос',
       hint: 'Выполняется здесь; ответ доступен дальше по имени — {{имя.body}}',
       icon: 'api',

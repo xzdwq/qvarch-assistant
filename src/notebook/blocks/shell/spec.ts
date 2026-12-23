@@ -7,7 +7,7 @@ import { SHELL_GUIDE } from './ai'
  * A script run in a shell (```powershell run / ```cmd run / ```bash run): on this PC, or on a saved SSH session's
  * server (ssh=…); its output — the value under its name (exit code, stdout, lines, matches).
  */
-export const shellSpec: RunnableBlockSpec<'shell'> = {
+export const spec: RunnableBlockSpec<'shell'> = {
   kind: 'shell',
   title: 'Оболочка',
   detect: { by: 'fence', matches: ({ info }) => !!shellKindOf(info.lang) && info.run },
@@ -21,6 +21,8 @@ export const shellSpec: RunnableBlockSpec<'shell'> = {
   commands: [
     {
       id: 'shell',
+      order: 160,
+      group: 'run',
       title: 'Оболочка — PowerShell / cmd / bash',
       hint: 'Команды на этом ПК или на сервере по SSH; вывод — значение по имени: {{имя.stdout}}, {{имя.lines}}',
       icon: 'terminal',

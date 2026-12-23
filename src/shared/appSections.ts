@@ -2,13 +2,11 @@ import type { ToolArea } from './agent/toolPolicy'
 import type { FeatureSet } from './agent/featureAi'
 
 /**
- * The sections of the main window: the ids main and the window speak of (where the person is, where an agent goes).
- * Each section is a module of the window (`renderer/src/app/<id>/section.ts`: its name, place, what the agent does
- * there; `view.ts` beside it — its screen); the tests check that every id has one and every module is one of these.
+ * A section of the main window by its id: its module's folder name (`renderer/src/app/<id>/section.ts`: its name,
+ * place, what the agent does there; `view.ts` beside it — its screen). What sections there are — only the modules
+ * found (`app/sectionModules.ts`: `SECTIONS`, `isAppSection`).
  */
-export const APP_SECTIONS = ['work', 'notebook', 'release', 'browser', 'http', 'terminal', 'tools', 'settings'] as const
-export type AppSection = (typeof APP_SECTIONS)[number]
-export const isAppSection = (x: unknown): x is AppSection => typeof x === 'string' && (APP_SECTIONS as readonly string[]).includes(x)
+export type AppSection = string
 
 /**
  * What the agent does in a section: the area of its tools and the features there (each saying its tools or why it is

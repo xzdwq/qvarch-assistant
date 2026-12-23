@@ -1,5 +1,5 @@
 import { emptyFuzz, fuzzLines } from '../fuzz'
-import { BEFORE_SWITCH, QA_CHECK_CALL, type QaCheckKind } from './catalog'
+import { BEFORE_SWITCH, qaCheckCall, type QaCheckKind } from './catalog'
 import { NO_ACTIONS, beforeReturn, indent, isAction, lastAction, type Wrapped } from './scenarioLines'
 import { matrixWrap } from './matrixCode'
 import { filesWrap } from './fileSets'
@@ -77,7 +77,7 @@ const WRAPS: Record<QaCheckKind, CheckWrap> = {
 const AROUND_IN_CODE = new RegExp(
   `\\bqa\\.(${(Object.keys(WRAPS) as QaCheckKind[])
     .filter((k) => WRAPS[k].around)
-    .map((k) => QA_CHECK_CALL[k])
+    .map(qaCheckCall)
     .join('|')})\\(`,
 )
 

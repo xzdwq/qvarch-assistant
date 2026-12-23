@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { DOC_TAB } from '@renderer/lib/tabLook'
 import FoldHead from '../../ui/FoldHead.vue'
 import { useBlockFold } from '../../ui/blockFold'
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
@@ -387,7 +388,7 @@ const { draft: nameDraft, bad: nameBad } = name
     </div>
     <template v-if="!fold || fold.open">
     <div class="tb-tabs tw:flex tw:items-end tw:gap-2 tw:min-w-0 tw:pt-6 tw:pr-8 tw:pb-0 tw:pl-8 tw:overflow-x-auto tw:scrollbar-none">
-      <button v-for="(t, i) in tabs" :key="t.key" class="tab tw:group/tab tw:inline-flex tw:flex-[0_1_200px] tw:items-center tw:gap-6 tw:min-w-70 tw:h-28 tw:pt-0 tw:pr-6 tw:pb-0 tw:pl-10 tw:border tw:border-transparent tw:[&&]:border-b-0 tw:rounded-[6px_6px_0_0] tw:bg-transparent tw:text-muted tw:text-[12px] tw:[&&]:[&.on]:border-border tw:[&.on]:bg-bg tw:[&.on]:text-text tw:hover:enabled:not-[&.on]:bg-hover tw:hover:enabled:not-[&.on]:border-border-3" :class="{ on: i === active }" :title="t.url" @mousedown.prevent @click="pick(i)" @auxclick.prevent="$event.button === 1 && closeTab(i)">
+      <button v-for="(t, i) in tabs" :key="t.key" class="tab tw:group/tab tw:inline-flex tw:flex-[0_1_200px] tw:items-center tw:gap-6 tw:min-w-70 tw:h-28 tw:pt-0 tw:pr-6 tw:pb-0 tw:pl-10 tw:bg-transparent tw:text-[12px]" :class="[DOC_TAB, { on: i === active }]" :title="t.url" @mousedown.prevent @click="pick(i)" @auxclick.prevent="$event.button === 1 && closeTab(i)">
         <i v-if="t.loading" class="spin tw:w-9 tw:h-9 tw:border-2 tw:border-accent tw:[&&]:border-r-transparent tw:rounded-[50%] tw:animate-[Shared-spin_0.8s_linear_infinite]"></i><Icon v-else name="globe" :size="11" />
         <span class="tw:flex-1 tw:min-w-0 tw:overflow-hidden tw:text-left tw:text-ellipsis tw:whitespace-nowrap">{{ label(t) }}</span>
         <b class="tw:inline-flex tw:p-2 tw:rounded-[4px] tw:opacity-0 tw:group-hover/tab:not-group-[.on]/tab:opacity-100 tw:group-[.on]/tab:opacity-100 tw:hover:bg-hover" title="Закрыть вкладку" @click.stop="closeTab(i)"><Icon name="x" :size="10" /></b>

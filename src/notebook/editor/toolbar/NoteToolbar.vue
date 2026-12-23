@@ -7,8 +7,9 @@
 import { computed, ref } from 'vue'
 import Icon from '@renderer/components/Icon.vue'
 import Popover from '@renderer/components/Popover.vue'
-import { NOTE_COMMANDS, type NoteCommandId } from '../../commands/registry'
-import { COMPONENT_GROUP_OF, COMPONENT_GROUP_TITLE, COMPONENT_GROUPS, TOOLBAR, type ToolAction, type ToolbarWidth, type ToolItem } from './toolbarItems'
+import { NOTE_COMMANDS } from '../../commands/registry'
+import { COMPONENT_GROUP_TITLE, COMPONENT_GROUPS } from '../../commands/commandGroups'
+import { TOOLBAR, type ToolAction, type ToolbarWidth, type ToolItem } from './toolbarItems'
 
 const emit = defineEmits<{ act: [a: ToolAction] }>()
 /** A group hidden under a pane's width (the toolbar's own container query). */
@@ -34,7 +35,7 @@ function run(a: ToolAction): void {
 const hint = (it: Pick<ToolItem, 'title' | 'keys'>) => (it.keys ? `${it.title} (${it.keys})` : it.title)
 
 /** Every component by its group. */
-const components = COMPONENT_GROUPS.map((g) => ({ id: g, title: COMPONENT_GROUP_TITLE[g], cmds: NOTE_COMMANDS.filter((c) => COMPONENT_GROUP_OF[c.id as NoteCommandId] === g) }))
+const components = COMPONENT_GROUPS.map((g) => ({ id: g, title: COMPONENT_GROUP_TITLE[g], cmds: NOTE_COMMANDS.filter((c) => c.group === g) }))
 </script>
 
 <template>
@@ -93,7 +94,7 @@ const components = COMPONENT_GROUPS.map((g) => ({ id: g, title: COMPONENT_GROUP_
           class="tw:flex tw:items-center tw:gap-8 tw:w-full tw:h-26 tw:px-8 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text tw:text-[12.5px] tw:text-left tw:whitespace-nowrap tw:overflow-hidden tw:text-ellipsis tw:hover:bg-hover"
           :title="c.hint"
           @mousedown.prevent
-          @click="run({ kind: 'command', id: c.id as NoteCommandId })"
+          @click="run({ kind: 'command', id: c.id })"
         >
           <Icon :name="c.icon" :size="13" class="tw:text-muted" /><span class="tw:min-w-0 tw:truncate">{{ c.title }}</span>
         </button>

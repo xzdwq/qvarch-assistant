@@ -6,6 +6,7 @@ import { keepLocal, localChat } from './localChatRooms'
 import { markOwnChat, ownChatIds } from './ownChats'
 import { serverCall } from './transport'
 import { placesOf, setRoomPlaces } from './agent/places'
+import { pickLastIn } from '@nb/blocks/chat/pickedAddressees'
 
 /**
  * What one does with chats besides writing: a chat of one's own made, renamed (by its maker), people added (the
@@ -18,6 +19,8 @@ import { placesOf, setRoomPlaces } from './agent/places'
  */
 export async function newChat(title: string): Promise<{ id: string; held: boolean }> {
   const id = crypto.randomUUID()
+  // (it starts with the AI picked last; the chats there were keep theirs)
+  pickLastIn(id)
   if (!chatOnline.value) {
     holdRoom(id, title)
     return { id, held: true }

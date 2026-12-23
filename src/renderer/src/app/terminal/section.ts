@@ -1,4 +1,5 @@
 import type { SectionModule } from '../sectionModule'
+import { termSideTabFeatures } from './termSideTabs'
 
 /** The terminal: shells, SSH, databases (its panel under any section). */
 export const section: SectionModule = {
@@ -7,5 +8,5 @@ export const section: SectionModule = {
   label: 'Терминал',
   hint: 'Терминалы, SSH, базы данных',
   place: 'bar',
-  ai: { area: 'terminal' },
+  ai: { area: 'terminal', features: termSideTabFeatures() },
 }

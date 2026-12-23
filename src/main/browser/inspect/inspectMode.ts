@@ -23,9 +23,10 @@ const DOMAINS = ['Runtime', 'Page', 'Log', 'Performance'] as const
 
 /**
  * The inspector on a tab: while on, its page is watched over the protocol (its requests, console, the person's acts,
- * the busy time, the vitals, the performance every second) into a log of groups; the page's preload frames the
- * element under the pointer with its card; the site's passport made when a page loads; the page's menu about an
- * element. All of it only while on, and only on that tab — the window is told of what changed a few times a second.
+ * the busy time, the vitals, the performance every second) into a log of groups; the site's passport made when a page
+ * loads; the page's menu about an element. All of it only while on, and only on that tab — the window is told of what
+ * changed a few times a second. The frame over the element under the pointer with its card is a switch of its own: on
+ * every tab's page while wanted, the inspector on or not.
  */
 export class InspectMode {
   private states = new Map<string, TabInspect>()
@@ -42,7 +43,7 @@ export class InspectMode {
     private host: BrowserHost,
     detector: TechDetector,
     openDevTools: (tab: Tab, x: number, y: number) => void,
-    /** The frame over the element under the pointer is wanted (the panel's switch). */
+    /** The frame over the element under the pointer is wanted on every tab (the panel's switch, not the inspector's). */
     private frameOn: () => boolean,
   ) {
     this.passport = new SitePassport(host, detector, (st) => void (st.dirty = true))
@@ -61,17 +62,13 @@ export class InspectMode {
   isOn(id: string): boolean {
     return !!this.states.get(id)?.on
   }
-  /** A page asks whether to frame the element under the pointer (its tab's inspector on and the frame wanted). */
+  /** A page asks whether to frame the element under the pointer (a tab's page, the frame wanted — the inspector on or not). */
   isOnFor(wc: WebContents): boolean {
-    const t = this.host.byContents(wc)
-    return !!t && this.isOn(t.t.id) && this.frameOn()
+    return !!this.host.byContents(wc) && this.frameOn()
   }
-  /** The frame's switch turned: every inspected page follows. */
+  /** The frame's switch turned: every awake tab's page follows. */
   frameChanged(): void {
-    for (const [id, st] of this.states) {
-      const t = this.host.tabs.get(id)
-      if (st.on && t && !t.asleep) toPage(t.view.webContents, 'inspect', this.frameOn())
-    }
+    for (const t of this.host.tabs.values()) if (!t.asleep) toPage(t.view.webContents, 'inspect', this.frameOn())
   }
 
   /** The inspector on / off on a tab. */
@@ -87,7 +84,6 @@ export class InspectMode {
       this.host.wake(tab)
       st.reset = true
     }
-    toPage(tab.view.webContents, 'inspect', on && this.frameOn())
     st.dirty = true
     void this.sync(tab, true)
     this.ticking()

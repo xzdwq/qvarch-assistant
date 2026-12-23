@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { DOC_TAB } from '@renderer/lib/tabLook'
 import { isBoard } from '@shared/whiteboard'
 import Icon from '@renderer/components/Icon.vue'
 import NodeMark from '@renderer/components/NodeMark.vue'
@@ -58,8 +59,8 @@ async function copyNoteReport(path: string): Promise<void> {
       <div
         v-for="(t, ti) in p.tabs"
         :key="t.path"
-        class="tab tw:group/tab tw:flex-[0_1_190px] tw:min-w-90 tw:flex tw:items-center tw:gap-6 tw:h-31 tw:pt-0 tw:pr-6 tw:pb-0 tw:pl-10 tw:rounded-[4px_4px_0_0] tw:text-muted tw:text-[12.5px] tw:cursor-pointer tw:select-none tw:hover:not-[&.on]:bg-white/4 tw:hover:not-[&.on]:text-text tw:[&.on]:bg-bg tw:[&.on]:text-text-hi tw:[&.on]:[box-shadow:inset_0_1px_0_var(--pane-tab-on-edge)] tw:[&.dragging]:opacity-45"
-        :class="{ on: p.active === t.path, dragging: tabDrag?.path === t.path && tabDrag?.pane === pi }"
+        class="tab tw:group/tab tw:flex-[0_1_190px] tw:min-w-90 tw:flex tw:items-center tw:gap-6 tw:h-31 tw:pt-0 tw:pr-6 tw:pb-0 tw:pl-10 tw:text-[12.5px] tw:cursor-pointer tw:select-none tw:[&.dragging]:opacity-45"
+        :class="[DOC_TAB, { on: p.active === t.path, dragging: tabDrag?.path === t.path && tabDrag?.pane === pi }]"
         :title="t.path"
         draggable="true"
         @click="p.active = t.path"

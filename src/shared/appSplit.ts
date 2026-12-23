@@ -1,11 +1,13 @@
+import { PANEL_SIDES, type PanelSide } from './panelSides'
+
 /**
  * The main window's split: one section of the bar shown in an area of its own beside the main one (never twice — it
  * moves there; the main area shows another section). Where the area stands, how much of the window it takes.
  */
 
-/** Where the split's area stands against the main one. */
-export const SPLIT_SIDES = ['left', 'right', 'top', 'bottom'] as const
-export type SplitSide = (typeof SPLIT_SIDES)[number]
+/** Where the split's area stands against the main one: any side of the panels' common set. */
+export const SPLIT_SIDES = PANEL_SIDES
+export type SplitSide = PanelSide
 export const isSplitSide = (s: unknown): s is SplitSide => (SPLIT_SIDES as readonly unknown[]).includes(s)
 /** The share of the window the split's area takes: its bounds and the start. */
 export const SPLIT_SIZE = { min: 0.2, max: 0.8, start: 0.4 } as const

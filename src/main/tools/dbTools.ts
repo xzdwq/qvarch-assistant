@@ -6,6 +6,7 @@ import { opt, str } from './toolArgs'
 import { toolDoc } from '../../shared/agent/spec/toolDoc'
 import { componentsGuide } from '../../notebook/blocks/catalog'
 import { HIDDEN_FOR_MODEL, isHiddenPath, parseHide } from '../../shared/notebook/hiddenFields'
+import { TOUCH } from '../../shared/agent/touches'
 
 /** Rows of a trial query the AI sees (the rest — counted). */
 const ROWS_SHOWN = 30
@@ -30,6 +31,7 @@ export function dbTools(c: ToolCtx): McpTool[] {
   return [
     {
       name: 'db_connections',
+      touches: () => [{ kind: 'guide', op: 'read', ref: '', label: 'подключения к БД' }],
       access: 'read',
       description: toolDoc({ does: 'Подключения к базам данных пользователя («Базы данных»), все — только чтение', returns: 'имя (его пишут в блок ```sql db=<имя>), тип, база — без паролей; и как писать блок запроса', rules: ['term.db'] }),
       inputSchema: { type: 'object', properties: {} },
@@ -41,6 +43,7 @@ export function dbTools(c: ToolCtx): McpTool[] {
     },
     {
       name: 'db_schema',
+      touches: (a) => [{ kind: 'search', op: 'read', ref: TOUCH.s(a.conn), label: `${TOUCH.s(a.conn)}${TOUCH.s(a.table) ? ` · ${TOUCH.s(a.table)}` : ' · таблицы'}` }],
       access: 'read',
       description: toolDoc({ does: 'Устройство базы подключения, как на ER-диаграмме', returns: 'таблицы; с table — её поля с типами', rules: ['term.db'] }),
       inputSchema: { type: 'object', properties: { conn: CONN, table: { type: 'string', description: 'Одна таблица (имя или schema.имя); пусто — список таблиц' } }, required: ['conn'] },
@@ -58,6 +61,7 @@ export function dbTools(c: ToolCtx): McpTool[] {
     },
     {
       name: 'db_query',
+      touches: (a) => [{ kind: 'search', op: 'run', ref: TOUCH.s(a.conn), label: `${TOUCH.s(a.conn)}: ${TOUCH.cut(TOUCH.s(a.sql).replace(/\s+/g, ' '), 40)}` }],
       access: 'run',
       description: toolDoc({ does: 'Выполнить пробный запрос (только чтение) в подключении', when: 'проверить запрос перед тем, как вставить его в блок SQL', returns: `первые ${ROWS_SHOWN} строк`, rules: ['term.db', 'answer.hidden'] }),
       inputSchema: {

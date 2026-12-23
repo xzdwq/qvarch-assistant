@@ -1,22 +1,27 @@
-import { codeRunner } from '../blocks/code/run'
-import { httpRunner } from '../blocks/http/run'
-import { pwRunner } from '../blocks/pw/run'
-import type { RunnableKind } from '../blocks/specs'
-import { sqlRunner } from '../blocks/sql/run'
-import { tplRunner } from '../blocks/tpl/run'
-import { saveRunner } from '../blocks/save/run'
-import { shellRunner } from '../blocks/shell/run'
-import { valuesRunner } from '../blocks/values/run'
+/// <reference types="vite/client" />
+import { isRunnableKind, type RunnableKind } from '../blocks/specs'
 import type { BlockRunner } from './blockRunner'
 
-/** The runners of the runnable kinds (the compiler checks every runnable spec has one). */
-export const BLOCK_RUNNERS: { readonly [K in RunnableKind]: BlockRunner } = {
-  http: httpRunner,
-  code: codeRunner,
-  pw: pwRunner,
-  sql: sqlRunner,
-  tpl: tplRunner,
-  save: saveRunner,
-  shell: shellRunner,
-  values: valuesRunner,
+/**
+ * The runners, found by the build: every `blocks/<kind>/run.ts` gives its `runner` (its folder names the kind). A
+ * runner of a kind that does not run, or a runnable kind with none, fails here.
+ */
+const FOUND = import.meta.glob<BlockRunner | undefined>('../blocks/*/run.ts', { eager: true, import: 'runner' })
+const kindOfFile = (file: string) => file.split('/').at(-2) ?? ''
+const BY_KIND = new Map<string, BlockRunner>()
+for (const [file, r] of Object.entries(FOUND)) {
+  const kind = kindOfFile(file)
+  if (!r) throw new Error(`blocks: ${file} gives no runner`)
+  if (!isRunnableKind(kind)) throw new Error(`blocks: «${kind}» has a runner, its spec does not run`)
+  BY_KIND.set(kind, r)
+}
+
+/** The kinds with a runner. */
+export const runnerKinds = (): string[] => [...BY_KIND.keys()]
+
+/** A runnable kind's runner. */
+export function runnerOf(kind: RunnableKind): BlockRunner {
+  const r = BY_KIND.get(kind)
+  if (!r) throw new Error(`blocks: no runner for «${kind}» (blocks/${kind}/run.ts)`)
+  return r
 }

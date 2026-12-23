@@ -36,7 +36,7 @@ describe('agent: the app chat pack', () => {
     const p = buildPack(input({ surface: 'app', app: '<app-context>Пользователь сейчас в разделе «Браузер».</app-context>' }))
     expect(p.system).toMatch(/^<role>\nТы — «ИИ», ассистент приложения Qvarch/)
     expect(p.system).toContain(`<sections>\n- Моя работа (work): ${moduleAreaTitles().work}; инструменты: `)
-    expect(p.system).toContain('- Настройки (settings): настройки приложения — агент их не меняет')
+    expect(p.system).toContain('- Настройки (settings): только у человека: Основное, ')
     expect(p.system.trimEnd().endsWith('</app-context>')).toBe(true)
   })
   it('an app chat lists the how-tos, and the rule to read one before the work', () => {

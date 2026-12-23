@@ -14,7 +14,7 @@ const latest = new LatestRuns()
  * A request block run: its {{ values }} filled from the env (the HTTP section's variables fill the rest), sent by the
  * main process; its answer kept and published under the block's name.
  */
-export const httpRunner: BlockRunner = {
+export const runner: BlockRunner = {
   async run({ env, item }) {
     const ctx = env.values()
     const p = parseHttpText(item.body)

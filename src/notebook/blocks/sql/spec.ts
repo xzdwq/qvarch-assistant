@@ -6,7 +6,7 @@ import { SQL_GUIDE } from './ai'
 const sqlMd = (db: string, name: string, query: string) => [`\`\`\`sql db=${db} name=${name}`, query, '```'].join('\n')
 
 /** A read-only database query (```sql db=<connection>); plain ```sql is code to read. */
-export const sqlSpec: RunnableBlockSpec<'sql'> = {
+export const spec: RunnableBlockSpec<'sql'> = {
   kind: 'sql',
   title: 'Запрос к БД',
   detect: { by: 'fence', matches: ({ info }) => info.lang === 'sql' && info.db !== undefined },
@@ -20,6 +20,8 @@ export const sqlSpec: RunnableBlockSpec<'sql'> = {
   commands: [
     {
       id: 'sql',
+      order: 50,
+      group: 'run',
       title: 'Запрос к БД',
       hint: 'SQL к PostgreSQL / MySQL / SQLite: только чтение, соединение на каждый запрос; строки — в переменную блока, план запроса с узкими местами; запросы всего блокнота — библиотекой',
       icon: 'database',

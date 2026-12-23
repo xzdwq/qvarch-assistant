@@ -9,7 +9,7 @@ import { cleanHarnessSettings } from '@shared/agent/harness/settings'
 import { remoteError } from '@shared/remoteError'
 import Popover from '@renderer/components/Popover.vue'
 import Icon from '@renderer/components/Icon.vue'
-import HarnessSettingsFields from '@renderer/app/settings/HarnessSettingsFields.vue'
+import HarnessSettingsFields from '@renderer/app/settings/pages/ai/HarnessSettingsFields.vue'
 import { useChatPort } from './chatPort'
 
 const props = defineProps<{ room: string; size?: number }>()

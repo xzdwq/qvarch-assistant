@@ -14,11 +14,13 @@ const CHECK_EXPECT = {
 /** The harness's tools as the model is told of them (main serves them in a harness turn). */
 export const HARNESS_GUIDES_TOOL = {
   name: 'harness_guides_read',
+  atHand: true,
   description: toolDoc({ does: 'Прочитать инструкции по видам задач из каталога <guides> по их id', returns: 'тексты инструкций' }),
   inputSchema: { type: 'object', properties: { ids: { type: 'array', items: { type: 'string' } } }, required: ['ids'] },
 }
 export const HARNESS_PLAN_TOOL = {
   name: 'harness_plan',
+  atHand: true,
   description: toolDoc({ does: 'Harness: дать план работы — шаги, критерии приёмки и инструкции' }),
   inputSchema: {
     type: 'object',
@@ -46,6 +48,7 @@ export const HARNESS_PLAN_TOOL = {
 }
 export const HARNESS_REPORT_TOOL = {
   name: 'harness_report',
+  atHand: true,
   description: toolDoc({ does: 'Harness: отчёт в конце хода — как идёт работа' }),
   inputSchema: {
     type: 'object',

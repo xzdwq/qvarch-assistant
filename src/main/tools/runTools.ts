@@ -3,16 +3,17 @@ import type { ToolModule } from './toolModule'
 import type { ToolCtx } from '../mcpTools'
 import { NOTE_PATH, noteArg, opt, str } from './toolArgs'
 import { toolDoc } from '../../shared/agent/spec/toolDoc'
-import { BLOCK_SPECS, RUNNABLE_KINDS } from '../../notebook/blocks/specs'
+import { blockSpec, RUNNABLE_KINDS } from '../../notebook/blocks/specs'
 import { qvarchGuide } from './runGuide'
 import { QA_CHECKS } from '../../shared/qaChecks'
 import { checkBlockIn } from '../../notebook/blocks/pw/model'
 import { checkValuesIn, type CheckValues, type MatrixValue } from '../../notebook/blocks/pw/modelCheckValues'
 import type { FuzzParam } from '../../shared/fuzz/spec'
 import { MATRIX_MODES, type MatrixMode } from '../../shared/qaMatrixQuery'
+import { TOUCH } from '../../shared/agent/touches'
 
 /** What runs by its name (from the block registry): the runnable kinds and a loop. */
-const RUN_BY_NAME = [...RUNNABLE_KINDS.map((k) => BLOCK_SPECS[k].title), BLOCK_SPECS.loop.title].join(', ')
+const RUN_BY_NAME = [...RUNNABLE_KINDS.map((k) => blockSpec(k).title), blockSpec('loop').title].join(', ')
 /** A Playwright block of a note, by its name. */
 const PW_BLOCK = { type: 'string', description: 'Имя блока Playwright (name=…)' } as const
 
@@ -27,7 +28,7 @@ export const toolModule: ToolModule = {
     { id: 'nb.linked', text: 'Заметки по ссылкам — контекст: читай и выполняй (note_run меняет только результаты), не правь без нужды; нужны их значения — блок ```values с from: [[Заметка]].' },
     {
       id: 'nb.autotests',
-      text: 'Автотесты Playwright: как писать и готовые проверки — qvarch_guide, навешивать — pw_check (матрица поля — kind=matrix, перебор запроса — kind=fuzz, значения — pw_check_values); основа теста — записанный пользователем сценарий.',
+      text: 'Автотесты Playwright: как писать — qvarch_guide, готовая проверка — pw_check_about kind=… (одна, выбранная), навешивать — pw_check, значения матрицы и перебора — pw_check_values; основа теста — записанный пользователем сценарий.',
     },
     { id: 'web.locators', text: 'Локаторы бери со страницы (page_look / page_read), не выдумывай.', alsoIn: ['browser'] },
     {
@@ -45,6 +46,7 @@ export function runTools(c: ToolCtx): McpTool[] {
   return [
     {
       name: 'qvarch_guide',
+      touches: () => [{ kind: 'guide', op: 'read', ref: '', label: 'справка Qvarch' }],
       access: 'read',
       description: toolDoc({ does: 'Справка по исполняемым блокам заметок: как писать каждый, переменные {{ }}, флаги, циклы, отчёты, готовые проверки Playwright, работа с серверами', when: 'перед созданием или правкой исполняемых блоков', rules: ['nb.autotests'] }),
       inputSchema: { type: 'object', properties: {} },
@@ -52,6 +54,7 @@ export function runTools(c: ToolCtx): McpTool[] {
     },
     {
       name: 'note_run',
+      touches: (a) => [{ kind: 'component', op: 'run', ref: TOUCH.s(a.block) ? `${TOUCH.notePath(TOUCH.s(a.path))}#${TOUCH.s(a.block)}` : TOUCH.notePath(TOUCH.s(a.path)), label: TOUCH.s(a.block) || `${TOUCH.noteName(TOUCH.s(a.path))}: всё` }],
       access: 'run',
       description: toolDoc({
         does: `Выполнить заметку: все блоки сверху вниз (как «Выполнить всё») или один блок по имени — ${RUN_BY_NAME}; скрипт оболочки, изменённый тобой, пользователь сначала подтверждает`,
@@ -66,6 +69,7 @@ export function runTools(c: ToolCtx): McpTool[] {
     },
     {
       name: 'note_results',
+      touches: (a) => TOUCH.note('read', TOUCH.s(a.path)),
       access: 'read',
       description: toolDoc({
         does: 'Последние результаты заметки без запуска; идёт прогон — сначала дожидается его конца (до 5 мин)',
@@ -82,10 +86,27 @@ export function runTools(c: ToolCtx): McpTool[] {
       },
     },
     {
+      name: 'pw_check_about',
+      access: 'read',
+      description: toolDoc({
+        does: 'Одна готовая проверка Playwright: что она делает, какой вызов ставит в сценарий, сколько идёт и что учесть, ставя её',
+        returns: 'описание этой проверки',
+        rules: ['nb.autotests'],
+      }),
+      inputSchema: { type: 'object', properties: { kind: { type: 'string', enum: QA_CHECKS.map((k) => k.id) } }, required: ['kind'] },
+      run: async (a) => {
+        const k = QA_CHECKS.find((x) => x.id === a.kind)
+        if (!k) throw new Error(`Нет проверки ${String(a.kind)}: есть ${QA_CHECKS.map((x) => x.id).join(', ')}`)
+        const calls = [k.call, ...(k.alsoCalls ?? [])].map((c) => `qa.${c}(…)`).join(' / ')
+        return [`## ${k.label} (${k.id})`, k.hint, k.ai ?? '', `В сценарии: await ${calls}${k.timeoutSec ? ` · блоку нужно не меньше ${k.timeoutSec} с` : ''}`].filter(Boolean).join('\n')
+      },
+    },
+    {
       name: 'pw_check',
+      touches: (a) => [{ kind: 'component', op: 'write', ref: `${TOUCH.notePath(TOUCH.s(a.path))}#${TOUCH.s(a.block)}`, label: `${TOUCH.s(a.block)} · ${TOUCH.s(a.kind)}` }],
       access: 'write',
       description: toolDoc({
-        does: 'Навесить на сценарий Playwright готовую проверку — как пункт «Проверить ▾» у блока (что каждая делает — qvarch_guide, «Готовые проверки»)',
+        does: 'Навесить на сценарий Playwright готовую проверку — как пункт «Проверить ▾» у блока (что она делает и что учесть — pw_check_about)',
         returns: 'добавлена или почему не подходит; потом — note_run',
         rules: ['nb.autotests'],
       }),
@@ -106,6 +127,7 @@ export function runTools(c: ToolCtx): McpTool[] {
     },
     {
       name: 'pw_check_values',
+      touches: (a) => [{ kind: 'component', op: 'write', ref: `${TOUCH.notePath(TOUCH.s(a.path))}#${TOUCH.s(a.block)}`, label: `${TOUCH.s(a.block)} · значения ${TOUCH.s(a.kind)}` }],
       access: 'write',
       description: toolDoc({
         does: 'Значения готовой проверки сценария Playwright — как «Значения матрицы» и «Параметры перебора» у блока: без них проверка ничего не перебирает',
@@ -148,6 +170,7 @@ export function runTools(c: ToolCtx): McpTool[] {
     },
     {
       name: 'page_look',
+      touches: (a) => [{ kind: 'web', op: 'read', ref: TOUCH.s(a.url), label: TOUCH.cut(TOUCH.s(a.url).replace(/^https?:\/\//, ''), 40) || 'страница' }],
       access: 'run',
       areas: ['browser', 'notebook'],
       description: toolDoc({
@@ -187,6 +210,7 @@ export function runTools(c: ToolCtx): McpTool[] {
     },
     {
       name: 'browser_open',
+      touches: (a) => [{ kind: 'web', op: 'read', ref: TOUCH.s(a.url), label: TOUCH.cut(TOUCH.s(a.url).replace(/^https?:\/\//, ''), 40) }],
       access: 'run',
       areas: ['browser', 'notebook'],
       description: toolDoc({ does: 'Открыть адрес во встроенном браузере', not: 'навигация во вкладке (назад, перезагрузка) — browser_go; только прочитать адрес — link_read (без вкладки)', rules: ['web.profile'] }),

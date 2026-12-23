@@ -1,4 +1,4 @@
-import { MENU_ORDER, NOTE_COMMANDS, noteCommand, type NoteCommandId } from './registry'
+import { isNoteCommandId, NOTE_COMMANDS, noteCommand, type NoteCommandId } from './registry'
 import type { NoteCommand } from './command'
 
 /**
@@ -28,7 +28,7 @@ export const EMPTY_PRESET_STORE: PresetStore = { presets: [] }
 
 /** The «@» commands a template can hold (the ones that ask nothing when put in), in the menu's order. */
 export const PRESET_COMMANDS: readonly NoteCommand[] = NOTE_COMMANDS.filter((c) => c.preset !== false)
-const isPresetCommand = (id: unknown): id is NoteCommandId => typeof id === 'string' && (MENU_ORDER as readonly string[]).includes(id) && noteCommand(id as NoteCommandId).preset !== false
+const isPresetCommand = (id: unknown): id is NoteCommandId => isNoteCommandId(id) && noteCommand(id).preset !== false
 
 const str = (v: unknown): v is string => typeof v === 'string'
 function readItem(v: unknown): PresetItem | undefined {

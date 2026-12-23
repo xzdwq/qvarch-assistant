@@ -2,7 +2,7 @@ import type { BlockSpec } from '../../domain/blockSpec'
 import { fenceOfLang, fixedHeight } from '../detectors'
 
 /** A chat of the transport server right in the note (```chat); «@чат» offers the rooms of this device. */
-export const chatSpec: BlockSpec<'chat'> = {
+export const spec: BlockSpec<'chat'> = {
   kind: 'chat',
   ai: { none: 'переписка людей через сервер: ИИ отвечает в чате, а не вставляет его' },
   title: 'Чат',
@@ -14,6 +14,8 @@ export const chatSpec: BlockSpec<'chat'> = {
   commands: [
     {
       id: 'chat',
+      order: 230,
+      group: 'media',
       title: 'Чат',
       hint: 'Переписка через сервер прямо в заметке (Настройки → Сервер и чат)',
       icon: 'chat',

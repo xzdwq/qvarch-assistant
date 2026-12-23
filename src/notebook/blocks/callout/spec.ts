@@ -7,7 +7,7 @@ import { CALLOUT_FENCE, CALLOUT_START, CALLOUTS, calloutMd } from './model'
  * A coloured callout: `> [!info] …` and the `>` lines after it; or a fence ```callout info … ``` (as other tools write
  * it — looked at before the fences are, or it would be plain code). Changed here — written back as `>` lines.
  */
-export const calloutSpec: BlockSpec<'callout'> = {
+export const spec: BlockSpec<'callout'> = {
   kind: 'callout',
   title: 'Выноска',
   detect: {
@@ -31,6 +31,8 @@ export const calloutSpec: BlockSpec<'callout'> = {
   commands: [
     {
       id: 'callout',
+      order: 270,
+      group: 'text',
       title: 'Выноска',
       hint: 'Цветной блок: информация, совет, внимание, опасно, готово',
       icon: 'bell',

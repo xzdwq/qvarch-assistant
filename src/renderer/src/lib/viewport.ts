@@ -46,7 +46,9 @@ export function useViewport(opts: { bounds: () => [Ms, Ms]; initial: () => [Ms, 
     { immediate: true },
   )
 
-  // another day: a zoomed window keeps its hours and scale there (otherwise it stays on the old day's ms)
+  // another day: a zoomed window keeps its hours and scale there (otherwise it stays on the old day's ms). Sync: the
+  // window is moved the moment the bounds change, so whatever sets it later in the same update (following "now" on
+  // coming back to today) already works in the new day — not shifted by a day once more and pressed to its end
   watch(
     () => opts.bounds(),
     (nb, ob) => {
@@ -54,6 +56,7 @@ export function useViewport(opts: { bounds: () => [Ms, Ms]; initial: () => [Ms, 
       if (target) target = rebaseWindow(target, ob, nb, minSpan)
       ;[from.value, to.value] = rebaseWindow([from.value, to.value], ob, nb, minSpan)
     },
+    { flush: 'sync' },
   )
 
   function zoomAt(t: Ms, factor: number): void {

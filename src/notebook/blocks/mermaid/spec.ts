@@ -3,7 +3,7 @@ import { fenceOfLang, fixedHeight } from '../detectors'
 import { mermaidMd, NEW_MERMAID } from './model'
 
 /** A diagram (```mermaid): flowchart, sequence, states, ER, Gantt. */
-export const mermaidSpec: BlockSpec<'mermaid'> = {
+export const spec: BlockSpec<'mermaid'> = {
   kind: 'mermaid',
   title: 'Схема',
   detect: fenceOfLang('mermaid'),
@@ -13,6 +13,8 @@ export const mermaidSpec: BlockSpec<'mermaid'> = {
   commands: [
     {
       id: 'mermaid',
+      order: 260,
+      group: 'text',
       title: 'Схема',
       hint: 'Блок-схема, последовательность, состояния, ER, Gantt (Mermaid)',
       icon: 'branch',

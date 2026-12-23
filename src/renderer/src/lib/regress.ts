@@ -1,6 +1,7 @@
 import { reactive } from 'vue'
 import type { BlockInfo } from '@nb/domain/blockInfo'
 import { fencedBlocksOf } from '@nb/domain/noteBlocks'
+import { runnableKind } from '@nb/blocks/specs'
 import { noteRun, runBlockInNote, saveRunsSoon, stopBlockInNote } from '@nb/engine'
 import { loadedRuns } from '@nb/engine/runStore'
 import { REGRESS_KEEP, swapStand, tallyChecks, type RegressCfg, type RegressItem, type RegressRun } from '@shared/regress'
@@ -66,7 +67,7 @@ export async function runRegression(path: string, key: string, cfg: RegressCfg):
       st.current = `${t.note.split('/').pop()!.replace(/\.md$/i, '')} · ${t.name}`
       st.cur = t
       const s0 = Date.now()
-      const ok = await runBlockInNote(t.note, t.text, { kind: 'pw', info: t.info, body: swapStand(t.code, cfg.from, cfg.to), line: t.line })
+      const ok = await runBlockInNote(t.note, t.text, { kind: runnableKind('pw'), info: t.info, body: swapStand(t.code, cfg.from, cfg.to), line: t.line })
       if (st.stop && !ok) break
       const r = noteRun(t.note).runs[t.key]
       const ch = r?.checks ?? []
@@ -96,5 +97,5 @@ export function stopRegression(path: string, key: string): void {
   const x = live.get(`${path}#${key}`)
   if (!x) return
   x.stop = true
-  if (x.cur) stopBlockInNote(x.cur.note, { kind: 'pw', info: x.cur.info, line: x.cur.line })
+  if (x.cur) stopBlockInNote(x.cur.note, { kind: runnableKind('pw'), info: x.cur.info, line: x.cur.line })
 }

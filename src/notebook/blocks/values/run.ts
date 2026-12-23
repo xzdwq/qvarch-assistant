@@ -17,7 +17,7 @@ const going = new Map<string, string>()
  * results) or its last results taken as they are; its values published under the block's name as one object. A note
  * asking for one whose run asks for it — refused (a cycle would wait for itself).
  */
-export const valuesRunner: BlockRunner = {
+export const runner: BlockRunner = {
   async run({ env, item }) {
     const t0 = performance.now()
     const s = valuesOf(item.body)

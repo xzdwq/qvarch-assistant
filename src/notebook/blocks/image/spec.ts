@@ -3,7 +3,7 @@ import type { BlockSpec } from '../../domain/blockSpec'
 import { fixedHeight, singleLine } from '../detectors'
 
 /** A picture embedded on a line of its own (![[.images/….png]]); «@изображение» picks a file. */
-export const imageSpec: BlockSpec<'image'> = {
+export const spec: BlockSpec<'image'> = {
   kind: 'image',
   ai: {
     guide: 'Картинка заметки — отдельная строка ![[.images/<файл>]]. Файл кладёт в хранилище media_add (по ссылке http(s), data: или снимок страницы page_shot); картинка, что уже есть в другой заметке, — та же строка.',
@@ -17,6 +17,8 @@ export const imageSpec: BlockSpec<'image'> = {
   commands: [
     {
       id: 'image',
+      order: 300,
+      group: 'media',
       title: 'Изображение',
       hint: 'Вставить картинку из файла',
       icon: 'image',

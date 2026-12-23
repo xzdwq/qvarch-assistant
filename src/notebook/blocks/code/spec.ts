@@ -4,7 +4,7 @@ import { heightPerLine } from '../detectors'
 import { CODE_GUIDE } from './ai'
 
 /** JS / TS run apart from the app (```js run), or the note's shared functions (```ts lib — never run alone). */
-export const codeSpec: RunnableBlockSpec<'code'> = {
+export const spec: RunnableBlockSpec<'code'> = {
   kind: 'code',
   title: 'Код',
   detect: { by: 'fence', matches: ({ info }) => isCodeLang(info.lang) && (info.run || info.lib) && !(info.pw && !info.lib) },
@@ -18,6 +18,8 @@ export const codeSpec: RunnableBlockSpec<'code'> = {
   commands: [
     {
       id: 'js',
+      order: 150,
+      group: 'run',
       title: 'Код JS / TS',
       hint: 'Выполняется отдельно от приложения; переменные заметки — его переменные, return — результат',
       icon: 'code',
