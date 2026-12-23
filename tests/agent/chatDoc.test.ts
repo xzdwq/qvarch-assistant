@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { chatDocIndex, chatOfItem, chatsOfProps, linkItemFrom, staleChatTitles, withChatDoc, withChatTitle, withoutChatDoc } from '../../src/shared/agent/chatDoc'
+import { chatDocIndex, chatOfItem, chatsOfProps, staleChatTitles, withChatDoc, withChatTitle, withoutChatDoc } from '../../src/shared/agent/chatDoc'
 import { notesWritten } from '../../src/shared/agent/touches'
-import { isLinkList, propLinkOf, propMap, propsOf } from '../../src/shared/notebook/noteProps'
+import { propLinkOf, propMap, propsOf } from '../../src/shared/notebook/noteProps'
 
 const a = { id: 'room-a', title: 'Проект' }
 const b = { id: 'room-b', title: 'Проверка, сайт' }
@@ -41,10 +41,8 @@ describe('chats and their documents (many to many, both ways)', () => {
   })
   it('the property reads as a list of links (shown as links in the note’s properties)', () => {
     const v = propMap(withChatDoc(withChatDoc('', a), b)).chats
-    expect(isLinkList(v)).toBe(true)
+    expect((v as string[]).every((x) => !!propLinkOf(x))).toBe(true)
     expect((v as string[]).map((x) => propLinkOf(x)?.label)).toEqual(['Проект', 'Проверка, сайт'])
-    expect(isLinkList(['plain'])).toBe(false)
-    expect(isLinkList([])).toBe(false)
   })
   it('indexes each chat’s documents by the notes’ properties', () => {
     const idx = chatDocIndex([
@@ -66,14 +64,6 @@ describe('a chat renamed, a link typed, the notes a turn wrote', () => {
     const next = withChatTitle(text, { id: 'room-a', title: 'Тест сайта' })
     expect(propMap(next).chats).toEqual(['[Тест сайта](qvarch://chat/room-a)', '[Проверка, сайт](qvarch://chat/room-b)'])
     expect(withChatTitle(next, { id: 'room-a', title: 'Тест сайта' })).toBe(next)
-  })
-  it('typed into a list of links: a chat by its title or address — its link; a page — its link; a link — as it is', () => {
-    const rooms = [{ id: 'room-a', title: 'Проект' }]
-    expect(linkItemFrom('Проект', rooms)).toBe('[Проект](qvarch://chat/room-a)')
-    expect(linkItemFrom('qvarch://chat/room-a', rooms)).toBe('[Проект](qvarch://chat/room-a)')
-    expect(linkItemFrom('https://x.ru/a', rooms)).toBe('[https://x.ru/a](https://x.ru/a)')
-    expect(linkItemFrom('[Док](https://d)', rooms)).toBe('[Док](https://d)')
-    expect(linkItemFrom('  ', rooms)).toBeUndefined()
   })
   it('the notes a turn made or changed, each once; failed, read, deleted or moved ones — not', () => {
     const t = (tool: string, kind: string, op: string, ref: string, ok = true, gone = false) => ({ tool, kind, op, ref, ok, gone, label: '', step: 0 }) as never

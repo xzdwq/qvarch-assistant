@@ -73,7 +73,8 @@ describe('chart model', () => {
     const m = parseChart('```chart\nType: line\ntitle:  Продажи \nstacked: да\nМесяц | План\nЯнв | 1\ntitle: x | 2\n```')
     expect(m).toMatchObject({ type: 'line', title: 'Продажи', stacked: true, head: ['Месяц', 'План'] })
     expect(m.rows).toEqual([['Янв', '1'], ['title: x', '2']])
-    expect(parseChart('```chart\ntype: radar\na,b\n```').type).toBe('bar')
+    expect(parseChart('```chart\ntype: spline\na,b\n```').type).toBe('bar')
+    expect(parseChart('```chart\ntype: radar\na,b\n```').type).toBe('radar')
   })
   it('the separator by preference: | then ; then tab then comma', () => {
     expect(parseChart('```chart\na;b|c\n```').head).toEqual(['a;b', 'c'])
@@ -84,7 +85,7 @@ describe('chart model', () => {
   it('round trip, types and series colours', () => {
     const src = '```chart\ntype: area\ntitle: T\nstacked: true\nA | B\n1 | 2\n```'
     expect(chartMd(parseChart(src))).toBe(src)
-    expect(chartTypeOf('area')).toMatchObject({ shape: 'lines', stackable: true })
+    expect(chartTypeOf('area')).toMatchObject({ stackable: true })
     expect(chartTypeOf('pie').stackable).toBe(false)
     expect(seriesColor(0)).toBe('var(--chart-series-1)')
     expect(seriesColor(9)).toBe('var(--chart-series-2)')

@@ -59,13 +59,14 @@ describe('a property written', () => {
 
 describe('typed values', () => {
   it('from the editor’s text', () => {
-    expect(propFromText('list', 'a, b ,, c')).toEqual(['a', 'b', 'c'])
+    expect(propFromText('list', ' a, b ,, c ')).toEqual(['a, b ,, c'])
+    expect(propFromText('list', '  ')).toEqual([])
     expect(propFromText('check', 'да')).toBe(true)
     expect(propFromText('number', '2.5')).toBe(2.5)
     expect(propFromText('number', 'abc')).toBe('abc')
   })
   it('another type keeps what it can', () => {
-    expect(propAs('list', 'a, b')).toEqual(['a', 'b'])
+    expect(propAs('list', 'a, b')).toEqual(['a, b'])
     expect(propAs('text', ['a', 'b'])).toBe('a, b')
     expect(propAs('date', 'not a date')).toMatch(/^\d{4}-\d{2}-\d{2}$/)
   })

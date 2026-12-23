@@ -7,6 +7,7 @@ import { chatOnline, chatRooms } from '@renderer/lib/chat'
 import { events, eventsTick } from '@renderer/lib/noteEvents'
 import { todayKey } from '@renderer/lib/today'
 import { loadEmoji, searchEmoji, type Emoji } from '@renderer/lib/emoji'
+import { searchCurrencies, type Currency } from '@shared/notebook/currencies'
 import type { NoteCommand } from '@nb/commands/command'
 import { matchCommands, type PickerMode } from '@nb/commands/registry'
 import { tree } from '@nb/workspace/vaultTreeStore'
@@ -16,7 +17,7 @@ import { chipClock } from '../eventChips'
  * What the «@» menu offers for its query: the commands, emoji, boards, chats, the events and Jira tasks to mention —
  * each source its own provider; a sub-menu («@доска», «@чат») — its own list only.
  */
-export type MenuRow = { head: string; more?: number } | { cmd: NoteCommand } | { emojis: Emoji[] } | { board: string } | { newBoard: string } | { chatRoom: ChatRoom } | { newChat: string } | { chatFeed: true } | { ev: EventRef } | { jira: JiraIssue }
+export type MenuRow = { head: string; more?: number } | { cmd: NoteCommand } | { emojis: Emoji[] } | { currency: Currency } | { board: string } | { newBoard: string } | { chatRoom: ChatRoom } | { newChat: string } | { chatFeed: true } | { ev: EventRef } | { jira: JiraIssue }
 
 /** Words of a query (lower case). */
 const wordsOf = (q: string) => q.toLowerCase().split(/\s+/).filter(Boolean)
@@ -85,6 +86,8 @@ function chatRows(q: string, space: Space | undefined): MenuRow[] {
   for (const chatRoom of chatsFor(q, space?.id).slice(0, 50)) out.push({ chatRoom })
   return out
 }
+/** «@валюта …»: the currencies only. */
+const currencyRows = (q: string): MenuRow[] => [{ head: 'Валюты' }, ...searchCurrencies(q).map((currency) => ({ currency }))]
 /** The general list: the commands; emoji, boards and chats by name; the events; the Jira tasks. */
 function generalRows(query: string, emojiAll: Emoji[], jira: JiraIssue[], space: Space | undefined): MenuRow[] {
   const out: MenuRow[] = []
@@ -97,6 +100,7 @@ function generalRows(query: string, emojiAll: Emoji[], jira: JiraIssue[], space:
   if (q.length >= 2) {
     const em = searchEmoji(emojiAll, q, 12)
     if (em.length) out.push({ head: 'Эмодзи' }, { emojis: em })
+    if (q.length >= 3) section('Валюты', searchCurrencies(q).slice(0, 3), (currency) => ({ currency }))
     section('Доски', boardsFor(q).slice(0, 5), (board) => ({ board }))
     section('Чаты', chatsFor(q, space?.id).slice(0, 3), (chatRoom) => ({ chatRoom }))
   }
@@ -122,6 +126,8 @@ export function useMenuRows(query: () => string | undefined, mode: () => PickerM
         return boardRows(m.q)
       case 'chat':
         return chatRows(m.q, space())
+      case 'currency':
+        return currencyRows(m.q)
       // (the emoji grid and a table's size draw a sub-menu of their own over it)
       default:
         return generalRows(q, emojiAll.value, jiraHits.value, space())

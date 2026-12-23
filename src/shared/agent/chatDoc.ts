@@ -78,21 +78,6 @@ export function withChatTitle(text: string, room: { id: string; title: string })
   return withProp(text, CHAT_DOCS_PROP, items.map((i) => (chatOfItem(i) === room.id ? fresh : i)))
 }
 
-/**
- * A list item from what was typed in a list of links: a link as it is; a chat's address or one's chat's title — the
- * chat's link; a web address — its link; anything else — the text.
- */
-export function linkItemFrom(typed: string, rooms: ReadonlyArray<{ id: string; title: string }>): string | undefined {
-  const t = typed.trim()
-  if (!t) return undefined
-  if (/^\[[^\]]*\]\([^)\s]+\)$/.test(t)) return t
-  const id = parseChatLink(t)
-  if (id) return chatLink(id, rooms.find((r) => r.id === id)?.title ?? 'чат')
-  const room = rooms.find((r) => r.title.trim() === t)
-  if (room) return chatLink(room.id, room.title)
-  return /^https?:\/\/\S+$/i.test(t) ? `[${t}](${t})` : t
-}
-
 /** The note taken from a chat: its link out of `chats` (none left — the property goes; no property left — the front matter). */
 export function withoutChatDoc(text: string, room: string): string {
   const base = withoutOldLine(text, room)

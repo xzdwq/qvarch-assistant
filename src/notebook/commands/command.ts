@@ -80,7 +80,16 @@ export interface NoteCommand {
    * is; false — not offered in templates (what it needs is picked each time: an emoji, a picture, a recording).
    */
   preset?: false | ((ctx: CommandContext) => CommandEffect)
+  /**
+   * Its sub-menu as a picker of its own, for a block's field (a table's cell): a command run while one is being typed
+   * in puts its text there — a sub-menu's, picked in this picker beside the field.
+   */
+  fieldPick?: FieldPick
 }
+
+/** The pickers a field's command opens beside it (one text picked — put in the field). */
+export const FIELD_PICKS = ['emoji', 'currency'] as const
+export type FieldPick = (typeof FIELD_PICKS)[number]
 
 /**
  * An «@» command that is no block kind's (plain Markdown, a sub-menu): a module of its own, `commands/general/<id>.ts`

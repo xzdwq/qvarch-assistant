@@ -14,7 +14,14 @@ describe('a cell as a number', () => {
     expect(cellNumber(',5')).toBe(0.5)
   })
   it('anything else is not a number (skipped, never an error)', () => {
-    for (const s of ['', 'abc', '12 шт', '1-2', '1e5x', '—', '1,2,3a', '$5']) expect(cellNumber(s)).toBeUndefined()
+    for (const s of ['', 'abc', '12 шт', '1-2', '1e5x', '—', '1,2,3a']) expect(cellNumber(s)).toBeUndefined()
+  })
+  it('a currency or a percent by the number: still the number (summed, sorted)', () => {
+    expect(cellNumber('$5')).toBe(5)
+    expect(cellNumber('33¥')).toBe(33)
+    expect(columnSum(table([['20'], ['33¥'], ['21€']]), 0)).toMatchObject({ sum: 74, count: 3, skipped: 0 })
+    // (a date is not a number of thousands: skipped)
+    expect(columnSum(table([['5'], ['23.12.2026']]), 0)).toMatchObject({ sum: 5, skipped: 1 })
   })
 })
 

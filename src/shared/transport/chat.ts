@@ -359,3 +359,7 @@ export const feedParts = (s: FeedSections): Array<{ head: string; rows: FeedRow[
 
 /** Rooms newest first (by their last message; a room without any — by nothing, at the end). */
 export const sortRooms = (rooms: readonly ChatRoom[]): ChatRoom[] => [...rooms].sort((a, b) => (b.last?.at ?? 0) - (a.last?.at ?? 0))
+/** When a room last changed: its last message, else its making (a new empty chat is fresh too). */
+export const roomUpdatedAt = (r: ChatRoom): number => r.last?.at ?? r.createdAt ?? 0
+/** Rooms by their last change, the freshest first. */
+export const roomsByUpdate = (rooms: readonly ChatRoom[]): ChatRoom[] => [...rooms].sort((a, b) => roomUpdatedAt(b) - roomUpdatedAt(a))

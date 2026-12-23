@@ -12,11 +12,12 @@ import { openFile } from '@nb/workspace/paneLayout'
 import { sharedPathHere } from '@nb/workspace/sharedFolders'
 import BoardView from '@renderer/components/BoardView.vue'
 import Icon from '@renderer/components/Icon.vue'
+import MenuButton, { type MenuItem } from '@renderer/components/MenuButton.vue'
 
 /**
  * A board in the note, always as it is now (drawn on elsewhere — it changes here too): only shown (whole), or drawn
  * on right there (its tools, the pen of the tablet — several boards on screen, the pen goes between them from an
- * edge; the plain wheel scrolls the note, Ctrl + the wheel zooms). «Снимок» puts a PNG of it in its place.
+ * edge; the plain wheel scrolls the note, Ctrl + the wheel zooms). «Снимок» — its picture copied, or put in its place.
  */
 const props = defineProps<{ src: string; onChange?: (src: string) => void }>()
 /** Folded to its head (the host's fold, kept per block): the chevron at the head's start. */
@@ -59,21 +60,42 @@ const name = computed(() => ((path.value || written.value).split('/').pop() ?? '
 const view = ref<InstanceType<typeof BoardView>>()
 const busy = ref(false)
 const error = ref('')
-async function snapshot(): Promise<void> {
+const copied = ref(false)
+/** The board's picture now, given to `use` (an empty board — said so, nothing done). */
+async function withPicture(use: (png: Uint8Array) => Promise<void>): Promise<void> {
   if (!view.value || busy.value) return
   busy.value = true
   error.value = ''
   try {
     const png = await view.value.pngBytes()
     if (!png) return void (error.value = 'Доска пуста — снимать нечего')
-    const rel = await window.qa.vaultSaveImage(png)
-    props.onChange?.(imageEmbed(rel))
+    await use(png)
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e)
   } finally {
     busy.value = false
   }
 }
+/** What the picture of the board is for: copied (the board stays), or put in the board's place (the link gone). */
+const pictureItems: MenuItem[] = [
+  {
+    label: 'Копировать в буфер',
+    icon: 'copy',
+    title: 'Картинка доски — в буфер обмена; доска остаётся на месте',
+    run: () =>
+      withPicture(async (png) => {
+        await window.qa.copyImage(png)
+        copied.value = true
+        setTimeout(() => (copied.value = false), 1500)
+      }),
+  },
+  {
+    label: 'Преобразовать в снимок',
+    icon: 'image',
+    title: 'Сохранить картинку доски сейчас — она встанет на это место, связь с доской разорвётся',
+    run: () => withPicture(async (png) => props.onChange?.(imageEmbed(await window.qa.vaultSaveImage(png)))),
+  },
+]
 </script>
 
 <template>
@@ -88,7 +110,7 @@ async function snapshot(): Promise<void> {
       <span v-if="error" class="bb-err tw:text-down-fg">{{ error }}</span>
       <span class="grow tw:flex-1"></span>
       <button class="tw:inline-flex tw:items-center tw:gap-5 tw:h-26 tw:py-0 tw:px-9 tw:text-[12px]" v-if="exists" title="Открыть доску для рисования" @mousedown.prevent @click="openFile(path)"><Icon name="external" :size="13" />Открыть</button>
-      <button v-if="exists" class="primary tw:inline-flex tw:items-center tw:gap-5 tw:h-26 tw:py-0 tw:px-9 tw:text-[12px]" :disabled="busy" title="Сохранить картинку доски сейчас — она встанет на это место, связь с доской разорвётся" @mousedown.prevent @click="snapshot"><Icon name="image" :size="13" />{{ busy ? 'Снимаю…' : 'Снимок' }}</button>
+      <MenuButton v-if="exists" icon="image" :label="busy ? 'Снимаю…' : copied ? 'Скопировано' : 'Снимок'" title="Картинка доски: в буфер обмена или на место доски" :disabled="busy" :width="220" btn-class="tw:h-26" :items="pictureItems" />
     </div>
     <template v-if="!fold || fold.open">
     <div v-if="!exists" class="bb-miss tw:p-16 tw:text-muted tw:text-[13px]">{{ sharedDoc ? `Доска «${name}» общая — она появится здесь, как только придёт с сервера.` : `Доска «${name || path}» не найдена — её удалили, переименовали или она не в общей папке.` }}</div>

@@ -59,7 +59,7 @@ export function matchCommands(query: string): readonly NoteCommand[] {
 }
 
 /** A sub-menu of «@»: emoji, a table's size, the notebook's boards, the chats of this device. */
-export type PickerMode = { mode: 'emoji'; q: string } | { mode: 'table'; c?: number; r?: number } | { mode: 'board'; q: string } | { mode: 'chat'; q: string }
+export type PickerMode = { mode: 'emoji'; q: string } | { mode: 'currency'; q: string } | { mode: 'table'; c?: number; r?: number } | { mode: 'board'; q: string } | { mode: 'chat'; q: string }
 /**
  * The menu turned into a sub-menu by its keyword: «@эмодзи сердце» / «@emoji heart» — emoji (any one of the
  * words is enough), «@таблица» / «@table 3x4» / «@table3x4» — a table's size, «@доска …» — boards, «@чат …» — chats.
@@ -71,6 +71,8 @@ export function pickerMode(query: string): PickerMode | undefined {
   if (ch) return { mode: 'chat', q: (ch[2] ?? '').trim() }
   const e = /^(эмодзи|эмоджи|emoji|смайлы|смайлики|smileys?)(?:\s+(.*))?$/i.exec(query)
   if (e) return { mode: 'emoji', q: (e[2] ?? '').trim() }
+  const cur = /^(валюта|валюты|currency|currencies)(?:\s+(.*))?$/i.exec(query)
+  if (cur) return { mode: 'currency', q: (cur[2] ?? '').trim() }
   const t = /^(таблица|table)(?:\s*(\d{1,2})\s*[x×х*]\s*(\d{1,3}))?\s*$/i.exec(query)
   if (t) return { mode: 'table', c: t[2] ? Number(t[2]) : undefined, r: t[3] ? Number(t[3]) : undefined }
   return undefined

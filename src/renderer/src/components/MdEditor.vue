@@ -43,6 +43,9 @@ import type { ToolAction } from '@nb/editor/toolbar/toolbarItems'
 import { noteCommand } from '@nb/commands/registry'
 import { useCommandMenu } from '@nb/editor/commandMenu/useCommandMenu'
 import CommandMenu from '@nb/editor/commandMenu/CommandMenu.vue'
+import { useFieldCommands } from '@nb/editor/commandMenu/useFieldCommands'
+import { commandContext } from '@nb/editor/commandMenu/commandContext'
+import FieldPickPop from '@nb/editor/commandMenu/FieldPickPop.vue'
 import { useEditorContextMenu } from '@nb/editor/contextMenu/useEditorContextMenu'
 import EditorContextMenu from '@nb/editor/contextMenu/EditorContextMenu.vue'
 import '@nb/editor/editor.css'
@@ -79,6 +82,8 @@ const hostApi = editorHost.of({
   requestImage: () => emit('pickImage'),
 })
 const { menu: commandMenu, extensions: commandMenuExtensions, runAtCursor } = useCommandMenu(getView)
+/** The toolbar's commands into a block's field being typed in (a table's cell). */
+const fieldCommands = useFieldCommands(() => view?.dom)
 const { menu: contextMenu, extension: contextMenuExtension } = useEditorContextMenu(getView, (text, at) => emit('toEvent', text, at))
 
 // ---------- a recording going on: shown where it will be ----------
@@ -277,6 +282,9 @@ function revealAt(line: number, col = 0, len = 0): void {
 /** A toolbar button carried out at the cursor: a formatting edit, an «@» command, a step of the history. */
 function runTool(a: ToolAction): void {
   if (!view || props.readonly) return
+  const v = view
+  // (a block's field being typed in takes a command's text — a date, an emoji — before the note does)
+  if (a.kind === 'command' && fieldCommands.runInField(noteCommand(a.id), () => commandContext(v, props.path ?? '', ''))) return
   view.focus()
   switch (a.kind) {
     case 'edit':
@@ -376,5 +384,6 @@ defineExpose({
 <template>
   <div ref="host" v-bind="$attrs" class="mde tw:box-border tw:w-full tw:max-w-(--note-max,820px) tw:my-0 tw:mx-auto tw:py-0 tw:px-(--note-pad,0px) tw:min-h-0"></div>
   <CommandMenu :menu="commandMenu" />
+  <FieldPickPop :fc="fieldCommands" />
   <EditorContextMenu :menu="contextMenu" />
 </template>

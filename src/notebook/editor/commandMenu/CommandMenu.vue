@@ -54,7 +54,7 @@ async function removeChat(r: ChatRoom): Promise<void> {
 <template>
   <Teleport to="body">
     <div v-if="menu.place && menu.mode?.mode === 'emoji'" :ref="setPanel" class="mde-pick" :style="style" @mousedown.prevent>
-      <div class="pk-h">Эмодзи<span class="pk-more">{{ menu.mode.q ? `по запросу «${menu.mode.q}»` : 'пишите название — по-русски или по-английски' }}</span></div>
+      <div class="pk-h stick">Эмодзи<span class="pk-more">{{ menu.mode.q ? `по запросу «${menu.mode.q}»` : 'пишите название — по-русски или по-английски' }}</span></div>
       <div class="em-grid">
         <button v-for="(e, i) in menu.emojiShown" :key="e.u" class="em" :class="{ on: i === menu.emojiIdx }" :title="`${e.ru} · ${e.en}`" @mouseenter="menu.emojiIdx = i" @click="menu.pickEmoji(e)">{{ e.u }}</button>
       </div>
@@ -84,6 +84,14 @@ async function removeChat(r: ChatRoom): Promise<void> {
         <div v-else-if="'emojis' in r" class="pk strip" :class="{ on: rowIndex(r) === menu.pickIdx }" @mouseenter="menu.pickIdx = rowIndex(r)">
           <button v-for="(e, ei) in r.emojis" :key="e.u" class="em" :class="{ on: rowIndex(r) === menu.pickIdx && ei === menu.stripIdx }" :title="`${e.ru} · ${e.en}`" @mouseenter="menu.stripIdx = ei" @click="menu.pickEmoji(e)">{{ e.u }}</button>
         </div>
+        <button v-else-if="'currency' in r" class="pk" :class="{ on: rowIndex(r) === menu.pickIdx }" @mouseenter="menu.pickIdx = rowIndex(r)" @click="menu.pickAt(rowIndex(r))">
+          <span class="pk-ic cmd tw:font-semibold tw:text-[13px]">{{ r.currency.sign }}</span>
+          <span class="pk-b">
+            <span class="pk-t">{{ r.currency.name }} · {{ r.currency.code }}</span>
+            <span class="pk-m">{{ r.currency.where }}</span>
+          </span>
+          <span></span>
+        </button>
         <button v-else-if="'board' in r" class="pk" :class="{ on: rowIndex(r) === menu.pickIdx }" @mouseenter="menu.pickIdx = rowIndex(r)" @click="menu.pickAt(rowIndex(r))">
           <span class="pk-ic cmd"><Icon name="presentation" :size="14" /></span>
           <span class="pk-b">

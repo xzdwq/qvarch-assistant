@@ -27,6 +27,11 @@ describe('the app\'s rules', () => {
     const offenders = parts.filter((p) => mainOnly.test(readFileSync(join(ROOT, 'notebook/blocks/chat', p), 'utf8')))
     expect(offenders).toEqual([])
   })
+  it('a cell’s number is read by one reading only (shared/notebook/cellNumber: currencies, thousands, both marks) — a block never reads its own way', () => {
+    const blocks = files(join(ROOT, 'notebook/blocks')).filter((f) => /\.(ts|vue)$/.test(f))
+    const ownReading = /replace\(\s*(',' ?, ?'\.'|\/,\/g?)|replace\(\/\[\\s%|parseFloat\(/
+    expect(blocks.filter((f) => ownReading.test(readFileSync(f, 'utf8'))).map(rel)).toEqual([])
+  })
   it('a utility class is never glued to the one before it (both would silently do nothing)', () => {
     expect(usersOf(/[A-Za-z0-9\])%/]tw:[a-z[]/)).toEqual([])
   })

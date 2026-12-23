@@ -5,7 +5,11 @@
  * only, with the count of what is unread.
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { CHAT_ROWS, chatRoomOf, heldTitleOf, ROW_PX, rowsOf, withChatRoom, withoutHeldTitle, withRows } from './model'
+import { CHAT_ROWS, chatRoomOf, heldTitleOf, ROW_PX, rowsOf, withChatRoom, withChatShown, withoutHeldTitle, withRows } from './model'
+import { newNoteChat } from './newNoteChat'
+import ChatSwitcher from './ChatSwitcher.vue'
+import { remoteError } from '@shared/remoteError'
+import { spaceOfPath } from '@nb/workspace/sharedDocs'
 import RowsGrip from './RowsGrip.vue'
 import { mayWriteIn } from './roomRights'
 import Icon from '@renderer/components/Icon.vue'
@@ -18,7 +22,7 @@ import ChatThread from './ChatThread.vue'
 import { agentPanelIfAny } from '@renderer/app/agent/agentPanelContext'
 
 /** `fill` — as tall as the place it is in (a panel of its own: no height of its block, no edge to drag). */
-const props = defineProps<{ src: string; onChange?: (src: string) => void; fill?: boolean }>()
+const props = defineProps<{ src: string; path?: string; onChange?: (src: string) => void; fill?: boolean }>()
 const roomId = computed(() => chatRoomOf(props.src))
 const room = computed(() => chatRooms.value.find((r) => r.id === roomId.value))
 /** A main conversation shows its branches' messages too (the whole feed of its people). */
@@ -73,6 +77,22 @@ watch(
   { immediate: true },
 )
 
+// ---------- which chat it shows: another one of the note's place, or a new empty one ----------
+/** A shared note's chats are its space's (a plain note's — of no space). */
+const space = computed(() => (props.path ? spaceOfPath(props.path)?.id : undefined))
+/** In a note it can be written to: the chat may be changed. */
+const switchable = computed(() => !!props.path && !!props.onChange)
+const showChat = (id: string) => props.onChange?.(withChatShown(props.src, id))
+async function freshChat(): Promise<void> {
+  error.value = ''
+  try {
+    const made = await newNoteChat(props.path!)
+    props.onChange?.(withChatShown(props.src, made.id, made.held))
+  } catch (e) {
+    error.value = remoteError(e)
+  }
+}
+
 // ---------- folded: the head only, its unread count (read anywhere — in the island too — it follows) ----------
 const folded = computed(() => !!roomId.value && isFolded(roomId.value))
 const unread = computed(() => [room.value, ...branches.value.map(roomOf)].reduce((n, r) => n + (r ? unreadOf(r) : 0), 0))
@@ -100,8 +120,10 @@ onBeforeUnmount(() => {
   <!-- the frame measures itself: a narrow chat keeps only thin edges -->
   <div ref="el" class="tw:@container/chat tw:border tw:border-border tw:rounded-[18px] tw:bg-panel" :class="{ 'tw:flex tw:flex-col tw:h-full tw:min-h-0': fill }">
   <div class="tw:flex tw:flex-col tw:gap-6 tw:pt-8 tw:px-10 tw:@max-[450px]/chat:px-4 tw:pb-8" :class="{ 'tw:flex-1 tw:min-h-0': fill }">
-    <ChatHeader v-if="room" :room="room" :folded="folded" :unread="unread" @fold="(on) => setFolded(room!.id, on)" @switched="(id) => onChange?.(withChatRoom(src, id))" @origin="(id) => panel?.show(id)" />
-    <span v-else class="tw:inline-flex tw:items-center tw:gap-6 tw:text-muted tw:text-[12.5px]"><Icon name="chat" :size="14" />Чат</span>
+    <ChatHeader v-if="room" :room="room" :folded="folded" :unread="unread" @fold="(on) => setFolded(room!.id, on)" @switched="(id) => onChange?.(withChatRoom(src, id))" @origin="(id) => panel?.show(id)">
+      <template #title-tools><ChatSwitcher v-if="switchable" :room="roomId" :space="space" @pick="showChat" @fresh="freshChat" /></template>
+    </ChatHeader>
+    <span v-else class="tw:inline-flex tw:items-center tw:gap-6 tw:text-muted tw:text-[12.5px]"><Icon name="chat" :size="14" />Чат<ChatSwitcher v-if="switchable" :room="roomId" :space="space" @pick="showChat" @fresh="freshChat" /></span>
     <template v-if="!folded">
       <span v-if="offline" class="tw:text-muted tw:text-[11.5px]">{{ offline }}</span>
       <p v-if="notice" class="tw:my-6 tw:text-muted tw:text-[13px]">{{ notice }}</p>

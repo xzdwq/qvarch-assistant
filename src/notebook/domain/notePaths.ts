@@ -1,6 +1,12 @@
 /** A vault path's parts: the note's shown name (no extension), its folder. */
 export const noteName = (path: string) => (path.split('/').pop() ?? path).replace(/\.(md|qboard)$/i, '')
 export const dirOf = (path: string) => path.split('/').slice(0, -1).join('/')
+/** What a wiki link names each of the notes by: its name; a name two of them share — its path (no extension). */
+export function wikiTargets(notes: readonly string[]): (path: string) => string {
+  const count = new Map<string, number>()
+  for (const p of notes) count.set(noteName(p).toLowerCase(), (count.get(noteName(p).toLowerCase()) ?? 0) + 1)
+  return (path) => ((count.get(noteName(path).toLowerCase()) ?? 0) > 1 ? path.replace(/\.md$/i, '') : noteName(path))
+}
 /** A file's extension, as it is kept (.md, .qboard). */
 export const extOf = (path: string) => /\.[^./]+$/.exec(path)?.[0] ?? ''
 

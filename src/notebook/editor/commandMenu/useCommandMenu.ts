@@ -275,6 +275,7 @@ export function useCommandMenu(getView: () => EditorView | undefined) {
     const notePath = v.state.facet(editorHost).notePath()
     if ('cmd' in r) return applyEffect(r.cmd.run(commandContext(v, notePath, p.query)))
     if ('emojis' in r) return pickEmoji(r.emojis[Math.min(stripIdx.value, r.emojis.length - 1)])
+    if ('currency' in r) return replaceQuery(r.currency.sign)
     if ('board' in r) return insertBlock(boardMd(r.board, 'edit'))
     if ('newBoard' in r) return void createBoard(r.newBoard, notePath, insertBlock)
     if ('chatRoom' in r) return insertBlock(chatMd(r.chatRoom.id))

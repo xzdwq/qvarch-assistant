@@ -5,6 +5,7 @@
  */
 import { ref } from 'vue'
 import { propText } from '@shared/notebook/noteProps'
+import { propLabel } from '@shared/notebook/listItems'
 import { fieldOf, type QueryNote } from '@shared/notebook/noteQuery'
 import Icon from '@renderer/components/Icon.vue'
 
@@ -36,7 +37,7 @@ const facts = (n: QueryNote) =>
     .filter((k) => k !== props.group)
     .map((k) => fieldOf(n, k))
     .filter((v) => v !== undefined && propText(v) !== '')
-    .map((v) => propText(v!))
+    .map((v) => propLabel(v!))
     .join(' · ')
 </script>
 

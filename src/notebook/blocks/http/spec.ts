@@ -1,9 +1,17 @@
 import type { RunnableBlockSpec } from '../../domain/blockSpec'
 import { heightPerLine } from '../detectors'
 import { HTTP_GUIDE } from './ai'
+import { BODILESS_METHODS, type HttpMethod } from '../../../shared/http'
 
-/** A new request block: its name, method and address. */
-const httpMd = (name: string, method: string, url: string) => `\`\`\`http name=${name}\n${method} ${url}\n\`\`\``
+/**
+ * A new request block: its name, method and address, with the lines most requests need to fill in — the token
+ * (`Authorization: Bearer {{ token }}`) and, for a method that sends one, a JSON body.
+ */
+function httpMd(name: string, method: string, url: string): string {
+  const sendsBody = !BODILESS_METHODS.has(method.toUpperCase() as HttpMethod)
+  const lines = [`${method} ${url}`, 'Authorization: Bearer {{ token }}', ...(sendsBody ? ['Content-Type: application/json', '', '{', '  ', '}'] : [])]
+  return `\`\`\`http name=${name}\n${lines.join('\n')}\n\`\`\``
+}
 
 /** An HTTP request run from the note (```http / ```rest); its answer published under its name. */
 export const spec: RunnableBlockSpec<'http'> = {

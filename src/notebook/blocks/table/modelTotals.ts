@@ -5,6 +5,7 @@
  */
 import type { TableModel } from './model'
 import { coveredBy } from './modelMerges'
+import { cellNumber } from '../../../shared/notebook/cellNumber'
 
 /** The totals a column may have, in the menu's order. */
 export const TOTAL_KINDS = ['sum', 'avg', 'min', 'max', 'count', 'filled'] as const
@@ -15,25 +16,8 @@ export interface ColumnTotal {
 }
 
 // ---------- a column's cells ----------
-/**
- * A cell as a number, or undefined when it is not one (letters, two numbers…) — such a cell is skipped, never
- * an error. «1 234,5», «1234.5», «-12», «1,234.50» (both marks: the last one is the fraction's).
- */
-export function cellNumber(s: string): number | undefined {
-  const tr = s.trim()
-  // spaces inside — only between thousands («1 234 567,5»); «10 5» is two numbers, not 105
-  if (/\d[\s  ]+\d/.test(tr) && !/^[+-]?\d{1,3}([\s  ]\d{3})+([.,]\d+)?$/.test(tr)) return undefined
-  let x = tr.replace(/[\s  ]/g, '')
-  if (!x) return undefined
-  const dot = x.lastIndexOf('.')
-  const comma = x.lastIndexOf(',')
-  if (dot >= 0 && comma >= 0) x = dot > comma ? x.replace(/,/g, '') : x.replace(/\./g, '').replace(',', '.')
-  else if (comma >= 0) x = (x.match(/,/g)!.length > 1 ? x.replace(/,/g, '') : x.replace(',', '.'))
-  else if ((x.match(/\./g)?.length ?? 0) > 1) x = x.replace(/\./g, '')
-  if (!/^[+-]?(\d+\.?\d*|\.\d+)$/.test(x)) return undefined
-  const v = Number(x)
-  return Number.isFinite(v) ? v : undefined
-}
+/** A cell as a number (with a currency, a percent; undefined — not one): the notebook's one reading of numbers. */
+export { cellNumber }
 /** What a column's totals are of: its numbers, how many cells it has (a merge — one), filled, not numbers. */
 export interface ColumnCells {
   numbers: number[]

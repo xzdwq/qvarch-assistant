@@ -93,6 +93,8 @@ const origin = computed(() => chatOrigin(props.room, (id) => roomOf(id)?.title))
     <template v-else>
       <b class="tw:min-w-0 tw:overflow-hidden tw:text-ellipsis tw:text-text-hi">{{ room.title }}</b>
       <button v-if="mineToName" class="tw:inline-flex tw:flex-none tw:w-22 tw:h-22 tw:p-0 tw:items-center tw:justify-center tw:border-0 tw:rounded-full tw:bg-transparent tw:text-muted tw:hover:enabled:text-text" :disabled="!live" :title="live ? 'Переименовать' : 'Нужен сервер'" @click="startNaming"><Icon name="pencil" :size="12" /></button>
+      <!-- what the host puts by the title (a chat block — the choice of which chat it shows) -->
+      <slot name="title-tools" />
     </template>
     <button v-if="origin" class="tw:inline-flex tw:flex-none tw:items-center tw:gap-4 tw:max-w-160 tw:h-20 tw:px-6 tw:border-0 tw:rounded-full tw:bg-white/8 tw:text-muted tw:text-[11px] tw:hover:text-text" :title="`${origin.what} от «${origin.title}» — открыть`" @click="emit('origin', origin.id)">
       <Icon :name="origin.kind" :size="11" class="tw:flex-none" /><span class="tw:min-w-0 tw:truncate">{{ origin.title }}</span>

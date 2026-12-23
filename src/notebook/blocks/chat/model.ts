@@ -24,6 +24,14 @@ export const chatRoomsIn = (text: string): string[] => [...new Set(fencedBlocksO
 /** A block's text with another room (the chat it shows went on as another conversation). */
 export const withChatRoom = (src: string, room: string) => withField(src, 'room', room)
 /**
+ * A block switched to another chat (its height and the rest kept): the old one's held title gone, the new one's put
+ * in when it is held here (made with no server).
+ */
+export function withChatShown(src: string, room: string, held?: string): string {
+  const next = withoutHeldTitle(withChatRoom(src, room))
+  return held ? withField(next, 'title', held.replace(/\s+/g, ' ')) : next
+}
+/**
  * A chat made with no server keeps its title in its block (`title: …`) until the server has made it — the note
  * itself is what makes it then, after any restart ('' — none: the chat is on the server).
  */

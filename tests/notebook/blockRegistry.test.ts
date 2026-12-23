@@ -71,7 +71,7 @@ describe('«@» commands', () => {
   it('every command is in the menu once, in its order', () => {
     expect(new Set(NOTE_COMMANDS.map((c) => c.id)).size).toBe(NOTE_COMMANDS.length)
     expect(new Set(NOTE_COMMANDS.map((c) => c.order)).size).toBe(NOTE_COMMANDS.length)
-    expect(NOTE_COMMANDS.map((c) => c.title)).toEqual(['Аудио', 'Эмодзи', 'HTTP-запрос', 'Playwright', 'Запрос к БД', 'Перебор параметров запроса', 'Тестовые файлы', 'Регрессия', 'Браузер', 'Цикл', 'Текст по шаблону', 'Значения заметки', 'Сохранить в файл', 'Расписание (cron)', 'Код JS / TS', 'Оболочка — PowerShell / cmd / bash', 'Данные JSON', 'Значение переменной', 'Работа', 'Подборка', 'Свойства', 'Доска', 'Чат', 'Таблица', 'График', 'Схема', 'Выноска', 'Свёртка', 'Оглавление', 'Изображение', 'Чек-лист', 'Код', 'Разделитель', 'Дата'])
+    expect(NOTE_COMMANDS.map((c) => c.title)).toEqual(['Аудио', 'Эмодзи', 'HTTP-запрос', 'Playwright', 'Запрос к БД', 'Перебор параметров запроса', 'Тестовые файлы', 'Регрессия', 'Браузер', 'Цикл', 'Текст по шаблону', 'Значения заметки', 'Сохранить в файл', 'Расписание (cron)', 'Код JS / TS', 'Оболочка — PowerShell / cmd / bash', 'Данные JSON', 'Значение переменной', 'Работа', 'Подборка', 'Свойства', 'Доска', 'Чат', 'Таблица', 'График', 'Схема', 'Выноска', 'Свёртка', 'Оглавление', 'Изображение', 'Чек-лист', 'Код', 'Разделитель', 'Дата', 'Валюта'])
   })
   it('finds commands by a word start, Russian or English', () => {
     expect(matchCommands('ауд').map((c) => c.id)).toEqual(['audio'])
@@ -79,6 +79,8 @@ describe('«@» commands', () => {
     expect(matchCommands('').length).toBe(NOTE_COMMANDS.length)
     expect(pickerMode('table 3x4')).toEqual({ mode: 'table', c: 3, r: 4 })
     expect(pickerMode('эмодзи сердце')).toEqual({ mode: 'emoji', q: 'сердце' })
+    expect(pickerMode('валюта тенге')).toEqual({ mode: 'currency', q: 'тенге' })
+    expect(pickerMode('currency')).toEqual({ mode: 'currency', q: '' })
     expect(pickerMode('доска')).toEqual({ mode: 'board', q: '' })
   })
   it('a whole word above a word\'s start above a part of a word; synonyms; the menu\'s order between equals', () => {
@@ -93,7 +95,10 @@ describe('«@» commands', () => {
   it('typed with what it is about: offered first, inserted filled in', () => {
     const [get] = matchCommands('get https://x.test/a')
     expect(get.title).toBe('HTTP: GET https://x.test/a')
-    expect(get.run(ctx())).toEqual({ kind: 'insertBlock', markdown: '```http name=resp2\nGET https://x.test/a\n```' })
+    expect(get.run(ctx())).toEqual({ kind: 'insertBlock', markdown: '```http name=resp2\nGET https://x.test/a\nAuthorization: Bearer {{ token }}\n```' })
+    // (a method that sends a body — a JSON one to fill in)
+    const [post] = matchCommands('post /api/items')
+    expect(post.run(ctx())).toEqual({ kind: 'insertBlock', markdown: '```http name=resp2\nPOST /api/items\nAuthorization: Bearer {{ token }}\nContent-Type: application/json\n\n{\n  \n}\n```' })
     const [sel] = matchCommands('select * from t')
     expect(sel.run(ctx())).toEqual({ kind: 'insertBlock', markdown: '```sql db=main name=rows2\nselect * from t\n```' })
     expect(pickerMode('table3x4')).toEqual({ mode: 'table', c: 3, r: 4 })
@@ -112,7 +117,7 @@ describe('«@» commands', () => {
     const md = (id: string, o?: Partial<CommandContext>) => (run(id, o) as { markdown: string }).markdown
     expect(md('divider')).toBe('---')
     expect(md('toc')).toBe('```toc\n```')
-    expect(md('http')).toBe('```http name=resp2\nGET https://\n```')
+    expect(md('http')).toBe('```http name=resp2\nGET https://\nAuthorization: Bearer {{ token }}\n```')
     expect(md('browser')).toBe('```browser name=browser1\nurl: about:blank\nheight: 560\n```')
     expect(md('pw')).toBe("```ts playwright name=scenario2\nawait page.goto('https://example.com')\nawait expect(page).toHaveTitle(/Example/)\nreturn await page.title()\n```")
     expect(md('js')).toBe('```js run name=result2\n\n```')

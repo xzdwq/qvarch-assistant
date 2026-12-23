@@ -1,4 +1,5 @@
 import { nextTick, ref, type Ref } from 'vue'
+import { isFieldHeld } from '../../editor/fieldInsert'
 import { addColumn, deleteRowAt, insertRowAt, removeColumn, setColumnTotal, sortRowsBy, type Align, type TableModel, type TotalKind } from './model'
 
 /**
@@ -16,14 +17,18 @@ export function useTableEditing(t: Ref<TableModel>, save: (now?: boolean) => voi
     save(true)
     if (isEdit(r, c)) edit.value = undefined
   }
-  /** The cell becomes a field, the caret at its end (or its start). Row -1 — the head. */
-  async function focusCell(r: number, c: number, end = true): Promise<void> {
+  /** The cell's field lost the focus: left — unless a picker beside it took it (an emoji, a currency for the cell). */
+  function blurCell(e: FocusEvent, r: number, c: number): void {
+    if (!isFieldHeld(e.target)) leaveCell(r, c)
+  }
+  /** The cell becomes a field, the caret at `at` (a click's place; none — its end). Row -1 — the head. */
+  async function focusCell(r: number, c: number, at?: number): Promise<void> {
     edit.value = { r, c }
     await nextTick()
     const el = cellEl(r, c)
     if (!el) return
     el.focus()
-    const p = end ? el.value.length : 0
+    const p = Math.min(at ?? el.value.length, el.value.length)
     el.setSelectionRange(p, p)
   }
   function onKey(e: KeyboardEvent, r: number, c: number): void {
@@ -101,5 +106,5 @@ export function useTableEditing(t: Ref<TableModel>, save: (now?: boolean) => voi
   function sortBy(c: number, dir: 1 | -1): void {
     if (sortRowsBy(t.value, c, dir)) save(true)
   }
-  return { edit, isEdit, leaveCell, focusCell, onKey, setCell, addRow, delRow, addCol, delCol, setTotal, setAlign, sortBy }
+  return { edit, isEdit, leaveCell, blurCell, focusCell, onKey, setCell, addRow, delRow, addCol, delCol, setTotal, setAlign, sortBy }
 }

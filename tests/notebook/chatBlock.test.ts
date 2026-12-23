@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { CHAT_FEED_MARK, CHAT_ROWS, chatFeedMd, chatMd, chatRoomOf, ROW_PX, ROWS_MAX, ROWS_MIN, rowsAfterDrag, rowsOf, withChatRoom, withRows } from '../../src/notebook/blocks/chat/model'
+import { CHAT_FEED_MARK, CHAT_ROWS, chatFeedMd, chatMd, chatRoomOf, ROW_PX, ROWS_MAX, ROWS_MIN, rowsAfterDrag, rowsOf, withChatRoom, withChatShown, heldTitleOf, withRows } from '../../src/notebook/blocks/chat/model'
 import { pickerMode } from '../../src/notebook/commands/registry'
-import { chatTitleOf, TITLE_MAX } from '../../src/shared/transport/chat'
+import { chatTitleOf, roomsByUpdate, TITLE_MAX, type ChatRoom } from '../../src/shared/transport/chat'
 
 const ROOM = '0b5f8c1e-2a3d-4e5f-9a8b-7c6d5e4f3a2b'
 
@@ -16,6 +16,19 @@ describe('a chat block', () => {
     const other = '11111111-2222-3333-4444-555555555555'
     expect(chatRoomOf(withChatRoom(chatMd(ROOM), other))).toBe(other)
     expect(chatRoomOf(withChatRoom(withRows(chatMd(ROOM), 20), other))).toBe(other)
+  })
+  it('another chat picked: its height kept, the old held title gone, a new held one in', () => {
+    const other = '11111111-2222-3333-4444-555555555555'
+    const held = withRows(chatMd(ROOM, 'Старый чат'), 20)
+    const shown = withChatShown(held, other)
+    expect(chatRoomOf(shown)).toBe(other)
+    expect(heldTitleOf(shown)).toBe('')
+    expect(rowsOf(shown, CHAT_ROWS)).toBe(20)
+    expect(heldTitleOf(withChatShown(held, other, 'Новый  чат'))).toBe('Новый чат')
+  })
+  it('chats by their last change: the last message, else their making', () => {
+    const r = (id: string, at?: number, createdAt?: number) => ({ id, title: id, members: [], lastSeq: 0, readSeq: 0, ...(at ? { last: { at } } : {}), ...(createdAt ? { createdAt } : {}) }) as unknown as ChatRoom
+    expect(roomsByUpdate([r('old', 1), r('empty-new', undefined, 5), r('fresh', 9), r('unknown')]).map((x) => x.id)).toEqual(['fresh', 'empty-new', 'old', 'unknown'])
   })
   it('the feed: a block of its own, found by its mark', () => {
     expect(chatFeedMd()).toBe('```chatfeed\n```')

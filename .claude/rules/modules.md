@@ -14,6 +14,7 @@
 | Панель браузера | `app/browser/panels/<id>/panel.ts` (`panel`) + `view.ts` | `panels/browserPanels.ts`, `panels/panelViews.ts` | то же |
 | Блок заметки | `notebook/blocks/<kind>/spec.ts` (`spec`, обязательное `ai`, команды «@» с `order` и `group`) + `view.ts` (`view`) + `run.ts` (`runner`, у запускаемых) | `blocks/specs.ts`, `ui/blockViews.ts`, `engine/runners.ts`; для ИИ — `blocks/catalog.ts` | `tests/notebook/blockModules.test.ts` |
 | Команда «@» без блока | `notebook/commands/general/<id>.ts` (`command`: `order`, `group`, обязательное `ai`) | `commands/generalCommands.ts`; для ИИ — `blocks/catalog.ts` | то же |
+| Источник ссылок (группа выбора в списке) | `notebook/linkSources/<id>/source.ts` (`source`: название, иконка, `order`, вид ссылки `link` — его описание для ИИ в `LINK_GUIDE`) + `view.ts` (`view.find`) | `linkSources/linkSources.ts`, `linkSourceViews.ts` | `tests/notebook/linkSources.test.ts` |
 | Инструменты ИИ (MCP) | `main/tools/*Tools.ts` (`toolModule`: область, `about`, инструменты, правила) | `main/mcpTools.ts` | `tests/main/toolModules.test.ts` |
 | Часть контекста ИИ | `shared/agent/parts/*.ts` (`part`: тег, сторона, порядок, правила, `say`) | `shared/agent/spec/contextParts.ts` | `tests/agent/contextParts.test.ts` |
 

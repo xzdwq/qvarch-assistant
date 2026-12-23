@@ -6,12 +6,14 @@
  */
 import { computed, ref, watch } from 'vue'
 import { dayKey } from '@shared/timeline'
-import { propText, type PropValue } from '@shared/notebook/noteProps'
+import type { PropValue } from '@shared/notebook/noteProps'
+import { propLabel } from '@shared/notebook/listItems'
 import { boardColumns, fieldOf, newNoteProps, parseQuery, queryBody, queryColumns, runQuery, QUERY_VIEWS, QUERY_VIEW_TITLES, type NoteQuery, type QueryNote, type QueryView } from '@shared/notebook/noteQuery'
 import Icon from '@renderer/components/Icon.vue'
 import Popover from '@renderer/components/Popover.vue'
 import { openNote } from '@renderer/lib/mentions'
 import FoldHead from '../../ui/FoldHead.vue'
+import ListChip from '../../ui/ListChip.vue'
 import { useBlockFold } from '../../ui/blockFold'
 import { propKeys, queryNotes } from '../../workspace/notePropsIndex'
 import NotesBoard from './NotesBoard.vue'
@@ -83,7 +85,8 @@ function moveTo(path: string, value: string): void {
 
 // ---------- a cell ----------
 const cell = (n: QueryNote, key: string) => fieldOf(n, key)
-const shown = (v: PropValue | undefined) => (v === undefined ? '' : propText(v))
+/** A value as words (a list's links — their labels). */
+const shown = (v: PropValue | undefined) => (v === undefined ? '' : propLabel(v))
 function toggle(n: QueryNote, key: string, v: boolean): void {
   error.value = ''
   setNoteProp(n.path, key, !v).catch(fail)
@@ -137,6 +140,9 @@ const btn = 'tw:inline-flex tw:items-center tw:justify-center tw:gap-4 tw:h-24 t
               </td>
               <td v-for="k in columns" :key="k" class="tw:h-26 tw:px-6 tw:border-b tw:border-border tw:max-w-240 tw:truncate tw:text-text-2" :title="shown(cell(n, k))">
                 <input v-if="typeof cell(n, k) === 'boolean'" type="checkbox" :checked="cell(n, k) === true" @change="toggle(n, k, cell(n, k) === true)" />
+                <span v-else-if="Array.isArray(cell(n, k))" class="tw:flex tw:items-center tw:gap-3 tw:min-w-0 tw:overflow-hidden">
+                  <ListChip v-for="item in cell(n, k) as string[]" :key="item" :item="item" />
+                </span>
                 <template v-else>{{ shown(cell(n, k)) }}</template>
               </td>
             </tr>

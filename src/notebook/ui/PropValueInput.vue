@@ -1,27 +1,27 @@
 <script setup lang="ts">
 /**
  * One property's value in the properties' panel, edited as its type asks: yes/no — a box; a text — a field with the
- * values the other notes have; a date — typed or picked in the calendar; a number, a list (comma separated) — a
- * field; a list of links (the chats a note is given to) — the links (PropLinkList). Written on Enter or
- * leaving the field; Esc — back to what it was.
+ * values the other notes have; a date — typed or picked in the calendar; a number — a field; a list — chips, texts
+ * and links mixed (ListChipsInput: the app's links offered, Enter adds one). Written on Enter or leaving the field;
+ * Esc — back to what it was.
  */
 import { ref, watch } from 'vue'
-import { isLinkList, propFromText, propText, type PropType, type PropValue } from '@shared/notebook/noteProps'
-import PropLinkList from './PropLinkList.vue'
+import { propFromText, propText, type PropType, type PropValue } from '@shared/notebook/noteProps'
 import SuggestInput from '@renderer/components/SuggestInput.vue'
 import DateField from '@renderer/components/DateField.vue'
 import { propValues } from '../workspace/notePropsIndex'
+import ListChipsInput from './ListChipsInput.vue'
 
 const props = defineProps<{ name: string; type: PropType; value: PropValue }>()
 const emit = defineEmits<{ set: [v: PropValue]; chat: [room: string, title: string] }>()
 
 /** How each type is edited. */
-const EDITORS: Record<PropType, { by: 'check' | 'suggest' | 'date' | 'field'; hint?: string }> = {
+const EDITORS: Record<PropType, { by: 'check' | 'suggest' | 'date' | 'field' | 'chips'; hint?: string }> = {
   text: { by: 'suggest' },
   number: { by: 'field', hint: 'число' },
   check: { by: 'check' },
   date: { by: 'date' },
-  list: { by: 'field', hint: 'через запятую' },
+  list: { by: 'chips' },
 }
 const draft = ref(propText(props.value))
 watch(
@@ -40,8 +40,8 @@ const fieldCls = 'tw:w-full tw:min-w-0 tw:h-24 tw:px-6 tw:border tw:border-trans
 </script>
 
 <template>
-  <!-- a list of links (a note's chats): links, «+» for one more; written as text — by «YAML» -->
-  <PropLinkList v-if="isLinkList(value)" :name="name" :value="value" @set="(v) => emit('set', v)" @chat="(r, t) => emit('chat', r, t)" />
+  <!-- a list: chips; a chat's — put into the note by its chip's button -->
+  <ListChipsInput v-if="EDITORS[type].by === 'chips' && Array.isArray(value)" :name="name" :value="value" with-chat @set="(v) => emit('set', v)" @chat="(r, t) => emit('chat', r, t)" />
   <label v-else-if="EDITORS[type].by === 'check'" class="tw:inline-flex tw:items-center tw:h-24 tw:px-6">
     <input type="checkbox" :checked="value === true" @change="emit('set', ($event.target as HTMLInputElement).checked)" />
   </label>

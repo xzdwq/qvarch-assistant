@@ -8,7 +8,7 @@ import { rangeBounds, tsvRows, type CellRange } from '../../../shared/gridRange'
 import { valueGrid } from '../../../shared/valueGrid'
 import { isName } from '../../domain/blockInfo'
 import { cellAt, deleteColAt, hasBodyMerges, insertColAt, overlaps } from './modelMerges'
-import { parseTotals, totalsFitted, totalsMd, type ColumnTotal } from './modelTotals'
+import { cellNumber, parseTotals, totalsFitted, totalsMd, type ColumnTotal } from './modelTotals'
 import { parseTypes, typesDeleteCol, typesInsertCol, typesMd, type ColumnType } from './modelTypes'
 
 export * from './modelMerges'
@@ -216,11 +216,10 @@ export function removeColumn(t: TableModel, at: number): boolean {
 /** The rows sorted by a column: numbers as numbers, the rest as text; merged cells hold rows together — false, not sorted. */
 export function sortRowsBy(t: TableModel, c: number, dir: 1 | -1): boolean {
   if (hasBodyMerges(t)) return false
-  const n = (s: string) => Number(s.replace(/\s/g, '').replace(',', '.'))
   t.rows.sort((a, b) => {
-    const x = n(a[c])
-    const y = n(b[c])
-    return dir * (Number.isFinite(x) && Number.isFinite(y) && a[c].trim() && b[c].trim() ? x - y : a[c].localeCompare(b[c], 'ru', { numeric: true }))
+    const x = cellNumber(a[c] ?? '')
+    const y = cellNumber(b[c] ?? '')
+    return dir * (x !== undefined && y !== undefined ? x - y : (a[c] ?? '').localeCompare(b[c] ?? '', 'ru', { numeric: true }))
   })
   return true
 }

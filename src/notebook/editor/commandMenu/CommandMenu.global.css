@@ -29,6 +29,16 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
+/* a sub-menu's head (its query) stays in sight over its scrolled list, as the hint stays at the bottom */
+.mde-pick .pk-h.stick {
+  position: sticky;
+  top: -4px;
+  z-index: 1;
+  margin: -4px -4px 0;
+  padding: 12px 12px 6px;
+  border-bottom: 1px solid var(--border);
+  background: var(--pop);
+}
 .mde-pick .pk-more {
   color: var(--dim);
   font-family: var(--font-ui);

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { dirLink, dirOfItem, dirsOfProps, DIRS_PROP, withBindingsOf, withDocDirs } from '../../src/shared/agent/docBindings'
 import { chatsOfProps, withChatDoc } from '../../src/shared/agent/chatDoc'
 import { dirUrl, parseDirLink } from '../../src/shared/notebook/links'
-import { isLinkList, propMap, propsOf } from '../../src/shared/notebook/noteProps'
+import { propLinkOf, propMap, propsOf } from '../../src/shared/notebook/noteProps'
 
 const room = { id: 'room-a', title: 'Проект' }
 const WIN = 'C:\\work\\app (new)'
@@ -16,7 +16,7 @@ describe('a folder’s link', () => {
     const l = dirLink(WIN)
     expect(l).toMatch(/^\[app \(new\)\]\(qvarch:\/\/dir\/\S+\)$/)
     expect(dirUrl(WIN)).not.toMatch(/[()\s\\]/)
-    expect(isLinkList([l])).toBe(true)
+    expect(propLinkOf(l)).toBeTruthy()
   })
   it('is not some other address', () => {
     expect(parseDirLink('qvarch://chat/abcd')).toBeUndefined()

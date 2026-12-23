@@ -2,11 +2,24 @@ import { computed, onBeforeUnmount, ref, type Ref } from 'vue'
 import type { MenuItem } from '@renderer/components/MenuButton.vue'
 import { rangeBounds, rangeHas, rangeSize, type CellRange } from '@shared/gridRange'
 import { clearRange, mergeAt, mergeCells, rangeText, unmergeCell, type TableModel } from './model'
+import { cellCaret } from './modelCaret'
 
 /** What the selection needs of the cells being typed in. */
 interface CellFocus {
   isEdit: (r: number, c: number) => boolean
-  focusCell: (r: number, c: number) => Promise<void>
+  /** `at` — the caret's place in the text (none — its end). */
+  focusCell: (r: number, c: number, at?: number) => Promise<void>
+}
+
+/** The place in an element's shown text a point is at (none — the point is not over its text). */
+function shownOffset(el: HTMLElement, x: number, y: number): number | undefined {
+  const pos = document.caretPositionFromPoint?.(x, y)
+  const node = pos?.offsetNode
+  if (!pos || !node || !el.contains(node)) return undefined
+  const range = document.createRange()
+  range.setStart(el, 0)
+  range.setEnd(node, pos.offset)
+  return range.toString().length
 }
 
 /**
@@ -15,7 +28,7 @@ interface CellFocus {
  */
 export function useTableSelection(t: Ref<TableModel>, save: (now?: boolean) => void, root: Ref<HTMLElement | undefined>, cells: CellFocus) {
   const sel = ref<CellRange>()
-  let downAt: { r: number; c: number } | undefined
+  let downAt: { r: number; c: number; caret?: number } | undefined
   /** The cell typed in last — Shift+click chooses from it. */
   let lastCell: { r: number; c: number } | undefined
   const inSel = (r: number, c: number) => rangeHas(sel.value, r, c)
@@ -33,8 +46,14 @@ export function useTableSelection(t: Ref<TableModel>, save: (now?: boolean) => v
       return
     }
     sel.value = undefined
-    downAt = { r, c }
+    downAt = { r, c, caret: caretAt(e, r, c) }
     window.addEventListener('pointerup', cellUp, { once: true })
+  }
+  /** Where in the cell's text the press was (its shown text's place mapped to the text; none — not over the text). */
+  function caretAt(e: PointerEvent, r: number, c: number): number | undefined {
+    const shownEl = (e.currentTarget as HTMLElement | null)?.querySelector<HTMLElement>('.cv')
+    const at = shownEl && !cells.isEdit(r, c) ? shownOffset(shownEl, e.clientX, e.clientY) : undefined
+    return at === undefined ? undefined : cellCaret(t.value.rows[r]?.[c] ?? '', shownEl!.textContent ?? '', at)
   }
   function cellEnter(r: number, c: number): void {
     if (!downAt || (downAt.r === r && downAt.c === c && !sel.value)) return
@@ -46,7 +65,7 @@ export function useTableSelection(t: Ref<TableModel>, save: (now?: boolean) => v
     const at = downAt
     downAt = undefined
     // a click (no cells dragged over): the cell is typed in — unless it already is (the caret goes where clicked)
-    if (at && !sel.value && !cells.isEdit(at.r, at.c)) void cells.focusCell(at.r, at.c)
+    if (at && !sel.value && !cells.isEdit(at.r, at.c)) void cells.focusCell(at.r, at.c, at.caret)
   }
 
   function doMerge(): void {

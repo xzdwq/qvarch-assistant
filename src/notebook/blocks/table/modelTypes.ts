@@ -5,6 +5,7 @@
  * a board: a lane per value (`board=2` — shown so, by the third column).
  */
 import type { TableModel } from './model'
+import { cellNumber } from '../../../shared/notebook/cellNumber'
 
 export const COLUMN_TYPES = ['text', 'number', 'select', 'date', 'check', 'progress', 'note'] as const
 export type ColumnType = (typeof COLUMN_TYPES)[number]
@@ -50,9 +51,8 @@ export const isChecked = (cell: string) => /^(\[[xх]\]|✓|✔|да|yes|true|1|
 export const checkCell = (on: boolean) => (on ? '[x]' : '[ ]')
 /** Progress, 0…100 (`45`, `45%`, `0.45` → 45); none — not a number. */
 export function progressOf(cell: string): number | undefined {
-  const s = cell.trim().replace('%', '').replace(',', '.')
-  if (!s || !Number.isFinite(Number(s))) return undefined
-  const v = Number(s)
+  const v = cellNumber(cell)
+  if (v === undefined) return undefined
   return Math.max(0, Math.min(100, v > 0 && v < 1 && !cell.includes('%') ? v * 100 : v))
 }
 /** A date cell shown (`2026-12-31` → `31.12.2026`, its time kept); not a date — as typed. */
