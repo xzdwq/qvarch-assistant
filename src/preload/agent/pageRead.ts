@@ -2,6 +2,7 @@ import { PAGE_EACH_MAX, PAGE_READ_MAX, PAGE_RECORD_MAX, PAGE_TABLE_ROWS, type Pa
 import { UI } from '../../shared/browser/uiKits'
 import { HIDDEN, nameOf, textOf, visible } from '../recorder/domText'
 import { locatorFor } from '../recorder/locators'
+import { oneLook } from '../recorder/oneLook'
 import { findAll, findOne, fullText, roleIn } from './findByLocator'
 import { groupOf } from './pageGroups'
 
@@ -216,7 +217,8 @@ function sectionOf(h: Element): Range {
 }
 
 /** The page, or a part of it (`within` — a locator; a heading — its section), as structured text. */
-export function readPage(within?: string): PageAgentAnswer<'read'> {
+export const readPage = (within?: string): PageAgentAnswer<'read'> => oneLook(() => pageText(within))
+function pageText(within?: string): PageAgentAnswer<'read'> {
   const f = within ? findOne(within) : { el: document.body, count: 1 }
   if ('error' in f) return f
   const { text, full } = roleIn(f.el) === 'heading' ? outline(document.body, PAGE_READ_MAX, 0, sectionOf(f.el)) : outline(f.el, PAGE_READ_MAX)
@@ -224,7 +226,8 @@ export function readPage(within?: string): PageAgentAnswer<'read'> {
 }
 
 /** The elements a locator finds (in a part — `within`), a record each: its locator and its text. */
-export function readEach(each: string, within?: string): PageAgentAnswer<'read'> {
+export const readEach = (each: string, within?: string): PageAgentAnswer<'read'> => oneLook(() => recordsText(each, within))
+function recordsText(each: string, within?: string): PageAgentAnswer<'read'> {
   const scope = within ? findOne(within) : { el: document.body, count: 1 }
   if ('error' in scope) return scope
   const r = findAll(each, scope.el)

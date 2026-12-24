@@ -4,6 +4,7 @@
  * a real page against fixtures.
  */
 export * from './agent/findByLocator'
+export * from './agent/queryCss'
 export * from './agent/pageRead'
 export * from './agent/pageGroups'
 export * from './agent/pageTarget'

@@ -1,25 +1,35 @@
 <script setup lang="ts">
-import { computed, reactive } from 'vue'
-import { folderTreeRows } from '@shared/browser/bookmarkTree'
+import { computed, nextTick, onMounted, ref } from 'vue'
+import { folderTreeRows, shutAround, withFolderShut } from '@shared/browser/bookmarkTree'
 import Icon from '../../components/Icon.vue'
 import { bookmarks } from '../../lib/browser'
+import { shutFolders } from './bookmarkPlace'
 
 /**
  * Where a bookmark goes: the bookmarks bar and its folders as a tree (each folder's own inside it, shut / opened by
- * its arrow); `skip` — the folder being moved, left out with all inside it (a folder never goes into itself).
+ * its arrow — remembered); `skip` — the folder being moved, left out with all inside it (a folder never goes into itself).
  */
 const props = defineProps<{ skip?: string }>()
 /** The folder chosen ('' — the bar itself). */
 const folder = defineModel<string>({ required: true })
-const shut = reactive(new Set<string>())
-const rows = computed(() => folderTreeRows(bookmarks.value, shut, props.skip))
-const toggle = (id: string) => void (shut.has(id) ? shut.delete(id) : shut.add(id))
+/** Shut now: as remembered, but the way to the chosen folder opened (for this showing only — not remembered). */
+const shut = ref(new Set(shutAround(bookmarks.value, shutFolders.value, folder.value)))
+const rows = computed(() => folderTreeRows(bookmarks.value, shut.value, props.skip))
+function toggle(id: string): void {
+  const on = !shut.value.has(id)
+  if (on) shut.value.add(id)
+  else shut.value.delete(id)
+  shutFolders.value = withFolderShut(bookmarks.value, shutFolders.value, id, on)
+}
+// the chosen folder in sight in a long tree
+const box = ref<HTMLElement>()
+onMounted(() => void nextTick(() => box.value?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' })))
 /** A row's indent by its depth (the bar is the root: its folders one step in). */
 const indent = (depth: number) => ({ paddingLeft: `${6 + depth * 16}px` })
 </script>
 
 <template>
-  <div class="bft tw:flex tw:flex-col tw:max-h-260 tw:overflow-y-auto tw:p-3 tw:border tw:border-border-2 tw:rounded-r2 tw:bg-field" role="tree">
+  <div ref="box" class="bft tw:flex tw:flex-col tw:max-h-260 tw:overflow-y-auto tw:p-3 tw:border tw:border-border-2 tw:rounded-r2 tw:bg-field" role="tree">
     <button type="button" role="treeitem" :aria-selected="folder === ''" class="tw:flex tw:items-center tw:gap-6 tw:h-26 tw:pr-8 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text tw:text-[12.5px] tw:text-left tw:hover:bg-hover tw:[&.on]:bg-accent/22 tw:[&.on]:text-accent-fg" :class="{ on: folder === '' }" :style="indent(0)" @click="folder = ''">
       <Icon name="star" :size="13" class="tw:flex-none tw:text-muted" /><span class="tw:min-w-0 tw:truncate">Панель закладок</span>
     </button>

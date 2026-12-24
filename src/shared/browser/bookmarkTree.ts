@@ -97,6 +97,15 @@ export function bookmarkPath(list: Bookmark[], id: string): string[] {
   for (let p = parentOfBookmark(list, id); p; p = parentOfBookmark(list, p.id)) path.unshift(p.id)
   return path
 }
+/** A remembered folder while it is still there, else '' — the bar (deleted since, or never one). */
+export const folderOrBar = (list: Bookmark[], id: string): string => (id && findBookmark(list, (b) => b.id === id)?.children ? id : '')
+/** The shut folders without the ones `folder` is inside: the chosen place is in sight. */
+export function shutAround(list: Bookmark[], shut: readonly string[], folder: string): string[] {
+  const path = bookmarkPath(list, folder)
+  return shut.filter((id) => !path.includes(id))
+}
+/** The remembered shut folders after one is shut or opened (those deleted since are dropped). */
+export const withFolderShut = (list: Bookmark[], shut: readonly string[], id: string, on: boolean): string[] => [...shut.filter((x) => x !== id && folderOrBar(list, x)), ...(on ? [id] : [])]
 /** The bookmarks with an address, folders opened (at most `max`). */
 export function flatBookmarks(list: Bookmark[], max: number): Bookmark[] {
   const out: Bookmark[] = []
@@ -104,17 +113,24 @@ export function flatBookmarks(list: Bookmark[], max: number): Bookmark[] {
   walk(list)
   return out.slice(0, max)
 }
+const hostOf = (url?: string): string => (url && /^https?:/i.test(url) && URL.canParse(url) ? new URL(url).host : '')
+/** Two addresses of one site (its host). */
+export const sameSite = (a?: string, b?: string): boolean => !!hostOf(a) && hostOf(a) === hostOf(b)
+/** The tab that knows a bookmark's icon: showing its page; else led by its address elsewhere on its site; else, for a bookmark with none, any page of its site that has one. */
+const tabKnowing = (b: Bookmark, tabs: BrowserTab[]): BrowserTab | undefined =>
+  tabs.find((t) => t.url === b.url) ?? tabs.find((t) => t.from === b.url && sameSite(t.url, b.url)) ?? (b.icon ? undefined : tabs.find((t) => t.favicon && sameSite(t.url, b.url)))
 /**
- * A bookmark's icon as its page has it, by a tab showing that page whose icon is known: the page's icon (one missing
- * given, another's put right), or none when the page has none ('' — another's taken away). The new tree, or none
- * when nothing changed.
+ * The bookmarks' icons as their pages have them, by the tabs whose icon is known: the page's icon (one missing given,
+ * another's put right), or none when the page has none ('' — another's taken away). The new tree, or none when
+ * nothing changed.
  */
 export function withTabIcons(list: Bookmark[], tabs: BrowserTab[]): Bookmark[] | undefined {
   let changed = false
+  const known = tabs.filter((t) => t.favicon !== undefined)
   const fill = (l: Bookmark[]): Bookmark[] =>
     l.map((b) => {
       if (b.children) return { ...b, children: fill(b.children) }
-      const t = b.url ? tabs.find((x) => x.url === b.url && x.favicon !== undefined) : undefined
+      const t = b.url ? tabKnowing(b, known) : undefined
       if (!t || (t.favicon || undefined) === b.icon) return b
       changed = true
       if (!t.favicon) {

@@ -28,3 +28,12 @@ describe('extPutRisk', () => {
     expect(extPutRisk({ sites: ['*'] }, { ...base, background: '' })).toBe('write')
   })
 })
+
+describe('extPutRisk: access to the app', () => {
+  it('an area opened — risky; the same or fewer — write', () => {
+    expect(extPutRisk({ access: ['work'] }, base)).toBe('risky')
+    expect(extPutRisk({ access: ['work'] })).toBe('risky')
+    expect(extPutRisk({ access: ['work'] }, { ...base, access: ['work', 'ui'] })).toBe('write')
+    expect(extPutRisk({ access: [] }, { ...base, access: ['work'] })).toBe('write')
+  })
+})

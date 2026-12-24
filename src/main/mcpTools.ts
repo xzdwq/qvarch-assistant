@@ -18,6 +18,7 @@ import type { Terminals } from './terminal'
 import type { ExportFormat } from '../shared/notebook/noteExport'
 import type { LinkCardData } from '../shared/notebook/linkCards'
 import { modelMask } from './agent/modelMask'
+import type { TaskNow } from './extensions/appHost'
 import type { DbConn } from '../shared/sql/connection'
 import type { DbSchema, SqlRunOut } from '../shared/sql/result'
 import type { PerfDeviceId, PerfNetworkId, PerfRun } from '../shared/browser/perf/perfModel'
@@ -31,8 +32,8 @@ export interface ToolCtx {
   tree: () => VaultNode[]
   mkdir: (dir: string, name: string) => string
   issue: (key: string) => JiraIssue | undefined
-  /** A task from Jira now (not among the synced ones); none — not found or Jira not reachable. */
-  fetchIssue: (key: string) => Promise<JiraIssue | undefined>
+  /** A task as Jira has it now (Jira does not answer — as the sync knew it, `stale`; neither — throws); none — no such task. */
+  issueNow: (key: string) => Promise<TaskNow | undefined>
   /** A task's latest comments from Jira now (throws: Jira not reachable). */
   issueComments: (key: string) => Promise<{ list: JiraComment[]; total: number }>
   findIssues: (q: string) => JiraIssue[]

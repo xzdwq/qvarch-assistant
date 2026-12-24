@@ -1,5 +1,6 @@
 import type { JiraComment, JiraVersion } from '../../shared/jira'
 import { adfToMarkdown } from '../../shared/adf'
+import type { JiraField } from './issueNow'
 import { ATLASSIAN_API, requestWithRetry, type JiraAuth } from './jiraAuth'
 
 /** A JQL search page as Jira returns it. */
@@ -7,6 +8,15 @@ interface SearchPage<I> {
   issues: I[]
   nextPageToken?: string
   isLast?: boolean
+}
+/** Jira refused a request: its answer's status. */
+export class JiraHttpError extends Error {
+  constructor(
+    readonly status: number,
+    text: string,
+  ) {
+    super(`Jira ${status}: ${text.slice(0, 200)}`)
+  }
 }
 /** An Atlassian site the sign-in may use. */
 export interface AtlassianSite {
@@ -31,9 +41,9 @@ export class JiraApi {
   myself(): Promise<{ accountId: string; displayName: string } | undefined> {
     return this.call(this.jiraUrl('/rest/api/3/myself'))
   }
-  /** Every field of the site: its id and schema (a custom one's kind — the site's own parent fields are found by it). */
-  async fields(): Promise<Array<{ id: string; schema?: { custom?: string } }>> {
-    return (await this.call<Array<{ id: string; schema?: { custom?: string } }>>(this.jiraUrl('/rest/api/3/field'))) ?? []
+  /** Every field of the site: its id, name and schema (a custom one's kind — the site's own parent fields are found by it). */
+  async fields(): Promise<Array<JiraField & { schema?: { custom?: string } }>> {
+    return (await this.call<Array<JiraField & { schema?: { custom?: string } }>>(this.jiraUrl('/rest/api/3/field'))) ?? []
   }
   /** A project's releases (fix versions). */
   async projectVersions(project: string): Promise<JiraVersion[]> {
@@ -46,6 +56,18 @@ export class JiraApi {
     const page = await this.call<{ comments?: Raw[]; total?: number }>(this.jiraUrl(`/rest/api/3/issue/${key}/comment?orderBy=-created&maxResults=${limit}`))
     const list = (page?.comments ?? []).map((c) => ({ author: c.author?.displayName ?? '', created: c.created ? Date.parse(c.created) : 0, text: adfToMarkdown(c.body) })).reverse()
     return { list, total: page?.total ?? list.length }
+  }
+  /**
+   * One task by its key or number, read as it is now (the search may lag behind a change just made); `history` — with
+   * its changelog; none — no such task or no access. `keyOrId` — checked by the caller.
+   */
+  async issueNow(keyOrId: string, fields: string[], history: boolean): Promise<{ key: string; fields: Record<string, any>; changelog?: unknown } | undefined> {
+    try {
+      return await this.call(this.jiraUrl(`/rest/api/3/issue/${keyOrId}?fields=${encodeURIComponent(fields.join(','))}${history ? '&expand=changelog' : ''}`))
+    } catch (e) {
+      if (e instanceof JiraHttpError && e.status === 404) return undefined
+      throw e
+    }
   }
   /** All pages of a JQL search (stops past `limit` found), each issue mapped. */
   async search<T>(jql: string, fields: string[], limit: number, map: (key: string, fields: Record<string, any>) => T): Promise<T[]> {
@@ -79,7 +101,7 @@ export class JiraApi {
       this.auth.dropAccessToken()
       throw new Error('Jira: доступ отклонён — войдите заново')
     }
-    if (!res.ok) throw new Error(`Jira ${res.status}: ${(await res.text()).slice(0, 200)}`)
+    if (!res.ok) throw new JiraHttpError(res.status, await res.text())
     return (await res.json()) as T
   }
 }

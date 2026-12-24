@@ -1,3 +1,4 @@
+import type { VaultNode } from '../vault'
 import { dayKey, shiftDay } from '../timeline'
 import { propText, type PropValue } from './noteProps'
 
@@ -207,5 +208,22 @@ export function newNoteProps(q: NoteQuery, group?: { key: string; value: string 
   const out: Record<string, string> = {}
   for (const r of q.where) if (r.op === '=' && r.value && !Object.hasOwn(NOTE_FIELDS, r.key) && !/^(today|сегодня)/i.test(r.value)) out[r.key] = r.value
   if (group?.value && !Object.hasOwn(NOTE_FIELDS, group.key)) out[group.key] = group.value
+  return out
+}
+
+/** The notes as collections see them (the tree's facts: properties, tags). */
+export function notesOfTree(nodes: readonly VaultNode[]): QueryNote[] {
+  const out: QueryNote[] = []
+  const walk = (ns: readonly VaultNode[]) => {
+    for (const n of ns) {
+      if (n.dir) walk(n.children ?? [])
+      else if (!n.board && n.path.endsWith('.md')) {
+        const props = n.props ?? {}
+        const fromProps = Array.isArray(props.tags) ? props.tags : []
+        out.push({ path: n.path, name: n.name, mtime: n.mtime, ctime: n.ctime, props, tags: [...new Set([...(n.tags ?? []), ...fromProps].map((t) => t.toLowerCase()))] })
+      }
+    }
+  }
+  walk(nodes)
   return out
 }

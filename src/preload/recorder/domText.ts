@@ -1,10 +1,11 @@
 import { UI } from '../../shared/browser/uiKits'
+import { perLook } from './oneLook'
 
 /** The recorder's reading of the page: an element's text, role, name, label — and how many elements share them. */
 
 /** A JS string literal in single quotes (for the code a locator is). */
 export const q = (s: string) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n')}'`
-export const visible = (el: Element) => (el as HTMLElement).getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden'
+export const visible = perLook((el: Element) => (el as HTMLElement).getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden')
 /** What is never read as words: icons (their ligatures are names of pictures), hidden parts, code. */
 export const HIDDEN = `${UI.icon}, svg, [aria-hidden="true"], script, style`
 /** What may be a field: a kit's field wrapper or a native control. */
@@ -12,25 +13,39 @@ export const FIELDS = `${UI.field}, input, textarea, select`
 /** A regular expression's source matching the text literally. */
 export const reSrc = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')
 
-/** An element's own visible text, icons left out, one line. */
-export function textOf(el: Element, max = 80): string {
+/** A text longer than this is nobody's name: not read to its end (a whole table). */
+const LONG_TEXT = 1000
+/** An element's text made of its children's, icons and fields' values left out; undefined — too long. */
+const readText = perLook((el: Element): string | undefined => {
+  if (el.matches(HIDDEN) || el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) return ''
   let out = ''
-  const walk = (n: Node) => {
-    // far longer than any name: no need to read the rest (a whole table)
-    if (out.length > max * 4) return
-    if (n.nodeType === Node.TEXT_NODE) out += n.textContent ?? ''
-    else if (n.nodeType === Node.ELEMENT_NODE) {
-      const e = n as Element
-      if (e.matches(HIDDEN)) return
-      if (e instanceof HTMLInputElement || e instanceof HTMLTextAreaElement || e instanceof HTMLSelectElement) return
-      for (const c of e.childNodes) walk(c)
-      if (/^(DIV|P|LI|TR|BR|H\d)$/.test(e.tagName)) out += ' '
-    }
+  for (const n of el.childNodes) {
+    const t = n.nodeType === Node.TEXT_NODE ? (n.textContent ?? '') : n.nodeType === Node.ELEMENT_NODE ? readText(n as Element) : ''
+    if (t === undefined) return undefined
+    if (!t) continue
+    out = (out + t).replace(/\s+/g, ' ')
+    if (out.length > LONG_TEXT) return undefined
   }
-  walk(el)
-  const t = out.replace(/\s+/g, ' ').trim()
+  return /^(DIV|P|LI|TR|BR|H\d)$/.test(el.tagName) ? `${out} ` : out
+})
+/** An element's own visible text, icons left out, one line (longer than `max`, at most LONG_TEXT, — none). */
+export function textOf(el: Element, max = 80): string {
+  const t = readText(el)?.replace(/\s+/g, ' ').trim() ?? ''
   return t.length > max ? '' : t
 }
+/** The page's elements by their text (as textOf reads it), in the page's order. */
+const elementsByText = perLook((max: number): Map<string, Element[]> => {
+  const by = new Map<string, Element[]>()
+  for (const e of document.querySelectorAll('*')) {
+    const t = textOf(e, max)
+    if (!t) continue
+    const same = by.get(t)
+    if (same) same.push(e)
+    else by.set(t, [e])
+  }
+  return by
+})
+export const withText = (text: string, max = 80): Element[] => elementsByText(max).get(text) ?? []
 /** The text of an element's own text nodes (not of its children). */
 export function ownText(el: Element): string {
   return [...el.childNodes]
@@ -108,29 +123,27 @@ export function nameOf(el: Element, role: string): string {
 /** How many visible elements a role / name pair matches the way Playwright does (a part of the name, any case). */
 export function countRole(role: string, name: string, exact: boolean): number {
   const n = name.toLowerCase()
-  let c = 0
-  for (const e of document.querySelectorAll(ROLE_SEL[role] ?? `[role="${role}"]`)) {
-    if (roleOf(e) !== role || !visible(e)) continue
-    const m = nameOf(e, role).toLowerCase()
-    if (exact ? m === n : m.includes(n)) c++
-  }
-  return c
+  return namesOf(role).filter((m) => (exact ? m === n : m.includes(n))).length
 }
+/** The names (in lower case) of a role's visible elements. */
+const namesOf = perLook((role: string): string[] =>
+  [...document.querySelectorAll(ROLE_SEL[role] ?? `[role="${role}"]`)].filter((e) => roleOf(e) === role && visible(e)).map((e) => nameOf(e, role).toLowerCase()),
+)
 /** An XPath string literal (quotes of both kinds → concat()). */
 export const xq = (t: string) => (!t.includes('"') ? `"${t}"` : !t.includes("'") ? `'${t}'` : `concat("${t.split('"').join('", \'"\', "')}")`)
-/** How many visible elements have exactly this text (the innermost ones) — the browser's own XPath finds the candidates. */
+/** How many visible elements have exactly this text (the innermost ones). */
 export function countText(text: string, root: Node = document): number {
-  let c = 0
-  const r = document.evaluate(`.//*[contains(normalize-space(.), ${xq(text)})]`, root, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null)
-  for (let i = 0; i < r.snapshotLength && c < 3; i++) {
-    const e = r.snapshotItem(i) as Element
-    if (e.matches(HIDDEN) || !visible(e) || textOf(e) !== text) continue
-    if ([...e.children].some((k) => textOf(k) === text)) continue
-    c++
-  }
-  return c
+  // (the words in the DOM itself too: two blocks' words read apart are one word to Playwright)
+  const inDom = (e: Element) => (e.textContent ?? '').replace(/[ \t\r\n]+/g, ' ').includes(text)
+  return withText(text).filter((e) => e !== root && root.contains(e) && visible(e) && inDom(e) && ![...e.children].some((k) => textOf(k) === text)).length
 }
+/** The page's elements with a field inside. */
+export const holdingField = perLook((): Set<Element> => {
+  const out = new Set<Element>()
+  for (const f of document.querySelectorAll(FIELDS)) for (let p = f.parentElement; p && !out.has(p); p = p.parentElement) out.add(p)
+  return out
+})
 /** How many fields a block holds: a kit's field is one, with the input inside it (not two). */
 export const fieldsIn = (root: Element) => [...root.querySelectorAll(FIELDS)].filter((x) => x.matches(UI.field) || !x.parentElement?.closest(UI.field)).length
 /** An element holding exactly this text (as Playwright's getByText exact: the whole text, any spaces). */
-export const hasExact = (root: Element, text: string) => [root, ...root.querySelectorAll('*')].some((e) => !e.matches(HIDDEN) && textOf(e, 200) === text)
+export const hasExact = (root: Element, text: string) => withText(text, 200).some((e) => root.contains(e))

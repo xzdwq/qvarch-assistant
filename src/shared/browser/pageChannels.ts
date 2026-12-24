@@ -23,6 +23,9 @@ export type PageRecAct = {
 /** A page recorded in: recording or not, how many lines so far. */
 export type PageRecState = { on: boolean; count: number }
 
+/** What an extension's background answers its page script: its value, or why there is none. */
+export type ExtAnswer = { value?: unknown; error?: string }
+
 /** Main → page (no answer). */
 export interface PageEvents {
   /** Record (or stop recording) this page's clicks and typing. */
@@ -59,6 +62,8 @@ export interface PageSends {
   inspectReply: [id: string, answer: unknown]
   /** An extension's page script (its link's token) → its background. */
   extSend: [extId: string, token: string, msg: unknown]
+  /** A line of an extension's page script's console. */
+  extPageLog: [extId: string, token: string, level: string, text: string]
   /** An extension's page script puts a button of this tab (`spec` none — takes it away). */
   extUi: [extId: string, token: string, id: string, spec?: unknown]
   /** An extension's page script sets a value of its kept data (undefined — takes it away). */
@@ -76,11 +81,14 @@ export interface PageAsks {
   extConnect: boolean
   /** An extension's kept data (a page script with its token; not its page — none). */
   extStorage: Record<string, unknown> | null
+  /** An extension's page script asks its background. */
+  extAsk: ExtAnswer
 }
 /** The questions that carry arguments (the others ask with none: who asks is the key). */
 export interface PageAskArgs {
   extConnect: [extId: string, token: string]
   extStorage: [extId: string, token: string]
+  extAsk: [extId: string, token: string, msg: unknown]
 }
 export type PageAskArgsOf<K extends keyof PageAsks> = K extends keyof PageAskArgs ? PageAskArgs[K] : []
 export type PageChannel = keyof PageEvents | keyof PageSends | keyof PageAsks
@@ -109,8 +117,10 @@ export const PAGE_CHANNELS = {
   extClick: 'qa:ext-click',
   extChange: 'qa:ext-change',
   extSend: 'qa:ext-send',
+  extPageLog: 'qa:ext-page-log',
   extUi: 'qa:ext-ui',
   extStorageSet: 'qa:ext-storage-set',
   extConnect: 'qa:ext-connect',
   extStorage: 'qa:ext-storage',
+  extAsk: 'qa:ext-ask',
 } as const satisfies Record<PageChannel, string>

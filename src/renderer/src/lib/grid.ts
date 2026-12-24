@@ -179,6 +179,14 @@ export function useGrid(data: Ref<GridData | undefined>, fileName: () => string,
   }
   const prettyJson = (v: unknown) => JSON.stringify(jsonOf(v), null, 2)
 
+  /** A cell's whole text, to be read beside it (JSON — indented); none — no such cell, or one hidden from the AI. */
+  function fullText(r: number, c: number): string | undefined {
+    const v = data.value?.rows[r]?.[c]
+    if (v === undefined || isHiddenCell(r, c)) return undefined
+    if (v === null) return 'NULL'
+    return jsonCells.value[r]?.[c] ? prettyJson(v) : cellText(v)
+  }
+
   /** A right click on a cell: its menu (a cell outside the chosen ones — chosen alone first). */
   const cellMenu = ref<{ x: number; y: number }>()
   function onCellMenu(e: MouseEvent, r: number, c: number): void {
@@ -223,5 +231,5 @@ export function useGrid(data: Ref<GridData | undefined>, fileName: () => string,
   }
   const exportItems = computed<MenuItem[]>(() => rowsExportItems(copyTsv, exportAs))
 
-  return { data, limit, shownRows, isHiddenCell, masked, flipHidden, widths, fit, resize, sel, box, inSel, cellDown, cellEnter, pickCol, pickRow, pickAll, selCount, copied, onKey, jsonCells, unfolded, toggleJson, prettyJson, cellMenu, onCellMenu, cellItems, exported, exportItems }
+  return { data, limit, shownRows, isHiddenCell, masked, flipHidden, widths, fit, resize, sel, box, inSel, cellDown, cellEnter, pickCol, pickRow, pickAll, selCount, copied, onKey, jsonCells, unfolded, toggleJson, prettyJson, fullText, cellMenu, onCellMenu, cellItems, exported, exportItems }
 }

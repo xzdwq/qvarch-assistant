@@ -15,6 +15,7 @@ import { reportFound } from './findOnPage'
 import { proxyLogin } from '../app/appEnvironment'
 import { contentsOf } from '../app/appContext'
 import { PAGE_KEY_TAKES_KEYBOARD } from '../../shared/browser/constants'
+import { PageIcon } from './pageIcon'
 import { handlePageKeys } from './pageKeys'
 import { wirePopups } from './popupWindows'
 import type { ScenarioRecorder } from './scenarioRecorder'
@@ -136,22 +137,7 @@ export function wireTab(b: TabEventsHost, tab: Tab): void {
     b.store.visit(tab, t.url, title, false)
     b.changed()
   })
-  // the icon is the page's own: a page starting — none known yet (never the one before it); the page's candidates
-  // tried in turn — the first picture is its icon, none of them a picture — it has none ('')
-  let page = 0
-  wc.on('did-start-navigation', (d) => {
-    if (!d.isMainFrame || d.isSameDocument) return
-    page++
-    t.favicon = undefined
-  })
-  wc.on('page-favicon-updated', (_e, icons) => {
-    const mine = page
-    void pageIcon(b, icons).then((icon) => {
-      if (mine !== page) return
-      t.favicon = icon
-      b.changed()
-    })
-  })
+  tab.icon = new PageIcon(b, tab)
   wc.on('did-fail-load', (_e, code, desc, url, isMain) => {
     // -3: a navigation cut off by another one — no error
     if (!isMain || code === -3 || t.error?.cert) return
@@ -191,43 +177,6 @@ export function wireTab(b: TabEventsHost, tab: Tab): void {
     const site = /^(https?|file):/.test(wc.getURL())
     void (site ? b.inspector.menuFor(tab, p).catch(() => []) : Promise.resolve([])).then((own) => !wc.isDestroyed() && Menu.buildFromTemplate([...own, ...pageMenu(b, tab, p)]).popup({ window: b.window() }))
   })
-}
-
-/** A picture's type by its first bytes (servers name icons anyhow): the kinds an icon comes as. */
-const PICTURES: Array<{ type: string; is: (b: Buffer) => boolean }> = [
-  { type: 'image/x-icon', is: (b) => b[0] === 0 && b[1] === 0 && b[2] === 1 && b[3] === 0 },
-  { type: 'image/png', is: (b) => b[0] === 0x89 && b.toString('latin1', 1, 4) === 'PNG' },
-  { type: 'image/gif', is: (b) => b.toString('latin1', 0, 3) === 'GIF' },
-  { type: 'image/jpeg', is: (b) => b[0] === 0xff && b[1] === 0xd8 },
-  { type: 'image/webp', is: (b) => b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP' },
-  { type: 'image/svg+xml', is: (b) => /^\s*(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*<svg[\s>]/i.test(b.toString('utf8', 0, 512)) },
-]
-/** What a fetched body is as a picture: its type, or '' (not a picture — a page sent in its place). */
-function pictureType(buf: Buffer, said: string): string {
-  if (!buf.length) return ''
-  const seen = PICTURES.find((p) => p.is(buf))?.type
-  return seen ?? (/^image\/(?!svg)/i.test(said) ? said : '')
-}
-/** An icon larger than this is not taken (the tab shows 14 px). */
-const ICON_MAX = 64 * 1024
-/**
- * A page's icon from its candidates (the window's rules allow no remote pictures: it comes over as data) — the first
- * that is a picture; none is (missing, a page sent instead of it) — '' (the page has none).
- */
-async function pageIcon(b: TabEventsHost, icons: string[]): Promise<string> {
-  for (const src of icons) {
-    if (src.startsWith('data:image/')) return src
-    try {
-      const r = await b.ses.fetch(src)
-      if (!r.ok) continue
-      const buf = Buffer.from(await r.arrayBuffer())
-      const type = pictureType(buf, r.headers.get('content-type') ?? '')
-      if (type && buf.length <= ICON_MAX) return `data:${type};base64,${buf.toString('base64')}`
-    } catch {
-      // not reachable: the next one
-    }
-  }
-  return ''
 }
 
 /** A page's context menu: its link, its editing, its picture, then the page's own actions. */

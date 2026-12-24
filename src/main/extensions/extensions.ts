@@ -6,6 +6,8 @@ import type { ExtControl } from '../../shared/extensions/controls'
 import { isControlPlace, type BrowserExtension, type ControlPlace } from '../../shared/extensions/model'
 import type { ExtLogLine, ExtTabInfo, FromWorker } from '../../shared/extensions/workerProtocol'
 import type { Tab } from '../browser/tab'
+import { AppActions, BackgroundGone } from './appActions'
+import type { AppHost } from './appHost'
 import { BackgroundHost } from './backgroundHost'
 import { ExtensionControls } from './extensionControls'
 import { ExtensionStore } from './extensionStore'
@@ -53,6 +55,8 @@ export class Extensions implements ExtensionsApi {
   readonly buttons: ExtensionControls
   readonly pages: PageLink
   private readonly host: BackgroundHost
+  /** `ext.app` (none — the app's services are not there yet). */
+  private app?: AppActions
   private readonly logs = new Map<string, ExtLogLine[]>()
   private readonly rate = new Map<string, { sec: number; n: number }>()
   private statesTimer?: NodeJS.Timeout
@@ -75,6 +79,7 @@ export class Extensions implements ExtensionsApi {
       list: () => this.store.list(),
       running: (id) => this.host.isRunning(id),
       call: (id, handler, info, ms) => this.host.call(id, handler, info, ms),
+      told: (id, handler, info) => this.host.send(id, { type: 'done', handler, info }),
       tabOf: (wc) => (wc && !wc.isDestroyed() ? b.byContents(wc)?.t.id : undefined),
     })
     this.pages = new PageLink({
@@ -109,6 +114,24 @@ export class Extensions implements ExtensionsApi {
       if (typeof m.url === 'string' && /^https?:\/\//i.test(m.url)) this.b.open(m.url)
     },
     ask: (id, m) => this.host.send(id, { type: 'answer', askId: Number(m.askId), value: this.tabInfos() }),
+    app: (id, m) => void this.appCall(id, m),
+  }
+  /** The app's services given to `ext.app` (they are made after the browser). */
+  useApp(host: AppHost): void {
+    this.app = new AppActions(host)
+  }
+  /** A background's call of the app: answered with its value or why not (the background gone meanwhile — nobody to answer). */
+  private async appCall(id: string, m: Extract<FromWorker, { type: 'app' }>): Promise<void> {
+    const askId = Number(m.askId)
+    try {
+      const x = this.store.get(id)
+      if (!x || !this.app) throw new Error('Приложение ещё запускается')
+      const value = await this.app.call(x, String(m.area), String(m.method), Array.isArray(m.args) ? m.args : [])
+      this.host.send(id, { type: 'answer', askId, value: value ?? null })
+    } catch (e) {
+      if (e instanceof BackgroundGone) return
+      this.host.send(id, { type: 'answer', askId, error: e instanceof Error ? e.message : String(e) })
+    }
   }
   private heard(extId: string, m: FromWorker): void {
     const fn = this.fromWorker[m.type] as ((id: string, x: FromWorker) => void) | undefined
@@ -119,6 +142,7 @@ export class Extensions implements ExtensionsApi {
     if (!this.host.isRunning(extId)) {
       this.traffic.forget(extId)
       this.buttons.dropBackground(extId)
+      this.app?.stopped(extId)
     }
     this.statesChanged()
   }

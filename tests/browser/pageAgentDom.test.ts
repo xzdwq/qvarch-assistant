@@ -136,6 +136,14 @@ describe('what an action changed', () => {
     expect(c.appeared).toEqual([expect.objectContaining({ kind: 'menu', items: ['Изменить', 'Удалить'] })])
     expect(c.toggled).toEqual([{ what: 'button «Ещё»', open: true }])
   })
+  it('a titled dialog opened: said with a locator that finds it', async () => {
+    await open(`<button onclick="const d = document.querySelector('dialog'); d.showModal()">Открыть</button><dialog class="dlg"><h2>Карточка</h2><p>${'Много слов. '.repeat(12)}</p><button>Отмена</button></dialog>`)
+    await call('markPage', 'd')
+    await page.getByRole('button', { name: 'Открыть' }).click()
+    const c = await call<{ appeared: Array<{ kind: string; name: string; loc: string }> }>('changesSince', 'd', 200, 2000)
+    expect(c.appeared).toEqual([expect.objectContaining({ kind: 'dialog', name: 'Карточка' })])
+    expect(await call('targetOf', c.appeared[0].loc)).toMatchObject({ what: expect.stringContaining('dialog') })
+  })
   it('a hint shown on hover; the browser’s own (title) said too', async () => {
     await open(`<span id="t" title="Полный текст" onmouseenter="document.body.insertAdjacentHTML('beforeend','<div role=tooltip>Скопировать ссылку</div>')">иконка</span>`)
     await call('markPage', 'h')
@@ -151,6 +159,30 @@ describe('what an action changed', () => {
     const c = await call<Record<string, unknown>>('changesSince', 'l', 200, 3000)
     expect(c.settled).toBe(true)
     expect(c.added).toEqual(['Найдено 3 записи'])
+  })
+  it('a big part drawn anew, several times over: told at once, each new piece once', async () => {
+    await open('<main></main>')
+    const ms = await page.evaluate(async () => {
+      const agent = (window as any).__agent
+      const draw = () => {
+        const main = document.querySelector('main')!
+        main.replaceChildren()
+        for (let i = 0; i < 60; i++) {
+          const card = document.createElement('div')
+          main.append(card)
+          for (let k = 0; k < 100; k++) card.appendChild(document.createElement('span')).append(`т${k} `)
+        }
+      }
+      draw()
+      agent.markPage('big')
+      for (let i = 0; i < 3; i++) draw()
+      const t = performance.now()
+      const c = await agent.changesSince('big', 100, 500)
+      return { spent: performance.now() - t, pieces: c.added.length, chars: c.addedChars }
+    })
+    expect(ms.pieces).toBe(3)
+    expect(ms.chars).toBe(60 * 389)
+    expect(ms.spent).toBeLessThan(1500)
   })
   it('waits for a text to come and for one to go', async () => {
     await open(`<p id="s">Загрузка…</p><script>setTimeout(() => { document.getElementById('s').textContent = 'Готово' }, 300)</script>`)

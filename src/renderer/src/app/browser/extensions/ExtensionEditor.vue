@@ -6,6 +6,7 @@ import CodeArea from '../../../components/CodeArea.vue'
 import Icon from '../../../components/Icon.vue'
 import { extDrafts, extensions } from '../../../lib/extensions'
 import { useFlash } from '../../../lib/useFlash'
+import ExtAccessSection from './ExtAccessSection.vue'
 import ExtApiHelp from './ExtApiHelp.vue'
 import ExtBackgroundSection from './ExtBackgroundSection.vue'
 import ExtButtonsSection from './ExtButtonsSection.vue'
@@ -14,7 +15,8 @@ import { EXT_UI } from './extUi'
 
 /**
  * One extension edited: its name, on / off, its sites, and its parts by tabs — the page (CSS, JS), the background
- * (code, the traffic, its console), the search in the answers, its buttons. Saved by hand (with the shown page
+ * (code, the traffic, its console), the search in the answers, its buttons, the app's areas
+ * it may use. Saved by hand (with the shown page
  * loaded again, when it is of its sites).
  */
 const props = defineProps<{ extId: string; url?: string; tabId?: string }>()
@@ -25,6 +27,7 @@ const SECTIONS = [
   { id: 'background', label: 'Фон', icon: 'zap' },
   { id: 'search', label: 'Поиск', icon: 'search' },
   { id: 'buttons', label: 'Кнопки', icon: 'puzzle' },
+  { id: 'access', label: 'Доступ', icon: 'lock' },
 ] as const
 type Section = (typeof SECTIONS)[number]['id']
 const section = ref<Section>('page')
@@ -90,6 +93,7 @@ async function remove(): Promise<void> {
     <ExtBackgroundSection v-else-if="section === 'background'" :draft="draft" />
     <ExtSearchSection v-else-if="section === 'search'" :draft="draft" @flash="flash" />
     <ExtButtonsSection v-else-if="section === 'buttons' && saved" :ext="saved" />
+    <ExtAccessSection v-else-if="section === 'access'" :draft="draft" />
 
     <div class="tw:sticky tw:bottom-0 tw:flex tw:items-center tw:gap-6 tw:py-6 tw:bg-panel">
       <button :class="EXT_UI.primary" :disabled="!dirty" @click="save(true)"><Icon name="check" :size="13" />Сохранить и обновить страницу</button>

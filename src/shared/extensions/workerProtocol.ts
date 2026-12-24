@@ -21,17 +21,21 @@ export interface ExtSender {
 
 /** Main → the background. */
 export type ToWorker =
-  /** The first message: its code and its kept data. */
-  | { type: 'start'; ext: { id: string; name: string; code: string }; storage: Record<string, unknown> }
-  /** A request at a stage, for one of its handlers (answered by `trafficDone` with the call's id). */
+  /** The first message: its code, its kept data, the app's areas with their methods (`ext.app`). */
+  | { type: 'start'; ext: { id: string; name: string; code: string }; storage: Record<string, unknown>; app: Record<string, string[]> }
+  /** A request at a stage, for one of its handlers (answered by `callDone` with the call's id). */
   | { type: 'traffic'; callId: number; handler: string; info: TrafficInfo }
+  /** A request done, for one of its handlers (nothing is answered). */
+  | { type: 'done'; handler: string; info: TrafficInfo }
+  /** A page script's question (answered by `callDone` with the call's id). */
+  | { type: 'ask'; callId: number; msg: unknown; from: ExtSender }
   /** One of its buttons clicked (a tab's — on that tab). */
   | { type: 'click'; control: string; tabId?: string }
   /** A value one of its buttons turns, changed by the wheel (0–100). */
   | { type: 'change'; control: string; value: number; tabId?: string }
   /** A page script's message. */
   | { type: 'message'; msg: unknown; from: ExtSender }
-  /** The answer to its question (`ask`). */
+  /** The answer to its question (`ask`) or its call of the app (`app`). */
   | { type: 'answer'; askId: number; value?: unknown; error?: string }
   /** A value of its kept data set by a page script (undefined — taken away). */
   | { type: 'storage'; key: string; value?: unknown }
@@ -44,7 +48,8 @@ export type FromWorker =
   | { type: 'failed'; error: string }
   /** What of the traffic it takes now (every handler it has). */
   | { type: 'handlers'; list: Array<{ id: string; stage: TrafficStage; filter: TrafficFilter }> }
-  | { type: 'trafficDone'; callId: number; value?: unknown; error?: string }
+  /** What main called it for (a request, a page's question) is done. */
+  | { type: 'callDone'; callId: number; value?: unknown; error?: string }
   /** A button of its own put / changed (`spec` — ControlSpec), or taken away. */
   | { type: 'ui'; id: string; spec?: unknown }
   /** A line of its console. */
@@ -57,6 +62,8 @@ export type FromWorker =
   | { type: 'open'; url: string }
   /** A question (answered by `answer`): the tabs open now. */
   | { type: 'ask'; askId: number; op: 'tabs' }
+  /** A method of the app (`ext.app.<area>.<method>`), answered by `answer`. */
+  | { type: 'app'; askId: number; area: string; method: string; args: unknown[] }
 
 export const LOG_LEVELS = ['log', 'warn', 'error'] as const
 export type LogLevel = (typeof LOG_LEVELS)[number]

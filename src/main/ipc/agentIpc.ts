@@ -21,6 +21,8 @@ export function registerAgentIpc(app: AppContext, host: McpHost): void {
   const logs = new TurnLogStore(app.store.root)
   const open = new OpenTurns(join(app.store.root, 'agent-open-turns.json'))
   const runner = new AgentRunner(app, host, store, () => guides.list(), logs, open, new HistoryCompact(app.store.root))
+  // (an extension may ask a model one question: ext.app.ai)
+  host.extHost.ai = { profiles: () => store.profiles(), ask: (id, prompt, text, signal) => runner.ask(id, prompt, text, signal) }
   // (the turns the last run's closing cut — the window tells their rooms, once)
   handle('agentLeftOver', () => open.leftOver())
   handle('agentTurnLog', (_e, id) => logs.get(String(id)))

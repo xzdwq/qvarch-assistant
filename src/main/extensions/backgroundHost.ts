@@ -1,7 +1,8 @@
 import { runsBackground, type BrowserExtension } from '../../shared/extensions/model'
 import type { BackgroundStateName } from '../../shared/extensions/api'
 import type { TrafficInfo } from '../../shared/extensions/traffic'
-import type { FromWorker, ToWorker } from '../../shared/extensions/workerProtocol'
+import { appMethods } from '../../shared/extensions/appAreas'
+import type { ExtSender, FromWorker, ToWorker } from '../../shared/extensions/workerProtocol'
 import { ProcessSupervisor } from '../process/processSupervisor'
 
 /** What a background's process says, handed to the extensions' parts (its word unchecked: they check it). */
@@ -16,8 +17,8 @@ interface Bg {
   error?: string
   /** Its run (a late word of a run replaced is ignored). */
   gen: number
-  /** Traffic calls waiting for its answer. */
-  calls: Map<number, { ok: (v: unknown) => void; fail: (e: Error) => void; timer: NodeJS.Timeout }>
+  /** Calls waiting for its answer (a request's — for a while; a page's question — as long as it takes). */
+  calls: Map<number, { ok: (v: unknown) => void; fail: (e: Error) => void; timer?: NodeJS.Timeout }>
   /** When it fell lately (a background falling again and again waits longer before the next start). */
   falls: number[]
   again?: NodeJS.Timeout
@@ -77,17 +78,25 @@ export class BackgroundHost {
   }
   /** A request handed to one of its traffic handlers: its answer (none in `ms`, or it is not running — fails). */
   call(extId: string, handler: string, info: TrafficInfo, ms: number): Promise<unknown> {
+    if (!this.isRunning(extId)) return Promise.reject(new Error('фон не работает'))
+    return this.called(extId, (callId) => ({ type: 'traffic', callId, handler, info }), ms)
+  }
+  /** A page script's question: what its background answers (it may ask the person — no limit of time). */
+  ask(extId: string, msg: unknown, from: ExtSender): Promise<unknown> {
+    return this.called(extId, (callId) => ({ type: 'ask', callId, msg, from }))
+  }
+  private called(extId: string, message: (callId: number) => ToWorker, ms?: number): Promise<unknown> {
     const bg = this.bgs.get(extId)
     const proc = this.procs.processOf(extId)
-    if (!bg || bg.state !== 'running' || !proc) return Promise.reject(new Error('фон не работает'))
+    if (!bg || bg.state === 'failed' || !proc) return Promise.reject(new Error('фон не работает'))
     const callId = ++this.lastCall
     return new Promise((ok, fail) => {
-      const timer = setTimeout(() => {
+      const late = () => {
         bg.calls.delete(callId)
         fail(new Error(`фон не ответил за ${ms} мс`))
-      }, ms)
-      bg.calls.set(callId, { ok, fail, timer })
-      proc.postMessage({ type: 'traffic', callId, handler, info } satisfies ToWorker)
+      }
+      bg.calls.set(callId, { ok, fail, ...(ms === undefined ? {} : { timer: setTimeout(late, ms) }) })
+      proc.postMessage(message(callId))
     })
   }
   stopAll(): void {
@@ -102,7 +111,7 @@ export class BackgroundHost {
     const bg: Bg = { code: x.background, name: x.name, state: 'starting', gen, calls: new Map(), falls: was?.falls ?? [] }
     this.bgs.set(x.id, bg)
     this.changed(x.id)
-    const job: ToWorker = { type: 'start', ext: { id: x.id, name: x.name, code: x.background }, storage: this.storage(x.id) }
+    const job: ToWorker = { type: 'start', ext: { id: x.id, name: x.name, code: x.background }, storage: this.storage(x.id), app: appMethods() }
     void this.procs
       .start(x.id, { job, timeoutSec: LIFE_SEC, timeoutError: 'плановый перезапуск', onMessage: (m) => this.heard(x.id, gen, m as FromWorker), exitError: (code) => `процесс фона завершился (код ${code ?? '—'})` })
       .then((r) => this.ended(x, gen, r.error ?? 'процесс фона завершился'))
@@ -121,7 +130,7 @@ export class BackgroundHost {
         bg.error = String(m.error)
         this.procs.finish(extId, { ok: false, error: bg.error })
         return this.changed(extId)
-      case 'trafficDone': {
+      case 'callDone': {
         const c = bg.calls.get(Number(m.callId))
         if (!c) return
         bg.calls.delete(Number(m.callId))

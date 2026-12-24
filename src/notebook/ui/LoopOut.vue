@@ -7,6 +7,7 @@ import { useFold } from '@renderer/lib/foldState'
 import { useGrid } from '@renderer/lib/grid'
 import { copyMd } from '@renderer/lib/copyMd'
 import DataGrid from '@renderer/components/DataGrid.vue'
+import GridWrapButton from '@renderer/components/GridWrapButton.vue'
 import Icon from '@renderer/components/Icon.vue'
 import Markdown from '@renderer/components/Markdown.vue'
 import MenuButton from '@renderer/components/MenuButton.vue'
@@ -34,6 +35,7 @@ const go = (d: number) => pickPass(props.path, props.loopKey, Math.min(passes.va
 // ---------- all together ----------
 const acc = computed(() => (mode.value === 'acc' && !tpl.value ? accGrid(props.kind, passes.value, props.blockKey, props.name) : undefined))
 const grid = useGrid(acc, () => props.name ?? 'Цикл')
+const wrap = useFold(() => `${props.path}#${props.blockKey}#wrap`, false)
 const text = computed(() => (tpl.value ? accText(props.kind, passes.value, props.blockKey, props.name) : ''))
 const copied = ref(false)
 async function copyText(): Promise<void> {
@@ -73,13 +75,14 @@ const eachList = computed(() => (mode.value === 'each' ? passes.value.slice(0, l
         <template v-else>
           <span v-if="grid.copied.value" class="muted tw:[.lo-bar+&]:border-t tw:[.lo-bar+&]:border-t-border tw:text-muted">скопировано</span>
           <span v-else-if="grid.selCount.value > 1" class="muted tw:[.lo-bar+&]:border-t tw:[.lo-bar+&]:border-t-border tw:text-muted">выделено {{ grid.selCount.value }}</span>
+          <GridWrapButton v-if="acc?.rows.length" v-model="wrap" />
           <MenuButton class="tw:[.lo-bar+&]:border-t tw:[.lo-bar+&]:border-t-border" icon="download" title="Все проходы: скопировать или сохранить в Excel / CSV" :width="240" :items="grid.exportItems.value" />
         </template>
       </template>
     </div>
     <template v-if="mode === 'acc'">
       <template v-if="tpl"><Markdown v-if="open" class="lo-md tw:[.lo-bar+&]:border-t tw:[.lo-bar+&]:border-t-border tw:py-6 tw:px-12 tw:select-text" :text="text || '_Текстов пока нет_'" /></template>
-      <DataGrid class="tw:[.lo-bar+&]:border-t tw:[.lo-bar+&]:border-t-border" v-else-if="acc && acc.rows.length" :grid="grid" />
+      <DataGrid class="tw:[.lo-bar+&]:border-t tw:[.lo-bar+&]:border-t-border" v-else-if="acc && acc.rows.length" :grid="grid" :wrap="wrap" />
       <p v-else class="muted pad tw:[.lo-bar+&]:border-t tw:[.lo-bar+&]:border-t-border tw:text-muted tw:my-6 tw:mx-10">Проходы ничего не дали.</p>
     </template>
     <div v-else-if="mode === 'each'" class="lo-each tw:[.lo-bar+&]:border-t tw:[.lo-bar+&]:border-t-border tw:flex tw:flex-col tw:max-h-640 tw:overflow-auto">

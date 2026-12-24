@@ -59,6 +59,8 @@ export function pathIn(el: Element, root: Element): string | undefined {
  */
 export function cssLocator(el: Element): string {
   const d = dialogScope(el)
+  // (the dialog itself: found by its title — there is no path to it inside it)
+  if (d?.root === el) return d.code
   const root = d?.root ?? document
   const c = `${cssOf(el, root)}${typable(el) ? EDITABLE : ''}`
   const all = [...root.querySelectorAll(c)]

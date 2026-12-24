@@ -10,7 +10,7 @@ const HIDE_AFTER_MS = 150
 const C = LINK_STATUS_MARK
 const PAGE = `<!doctype html><meta charset="utf-8"><style>
 html,body{margin:0;background:transparent;overflow:hidden}
-#b{display:inline-block;box-sizing:border-box;padding:3px 8px;font:12px/16px "Segoe UI",system-ui,sans-serif;color:${C.text};background:${C.bg};border:1px solid ${C.line};border-radius:4px 4px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#b{display:inline-block;box-sizing:border-box;padding:3px 8px;font:12px/16px "Segoe UI",system-ui,sans-serif;color:${C.text};background:${C.bg};border:1px solid ${C.line};border-radius:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style><div id="b"></div><script>
 window.show = (text, max) => { const b = document.getElementById('b'); b.style.maxWidth = max + 'px'; b.textContent = text; const r = b.getBoundingClientRect(); return [Math.ceil(r.width), Math.ceil(r.height)] }
 </script>`

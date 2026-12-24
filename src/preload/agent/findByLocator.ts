@@ -1,5 +1,6 @@
 import { parseLocator, type LocatorStep } from '../../shared/browser/locator'
 import { HIDDEN, nameOf, roleOf, visible } from '../recorder/domText'
+import { queryCss } from './queryCss'
 
 /**
  * The elements a locator leads to, as Playwright would find them (near enough): the steps of the locator page_look
@@ -42,7 +43,7 @@ const STEPS: { [B in LocatorStep['by']]: (roots: ParentNode[], s: Step<B>) => El
   label: (roots, s) => all(roots, 'input, textarea, select, [contenteditable], [role="textbox"], [role="combobox"], [aria-label]').filter((e) => same(fieldLabel(e), s.text, s.exact)),
   placeholder: (roots, s) => all(roots, '[placeholder]').filter((e) => same(e.getAttribute('placeholder') ?? '', s.text)),
   testid: (roots, s) => all(roots, '[data-testid], [data-test-id], [data-qa]').filter((e) => ('re' in s ? new RegExp(s.re).test(testIdOf(e)) : testIdOf(e) === s.id)),
-  css: (roots, s) => all(roots, s.css),
+  css: (roots, s) => roots.flatMap((r) => queryCss(r, s.css)),
   nth: (roots, s) => {
     const e = s.n < 0 ? roots[roots.length + s.n] : roots[s.n]
     return e instanceof Element ? [e] : []

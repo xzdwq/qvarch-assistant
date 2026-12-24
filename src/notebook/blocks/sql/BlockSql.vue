@@ -20,6 +20,7 @@ import DbConnections from './DbConnections.vue'
 import SqlLibrary from './SqlLibrary.vue'
 import MenuButton, { type MenuItem } from '@renderer/components/MenuButton.vue'
 import DataGrid from '@renderer/components/DataGrid.vue'
+import GridWrapButton from '@renderer/components/GridWrapButton.vue'
 import { useGrid } from '@renderer/lib/grid'
 import SqlEr from './er/SqlEr.vue'
 import HeightGrip from '../../ui/HeightGrip.vue'
@@ -123,6 +124,8 @@ const open = useFold(() => `${props.path}#${key.value}#result`, true)
 const table = computed(() => run.value?.table)
 const grid = useGrid(table, () => title.value || parts.value.info.name || 'Результат', undefined, () => parts.value.info.hide)
 const { selCount, copied, exportItems } = grid
+/** The cells' text wrapped (kept per block, as the fold is — how it is looked at, not the note's text). */
+const wrap = useFold(() => `${props.path}#${key.value}#wrap`, false)
 
 // ---------- the plan ----------
 const plan = computed(() => run.value?.plan)
@@ -214,6 +217,7 @@ const planItems = computed<MenuItem[]>(() => [
           <span class="grow tw:flex-1"></span>
           <span v-if="copied" class="muted tw:text-muted tw:overflow-hidden tw:text-ellipsis">скопировано</span>
           <span v-else-if="selCount > 1" class="muted tw:text-muted tw:overflow-hidden tw:text-ellipsis" title="Ctrl+C — копировать (в Excel — по столбцам)">выделено {{ selCount }}</span>
+          <GridWrapButton v-if="open" v-model="wrap" />
           <MenuButton icon="download" title="Строки результата: скопировать или сохранить в Excel / CSV" :width="240" :items="exportItems" />
         </template>
         <template v-else-if="plan">
@@ -226,7 +230,7 @@ const planItems = computed<MenuItem[]>(() => [
       </div>
       <template v-if="open">
         <p v-if="run.error" class="bs-err tw:m-0 tw:text-down-fg tw:text-[12.5px] tw:whitespace-pre-wrap tw:py-6 tw:px-10">{{ run.error }}</p>
-        <DataGrid v-if="table" :grid="grid" :max-height="resH" />
+        <DataGrid v-if="table" :grid="grid" :max-height="resH" :wrap="wrap" />
         <div v-if="plan" class="bs-plan tw:pt-6 tw:pr-8 tw:pb-8 tw:pl-8 tw:overflow-y-auto" :style="resH ? { maxHeight: `${resH}px` } : undefined">
           <ul v-if="plan.findings.length" class="finds tw:mt-0 tw:mr-0 tw:mb-8 tw:ml-0 tw:p-0 tw:[list-style:none]">
             <li class="tw:flex tw:items-baseline tw:gap-6 tw:py-2 tw:px-0 tw:text-[12.5px]" v-for="(f, i) in plan.findings" :key="i" :class="f.level"><Icon :name="f.level === 'warn' ? 'zap' : 'list'" :size="12" />{{ f.text }}</li>

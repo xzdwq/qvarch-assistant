@@ -20,16 +20,22 @@ import { linkPreviews } from '../browser/linkPreview'
 import { PageActions } from '../browser/pageActions'
 import { probePerf } from '../browser/perfProbe'
 import type { Browser } from '../browser'
+import type { AppHost } from '../extensions/appHost'
+import { makeAppHost } from '../extensions/makeAppHost'
 
 /** The window's work that may take long (a note's run: its tests, its loops) — waited for up to half an hour. */
 // (`report` waits for a run of the note going on — a few minutes at most)
 // (`approve` waits for the person's answer to an agent's risky step)
 const LONG_OPS: ReadonlySet<string> = new Set(['run', 'cron', 'report', 'approve'])
+/** What a person answers when they come back to it (an extension's form) is waited for this long. */
+const PERSON_WAIT_MS = 24 * 60 * 60_000
 
 /** What the agents' runner takes from here: the server (turn tokens), what the tools are made of. */
 export interface McpHost {
   mcp: Mcp
   toolCtx: ToolCtx
+  /** The app as the browser's extensions use it (its AI is set where the agents are). */
+  extHost: AppHost
 }
 /**
  * AI assistants (MCP): the server and its tools; the notes' part is done by the window (where the editor holds the
@@ -42,6 +48,7 @@ export function registerMcpIpc(app: AppContext, crons: CronSchedule): McpHost {
     return !!w
   }, 'Окно Qvarch закрыто — откройте приложение')
   listen('mcpReply', (_e, id, ok, value) => asker.settle(String(id), ok, value))
+  listen('mcpReady', () => asker.windowReady())
   /** The window asked to do something with the notes; its answer (a run may take long — tests; the rest — seconds). */
   const askWindow = <T>(op: string, args: Record<string, unknown>): Promise<T> => asker.ask<T>(op, args, LONG_OPS.has(op) ? 30 * 60_000 : 60_000)
   /**
@@ -58,7 +65,7 @@ export function registerMcpIpc(app: AppContext, crons: CronSchedule): McpHost {
     tree: () => app.vault.tree(),
     mkdir: (dir, name) => app.vault.create(dir, 'folder', name),
     issue: (key) => app.jira.issue(key),
-    fetchIssue: (key) => app.jira.fetchIssue(key),
+    issueNow: (key) => app.jira.issueNow(key),
     issueComments: (key) => app.jira.comments(key),
     findIssues: (q) => app.jira.find(q, 0, 20).items,
     day: (d) => app.store.day(d),
@@ -116,6 +123,8 @@ export function registerMcpIpc(app: AppContext, crons: CronSchedule): McpHost {
       },
     },
   }
+  const extHost = makeAppHost(app, toolCtx, (op, args, signal) => asker.askKept(op, args, PERSON_WAIT_MS, signal))
+  app.browser?.extensions.useApp(extHost)
   const mcp: Mcp = new Mcp(app.store.root, (): McpTool[] => qvarchTools(toolCtx), electronApp.getVersion())
   void mcp.restart()
   electronApp.on('will-quit', () => mcp.stop())
@@ -126,7 +135,7 @@ export function registerMcpIpc(app: AppContext, crons: CronSchedule): McpHost {
     const install = MCP_INSTALLERS[client === 'desktop' ? 'desktop' : 'code']
     return install(mcp.info())
   })
-  return { mcp, toolCtx }
+  return { mcp, toolCtx, extHost }
 }
 
 type McpServerInfo = ReturnType<Mcp['info']>

@@ -21,6 +21,8 @@ export type ScrollTo = (typeof SCROLL_TO)[number]
 
 /** Main → page: what to do (a locator — as page_look writes it, or plain text on the page). */
 export type PageAgentCmd =
+  /** Whether the page answers at all (busy with a script, it does not). */
+  | { op: 'here' }
   /** The page (or a part: `within`) as structured text; `each` — the elements found, one record each. */
   | { op: 'read'; within?: string; each?: string }
   /** An element brought into view: where to point at it (its middle), and what covers it there, if anything. */
@@ -83,6 +85,7 @@ export interface PageScrolled {
 
 /** The page's answer to each command. */
 export interface PageAgentAnswers {
+  here: { ok: true }
   read: { text: string }
   target: PageTarget
   focus: { what: string; chose?: string }

@@ -172,7 +172,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
         @auxclick.prevent="onAux($event, b)"
         @contextmenu.prevent.stop="itemMenu(b)"
       >
-        <Icon v-if="b.children" name="folder" :size="13" class="tw:flex-none tw:text-warn" /><img v-else-if="b.icon && !badIcon.has(b.id)" class="tw:flex-none tw:w-14 tw:h-14" :src="b.icon" alt="" draggable="false" @error="badIcon.add(b.id)" /><Icon v-else name="globe" :size="13" class="tw:flex-none tw:text-muted" />
+        <Icon v-if="b.children" name="folder" :size="13" class="tw:flex-none tw:text-warn" /><img v-else-if="b.icon && !badIcon.has(b.icon)" class="tw:flex-none tw:w-14 tw:h-14" :src="b.icon" alt="" draggable="false" @error="badIcon.add(b.icon!)" /><Icon v-else name="globe" :size="13" class="tw:flex-none tw:text-muted" />
         <!-- (the title as wide as it is — the size is told by it — cut when the window is narrower) -->
         <span class="t tw:min-w-0 tw:truncate">{{ b.title || b.url }}</span>
         <Icon v-if="b.children" name="chevronRight" :size="11" class="tw:flex-none tw:ml-auto tw:text-muted" />

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Bookmark, BrowserTab } from '../../src/shared/browser'
-import { bookmarkPath, changeBookmark, findBookmark, folderTreeRows, flatBookmarks, insertBookmark, parentOfBookmark, withoutBookmarks, withTabIcons } from '../../src/shared/browser/bookmarkTree'
+import { bookmarkPath, changeBookmark, findBookmark, folderOrBar, folderTreeRows, flatBookmarks, insertBookmark, parentOfBookmark, sameSite, shutAround, withFolderShut, withoutBookmarks, withTabIcons } from '../../src/shared/browser/bookmarkTree'
 
 /** A bar: a page, a folder (a page, a folder inside it with a page), another page. */
 const tree = (): Bookmark[] => [
@@ -62,6 +62,20 @@ describe('the bookmarks tree', () => {
     expect(flatBookmarks(tree(), 10).map((b) => b.id)).toEqual(['a', 'b', 'c', 'd'])
     expect(flatBookmarks(tree(), 2).map((b) => b.id)).toEqual(['a', 'b'])
   })
+  it('the remembered place: a folder still there, else the bar; its way in opened, other shut folders kept', () => {
+    expect(folderOrBar(tree(), 'g')).toBe('g')
+    // (gone, a page, the bar itself)
+    expect(['none', 'a', ''].map((id) => folderOrBar(tree(), id))).toEqual(['', '', ''])
+    expect(shutAround(tree(), ['f', 'x'], 'g')).toEqual(['x'])
+    // the chosen folder itself may stay shut
+    expect(shutAround(tree(), ['f', 'g'], 'f')).toEqual(['f', 'g'])
+    expect(shutAround(tree(), ['f'], '')).toEqual(['f'])
+  })
+  it('a folder shut or opened is remembered once; deleted ones forgotten', () => {
+    expect(withFolderShut(tree(), ['g'], 'f', true)).toEqual(['g', 'f'])
+    expect(withFolderShut(tree(), ['f', 'g'], 'f', true)).toEqual(['g', 'f'])
+    expect(withFolderShut(tree(), ['f', 'gone'], 'f', false)).toEqual([])
+  })
   it('a bookmark without an icon takes it from a tab of its page; nothing new — none', () => {
     const tab = (url: string, favicon?: string) => ({ id: url, url, title: '', loading: false, canBack: false, canFwd: false, zoom: 100, favicon }) as BrowserTab
     const next = withTabIcons(tree(), [tab('https://c.test/', 'data:image/png;base64,AA'), tab('https://d.test/')])
@@ -76,5 +90,14 @@ describe('the bookmarks tree', () => {
     const none = withTabIcons(fixed!, [tab('https://c.test/', '')])
     expect(findBookmark(none!, (b) => b.id === 'c')?.icon).toBeUndefined()
     expect(withTabIcons(fixed!, [tab('https://c.test/')])).toBeUndefined()
+  })
+  it('led elsewhere by its address: the icon is taken on its own site only; another page of the site — for one with none', () => {
+    const tab = (url: string, favicon: string, from?: string) => ({ id: url, url, title: '', favicon, from }) as BrowserTab
+    const wrong = [{ id: 'a', title: 'A', url: 'https://a.test/', icon: 'data:image/png;base64,ZZ' }]
+    expect(withTabIcons(wrong, [tab('https://sso.test/login', 'data:image/png;base64,SS', 'https://a.test/')])).toBeUndefined()
+    expect(withTabIcons(wrong, [tab('https://a.test/other', 'data:image/png;base64,AA')])).toBeUndefined()
+    expect(withTabIcons(wrong, [tab('https://a.test/home', 'data:image/png;base64,AA', 'https://a.test/')])?.[0].icon).toBe('data:image/png;base64,AA')
+    expect(withTabIcons([{ id: 'a', title: 'A', url: 'https://a.test/' }], [tab('https://b.test/', 'data:image/png;base64,BB'), tab('https://a.test/x', 'data:image/png;base64,AA')])?.[0].icon).toBe('data:image/png;base64,AA')
+    expect([sameSite('about:blank', 'about:blank'), sameSite('https://a.test/x', 'https://a.test/'), sameSite('https://a.test', 'https://b.test')]).toEqual([false, true, false])
   })
 })

@@ -1,5 +1,5 @@
 import { selectorOf, UI, xpathTest } from '../../shared/browser/uiKits'
-import { FIELDS, fieldsIn, hasExact, ownText, q, textOf, visible, xq } from './domText'
+import { FIELDS, fieldsIn, hasExact, holdingField, ownText, q, textOf, visible, xq } from './domText'
 
 /** Locators by what a person sees around an element: a field's label, its row's label, a table row, a dialog, a menu. */
 
@@ -77,7 +77,7 @@ export function rowFieldLocator(el: Element): string | undefined {
   // looked for where the field is: its dialog (by the dialog's title) — not over the whole page, where a table under
   // the dialog may have the same words in its header and a number counted at recording means nothing at a replay
   const d = dialogScope(el)
-  const rows = [...(d?.root ?? document).querySelectorAll(sel)].filter((x) => visible(x) && hasExact(x, r.raw) && x.querySelector(FIELDS))
+  const rows = [...(d?.root ?? document).querySelectorAll(sel)].filter((x) => holdingField().has(x) && visible(x) && hasExact(x, r.raw))
   const k = rows.indexOf(r.row)
   if (k < 0) return undefined
   const wrap = el.closest(UI.field)

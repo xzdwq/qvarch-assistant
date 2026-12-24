@@ -1,3 +1,5 @@
+import type { TaskNow } from '../extensions/appHost'
+import { fieldIds, lastStatusChange, pickField, type JiraField } from './issueNow'
 import { JIRA_KEY, type JiraComment, type JiraFacets, type JiraIssue, type JiraListItem, type JiraListQuery, type JiraState, type JiraVersion } from '../../shared/jira'
 import { JiraApi } from './jiraApi'
 import { JiraAuth } from './jiraAuth'
@@ -8,6 +10,11 @@ import { JiraSignIn } from './jiraSignIn'
 import { JiraStorage, type JiraCache } from './jiraStorage'
 
 const SYNC_MS = 10 * 60_000
+/** Only a task's key or number goes into an address. */
+function checkKeyOrId(v: string): void {
+  if (!JIRA_KEY.test(v) && !/^\d{1,12}$/.test(v)) throw new Error(`Не ключ задачи: ${v}`)
+}
+
 /** Every task of the projects that is not done (a safety cap only). */
 const ALL_LIMIT = 5000
 /** The releases are asked again after this long. */
@@ -109,18 +116,40 @@ export class Jira {
     return this.cache.issues.find((i) => i.key === key)
   }
   /**
-   * A task from Jira now — one the sync does not keep (done, of another project); none — no such task or no access.
-   * Not cached: the sync's list stays its own.
+   * A task as it is in Jira at this moment, by its key or number, with its last change of status; Jira does not
+   * answer — as the sync knew it (`stale`); none — no such task.
    */
-  async fetchIssue(key: string): Promise<JiraIssue | undefined> {
-    if (!JIRA_KEY.test(key) || !this.state().connected) return undefined
-    const { fields, toIssue } = await this.issueMapping()
-    return (await this.api.search(`key = ${key}`, fields, 1, toIssue))[0]
+  async issueNow(keyOrId: string): Promise<TaskNow | undefined> {
+    checkKeyOrId(keyOrId)
+    try {
+      this.needConnection()
+      const { fields, toIssue } = await this.issueMapping()
+      const r = await this.api.issueNow(keyOrId, fields, true)
+      const statusChange = lastStatusChange(r?.changelog, this.cache.account?.accountId)
+      return r && { ...toIssue(r.key, r.fields), ...(statusChange ? { statusChange } : {}) }
+    } catch (e) {
+      const known = this.issue(keyOrId)
+      if (!known) throw e
+      return { ...known, stale: true }
+    }
+  }
+  /** Any field of a task by its name or id, as Jira has it now (empty — null). */
+  async fieldNow(keyOrId: string, field: string): Promise<unknown> {
+    checkKeyOrId(keyOrId)
+    this.needConnection()
+    const ids = fieldIds((this.fieldsCache ??= await this.api.fields()), field)
+    const r = await this.api.issueNow(keyOrId, ids, false)
+    if (!r) throw new Error(`Нет задачи ${keyOrId}`)
+    return pickField(ids, r.fields)
+  }
+  private fieldsCache?: JiraField[]
+  private needConnection(): void {
+    if (!this.state().connected) throw new Error('Jira не подключена')
   }
   /** A task's latest comments from Jira now, oldest first (throws when Jira is not reachable — the reader is told why). */
   async comments(key: string): Promise<{ list: JiraComment[]; total: number }> {
     if (!JIRA_KEY.test(key)) throw new Error(`Не ключ задачи: ${key}`)
-    if (!this.state().connected) throw new Error('Jira не подключена')
+    this.needConnection()
     return this.api.comments(key, COMMENTS_MAX)
   }
   /** A page of the open tasks that match a search — by project, then due date and state; without the descriptions. */

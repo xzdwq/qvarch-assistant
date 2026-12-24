@@ -1,5 +1,6 @@
-import type { OnBeforeSendHeadersListenerDetails, Session, WebContents } from 'electron'
+import type { OnBeforeRequestListenerDetails, OnBeforeSendHeadersListenerDetails, Session, WebContents } from 'electron'
 import { runsBackground, sitesMatch, type BrowserExtension } from '../../shared/extensions/model'
+import { DoneWatch } from './doneWatch'
 import { filterCheck, isTrafficStage, passTraffic, trafficFilter, type TrafficDecision, type TrafficInfo, type TrafficStage, type TrafficStep } from '../../shared/extensions/traffic'
 
 /** How long a background may think over one request (then: strict — stopped, else — let through as it was). */
@@ -16,6 +17,8 @@ export interface TrafficDeps {
   list(): readonly BrowserExtension[]
   running(extId: string): boolean
   call(extId: string, handler: string, info: TrafficInfo, ms: number): Promise<unknown>
+  /** A request done told to a background's handler. */
+  told(extId: string, handler: string, info: TrafficInfo): void
   /** A page's tab (none — not a tab's: a worker's, the browser's own). */
   tabOf(wc: WebContents | undefined): string | undefined
 }
@@ -24,6 +27,9 @@ export type BaseHeaders = (d: OnBeforeSendHeadersListenerDetails) => Record<stri
 
 /** The fields of a request every stage of Chromium's gives. */
 type Details = { id: number; url: string; method: string; resourceType: string; webContents?: WebContents }
+
+/** The page or the frame a request is of (none — not a page's: a worker's). */
+const askedBy = (d: Pick<OnBeforeRequestListenerDetails, 'frame' | 'webContents'>): string | undefined => d.frame?.url || (d.webContents && !d.webContents.isDestroyed() ? d.webContents.getURL() : '') || undefined
 
 /**
  * The browser's traffic through its extensions: one listener per stage on the profile's session (Chromium takes one
@@ -35,7 +41,19 @@ type Details = { id: number; url: string; method: string; resourceType: string; 
 export class TrafficGate {
   private readonly handlers = new Map<string, Handler[]>()
 
-  constructor(private readonly deps: TrafficDeps) {}
+  /** The requests some extension hears of once done. */
+  private readonly done: DoneWatch<WebContents>
+
+  constructor(private readonly deps: TrafficDeps) {
+    this.done = new DoneWatch<WebContents>(
+      () =>
+        this.deps
+          .list()
+          .filter((x) => x.on)
+          .flatMap((x) => (this.handlers.get(x.id) ?? []).filter((h) => h.stage === 'done').map((h) => ({ sites: x.sites, takes: h.takes, send: (info) => this.deps.told(x.id, h.id, info) }))),
+      (wc) => this.deps.tabOf(wc),
+    )
+  }
 
   /** A background's handlers now (its word checked). */
   setHandlers(extId: string, raw: unknown): void {
@@ -62,7 +80,11 @@ export class TrafficGate {
 
   /** The gate put onto the session's stages. */
   wire(ses: Session, base: BaseHeaders): void {
+    ses.webRequest.onCompleted((d) => this.done.completed(d))
+    ses.webRequest.onBeforeRedirect((d) => this.done.redirected(d))
+    ses.webRequest.onErrorOccurred((d) => this.done.failed(d.id))
     ses.webRequest.onBeforeRequest((d, cb) => {
+      this.done.started({ ...d, page: askedBy(d) })
       void this.pass('request', d, {}).then((r) => cb(r.cancel ? { cancel: true } : r.redirect ? { redirectURL: r.redirect } : {}))
     })
     ses.webRequest.onBeforeSendHeaders((d, cb) => {

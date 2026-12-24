@@ -1,8 +1,8 @@
 import { DAILY_DIR, dailyNoteName, dailyNotePath, dailyNoteText, isDayKey } from '../../notebook/domain/dailyNote'
 import { dayKey } from '../../shared/timeline'
-import { filesOf, type VaultNode } from '../../shared/vault'
+import { filesOf } from '../../shared/vault'
 import { propsOf, propText, withProp, type PropValue } from '../../shared/notebook/noteProps'
-import { fieldOf, parseQuery, queryColumns, runQuery, type QueryNote } from '../../shared/notebook/noteQuery'
+import { fieldOf, notesOfTree, parseQuery, queryColumns, runQuery } from '../../shared/notebook/noteQuery'
 import { EXPORT_FORMATS, isExportFormat } from '../../shared/notebook/noteExport'
 import type { McpTool } from '../mcp'
 import type { ToolModule } from './toolModule'
@@ -17,22 +17,6 @@ import { toolDoc } from '../../shared/agent/spec/toolDoc'
 
 const PATH = NOTE_PATH
 
-/** The notes as collections see them (the tree's facts: properties, tags). */
-function queryNotes(nodes: readonly VaultNode[]): QueryNote[] {
-  const out: QueryNote[] = []
-  const walk = (ns: readonly VaultNode[]) => {
-    for (const n of ns) {
-      if (n.dir) walk(n.children ?? [])
-      else if (!n.board && n.path.endsWith('.md')) {
-        const props = n.props ?? {}
-        const fromProps = Array.isArray(props.tags) ? props.tags : []
-        out.push({ path: n.path, name: n.name, mtime: n.mtime, ctime: n.ctime, props, tags: [...new Set([...(n.tags ?? []), ...fromProps].map((t) => t.toLowerCase()))] })
-      }
-    }
-  }
-  walk(nodes)
-  return out
-}
 /** A JSON value as a property's (null — taken away). */
 function propValueOf(v: unknown): PropValue | undefined {
   if (v === null || v === undefined) return undefined
@@ -88,7 +72,7 @@ export function knowledgeTools(c: ToolCtx): McpTool[] {
       },
       run: async (a) => {
         const q = parseQuery(str(a.query, 'query', 4000))
-        const found = runQuery(q, queryNotes(c.tree()), dayKey(Date.now()))
+        const found = runQuery(q, notesOfTree(c.tree()), dayKey(Date.now()))
         if (!found.length) return 'Нет заметок под условия'
         const cols = queryColumns(q, found)
         return found.map((n) => `${n.path}${cols.length ? ' — ' : ''}${cols.map((k) => `${k}: ${propText(fieldOf(n, k) ?? '')}`).join('; ')}`).join('\n')

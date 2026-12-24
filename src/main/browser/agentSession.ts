@@ -24,6 +24,8 @@ const BUTTON_BITS: Record<MouseButton, number> = { left: 1, right: 2, middle: 4 
 const ELECTRON_KEYS: Record<string, string> = { ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', ' ': 'Space' }
 const MODIFIER_BITS: ReadonlyArray<[number, 'alt' | 'control' | 'meta' | 'shift']> = [[1, 'alt'], [2, 'control'], [4, 'meta'], [8, 'shift']]
 
+/** The protocol's answer waited for this long: a page busy with its script gives none, the action would stand with it. */
+const COMMAND_MS = 10_000
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 /** A page never shown gets a screen's size (unseen: it stays hidden) — so its elements have places to be pressed at. */
@@ -82,7 +84,7 @@ export class AgentSession {
     this.wc.on('did-start-navigation', this.onNav)
     try {
       this.dbg = this.host.cdp.use(this.tab, 'agent')
-      await this.dbg.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true })
+      await this.send('Emulation.setFocusEmulationEnabled', { enabled: true })
       this.stopNet = this.host.cdp.listen('agent', (t, method, p) => t === this.tab && this.onNet(method, p))
       await this.host.cdp.networkOn(this.tab, 'agent')
     } catch {
@@ -108,7 +110,7 @@ export class AgentSession {
     if (going) going.count--
     // (another action goes on in the page: what they share is put back by the last one)
     if (this.goingHere() || !this.pageThere()) return
-    if (this.dbg) await this.dbg.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: false }).catch(() => undefined)
+    if (this.dbg) await this.send('Emulation.setFocusEmulationEnabled', { enabled: false }).catch(() => undefined)
     // (begun or gone while the page answered)
     if (this.goingHere() || !this.pageThere()) return
     AgentSession.going.delete(this.wc)
@@ -148,8 +150,20 @@ export class AgentSession {
     return askPage(this.wc, cmd, ms)
   }
 
+  /** A command of the protocol; no answer in time — gone on without it (the input is in the page's queue all the same). */
+  private async send(method: string, params: Record<string, unknown>): Promise<unknown> {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const late = new Promise<void>((done) => {
+      timer = setTimeout(() => done(), COMMAND_MS)
+    })
+    try {
+      return await Promise.race([this.dbg!.sendCommand(method, params), late])
+    } finally {
+      clearTimeout(timer)
+    }
+  }
   private mouse(type: string, x: number, y: number, extra: Record<string, unknown> = {}): Promise<unknown> {
-    return this.dbg!.sendCommand('Input.dispatchMouseEvent', { type, x, y, ...extra })
+    return this.send('Input.dispatchMouseEvent', { type, x, y, ...extra })
   }
   /** The pointer moved to a point of the viewport (CSS px) — what is under it is hovered. */
   async move(x: number, y: number): Promise<void> {
@@ -173,8 +187,8 @@ export class AgentSession {
   async key(k: KeyPress): Promise<void> {
     if (this.dbg) {
       const base = { key: k.key, code: k.code, windowsVirtualKeyCode: k.keyCode, nativeVirtualKeyCode: k.keyCode, modifiers: k.modifiers }
-      await this.dbg.sendCommand('Input.dispatchKeyEvent', { type: k.text ? 'keyDown' : 'rawKeyDown', ...base, ...(k.text ? { text: k.text, unmodifiedText: k.text } : {}) })
-      await this.dbg.sendCommand('Input.dispatchKeyEvent', { type: 'keyUp', ...base })
+      await this.send('Input.dispatchKeyEvent', { type: k.text ? 'keyDown' : 'rawKeyDown', ...base, ...(k.text ? { text: k.text, unmodifiedText: k.text } : {}) })
+      await this.send('Input.dispatchKeyEvent', { type: 'keyUp', ...base })
       return
     }
     const keyCode = ELECTRON_KEYS[k.key] ?? k.key
@@ -190,8 +204,8 @@ export class AgentSession {
   /** The page as a picture by the protocol (it draws a hidden page too); none — the protocol is not ours. */
   async screenshot(): Promise<Buffer | undefined> {
     if (!this.dbg) return undefined
-    const r = (await this.dbg.sendCommand('Page.captureScreenshot', { format: 'png' })) as { data?: string }
-    return r.data ? Buffer.from(r.data, 'base64') : undefined
+    const r = (await this.send('Page.captureScreenshot', { format: 'png' })) as { data?: string } | undefined
+    return r?.data ? Buffer.from(r.data, 'base64') : undefined
   }
   /** CSS px of the viewport → Electron's input points (the page's zoom applied). */
   private dip(x: number, y: number): { x: number; y: number } {

@@ -23,6 +23,7 @@ import { startMcpBridge } from '../lib/mcpBridge'
 import { startShellApprovals } from '../lib/shellApprovals'
 import { startNoteSource } from '../lib/noteRunAccess'
 import ShellApprovalDialog from '../components/ShellApprovalDialog.vue'
+import ExtFormDialog from '../components/extForm/ExtFormDialog.vue'
 import { startChat } from '../lib/chat'
 import { startAgents } from '../lib/agentTurns'
 import { startHarnessDriver } from '../lib/harness/harnessDriver'
@@ -201,6 +202,7 @@ async function reloadApp(): Promise<void> {
 
     <SeriesAsk />
     <ShellApprovalDialog />
+    <ExtFormDialog />
     <!--
       the window's blocks, rounded, on its darker ground: the agent panel docked on its side (over the screen — moved to
       the page's body), and the work column — the sections, the terminal's panel under them (never under the chats)

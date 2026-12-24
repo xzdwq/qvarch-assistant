@@ -1,5 +1,6 @@
 import { EDITABLE, pathIn, sigOf, typable } from './cssPath'
-import { HIDDEN, q, reSrc, textOf, visible } from './domText'
+import { q, reSrc, textOf, visible, withText } from './domText'
+import { perLook } from './oneLook'
 
 /** Locators by what the app's authors gave an element to be found by (its test id), and by the record it is in. */
 
@@ -25,16 +26,36 @@ export function testIdHolder(el: Element): { holder: Element; attr: string; valu
     }
   return undefined
 }
+/** The page's leaves with words that may tell a record from its likes. */
+const tellingLeaves = perLook(() =>
+  [...document.querySelectorAll('*')].flatMap((e) => {
+    const t = e.children.length ? '' : textOf(e, 60)
+    return t.length >= 2 && !/^\d{1,3}$/.test(t) && visible(e) ? [{ e, t }] : []
+  }),
+)
 /** A text of a container's own (a leaf's: a record's code, its name) — the words that tell it from its likes. */
 function textsIn(c: Element, not: Element): string[] {
-  const out: string[] = []
-  for (const e of c.querySelectorAll('*')) {
-    if (out.length >= 12 || e.children.length || e.matches(HIDDEN) || not.contains(e) || !visible(e)) continue
-    const t = textOf(e, 60)
-    if (t.length >= 2 && !/^\d{1,3}$/.test(t) && !out.includes(t)) out.push(t)
+  const out = new Set<string>()
+  for (const { e, t } of tellingLeaves()) {
+    if (out.size >= 12) break
+    if (c !== e && c.contains(e) && !not.contains(e)) out.add(t)
+  }
+  return [...out]
+}
+/** The visible elements alike by their kind (sigOf). */
+const alike = perLook((sig: string) => new Set([...document.querySelectorAll(sig)].filter(visible)))
+/** Those of them with something at a place inside (a path from themselves). */
+const alikeWith = perLook((sig: string, path: string) => new Set([...alike(sig)].filter((p) => p.querySelector(path))))
+/** Those of them with a leaf of this text inside (looked for from the leaves up: likes lie one in another). */
+const alikeHolding = perLook((sig: string, text: string) => {
+  const peers = alike(sig)
+  const out = new Set<Element>()
+  for (const leaf of withText(text, 60)) {
+    if (leaf.children.length) continue
+    for (let p = leaf.parentElement; p; p = p.parentElement) if (peers.has(p)) out.add(p)
   }
   return out
-}
+})
 /**
  * An element with nothing of its own to be found by (no label, no words — a field of a record, an icon) found by its
  * record: the nearest container repeated on the page (records, rows, cards alike) told from its likes by its own words
@@ -45,8 +66,8 @@ export function anchoredLocator(el: Element, within?: (c: Element) => string | u
   let depth = 0
   for (let c = el.parentElement; c && c !== document.body && depth < 10; c = c.parentElement, depth++) {
     const sig = sigOf(c)
-    const peers = [...document.querySelectorAll(sig)].filter(visible)
-    if (peers.length < 2 || !peers.includes(c)) continue
+    const peers = alike(sig)
+    if (peers.size < 2 || !peers.has(c)) continue
     // the element inside the record: as one asked (its test id), else by its place there
     let tail = within?.(c)
     if (!within) {
@@ -57,8 +78,8 @@ export function anchoredLocator(el: Element, within?: (c: Element) => string | u
     const inner = (anchor: string) => `${anchor}${tail}`
     // its own words
     for (const t of textsIn(c, el)) {
-      const holders = peers.filter((p) => [...p.querySelectorAll('*')].some((e) => !e.children.length && textOf(e, 60) === t))
-      if (holders.length === 1 && holders[0] === c) return inner(`page.locator(${q(sig)}).filter({ has: page.getByText(${q(t)}, { exact: true }) })`)
+      const holders = alikeHolding(sig, t)
+      if (holders.size === 1 && holders.has(c)) return inner(`page.locator(${q(sig)}).filter({ has: page.getByText(${q(t)}, { exact: true }) })`)
     }
     // the one edited: fields one types into at the same place, the likes having none
     const ed = [...c.querySelectorAll('input, textarea')].find(typable)
@@ -67,15 +88,15 @@ export function anchoredLocator(el: Element, within?: (c: Element) => string | u
     if (et && et.attr === 'data-testid') {
       const { stem, numbered } = testIdOf(et.value)
       const kin = (p: Element) => [...p.querySelectorAll(`[data-testid^="${CSS.escape(stem)}"]`)].filter((e) => (numbered ? testIdOf(e.getAttribute('data-testid')!).stem === stem : e.getAttribute('data-testid') === et.value))
-      const holders = peers.filter((p) => kin(p).some((h) => [...h.querySelectorAll('input, textarea'), h].some(typable)))
       const code = `page.getByTestId(${numbered ? `/^${reSrc(stem)}[-_]\\d+$/` : q(et.value)}).locator(${q(`input${EDITABLE}, textarea${EDITABLE}`)})`
-      if (holders.length === 1 && holders[0] === c) return inner(`page.locator(${q(sig)}).filter({ has: ${code} })`)
+      const edited = (p: Element) => kin(p).some((h) => [...h.querySelectorAll('input, textarea'), h].some(typable))
+      if (edited(c) && ![...peers].some((p) => p !== c && edited(p))) return inner(`page.locator(${q(sig)}).filter({ has: ${code} })`)
     }
     const edRel = ed && pathIn(ed, c)
     if (edRel) {
       const sel = `${edRel}${EDITABLE}`
-      const holders = peers.filter((p) => p.querySelector(sel))
-      if (holders.length === 1 && holders[0] === c) return inner(`page.locator(${q(sig)}).filter({ has: page.locator(${q(sel)}) })`)
+      const holders = alikeWith(sig, sel)
+      if (holders.size === 1 && holders.has(c)) return inner(`page.locator(${q(sig)}).filter({ has: page.locator(${q(sel)}) })`)
     }
   }
   return undefined

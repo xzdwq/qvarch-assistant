@@ -14,7 +14,7 @@ import { isHeld, postMessage, roomOf, showRoom, talkOf } from './chat'
 import { parseChatLink } from '@shared/notebook/links'
 import { authorName } from '@shared/transport/chat'
 import { itemReport, noteRunsLoaded as runsLoaded, noteTextOf as textOf } from './noteRunAccess'
-import { serveOps } from './serveOps'
+import { serveOps } from '@shared/serveOps'
 import { snapshotNow } from './agent/appContextSources'
 import { navigateTo, type NavTarget } from './agent/navigate'
 import { askApproval, dropApprovals } from './agent/approvals'
@@ -28,6 +28,7 @@ import { renameChat } from './chatActions'
 import { bindDoc, bindFolder, boundOf, isVaultFolder, unbindAll, unbindDoc, unbindFolder } from './agent/roomDocs'
 import { existingNote } from '@shared/agent/notePaths'
 import { isPanelMode } from '../app/browser/panels/browserPanels'
+import { extensionOps } from './extForms'
 import { doneOrWaiting, waitWords } from './runWaitWords'
 
 /**
@@ -269,6 +270,8 @@ const OPS: Record<string,(a: Record<string, unknown>) => Promise<unknown>> = {
   ...httpOps,
   // the notebook's boards (`board_*`): made with one's background, their texts measured
   ...boardOps,
+  // the browser extensions' (`ext.app`): their forms, a page made Markdown
+  ...extensionOps,
   /** A side panel of the browser shown (the check, the inspector): the section stays as it is. */
   async browserPanel(a) {
     if (!isPanelMode(a.mode)) throw new Error(`Нет панели «${String(a.mode)}»`)
@@ -291,4 +294,5 @@ export function startMcpBridge(): void {
   if (on) return
   on = true
   window.qa.onMcpCall(serveOps(OPS, (id, ok, v) => window.qa.mcpReply(id, ok, v)))
+  window.qa.mcpReady()
 }

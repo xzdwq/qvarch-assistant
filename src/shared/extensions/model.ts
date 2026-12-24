@@ -1,4 +1,5 @@
 import { siteMatch, type BrowserHook, type HookSearch } from '../hooks'
+import { isAppArea } from './appAreas'
 
 /**
  * The Браузер's extensions: each one the person's own, made in the app. Its parts, each optional: its sites' pages
@@ -36,6 +37,8 @@ export interface BrowserExtension {
    */
   strict: boolean
   search: HookSearch
+  /** The app's areas its background may use (`ext.app.<area>`); none — the app is closed to it. */
+  access: string[]
   /** Where the person put its buttons (a button's id → its place); none — where the extension puts it. */
   places: Record<string, ControlPlace>
   /**
@@ -64,6 +67,7 @@ export const newExtension = (id: string, site: string): BrowserExtension => ({
   background: '',
   strict: false,
   search: { on: false, query: '', regex: false, types: ['fetch', 'document'], maxMb: 20 },
+  access: [],
   places: {},
   keepOpen: '',
   folded: false,
@@ -85,6 +89,7 @@ const text = (v: unknown, fallback: string, max: number) => String(v ?? fallback
 /** An extension as saved: `patch` over `base`, every field checked (the window's word is not taken as is). */
 export function mergeExtension(base: BrowserExtension, patch: Partial<BrowserExtension>): BrowserExtension {
   const sites = Array.isArray(patch.sites) ? patch.sites : base.sites
+  const access = Array.isArray(patch.access) ? patch.access : (base.access ?? [])
   const places = patch.places && typeof patch.places === 'object' ? patch.places : base.places
   const search = { ...base.search, ...(patch.search ?? {}) }
   return {
@@ -97,6 +102,7 @@ export function mergeExtension(base: BrowserExtension, patch: Partial<BrowserExt
     background: text(patch.background, base.background, LIMITS.background),
     strict: patch.strict === undefined ? base.strict : !!patch.strict,
     search: { ...search, maxMb: Math.min(200, Math.max(1, Number(search.maxMb) || 20)) },
+    access: [...new Set(access.map(String))].filter(isAppArea),
     places: Object.fromEntries(Object.entries(places).filter(([k, p]) => k && isControlPlace(p))),
     keepOpen: patch.keepOpen === undefined ? (base.keepOpen ?? '') : pageUrl(patch.keepOpen),
     folded: patch.folded === undefined ? !!base.folded : !!patch.folded,

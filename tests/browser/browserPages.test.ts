@@ -11,6 +11,7 @@ vi.mock('electron', () => ({ app: { getPath: () => el.downloads, on: vi.fn() }, 
 
 const { TabCdp } = await import('../../src/main/browser/tabCdp')
 const { AgentSession } = await import('../../src/main/browser/agentSession')
+const { PageActions } = await import('../../src/main/browser/pageActions')
 const { PageLayout } = await import('../../src/main/browser/pageLayout')
 const { CheckTabs } = await import('../../src/main/browser/checkTabs')
 const { RequestRecorder } = await import('../../src/main/browser/requestRecorder')
@@ -83,6 +84,40 @@ describe("an AI agent's action on a page", () => {
     await two.close()
     expect([page.throttling, tab.dbg.has('agent'), page.debugger.isAttached()]).toEqual([true, false, false])
     expect(page.debugger.sent).toContain('Emulation.setFocusEmulationEnabled false')
+  })
+})
+
+describe('a page busy with a script of its own', () => {
+  const never = () => new Promise<never>(() => undefined)
+  it('a press does not wait for it for ever: gone on, the page put back', async () => {
+    vi.useFakeTimers()
+    try {
+      const { tab, page } = makeTab()
+      const s = await AgentSession.open({ cdp: cdp() } as unknown as BrowserHost, tab)
+      page.debugger.sendCommand = never
+      const done = s.click(1, 1, 'left', 1).then(() => s.close()).then(() => 'done')
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(await done).toBe('done')
+      expect(page.throttling).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+  it('an action, a script and a shot are refused at once, the reason said', async () => {
+    vi.useFakeTimers()
+    try {
+      const { tab, page } = makeTab()
+      const run = vi.fn(never)
+      Object.assign(page, { isLoading: () => false, send: vi.fn(), executeJavaScript: run, capturePage: run })
+      const actions = new PageActions({ tabs: new Map([['a', tab]]), wake: () => undefined, cdp: cdp() } as never, testDir('shots'))
+      const said = Promise.all([actions.eval('1', 'a'), actions.click('x', { tabId: 'a' }), actions.shot('a')].map((p) => p.catch((e: Error) => e.message)))
+      await vi.advanceTimersByTimeAsync(6000)
+      for (const m of await said) expect(m).toContain('Страница не ответила')
+      expect(run).not.toHaveBeenCalled()
+      expect(page.debugger.sent).toEqual([])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 

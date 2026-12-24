@@ -2,6 +2,7 @@ import { selectorOf, UI } from '../../shared/browser/uiKits'
 import { cssLocator } from './cssPath'
 import { countRole, countText, EDITORS, isEditor, labelOf, nameOf, q, reSrc, roleOf, textOf, visible } from './domText'
 import { dialogScope, fieldLocator, rowFieldLocator, rowLocator, scopeOf } from './fieldLocators'
+import { oneLook } from './oneLook'
 import { shadowHost, shadowLocator } from './shadowLocators'
 import { anchoredLocator, testIdHolder, testIdLocator } from './testIdLocators'
 
@@ -22,11 +23,13 @@ export function listFieldLocator(el: Element): { loc: string; onField: boolean }
 }
 /** The locator for an element, as code (never fails: the last resort is its CSS path). */
 export function locatorFor(el: Element): string {
-  try {
-    return shadowLocator(el) ?? locatorOf(el)
-  } catch {
-    return cssLocator(el)
-  }
+  return oneLook(() => {
+    try {
+      return shadowLocator(el) ?? locatorOf(el)
+    } catch {
+      return cssLocator(el)
+    }
+  })
 }
 /**
  * An editor (contenteditable) with no test id, no role and label: by its record, else as what it is — by its number

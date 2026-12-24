@@ -36,7 +36,8 @@ import { Reminders } from './tracker/reminders'
 import { Series } from './tracker/series'
 import { Vault } from './vault'
 import { Voice } from './voice'
-import { APP_ID, fixShortcut, Island } from './windows'
+import { fixShortcuts, setAppIdentity } from './app/startMenu'
+import { Island } from './windows'
 import { sweepRunTemp } from './process/runTemp'
 import { flushLaterWrites } from './laterWrite'
 import { FileUnreadable } from './fsAtomic'
@@ -68,7 +69,7 @@ if (!app.requestSingleInstanceLock()) {
   app.quit()
   process.exit(0)
 }
-app.setAppUserModelId(APP_ID)
+setAppIdentity()
 // the browser's Chromium switches and pages' sandbox — before the app is ready (the data folder is known by now)
 applyStartOptions(join(app.getPath('userData'), 'data'))
 allowDevToolsPasting()
@@ -85,7 +86,7 @@ const started = new Promise<void>((ok) => (windowUp = ok))
 app.on('second-instance', () => ctx.windows.showMain())
 
 app.whenReady().then(() => {
-  fixShortcut()
+  fixShortcuts()
   // the run processes' temp folders an earlier run of the app could not take away (it was killed): listed now,
   // removed once the window is up
   void sweepRunTemp({ after: started })

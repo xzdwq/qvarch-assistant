@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
 import { contextBridge } from 'electron'
+import type { LogLevel } from '../../shared/extensions/workerProtocol'
 import { askMain, onMain, sendMain } from '../pageIpc'
 
 /**
@@ -15,16 +16,22 @@ interface Link {
   listeners: Array<(msg: unknown) => void>
   clicks: Map<string, () => void>
   changes: Map<string, (value: number) => void>
+  /** A line for its extension's log. */
+  log: (level: LogLevel, text: string) => void
 }
 const links = new Map<string, Link>()
 
-/** A call of the page's script: its error into the page's console, never into the link. */
-function safely(fn: () => unknown, what: string): void {
+/** A call of the page's script: its error into the page's console and its extension's log, never into the link. */
+function safely(link: Link, fn: () => unknown, what: string): void {
+  const fail = (e: unknown) => {
+    console.error(`[расширение] ${what}:`, e)
+    link.log('error', `${what}: ${e instanceof Error ? e.message : String(e)}`)
+  }
   try {
     const r = fn()
-    if (r instanceof Promise) r.catch((e) => console.error(`[расширение] ${what}:`, e))
+    if (r instanceof Promise) r.catch(fail)
   } catch (e) {
-    console.error(`[расширение] ${what}:`, e)
+    fail(e)
   }
 }
 
@@ -32,13 +39,24 @@ function safely(fn: () => unknown, what: string): void {
 function connect(rawId: unknown, rawToken: unknown) {
   const id = String(rawId)
   const token = String(rawToken)
-  const link: Link = { ok: askMain('extConnect', id, token).catch(() => false), listeners: [], clicks: new Map(), changes: new Map() }
-  void link.ok.then((ok) => ok && links.set(id, link))
-  const when = (fn: () => void) => void link.ok.then((ok) => ok && fn())
+  const ok = askMain('extConnect', id, token).catch(() => false)
+  const when = (fn: () => void) => void ok.then((yes) => yes && fn())
+  const log = (level: LogLevel, text: string) => when(() => sendMain('extPageLog', id, token, String(level), String(text)))
+  const link: Link = { ok, listeners: [], clicks: new Map(), changes: new Map(), log }
+  when(() => links.set(id, link))
   const data = async () => ((await link.ok) ? ((await askMain('extStorage', id, token).catch(() => null)) ?? {}) : {})
   return {
+    /** A line of the script's console (its `console`, not its `qa`: pageLink.ts). */
+    log,
     /** A message to its background: `ext.onMessage(fn)` there. */
     send: (msg: unknown) => when(() => sendMain('extSend', id, token, msg)),
+    /** A question to its background: what `ext.onAsk(fn)` there returns. */
+    ask: async (msg: unknown) => {
+      if (!(await link.ok)) throw new Error('Расширение выключено')
+      const a = await askMain('extAsk', id, token, msg)
+      if (a.error !== undefined) throw new Error(a.error)
+      return a.value
+    },
     /** Its background's message to this page: `ext.tabs.send(tabId, msg)` there. */
     onMessage: (fn: (msg: unknown) => void) => void (typeof fn === 'function' && link.listeners.push(fn)),
     ui: {
@@ -58,15 +76,18 @@ function connect(rawId: unknown, rawToken: unknown) {
 }
 
 onMain('extMessage', (extId, msg) => {
-  for (const fn of links.get(extId)?.listeners ?? []) safely(() => fn(msg), 'qa.onMessage')
+  const link = links.get(extId)
+  for (const fn of link?.listeners ?? []) safely(link!, () => fn(msg), 'qa.onMessage')
 })
 onMain('extClick', (extId, control) => {
-  const fn = links.get(extId)?.clicks.get(control)
-  if (fn) safely(fn, `кнопка «${control}»`)
+  const link = links.get(extId)
+  const fn = link?.clicks.get(control)
+  if (link && fn) safely(link, fn, `кнопка «${control}»`)
 })
 onMain('extChange', (extId, control, value) => {
-  const fn = links.get(extId)?.changes.get(control)
-  if (fn) safely(() => fn(value), `кнопка «${control}»`)
+  const link = links.get(extId)
+  const fn = link?.changes.get(control)
+  if (link && fn) safely(link, () => fn(value), `кнопка «${control}»`)
 })
 
 contextBridge.executeInMainWorld({

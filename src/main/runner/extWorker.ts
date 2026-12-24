@@ -1,6 +1,6 @@
 import { webcrypto } from 'node:crypto'
 import vm from 'node:vm'
-import { isTrafficStage, type TrafficInfo, type TrafficStage } from '../../shared/extensions/traffic'
+import type { TrafficInfo, TrafficStage } from '../../shared/extensions/traffic'
 import type { ExtSender, ExtTabInfo, FromWorker, LogLevel, ToWorker } from '../../shared/extensions/workerProtocol'
 import { plain, show } from './sandbox'
 
@@ -17,6 +17,8 @@ const handlers = new Map<string, Handler>()
 const clicks = new Map<string, (tabId?: string) => unknown>()
 const changes = new Map<string, (value: number, tabId?: string) => unknown>()
 const listeners: Array<(msg: unknown, from: ExtSender) => unknown> = []
+/** Answers its pages' questions (`qa.ask`). */
+let onAsk: ((msg: unknown, from: ExtSender) => unknown) | undefined
 const asks = new Map<number, { ok: (v: unknown) => void; fail: (e: Error) => void }>()
 let storage: Record<string, unknown> = {}
 let lastAsk = 0
@@ -26,6 +28,8 @@ let handlersSaid = false
 const START_SYNC_MS = 10_000
 const START_ASYNC_MS = 30_000
 
+/** An error's words (of any realm: the extension's code throws its own `Error`). */
+const errorText = (e: unknown): string => String((e as { message?: unknown } | null)?.message ?? e)
 /** A line of its console. */
 const log = (level: LogLevel) => (...a: unknown[]) => post({ type: 'log', level, text: a.map(show).join(' ').slice(0, 20_000) })
 const fail = (where: string, e: unknown) => log('error')(`${where}:`, e instanceof Error ? (e.stack ?? e.message) : e)
@@ -66,13 +70,22 @@ function onTraffic(stage: TrafficStage) {
     }
   }
 }
-function ask(op: 'tabs'): Promise<unknown> {
+/** A question to main, by its number: the answer comes as `answer`. */
+function askMain(question: (askId: number) => FromWorker): Promise<unknown> {
   const askId = ++lastAsk
   return new Promise((ok, fail) => {
     asks.set(askId, { ok, fail })
-    post({ type: 'ask', askId, op })
+    post(question(askId))
   })
 }
+/** `ext.app`: the app's areas with their methods, each a question to main. */
+const appOf = (areas: Record<string, string[]>) =>
+  Object.fromEntries(
+    Object.entries(areas).map(([area, methods]) => [
+      area,
+      Object.fromEntries(methods.map((method) => [method, (...args: unknown[]) => askMain((askId) => ({ type: 'app', askId, area, method, args: args.map((a) => (a === undefined ? undefined : plain(a))) }))])),
+    ]),
+  )
 
 /** What its code works with. */
 const ext = {
@@ -80,8 +93,12 @@ const ext = {
   name: '',
   /** A page script's message: `fn(msg, { tabId, url })`. */
   onMessage: (fn: (msg: unknown, from: ExtSender) => unknown) => void listeners.push(fn),
+  /** A page script's question (`qa.ask`): what `fn(msg, { tabId, url })` returns is its answer. */
+  onAsk: (fn: (msg: unknown, from: ExtSender) => unknown) => void (onAsk = fn),
+  /** The app itself (its areas — told at start). */
+  app: {} as Record<string, unknown>,
   tabs: {
-    list: () => ask('tabs') as Promise<ExtTabInfo[]>,
+    list: () => askMain((askId) => ({ type: 'ask', askId, op: 'tabs' })) as Promise<ExtTabInfo[]>,
     send: (tabId: string, msg: unknown) => post({ type: 'toTab', tabId: String(tabId), msg: plain(msg) }),
     open: (url: string) => post({ type: 'open', url: String(url) }),
   },
@@ -110,12 +127,26 @@ const ext = {
     onRequestHeaders: onTraffic('requestHeaders'),
     /** The answer's headers: `{ responseHeaders, statusLine }` or `{ cancel: true }`. */
     onResponseHeaders: onTraffic('responseHeaders'),
+    /** A request done, its status and body: only told of. */
+    onDone: onTraffic('done'),
   },
 }
 
 const MSG: { [K in ToWorker['type']]: (m: Extract<ToWorker, { type: K }>) => void } = {
   start: (m) => void start(m),
-  traffic: (m) => void traffic(m),
+  traffic: (m) => {
+    const h = handlers.get(m.handler)
+    void answerCall(m.callId, `ext.traffic (${h?.stage ?? '—'})`, () => h?.fn(m.info))
+  },
+  done: (m) => {
+    const h = handlers.get(m.handler)
+    if (h) guard('ext.traffic.onDone', h.fn)(m.info)
+  },
+  ask: (m) =>
+    void answerCall(m.callId, 'ext.onAsk', () => {
+      if (typeof onAsk !== 'function') throw new Error('В фоне нет ext.onAsk — отвечать некому')
+      return onAsk(m.msg, m.from)
+    }),
   click: (m) => {
     const fn = clicks.get(m.control)
     if (fn) guard(`кнопка «${m.control}»`, fn)(m.tabId)
@@ -147,6 +178,7 @@ async function start(m: Extract<ToWorker, { type: 'start' }>): Promise<void> {
   ext.id = m.ext.id
   ext.name = m.ext.name
   storage = { ...m.storage }
+  ext.app = appOf(m.app)
   const console = { log: log('log'), info: log('log'), debug: log('log'), warn: log('warn'), error: log('error') }
   const ctx = vm.createContext({ ext, console, setTimeout, setInterval, clearTimeout, clearInterval, queueMicrotask, fetch, Headers, Request, Response, AbortController, URL, URLSearchParams, TextEncoder, TextDecoder, structuredClone, atob, btoa, crypto: webcrypto })
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -167,13 +199,13 @@ async function start(m: Extract<ToWorker, { type: 'start' }>): Promise<void> {
   }
 }
 
-async function traffic(m: Extract<ToWorker, { type: 'traffic' }>): Promise<void> {
-  const h = handlers.get(m.handler)
-  if (!h || !isTrafficStage(h.stage)) return post({ type: 'trafficDone', callId: m.callId })
+/** Main's call done by the extension's code: its value or its error (into its console too). */
+async function answerCall(callId: number, where: string, fn: () => unknown): Promise<void> {
   try {
-    post({ type: 'trafficDone', callId: m.callId, value: plain(await h.fn(m.info)) })
+    const v = await fn()
+    post({ type: 'callDone', callId, ...(v === undefined ? {} : { value: plain(v) }) })
   } catch (e) {
-    fail(`ext.traffic (${h.stage})`, e)
-    post({ type: 'trafficDone', callId: m.callId, error: e instanceof Error ? e.message : String(e) })
+    fail(where, e)
+    post({ type: 'callDone', callId, error: errorText(e) })
   }
 }

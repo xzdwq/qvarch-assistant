@@ -93,6 +93,14 @@ export class PageActions {
     if (wc.isLoading()) await loadEnd(wc, false)
   }
   /**
+   * Settled and answering: a page busy with a script of its own takes no input and runs no script — said at once, not
+   * waited for till it is free (it may never be).
+   */
+  private async answering(t: Tab): Promise<void> {
+    await this.settled(t)
+    await askPage(t.view.webContents, { op: 'here' })
+  }
+  /**
    * A navigation just asked for waited for: the page loaded (or failed), or moved within itself; then settled. The
    * listeners are put on in the same tick as the navigation is asked — its events come later, none is missed.
    */
@@ -152,7 +160,7 @@ export class PageActions {
   /** An agent's action on a tab's page: the page settled first, the session (input, network) put back after. */
   private async inSession<T>(tabId: string | undefined, work: (s: AgentSession) => Promise<T>): Promise<T> {
     const t = this.tab(tabId)
-    await this.settled(t)
+    await this.answering(t)
     const s = await AgentSession.open(this.browser, t)
     try {
       return await work(s)
@@ -179,8 +187,9 @@ export class PageActions {
     try {
       c = await s.ask({ op: 'changes', id, quietMs: SETTLE.quietMs, maxMs: left, ...(target ? { target } : {}) }, left + 3000)
     } catch (e) {
+      // (the action is done all the same: called failed, it would be done again)
+      if (!s.navigated) return `${did}\nЧто изменилось, прочитать не удалось (${e instanceof Error ? e.message : String(e)}) — не повторяй действие, посмотри страницу (page_look)`
       // (a new document has no mark: the action opened a page)
-      if (!s.navigated) throw e
     }
     if (!c) return `${did}\nОткрылась страница: ${s.wc.getTitle()} — ${s.wc.getURL()} (прочитай её: page_read)`
     return `${did}\n${pageChangesText(c, { pending })}`
@@ -283,7 +292,7 @@ export class PageActions {
   /** The page as a picture, kept in a file: its path (a hidden tab — drawn by the protocol). */
   async shot(tabId?: string): Promise<string> {
     const t = this.tab(tabId)
-    await this.settled(t)
+    await this.answering(t)
     const img = await t.view.webContents.capturePage()
     const png = img.isEmpty() ? await this.inSession(tabId, (s) => s.screenshot()) : img.toPNG()
     if (!png) throw new Error('Страница не нарисована (вкладка не показывалась, а её инструменты разработчика заняты) — открой её в разделе «Браузер» (app_open)')
@@ -309,7 +318,7 @@ export class PageActions {
     const bad = pageEvalSyntaxError(js)
     if (bad) throw new Error(`Ошибка синтаксиса в скрипте: ${bad}`)
     const t = this.tab(tabId)
-    await this.settled(t)
+    await this.answering(t)
     const wc = t.view.webContents
     const code = pageEvalCode(js)
     const ran = await wc.executeJavaScript(code, true).then(

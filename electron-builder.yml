@@ -21,7 +21,8 @@ win:
   # the app's exe left as Electron ships it (its icon and version info not written in): an edit drops Electron's
   # signature, and endpoint security (application control) then restricts the unknown exe — the browser's sandboxed
   # pages crash at start (0x80000003), as VS Code / Chrome are let through by theirs. The window, the taskbar and the
-  # portable launcher keep our icon (set at run time / the launcher's own).
+  # portable launcher keep our icon (set at run time / the launcher's own; the Start menu's shortcuts —
+  # main/app/startMenu.ts).
   signAndEditExecutable: false
   target:
     - nsis

@@ -467,9 +467,9 @@ export class BrowserCore implements TabEventsHost {
     // (its process gone or not answering: made anew — at the address typed)
     const gone = !!t.t.error?.gone
     t.t.error = undefined
-    t.t.url = url
     // (the address is the new page's from now on — the icon shown is the old one's: none known yet)
-    t.t.favicon = undefined
+    t.icon?.leave(url, true)
+    t.t.url = url
     // an address typed in the recording tab: a line of its own
     this.scenario.onAddressTyped(id, url)
     if (gone) void this.restartPage(t)

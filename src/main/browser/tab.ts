@@ -3,6 +3,7 @@ import type { BrowserEmit, BrowserTab, Visit } from '../../shared/browser'
 import type { UaMetadata } from '../../shared/browser/chromeIdentity'
 import type { TabRest } from '../../shared/browser/tabSleep'
 import type { TabCdp } from './tabCdp'
+import type { PageIcon } from './pageIcon'
 
 /**
  * Who keeps a tab's DevTools protocol attached (the recording, the device mode, a hook's search, «Проверка», a
@@ -19,6 +20,8 @@ export const KEEPS_AWAKE: readonly CdpOwner[] = ['rec', 'pw', 'run', 'device', '
 export interface Tab {
   t: BrowserTab
   view: WebContentsView
+  /** Its page's icon, followed (made anew with the page). */
+  icon?: PageIcon
   /** Recording: the protocol is attached. */
   rec: boolean
   /** The developer tools, docked under the page (a view of their own). */

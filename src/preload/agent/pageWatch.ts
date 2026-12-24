@@ -27,6 +27,9 @@ const ITEMS_MAX = 12
 /** Pieces of new text said at most, and each at most this long. */
 const ADDED_PIECES = 3
 const PIECE_MAX = 160
+/** A wait looks this often; a look that takes long — more seldom: the page is its own at least this many times longer. */
+const LOOK_EVERY_MS = 200
+const PAGE_SHARE = 4
 /** A mark nobody asked about is dropped after this (its watcher with it). */
 const MARK_TTL_MS = 120_000
 
@@ -124,8 +127,13 @@ function settled(m: Mark, quietMs: number, maxMs: number): Promise<boolean> {
 
 /** The new text: the outermost nodes added and still shown, out of the layers just opened (those are told apart). */
 function addedText(m: Mark, opened: Element[]): { pieces: string[]; chars: number } {
-  const nodes = m.added.filter((n) => n.isConnected && !opened.some((l) => l.contains(n)))
-  const top = nodes.filter((n) => !nodes.some((o) => o !== n && o.contains(n)))
+  const nodes = new Set(m.added.filter((n) => n.isConnected && !opened.some((l) => l.contains(n))))
+  // (looked for among its ancestors, not among all the others: a board drawn anew is tens of thousands of nodes)
+  const inside = (n: Node): boolean => {
+    for (let p = n.parentNode; p; p = p.parentNode) if (nodes.has(p)) return true
+    return false
+  }
+  const top = [...nodes].filter((n) => !inside(n))
   const texts = top
     .map((n) => (n instanceof Element ? (visible(n) ? fullText(n) : '') : n.parentElement && visible(n.parentElement) ? (n.textContent ?? '').replace(/\s+/g, ' ').trim() : ''))
     .filter((t) => t.length >= 2)
@@ -187,10 +195,11 @@ export function waitFor(cmd: { text?: string; locator?: string; gone: boolean; m
   const start = performance.now()
   return new Promise((done) => {
     const tick = () => {
-      const ms = Math.round(performance.now() - start)
+      const at = performance.now()
+      const ms = Math.round(at - start)
       if (there() !== cmd.gone) return done({ ok: true, ms })
       if (ms >= cmd.maxMs) return done({ ok: false, ms })
-      setTimeout(tick, 200)
+      setTimeout(tick, Math.max(LOOK_EVERY_MS, (performance.now() - at) * PAGE_SHARE))
     }
     tick()
   })

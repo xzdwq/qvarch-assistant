@@ -1,8 +1,9 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { browserId, toUrl, type Bookmark, type BrowserTab } from '@shared/browser'
 import type { FolderMenuAction, FolderMenuPick } from '@shared/browser/bookmarkMenu'
-import { bookmarkPath, changeBookmark, findBookmark, flatBookmarks, parentOfBookmark, withoutBookmarks, withTabIcons } from '@shared/browser/bookmarkTree'
+import { bookmarkPath, changeBookmark, findBookmark, flatBookmarks, folderOrBar, parentOfBookmark, sameSite, withoutBookmarks, withTabIcons } from '@shared/browser/bookmarkTree'
 import { bookmarks, hostOf, tabs } from '../../lib/browser'
+import { lastFolder } from './bookmarkPlace'
 
 /**
  * A press on a folder's chip this soon after its popup closed is the press that closed it (the popup is a window of
@@ -11,7 +12,7 @@ import { bookmarks, hostOf, tabs } from '../../lib/browser'
 const FOLDER_RECLICK_MS = 250
 
 /** A bookmark or a folder being made / changed (the dialog's fields). */
-export type BookmarkEdit = { id: string; title: string; url: string; folder: string; isFolder: boolean; icon?: string }
+export type BookmarkEdit = { id: string; title: string; url: string; folder: string; isFolder: boolean; page?: Pick<Bookmark, 'url' | 'icon'> }
 
 /**
  * The bookmarks: the bar, the star in the address line, a folder's contents (its popup window under its chip — over
@@ -26,17 +27,17 @@ export function useBookmarks(deps: { active: () => boolean; byId: (id?: string) 
     return !!u && !isBlank(u) && !!findBm((b) => b.url === u)
   }
   const saveBms = (list: Bookmark[]) => void window.qa.browser('setBookmarks', JSON.parse(JSON.stringify(list)) as Bookmark[])
-  /** Bookmark icons that would not load (a globe instead). */
+  /** Icons that would not load (a globe instead; a bookmark's next icon is tried anew). */
   const badIcon = reactive(new Set<string>())
   const hasFolders = computed(() => !!findBm((b) => !!b.children))
   const bmEdit = ref<BookmarkEdit>()
-  /** The star: off — removed; on — with folders, asked where to (and its name); else straight to the bar. */
+  /** The star: off — removed; on — with folders, asked where to (the last one's folder offered) and its name; else straight to the bar. */
   function toggleStar(id?: string): void {
     const t = byId(id)
     if (!t || isBlank(t.url)) return
     if (findBm((b) => b.url === t.url)) return saveBms(withoutBookmarks(bookmarks.value, (b) => b.url === t.url))
     const title = t.title || hostOf(t.url)
-    if (hasFolders.value) bmEdit.value = { id: '', title, url: t.url, folder: '', isFolder: false, icon: t.favicon || undefined }
+    if (hasFolders.value) bmEdit.value = { id: '', title, url: t.url, folder: folderOrBar(bookmarks.value, lastFolder.value), isFolder: false, page: { url: t.url, icon: t.favicon || undefined } }
     else saveBms([...bookmarks.value, { id: browserId(), title, url: t.url, ...(t.favicon ? { icon: t.favicon } : {}) }])
   }
   // a bookmark without its icon gets it when its page shows one
@@ -49,11 +50,16 @@ export function useBookmarks(deps: { active: () => boolean; byId: (id?: string) 
     if (!e) return
     bmEdit.value = undefined
     const old = e.id ? findBm((b) => b.id === e.id) : undefined
+    // (the icon goes with its site: another address — another icon, taken when its page opens)
+    const page = old ?? e.page
+    const url = toUrl(e.url)
+    const icon = page?.icon && sameSite(page.url, url) ? page.icon : undefined
     const item: Bookmark = e.isFolder
       ? { id: e.id || browserId(), title: e.title.trim() || 'Папка', children: old?.children ?? [] }
-      : { id: e.id || browserId(), title: e.title.trim() || hostOf(e.url), url: toUrl(e.url), ...(e.icon ? { icon: e.icon } : {}) }
+      : { id: e.id || browserId(), title: e.title.trim() || hostOf(e.url), url, ...(icon ? { icon } : {}) }
     // (a folder never into itself, nor into a folder inside it — it would go with it: kept where it was)
     const into = e.folder && (e.folder === item.id || bookmarkPath(bookmarks.value, e.folder).includes(item.id)) ? (parentOf(item.id)?.id ?? '') : e.folder
+    if (!e.id && !e.isFolder) lastFolder.value = into
     saveBms(changeBookmark(bookmarks.value, item, into || undefined))
   }
 
@@ -120,7 +126,7 @@ export function useBookmarks(deps: { active: () => boolean; byId: (id?: string) 
       if (b?.url) void navigator.clipboard.writeText(b.url)
     },
     edit: (b) => {
-      if (b) bmEdit.value = { id: b.id, title: b.title, url: b.url ?? '', folder: parentOf(b.id)?.id ?? '', isFolder: !!b.children, icon: b.icon }
+      if (b) bmEdit.value = { id: b.id, title: b.title, url: b.url ?? '', folder: parentOf(b.id)?.id ?? '', isFolder: !!b.children }
     },
     del: (b) => {
       // (a folder with something in it — asked first)

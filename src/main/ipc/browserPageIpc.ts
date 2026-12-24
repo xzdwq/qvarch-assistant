@@ -19,7 +19,7 @@ function onPage<K extends keyof PageSends>(name: K, fn: (from: WebContents, ...a
   ipcMain.on(PAGE_CHANNELS[name], (e, ...a: unknown[]) => fn(e.sender, ...(a as Unchecked<PageSends[K]>)))
 }
 /** A page's question answered (who asks is the answer's key; the arguments it carries — unchecked). */
-function answerPage<K extends keyof PageAsks>(name: K, fn: (from: WebContents, ...a: Unchecked<PageAskArgsOf<K>>) => PageAsks[K]): void {
+function answerPage<K extends keyof PageAsks>(name: K, fn: (from: WebContents, ...a: Unchecked<PageAskArgsOf<K>>) => PageAsks[K] | Promise<PageAsks[K]>): void {
   ipcMain.handle(PAGE_CHANNELS[name], (e, ...a: unknown[]) => fn(e.sender, ...(a as Unchecked<PageAskArgsOf<K>>)))
 }
 
@@ -39,7 +39,9 @@ export function registerBrowserPageIpc(browser: Browser): void {
   const ext = browser.extensions.pages
   answerPage('extConnect', (wc, extId, token) => ext.connect(wc, extId, token))
   answerPage('extStorage', (wc, extId, token) => ext.storageOf(wc, extId, token))
+  answerPage('extAsk', (wc, extId, token, msg) => ext.askFromPage(wc, extId, token, msg))
   onPage('extSend', (wc, extId, token, msg) => ext.fromPage(wc, extId, token, msg))
+  onPage('extPageLog', (wc, extId, token, level, text) => ext.pageLog(wc, extId, token, level, text))
   onPage('extUi', (wc, extId, token, id, spec) => ext.pageControl(wc, extId, token, id, spec))
   onPage('extStorageSet', (wc, extId, token, key, value) => ext.pageStorage(wc, extId, token, key, value))
 }

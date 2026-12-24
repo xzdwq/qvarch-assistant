@@ -2,12 +2,12 @@ import { siteMatch } from '../hooks'
 
 /**
  * The browser's traffic as extensions see it: a request at its stages (sent — it may be stopped or sent elsewhere;
- * its headers going out; the answer's headers coming in), the requests an extension's handler takes (its filter), and
+ * its headers going out; the answer's headers coming in; done — only told of), the requests an extension's handler takes (its filter), and
  * the extensions' handlers in turn (each sees what the one before left; the first stop or redirect ends it).
  */
 
 /** The stages of a request an extension's handler may take. */
-export const TRAFFIC_STAGES = ['request', 'requestHeaders', 'responseHeaders'] as const
+export const TRAFFIC_STAGES = ['request', 'requestHeaders', 'responseHeaders', 'done'] as const
 export type TrafficStage = (typeof TRAFFIC_STAGES)[number]
 export const isTrafficStage = (s: unknown): s is TrafficStage => (TRAFFIC_STAGES as readonly unknown[]).includes(s)
 
@@ -33,9 +33,14 @@ export interface TrafficInfo {
   requestHeaders?: Record<string, string>
   /** `responseHeaders` stage: what came. */
   responseHeaders?: Record<string, string[]>
-  /** `responseHeaders` stage: the answer's status. */
+  /** `responseHeaders` and `done` stages: the answer's status. */
   status?: number
   statusLine?: string
+  /** `done` stage: the page that asked (none — not known: a worker's). */
+  page?: string
+  /** `done` stage: the request's body as text (no files; cut when too long — `bodyCut`). */
+  body?: string
+  bodyCut?: true
 }
 /** What a handler (or all of them in turn) decided; nothing — the request goes on as it is. */
 export interface TrafficDecision {
@@ -103,6 +108,8 @@ export function trafficDecision(stage: TrafficStage, raw: unknown): TrafficDecis
       const line = typeof r.statusLine === 'string' && /^HTTP\/\S+ \d{3}/.test(r.statusLine) ? r.statusLine : undefined
       return { ...(h ? { responseHeaders: h } : {}), ...(line ? { statusLine: line } : {}) }
     }
+    case 'done':
+      return {}
   }
 }
 

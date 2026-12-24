@@ -40,7 +40,7 @@ export function workTools(c: ToolCtx): McpTool[] {
       touches: (a) => (TOUCH.s(a.key) ? TOUCH.jiraKey(TOUCH.s(a.key)) : [{ kind: 'search', op: 'search', ref: TOUCH.s(a.query), label: `Jira «${TOUCH.cut(TOUCH.s(a.query), 30)}»` }]),
       access: 'read',
       description: toolDoc({
-        does: 'Прочитать задачу Jira целиком (из Jira сейчас — и не из синхронизации: закрытую, другого проекта) или найти по тексту среди синхронизированных',
+        does: 'Прочитать задачу Jira целиком (как она в Jira сейчас; любую — и закрытую, и другого проекта) или найти по тексту среди синхронизированных',
         returns: 'название, статус, исполнитель и постановщик (подписаны), родитель, описание (Markdown) и комментарии',
         rules: ['work.take'],
       }),
@@ -49,10 +49,10 @@ export function workTools(c: ToolCtx): McpTool[] {
         const key = opt(a.key)?.toUpperCase()
         if (key) {
           if (!JIRA_KEY.test(key)) throw new Error(`Не ключ задачи: «${key}» (вид KEY-123)`)
-          const i = c.issue(key) ?? (await c.fetchIssue(key).catch(() => undefined))
+          const i = await c.issueNow(key).catch(() => undefined)
           if (!i) return `Задачу ${key} не прочитать: её нет в синхронизации, а Jira не ответила (не подключена, нет доступа или такой задачи нет). Ссылка всё равно: ${jiraIssueLink(key, key)}`
           const comments: JiraCommentsRead = await c.issueComments(key).catch((e: unknown) => ({ error: e instanceof Error ? e.message : String(e) }))
-          return clipText(jiraIssueText(i, comments), offsetArg(a.offset))
+          return clipText(`${i.stale ? 'Jira не ответила — задача из последней синхронизации, статус и исполнитель могли измениться\n\n' : ''}${jiraIssueText(i, comments)}`, offsetArg(a.offset))
         }
         const q = opt(a.query)
         if (!q) throw new Error('Нужен key или query')

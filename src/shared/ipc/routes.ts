@@ -260,6 +260,7 @@ export const QA_ROUTES = {
   mcpInstall: invoke('qa:mcpInstall'),
   onMcpCall: event('qa:mcpCall'),
   mcpReply: send('qa:mcpReply'),
+  mcpReady: send('qa:mcpReady'),
   cronList: invoke('qa:cronList'),
   cronSave: invoke('qa:cronSave'),
   cronRemove: invoke('qa:cronRemove'),

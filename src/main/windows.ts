@@ -1,6 +1,6 @@
 import { app, BrowserWindow, shell, WebContentsView } from 'electron'
-import { existsSync } from 'node:fs'
 import { join } from 'node:path'
+import { APP_ID } from './app/startMenu'
 import { makeIcon } from './icon'
 import { TITLEBAR_HEIGHT, type WindowFrame } from '../shared/theme'
 import { attachEditMenu } from './editMenu'
@@ -54,7 +54,6 @@ export function createFolderPopupWindow(mainDir: string, parent: BrowserWindow, 
 }
 
 /** The app's Windows identity (taskbar grouping, the Start menu shortcut). */
-export const APP_ID = 'com.qvarch.assistant'
 
 /**
  * Frameless main window with a custom title bar (VS Code style); native min/max/close via titleBarOverlay. `frame` —
@@ -87,22 +86,4 @@ export function createMainWindow(mainDir: string, frame: WindowFrame): BrowserWi
   const exe = process.env.PORTABLE_EXECUTABLE_FILE
   if (process.platform === 'win32' && exe) win.setAppDetails({ appId: APP_ID, appIconPath: exe, appIconIndex: 0, relaunchCommand: `"${exe}"`, relaunchDisplayName: 'Qvarch Assistant' })
   return win
-}
-
-/**
- * The app's Start menu shortcut (if there is one) points at the portable exe: one made while it ran from a
- * temporary copy pointed there — after that copy went, Windows showed a blank icon for the app (the taskbar too).
- */
-export function fixShortcut(): void {
-  const exe = process.env.PORTABLE_EXECUTABLE_FILE
-  if (process.platform !== 'win32' || !exe || !app.isPackaged) return
-  const lnk = join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Qvarch Assistant.lnk')
-  if (!existsSync(lnk)) return
-  try {
-    const cur = shell.readShortcutLink(lnk)
-    if (cur.target === exe && cur.appUserModelId === APP_ID) return
-    shell.writeShortcutLink(lnk, 'replace', { target: exe, icon: exe, iconIndex: 0, appUserModelId: APP_ID, description: 'Qvarch Assistant' })
-  } catch {
-    // not ours to touch after all
-  }
 }

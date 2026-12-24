@@ -11,6 +11,8 @@ export interface BrowserTab {
   title: string
   /** The icon of the page now shown (data:): none — not known yet; '' — the page has none. */
   favicon?: string
+  /** The address its page was asked by (the site may have led it elsewhere: a home page, through a sign-in). */
+  from?: string
   loading: boolean
   canBack: boolean
   canFwd: boolean

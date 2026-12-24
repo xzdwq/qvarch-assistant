@@ -101,4 +101,6 @@ export interface QaIntegrationsApi {
   /** The main process asks the window to do something with the notes (for an AI tool). */
   onMcpCall(cb: (id: string, op: string, args: Record<string, unknown>) => void): () => void
   mcpReply(id: string, ok: boolean, value: unknown): void
+  /** The window listens to the asks now (opened, loaded anew): what waits for the person is asked of it. */
+  mcpReady(): void
 }
