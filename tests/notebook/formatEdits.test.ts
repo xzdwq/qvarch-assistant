@@ -78,19 +78,19 @@ describe('a selection ending at the next line’s start (Shift+↓)', () => {
 
 describe('code block', () => {
   it('a part of a line, selected either way: on lines of its own, the text around it kept', () => {
-    expect(apply('run ⟦npm i⟧ now\nnext', toggleCodeBlock)).toBe('run\n```\n⟦npm i⟧\n```\nnow\nnext')
+    expect(apply('run ⟦npm i⟧ now\nnext', toggleCodeBlock)).toBe('run\n```|\nnpm i\n```\nnow\nnext')
     const back = EditorState.create({ doc: 'run npm i now', selection: EditorSelection.range(9, 4) })
     expect(back.update(toggleCodeBlock(back)!).state.doc.toString()).toBe('run\n```\nnpm i\n```\nnow')
   })
   it('whole lines: fenced in place, the rest of the note untouched', () => {
-    expect(apply('a\n⟦cmd \\\n  --x > out.gz⟧\nb', toggleCodeBlock)).toBe('a\n```\n⟦cmd \\\n  --x > out.gz⟧\n```\nb')
-    expect(apply('⟦one\ntwo\n⟧three', toggleCodeBlock)).toBe('```\n⟦one\ntwo⟧\n```\nthree')
+    expect(apply('a\n⟦cmd \\\n  --x > out.gz⟧\nb', toggleCodeBlock)).toBe('a\n```|\ncmd \\\n  --x > out.gz\n```\nb')
+    expect(apply('⟦one\ntwo\n⟧three', toggleCodeBlock)).toBe('```|\none\ntwo\n```\nthree')
   })
   it('from the middle of a line to the middle of another: both cut there', () => {
-    expect(apply('see ⟦x\ny⟧ end', toggleCodeBlock)).toBe('see\n```\n⟦x\ny⟧\n```\nend')
+    expect(apply('see ⟦x\ny⟧ end', toggleCodeBlock)).toBe('see\n```|\nx\ny\n```\nend')
   })
   it('a list item’s indent kept on the fences', () => {
-    expect(apply('- item\n  ⟦code⟧', toggleCodeBlock)).toBe('- item\n  ```\n⟦  code⟧\n  ```')
+    expect(apply('- item\n  ⟦code⟧', toggleCodeBlock)).toBe('- item\n  ```|\n  code\n  ```')
   })
   it('a block inside the selection: never fenced again — its fences taken away', () => {
     expect(apply('⟦```js\nx\n```⟧\n', toggleCodeBlock)).toBe('⟦x⟧\n')
@@ -102,6 +102,7 @@ describe('code block', () => {
     expect(apply('⟦```sh\nx\n```⟧', toggleCodeBlock)).toBe('⟦x⟧')
     expect(apply('```\nx|\n```', toggleCodeBlock)).toBe('x|')
     expect(apply('a\n```|\n```\nb', toggleCodeBlock)).toBe('a\n|b')
+    expect(apply('a\n```|\nx\n```\nb', toggleCodeBlock)).toBe('a\n|x\nb')
     expect(apply('a\n```\nopen|', toggleCodeBlock)).toBe('a\nopen|')
   })
   it('a cursor outside any block, or only line breaks selected: nothing to do', () => {

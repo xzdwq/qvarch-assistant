@@ -164,7 +164,7 @@ export function setHeading(level: number): FormatEdit {
  * The selection made a code block, or back to text. In a code block already (a cursor or a selection touching one) —
  * its fences taken away. Else the selected text (whichever way it was selected) goes between fences on lines of its
  * own: the text before and after it on its lines stays there, on lines of their own (a fence inside the selection
- * makes it a block already — so blocks never nest).
+ * makes it a block already — so blocks never nest); the cursor after the opening fence, for its language.
  * Nothing selected and no block around — nothing to do (undefined).
  */
 export const toggleCodeBlock: FormatEdit = (s) => {
@@ -183,9 +183,9 @@ export const toggleCodeBlock: FormatEdit = (s) => {
   const body = s.sliceDoc(before.trim() ? from : a.from, after.trim() ? to : b.to)
   const indent = before.trim() ? '' : /^\s*/.exec(a.text)![0]
   const fence = `${indent}\`\`\``
-  const head = `${before.trim() ? '\n' : ''}${fence}\n`
-  const insert = `${head}${body}\n${fence}${after.trim() ? '\n' : ''}`
-  return { changes: { from: start, to: end, insert }, selection: EditorSelection.range(start + head.length, start + head.length + body.length) }
+  const head = `${before.trim() ? '\n' : ''}${fence}`
+  const insert = `${head}\n${body}\n${fence}${after.trim() ? '\n' : ''}`
+  return { changes: { from: start, to: end, insert }, selection: EditorSelection.cursor(start + head.length) }
 }
 /** Code blocks back to text: their fence lines taken away (an empty block — all of it), the selection kept on the text. */
 function unfence(s: EditorState, fences: Array<{ open: number; close: number }>): TransactionSpec {

@@ -164,7 +164,10 @@ const editorTheme = EditorView.theme({
     '.cm-lp-code *': { fontFamily: 'inherit !important', fontSize: 'inherit !important', fontWeight: '400 !important', textDecoration: 'none !important' },
     '.cm-lp-bar': { position: 'absolute', top: '4px', right: '6px', zIndex: '2', display: 'inline-flex', alignItems: 'center', gap: '2px' },
     '.cm-lp-bar .cm-lp-copy': { position: 'static' },
-    '.cm-lp-lang': { marginRight: '4px', color: 'var(--dim)', fontSize: '11px', fontFamily: 'var(--font-data)', textTransform: 'lowercase', userSelect: 'none' },
+    '.cm-lp-lang': { marginRight: '4px', color: 'var(--dim)', fontSize: '11px', fontFamily: 'var(--font-data)', textTransform: 'lowercase', userSelect: 'none', cursor: 'pointer' },
+    '.cm-lp-lang:hover': { color: 'var(--text)' },
+    // (a read-only note: the language is only shown)
+    '&.cm-readonly .cm-lp-lang': { pointerEvents: 'none' },
     '.cm-lp-copy.err': { color: 'var(--editor-copy-error)' },
     '.cm-tooltip.cm-tooltip-autocomplete': { border: '1px solid var(--editor-pop-border)', borderRadius: '9px', background: 'var(--pop)', boxShadow: 'var(--editor-completion-shadow)', overflow: 'hidden' },
     '.cm-tooltip.cm-tooltip-autocomplete > ul': { fontFamily: 'inherit', maxHeight: '240px', padding: '4px' },

@@ -32,7 +32,7 @@ import { valueChips } from '@nb/editor/valueChips'
 import { dateChips } from '@nb/editor/dateChips'
 import { textAccentMarks } from '@nb/editor/textAccents'
 import { eventChipsClock } from '@nb/editor/eventChips'
-import { fenceLanguagePicker } from '@nb/editor/codeBlocks'
+import { noteCompletion } from '@nb/editor/fenceLanguages'
 import { linkClicks } from '@nb/editor/links'
 import { imagePasteAndDrop, insertImages } from '@nb/editor/images'
 import { noteComponents } from '@nb/editor/components/componentWidget'
@@ -149,7 +149,7 @@ onMounted(() => {
         codeFolding({ placeholderText: '…' }),
         foldGutter({ openText: '▾', closedText: '▸' }),
         indentFold,
-        fenceLanguagePicker,
+        noteCompletion,
         highlightSelectionMatches(),
         search({ top: true }),
         editorLook(),

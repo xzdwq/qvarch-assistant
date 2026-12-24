@@ -19,11 +19,9 @@ export interface EditedFile {
   mtime: number
   busy: boolean
   error: string
-  /** A save refused: the file changed on the server since it was read — saving over it waits for a yes. */
-  conflict: boolean
-  /** A save refused: no right to write it — saving as root (sudo) is offered. */
-  denied: boolean
-  /** Read and saved as root (sudo). */
+  /** A save refused: the file changed on the server since it was read — saving over it (the same way) waits for a yes. */
+  conflict?: { sudo: boolean }
+  /** Read, or last saved, as root (sudo): Ctrl+S and the backup go the same way. */
   sudo: boolean
   /** The last thing done, said for a moment (saved, the backup's name). */
   note: string
@@ -35,7 +33,7 @@ export type OpenResult = { ok: true } | { ok: false; cancelled: true } | { ok: f
 /**
  * The explorer's text editor: a server's file (config, yaml, a log) opened by a double click, saved back in place —
  * its owner and rights kept (a change on the server meanwhile — asked first), a copy saved to this PC, a backup made
- * next to it on the server. A file one may not write (or read) — the same as root, sudo's password asked for.
+ * next to it on the server. Saved as the signed-in user or as root (sudo's password asked for) — the person's choice.
  */
 export function useSftpEditor() {
   const file = ref<EditedFile>()
@@ -62,7 +60,7 @@ export function useSftpEditor() {
       if (!r) return { ok: false, cancelled: true }
       const ends = lineEndsOf(r.text)
       const text = toEditor(r.text, ends)
-      file.value = { sessionId, path: e.path, name: e.name, lang: editorLang(e.name), ends, text, saved: text, mtime: r.mtime, busy: false, error: '', conflict: false, denied: false, sudo, note: '' }
+      file.value = { sessionId, path: e.path, name: e.name, lang: editorLang(e.name), ends, text, saved: text, mtime: r.mtime, busy: false, error: '', sudo, note: '' }
       return { ok: true }
     } catch (err) {
       const reason = remoteError(err)
@@ -71,29 +69,27 @@ export function useSftpEditor() {
       return { ok: false, reason, denied }
     }
   }
-  /** Saved back to the server (`force` — over a change made there meanwhile; `asRoot` — from now on through sudo). */
-  async function save(force = false, asRoot = false): Promise<void> {
+  /** Saved back to the server: `sudo` — as root, else as the signed-in user (not said — as last time); `force` — over a change made there meanwhile. */
+  async function save(how: { sudo?: boolean; force?: boolean } = {}): Promise<void> {
     const f = file.value
     if (!f || f.busy) return
-    const sudo = f.sudo || asRoot
+    const { sudo = f.sudo, force = false } = how
     f.busy = true
     f.error = ''
+    f.conflict = undefined
     try {
       const text = f.text
       const r = await call(f.sessionId, sudo, `Сохранить ${f.path}`, () => window.qa.ssh('writeText', f.sessionId, f.path, fromEditor(text, f.ends), f.mtime, force, sudo))
       if (!r) return
       f.mtime = r.mtime
       f.saved = text
-      f.conflict = false
-      f.denied = false
       f.sudo = sudo
       if (r.note) say(f, r.note, 10_000)
       else say(f, sudo ? 'Сохранено на сервере (sudo) — владелец и права прежние' : 'Сохранено на сервере')
     } catch (err) {
       const msg = remoteError(err)
-      f.conflict = msg.includes(SSH_REMOTE_CHANGED)
-      f.denied = !sudo && noAccess(msg)
-      f.error = f.denied ? `${msg} — у вас нет права записи в этот файл` : msg
+      if (msg.includes(SSH_REMOTE_CHANGED)) f.conflict = { sudo }
+      f.error = !sudo && noAccess(msg) ? `${msg} — у вас нет права записи в этот файл, сохраните под sudo` : msg
     } finally {
       f.busy = false
     }

@@ -1,14 +1,13 @@
 import { EditorState, StateField } from '@codemirror/state'
 import { EditorView, WidgetType } from '@codemirror/view'
-import { autocompletion, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete'
-import { FENCE_PICK, FORMATTABLE, formatCode } from '@renderer/lib/codeblocks'
+import { startCompletion } from '@codemirror/autocomplete'
+import { FORMATTABLE, formatCode } from '@renderer/lib/codeblocks'
 import { ICON_CHECK, ICON_COPY, ICON_FORMAT, widgetButton } from './icons'
-import { wikiNotes } from './wikiComplete'
-import { noteTags } from './tagComplete'
+import { fenceNameOf } from '../domain/fenceName'
 
 /**
  * Code blocks of a note (``` … ```, any indent — inside a list item too): where they are, the bar on them (the
- * language, «Форматировать», «Скопировать»), the languages offered when a fence is typed.
+ * language, «Форматировать», «Скопировать»). The languages offered on its opening line — fenceLanguages.ts.
  */
 
 /** A code block: its opening and closing lines (1-based; no closing — open to the end) and its text range. */
@@ -63,6 +62,17 @@ async function formatBlockAt(v: EditorView, pos: number, lang: string): Promise<
   if (v.state.sliceDoc(from, to) === code && out !== code) v.dispatch({ changes: { from, to, insert: out } })
 }
 
+/** The language's name in a bar clicked: the cursor after it in the block's opening line, the languages offered. */
+function pickLanguage(v: EditorView, bar: HTMLElement): void {
+  if (v.state.readOnly) return
+  const line = v.state.doc.lineAt(v.posAtDOM(bar))
+  const name = fenceNameOf(line.text)
+  if (!name) return
+  v.focus()
+  v.dispatch({ selection: { anchor: line.from + name.to } })
+  startCompletion(v)
+}
+
 /** The bar of a code block (top right, like Obsidian): its language, «Форматировать» (known languages), «Скопировать». */
 export class CodeBarWidget extends WidgetType {
   constructor(
@@ -81,6 +91,9 @@ export class CodeBarWidget extends WidgetType {
       const l = document.createElement('span')
       l.className = 'cm-lp-lang'
       l.textContent = this.lang
+      l.title = 'Выбрать язык'
+      l.onmousedown = (e) => e.preventDefault()
+      l.onclick = () => pickLanguage(v, bar)
       bar.append(l)
     }
     if (this.lang && FORMATTABLE.has(this.lang)) {
@@ -128,44 +141,3 @@ export class CodeBarWidget extends WidgetType {
     return true
   }
 }
-
-/**
- * Typing ``` opens the language list at once — nothing picked: Enter / space just go on typing; the arrows
- * pick, Enter takes the picked one (and closes the block if it is not closed yet, the cursor inside).
- */
-function fenceLanguages(ctx: CompletionContext): CompletionResult | null {
-  const line = ctx.state.doc.lineAt(ctx.pos)
-  const m = /^(\s*)(`{3,}|~{3,})(\w*)$/.exec(line.text.slice(0, ctx.pos - line.from))
-  if (!m || line.text.slice(ctx.pos - line.from).trim()) return null
-  // an opening fence only: an even number of fences above it
-  let fences = 0
-  for (let no = 1; no < line.number; no++) if (/^\s*(`{3,}|~{3,})/.test(ctx.state.doc.line(no).text)) fences++
-  if (fences % 2) return null
-  const from = ctx.pos - m[3].length
-  return {
-    from,
-    validFor: /^\w*$/,
-    options: FENCE_PICK.map((l) => ({
-      label: l.name,
-      detail: l.title,
-      apply: (v: EditorView, _c: unknown, a: number, b: number) => {
-        // the block is closed further down already — only the name
-        let closed = false
-        for (let no = line.number + 1; no <= v.state.doc.lines; no++) {
-          const t2 = v.state.doc.line(no).text.trim()
-          if (t2.startsWith(m[2])) {
-            closed = !/^(`{3,}|~{3,})\w/.test(t2)
-            break
-          }
-        }
-        if (closed) v.dispatch({ changes: { from: a, to: b, insert: l.name }, selection: { anchor: a + l.name.length } })
-        else {
-          const ins = `${l.name}\n${m[1]}\n${m[1]}${m[2]}`
-          v.dispatch({ changes: { from: a, to: b, insert: ins }, selection: { anchor: a + l.name.length + 1 + m[1].length } })
-        }
-      },
-    })),
-  }
-}
-// (one completion for the note: a fence's languages, the notes after «[[»)
-export const fenceLanguagePicker = autocompletion({ override: [fenceLanguages, wikiNotes, noteTags], activateOnTyping: true, selectOnOpen: false, icons: false, closeOnBlur: true })
