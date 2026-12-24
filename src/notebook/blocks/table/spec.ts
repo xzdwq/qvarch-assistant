@@ -1,6 +1,6 @@
 import type { BlockSpec } from '../../domain/blockSpec'
 import { heightPerLine } from '../detectors'
-import { isSepRow, isTableRow, NEW_TABLE_SIZE, newTable, TABLE_META, TABLE_VAR_BASE, tableMd } from './model'
+import { isSepRow, isTableRow, NEW_TABLE_SIZE, newTable, parseTable, TABLE_META, TABLE_VAR_BASE, tableMd, tableText } from './model'
 
 /** A GFM table (its settings comment over it belongs to it); «@таблица» opens the size picker. */
 export const spec: BlockSpec<'table'> = {
@@ -18,6 +18,7 @@ export const spec: BlockSpec<'table'> = {
     },
   },
   estimateHeight: heightPerLine(24, 34),
+  shownText: (src) => tableText(parseTable(src)),
   rawEditable: true,
   ai: { guide:'Обычная таблица Markdown (GFM): | Колонка | Колонка |, под ней | --- | --- |, дальше строки. В ячейках можно ссылки и **выделение**. Типы колонок (как в базе данных) — строкой над таблицей: <!-- qa:table types=,select,date,check,progress --> (по колонкам через запятую; пусто — текст; есть ещё number и note); select — выбор из значений колонки, check — [x] / [ ], progress — 0…100. Показать доской (канбан) по колонке select — board=N (номер колонки с 0) в той же строке.' },
   commands: [

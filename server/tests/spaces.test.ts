@@ -7,9 +7,9 @@ import { Db } from '../src/db'
 import { startTransport, type Transport } from '../src/hub'
 import { MODULES } from '../src/modules'
 import { DocStore, docText } from '../src/modules/doc/docStore'
-import { DELETED_DOC_DAYS } from '../src/modules/space/spaceStore'
+import { DELETED_DOC_DAYS, SpaceStore } from '../src/modules/space/spaceStore'
 import { CHAT_PLACE_MIGRATION } from '../src/modules/chat/chatStore'
-import { startPg } from './pg'
+import { TestPg } from '../../tests/testPg'
 import { SharedMedia } from '../../src/main/transport/sharedMedia'
 import { SpacePasses } from '../../src/main/transport/spacePasses'
 import { ChatFiles } from '../../src/main/transport/chatFiles'
@@ -27,24 +27,28 @@ async function until(cond: () => boolean, ms = 5000): Promise<void> {
     await new Promise((r) => setTimeout(r, 30))
   }
 }
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const b64 = (u: Uint8Array) => Buffer.from(u).toString('base64')
 const bytes = (s: string) => Buffer.from(s, 'base64')
 
-let pg: Awaited<ReturnType<typeof startPg>>
+const pg = new TestPg()
 let db: Db
 let server: Transport
 beforeAll(async () => {
-  pg = await startPg()
+  await pg.start()
   const url = pg.url
   db = new Db(url)
   server = await startTransport({ port: 0, databaseUrl: url, accessCode: '', version: 'test', mediaSecret: '' }, db, MODULES)
   // (a database started while the whole run loads the machine may take a while)
 }, 120_000)
 afterAll(async () => {
-  await server?.close()
-  await db?.close()
-  await pg?.stop()
-})
+  try {
+    await server?.close()
+    await db?.close()
+  } finally {
+    await pg.stop()
+  }
+}, 120_000)
 
 /** An app with a document of its own (Yjs, as the app keeps it). */
 async function app(name: string) {
@@ -112,10 +116,182 @@ describe('a shared document', () => {
     const store = new DocStore(db)
     const kept = await store.load(doc)
     expect(docText(kept.y)).toBe(a.text.toString())
-    await store.compact(doc, kept.y)
+    await store.compact(doc)
+    expect(await store.load(doc)).toMatchObject({ pending: 0 })
     expect(docText((await store.load(doc)).y)).toBe(a.text.toString())
     a.client.stop()
     b.client.stop()
+  }, 30_000)
+
+  it('a merge into the state drops only what it holds: an update committed later under a lower number stays', async () => {
+    const a = await app('Альфа-сжатие')
+    const { doc } = await shareNote(a, 'Сжатие')
+    const store = new DocStore(db)
+    const typed = (word: string) => {
+      const before = Y.encodeStateVector(a.y)
+      a.text.insert(a.text.length, word)
+      return Y.encodeStateAsUpdate(a.y, before)
+    }
+    const [early, late] = [typed('раз '), typed('два ')]
+    await db.tx(async (sql) => {
+      await store.append(doc, early, a.id(), sql)
+      // (on another connection, while the first is not committed)
+      await store.append(doc, late, a.id())
+      await store.compact(doc)
+    })
+    expect(docText((await store.load(doc)).y)).toBe('раз два ')
+    await Promise.all([store.compact(doc), store.compact(doc)])
+    expect(await store.load(doc)).toMatchObject({ pending: 0 })
+    expect(docText((await store.load(doc)).y)).toBe('раз два ')
+    a.client.stop()
+  }, 30_000)
+
+  it('closed by its last reader while an edit is on its way, opened by another at once — the edit reaches it', async () => {
+    const a = await app('Альфа-закрытие')
+    const b = await app('Бета-закрытие')
+    const { space, doc } = await shareNote(a, 'Закрытие')
+    await b.client.request('space.join', { code: (await a.client.request('space.invite', { space: space.id, role: 'editor' })).code })
+    await a.open(doc)
+    let edit: Promise<void> | undefined
+    // the edit's record waits (the document's row is held here) while the one closes and the other opens
+    await db.tx(async (sql) => {
+      await sql.rows('select 1 from space_docs where id = $1 for update', [doc])
+      edit = a.edit(doc, () => a.text.insert(0, 'правка'))
+      await pause(300)
+      await a.client.request('doc.close', { doc })
+      await b.open(doc)
+    })
+    await edit
+    await until(() => (b.applyRemote(), b.text.toString() === 'правка'), 3000)
+    // the next edit goes to the same copy in memory
+    await a.edit(doc, () => a.text.insert(0, 'ещё '))
+    await until(() => (b.applyRemote(), b.text.toString() === 'ещё правка'), 3000)
+    a.client.stop()
+    b.client.stop()
+  }, 30_000)
+
+  it('a member removed: every invitation of the space revoked with it — also one being used at that moment', async () => {
+    const [a, b, c] = [await app('Альфа-коды'), await app('Бета-коды'), await app('Гамма-коды')]
+    const { space } = await shareNote(a, 'Коды')
+    const { space: other } = await shareNote(a, 'Другая')
+    const invite = async (id: string, role: 'editor' | 'reader') => (await a.client.request('space.invite', { space: id, role })).code
+    const [code, second, foreign] = [await invite(space.id, 'editor'), await invite(space.id, 'reader'), await invite(other.id, 'reader')]
+    await b.client.request('space.join', { code })
+    // nobody removed — nothing revoked
+    await expect(a.client.request('space.remove', { space: space.id, device: c.id() })).rejects.toMatchObject({ code: 'missing' })
+    await a.client.request('space.remove', { space: space.id, device: b.id() })
+    for (const x of [code, second]) await expect(b.client.request('space.join', { code: x })).rejects.toMatchObject({ code: 'missing' })
+    expect((await b.client.request('space.join', { code: foreign })).id).toBe(other.id)
+
+    // used and revoked at the same moment, over and over: whoever is first, the removed one is out in the end
+    for (let i = 0; i < 10; i++) {
+      const again = await invite(space.id, 'editor')
+      await b.client.request('space.join', { code: again })
+      await Promise.all([a.client.request('space.remove', { space: space.id, device: b.id() }), b.client.request('space.join', { code: again }).catch(() => undefined)])
+      expect(await db.rows('select device from space_members where space = $1 and device = $2', [space.id, b.id()])).toEqual([])
+    }
+    // the code used while the removal is not committed yet: waits for it, then does not let in
+    const last = await invite(space.id, 'editor')
+    await b.client.request('space.join', { code: last })
+    let late: Promise<string> | undefined
+    await db.tx(async (sql) => {
+      const store = new SpaceStore(db)
+      await store.revokeInvites(sql, space.id)
+      await store.remove(sql, space.id, b.id())
+      late = b.client.request('space.join', { code: last }).then(() => 'впущен', (e: { code?: string }) => e.code ?? '')
+      await pause(300)
+    })
+    expect(await late).toBe('missing')
+    // one leaving by itself revokes nothing
+    const kept = await invite(space.id, 'reader')
+    await b.client.request('space.join', { code: kept })
+    await b.client.request('space.leave', { space: space.id })
+    expect((await c.client.request('space.join', { code: kept })).role).toBe('reader')
+    for (const x of [a, b, c]) x.client.stop()
+  }, 60_000)
+
+  it('a role lowered: the invitations above it revoked with it — also one being used at that moment', async () => {
+    const [a, b] = [await app('Альфа-роли'), await app('Бета-роли')]
+    const { space } = await shareNote(a, 'Роли')
+    const { space: other } = await shareNote(a, 'Другие роли')
+    const invite = async (role: 'editor' | 'commenter' | 'reader', id = space.id) => (await a.client.request('space.invite', { space: id, role })).code
+    const setRole = (role: 'editor' | 'commenter' | 'reader', device = b.id()) => a.client.request('space.setRole', { space: space.id, device, role })
+    const join = (code: string) => b.client.request('space.join', { code })
+    const roleNow = async () => (await new SpaceStore(db).roleOf(space.id, b.id())) ?? ''
+    const [editor, commenter, reader, foreign] = [await invite('editor'), await invite('commenter'), await invite('reader'), await invite('editor', other.id)]
+    await join(reader)
+    // raised, the same again, nobody's role — nothing revoked
+    await setRole('commenter')
+    await setRole('commenter')
+    await expect(setRole('reader', 'нет такого')).rejects.toMatchObject({ code: 'missing' })
+    expect((await join(editor)).role).toBe('editor')
+
+    await setRole('commenter')
+    await expect(join(editor)).rejects.toMatchObject({ code: 'missing' })
+    expect((await join(commenter)).role).toBe('commenter')
+    await setRole('reader')
+    // left by itself and back: only the codes not above the lowered role let in
+    await b.client.request('space.leave', { space: space.id })
+    await expect(join(commenter)).rejects.toMatchObject({ code: 'missing' })
+    expect((await join(reader)).role).toBe('reader')
+    expect((await join(foreign)).role).toBe('editor')
+
+    // used and lowered at the same moment, over and over: the lowered role stays
+    for (let i = 0; i < 10; i++) {
+      const again = await invite('editor')
+      await join(again)
+      await Promise.all([setRole('reader'), join(again).catch(() => undefined)])
+      expect(await roleNow()).toBe('reader')
+    }
+    // the code used while the lowering is not committed yet: waits for it, then gives nothing
+    const last = await invite('editor')
+    await join(last)
+    let late: Promise<string> | undefined
+    await db.tx(async (sql) => {
+      await new SpaceStore(db).setRole(sql, space.id, b.id(), 'reader')
+      late = join(last).then(() => 'впущен', (e: { code?: string }) => e.code ?? '')
+      await pause(300)
+    })
+    expect(await late).toBe('missing')
+    // the other way round: the code is being used (not committed yet) when a role below it is set
+    const first = await invite('editor')
+    let lowered: Promise<unknown> | undefined
+    await db.tx(async (sql) => {
+      await new SpaceStore(db).join(sql, first, b.id())
+      lowered = setRole('commenter')
+      await pause(300)
+    })
+    await lowered
+    expect(await roleNow()).toBe('commenter')
+    await expect(join(first)).rejects.toMatchObject({ code: 'missing' })
+    // one made after the lowering raises as before
+    expect((await join(await invite('editor'))).role).toBe('editor')
+    for (const x of [a, b]) x.client.stop()
+  }, 60_000)
+
+  it('run results sent at once: a reader asking since the last revision it saw misses none', async () => {
+    const a = await app('Альфа-порядок')
+    const { space, doc } = await shareNote(a, 'Порядок')
+    const url = `http://127.0.0.1:${server.port}/results/${space.id}/${doc}`
+    const headers = { 'x-qa-ticket': (await a.client.request('media.ticket', { space: space.id })).ticket }
+    const put = (keys: string[], base = 0) => fetch(url, { method: 'PUT', headers, body: JSON.stringify({ changes: Object.fromEntries(keys.map((k) => [k, { value: { rows: 1 }, base }])) }) })
+    const get = async (since: number) => (await (await fetch(`${url}?since=${since}`, { headers })).json()) as { seq: number; entries: Record<string, unknown> }
+    await put(['run:held'])
+    const { seq } = await get(0)
+    let sends: Promise<unknown>[] = []
+    // the first send stops halfway (its second result is held here), the other one may pass it — read then
+    const first = await db.tx(async (sql) => {
+      await sql.rows(`select 1 from doc_results where doc = $1 and key = 'run:held' for update`, [doc])
+      sends = [put(['run:one', 'run:held'], seq)]
+      await pause(400)
+      sends.push(put(['run:two']))
+      await pause(400)
+      return get(seq)
+    })
+    await Promise.all(sends)
+    const rest = await get(first.seq)
+    expect(Object.keys({ ...first.entries, ...rest.entries }).sort()).toEqual(['run:held', 'run:one', 'run:two'])
+    a.client.stop()
   }, 30_000)
 
   it('a reader cannot edit; the space\'s chat has its members; a member removed loses the space and its chats', async () => {

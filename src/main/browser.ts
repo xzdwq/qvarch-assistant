@@ -13,6 +13,8 @@ import type { FieldEditState } from '../shared/browser/api'
 import type { FolderAnchor, FolderMenuPick } from '../shared/browser/bookmarkMenu'
 import type { FolderPopup } from './browser/folderPopup'
 import type { ClosedPlace, ClosedTab } from '../shared/browser/closedTabs'
+import { cleanSignInDomains } from '../shared/browser/signInDomains'
+import { allowSignIn } from './browser/siteSignIn'
 import type { Tab } from './browser/tab'
 import { addressMenu, chooseMenu } from './browser/nativeMenus'
 import { clearSiteData, readLocalStorage } from './browser/pageTools'
@@ -191,6 +193,11 @@ export class Browser extends BrowserCore implements BrowserApi {
     const s = this.store.settings
     if (typeof patch.history === 'boolean') s.history = patch.history
     if (typeof patch.acceptBadCerts === 'boolean') s.acceptBadCerts = patch.acceptBadCerts
+    if (typeof patch.signInDomains === 'string') {
+      const before = s.signInDomains
+      s.signInDomains = cleanSignInDomains(patch.signInDomains)
+      allowSignIn(this.ses, s.signInDomains, before)
+    }
     if (typeof patch.sleepMin === 'number' && patch.sleepMin >= 0) s.sleepMin = Math.min(240, Math.round(patch.sleepMin))
     // (pages opened from now on; the open ones — once restarted)
     if (typeof patch.pageSandbox === 'boolean') setPagesSandboxed((s.pageSandbox = patch.pageSandbox))

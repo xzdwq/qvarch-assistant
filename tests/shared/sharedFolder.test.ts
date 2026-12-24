@@ -73,6 +73,11 @@ describe('paths and media of a space', () => {
     expect(freeDocPath('a.md', (p) => taken.has(p))).toBe('a (3).md')
     expect(freeDocPath('b.md', (p) => taken.has(p))).toBe('b.md')
   })
+  it('a picture shown at a width goes with the note as any other', () => {
+    const rel = '.images/2026-10-24-ab12cd34.png'
+    expect(mediaRefs(`![[${rel}|300]]`)).toEqual([rel])
+    expect(mediaRefs(`![[${rel}|300x200]]\n![[${rel}]]`)).toEqual([rel])
+  })
   it('the media a text embeds, each once; other embeds — not', () => {
     const t = '![[.images/2026-10-24-ab12cd34.png]]\nтекст ![[.audio/2026-10-24-ab12cd34.webm]]\n![[.images/2026-10-24-ab12cd34.png]]\n![[Другая заметка]]\n![[../x.png]]'
     expect(mediaRefs(t)).toEqual(['.images/2026-10-24-ab12cd34.png', '.audio/2026-10-24-ab12cd34.webm'])

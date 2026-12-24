@@ -7,8 +7,8 @@
   background: rgb(var(--accent-rgb) / 0.2);
 }
 .bm.drop-before {
-  box-shadow: inset 2px 0 0 var(--accent);
+  box-shadow: inset 2px 0 0 var(--accent-edge);
 }
 .bm.drop-after {
-  box-shadow: inset -2px 0 0 var(--accent);
+  box-shadow: inset -2px 0 0 var(--accent-edge);
 }

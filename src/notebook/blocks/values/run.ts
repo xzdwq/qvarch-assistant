@@ -5,12 +5,13 @@ import { noteName } from '../../domain/notePaths'
 import type { BlockRunner } from '../../engine/blockRunner'
 import { noteSource } from '../../engine/noteSource'
 import { tookText } from '../../engine/reportText'
-import { runAll, stopRunAll } from '../../engine/runNote'
+import { runAll, stopRunAllOf } from '../../engine/runNote'
 import { noteRun, saveRunsSoon } from '../../engine/runStore'
+import type { NoteRun } from '../../engine/runTypes'
 import { valuesObject, valuesOf, valuesRefusal } from './model'
 
 /** The notes run for a block now (its run's slot → the note), what «Стоп» stops. */
-const going = new Map<string, string>()
+const going = new Map<string, NoteRun>()
 
 /**
  * «Значения заметки»: another note run as «Выполнить всё» does (by `run: all` — its text is never changed, only its
@@ -37,26 +38,28 @@ export const runner: BlockRunner = {
     const refused = valuesRefusal(path, env.notePath, via)
     if (refused) return done(refused)
     await src.loadRuns(path)
+    // (the note's runs object: it follows a rename while the note runs)
+    const from = noteRun(path)
     if (s.run === 'all') {
       const slot = env.runSlot(item.key)
-      going.set(slot, path)
+      going.set(slot, from)
       try {
         // (what started this run goes on: by hand, by the AI, by a schedule — the chain of notes asking grows)
         await runAll(path, await src.text(path), { by: trigger?.by ?? 'hand', at: Date.now(), ...(trigger?.who ? { who: trigger.who } : {}), via: [...via, env.notePath] })
       } finally {
-        if (going.get(slot) === path) going.delete(slot)
+        if (going.get(slot) === from) going.delete(slot)
       }
-      const failed = noteRun(path).all?.error
+      const failed = from.all?.error
       if (failed) return done(`Заметка «${noteName(path)}» выполнилась с ошибкой: ${failed}`)
     }
-    const value = valuesObject(noteRun(path).ctx)
+    const value = valuesObject(from.ctx)
     if (!Object.keys(value).length) return done(`В заметке «${noteName(path)}» нет значений — ${s.run === 'last' ? 'она ещё не выполнялась (run: all — выполнить её)' : 'её блоки ничего не дают'}`)
     if (item.info.name) env.publish(item.info.name, value, 'values', item.key)
     return done(undefined, value)
   },
   stop(env, key) {
-    const path = going.get(env.runSlot(key))
-    if (path) stopRunAll(path)
+    const from = going.get(env.runSlot(key))
+    if (from) stopRunAllOf(from)
   },
   resultOf: (run) => (run.hasValue ? run.value : undefined),
   reportHeadline: (r) => `${r.state === 'error' ? 'ошибка' : r.state === 'run' ? 'выполняется' : `значений: ${Object.keys((r.value as object | undefined) ?? {}).length}`}${tookText(r.ms)}`,

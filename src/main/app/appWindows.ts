@@ -1,9 +1,9 @@
-import { app, Menu, shell, Tray, type BrowserWindow } from 'electron'
+import { app, Menu, nativeTheme, shell, Tray, type BrowserWindow } from 'electron'
 import type { AppCommand } from '../../shared/api'
-import { themeBg, themeSymbol } from '../../shared/theme'
+import { TITLEBAR_HEIGHT, windowLook, type WindowLook } from '../../shared/theme'
 import { makeIcon } from '../icon'
 import { emit } from '../ipc/router'
-import { createMainWindow, Island, TITLEBAR_HEIGHT } from '../windows'
+import { createMainWindow, Island } from '../windows'
 import type { AppContext } from './appContext'
 
 /** Where the main window opens (a day, a block, a section). */
@@ -38,10 +38,10 @@ export class AppWindows {
   }
   /** The main window made (not shown yet): the browser lives in it, the tablet follows it, closing hides it. */
   makeMain(): BrowserWindow {
-    const win = createMainWindow(this.app.mainDir)
+    const win = createMainWindow(this.app.mainDir, this.look())
     this.main = win
-    this.app.browser?.attach(win)
     this.applyTheme()
+    this.app.browser?.attach(win)
     // "only the Qvarch window" follows this window
     this.app.tablet?.refresh()
     win.on('close', (e) => {
@@ -51,12 +51,18 @@ export class AppWindows {
     })
     return win
   }
-  /** The window's own colours (the canvas, the native min/max/close) follow the theme's contrast. */
+  /** What main draws the windows with now: the user's theme, «as Windows» — by the system. */
+  private look(): WindowLook {
+    return windowLook(this.app.store.cfg.ui.theme, nativeTheme.shouldUseDarkColors)
+  }
+  /** The windows' own colours (the canvas, the native min/max/close, what the browser draws itself) follow the theme. */
   applyTheme(): void {
+    const look = this.look()
+    this.app.browser?.setLook(look)
+    this.app.browser?.folderPopup?.setGround(look.bg)
     if (!this.main || this.main.isDestroyed()) return
-    const t = this.app.store.cfg.ui.theme
-    this.main.setBackgroundColor(themeBg(t))
-    this.main.setTitleBarOverlay({ color: themeBg(t), symbolColor: themeSymbol(t), height: TITLEBAR_HEIGHT })
+    this.main.setBackgroundColor(look.bg)
+    this.main.setTitleBarOverlay({ color: look.bg, symbolColor: look.symbol, height: TITLEBAR_HEIGHT })
   }
 
   // ---------- the island ----------

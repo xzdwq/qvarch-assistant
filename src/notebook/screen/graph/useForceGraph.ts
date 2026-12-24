@@ -4,6 +4,7 @@ import ForceGraph from 'force-graph'
 import type { NotebookGraph, ViewNode } from '@shared/notebook/graph'
 import { cssColor } from '@renderer/lib/cssColor'
 import { ancestorsZoom } from '@renderer/lib/cssZoom'
+import { themeVersion } from '@renderer/lib/themeSignal'
 import { iconPicture, loadIconPictures, markColor, NODE_LOOK, radiusOf } from './graphLook'
 
 /** A node as the graph keeps it (its place, its look). */
@@ -90,6 +91,14 @@ export function useForceGraph(el: Ref<HTMLElement | undefined>, view: ForceGraph
     ctx.globalAlpha = 1
   }
 
+  const colorOf = (v: ViewNode, mark = view.markOf(v)) => (mark.color ? markColor(mark.color) : cssColor(NODE_LOOK[v.kind].color))
+  /** Another theme: the colours read again, the icons made in them; the nodes stay where they are. */
+  async function recolor(): Promise<void> {
+    readColors()
+    await loadIconPictures([colors.label])
+    for (const n of fg?.graphData().nodes ?? []) n.color = colorOf(n)
+    redraw()
+  }
   /** The data given to the graph: the nodes it had keep their places; new ones start where they were last. */
   function show(g: NotebookGraph | undefined): void {
     if (!fg || !g) return
@@ -97,7 +106,7 @@ export function useForceGraph(el: Ref<HTMLElement | undefined>, view: ForceGraph
     const nodes: GNode[] = g.nodes.map((v) => {
       const mark = view.markOf(v)
       const was = had.get(v.id) ?? placed.get(v.id)
-      return { ...v, r: radiusOf(v.degree), color: mark.color ? markColor(mark.color) : cssColor(NODE_LOOK[v.kind].color), ...(mark.emoji ? { emoji: mark.emoji } : {}), ...(was ? { x: was.x, y: was.y } : {}) }
+      return { ...v, r: radiusOf(v.degree), color: colorOf(v, mark), ...(mark.emoji ? { emoji: mark.emoji } : {}), ...(was ? { x: was.x, y: was.y } : {}) }
     })
     near = new Map()
     for (const l of g.links) {
@@ -163,6 +172,7 @@ export function useForceGraph(el: Ref<HTMLElement | undefined>, view: ForceGraph
   watch(el, (e, was) => (was && ro.unobserve(was), e && ro.observe(e)), { immediate: true })
   watch(view.data, (g) => show(g))
   watch([view.found, view.current], redraw)
+  watch(themeVersion, () => void recolor())
   onBeforeUnmount(() => {
     ro.disconnect()
     for (const n of fg?.graphData().nodes ?? []) placed.set(n.id, { x: n.x ?? 0, y: n.y ?? 0 })

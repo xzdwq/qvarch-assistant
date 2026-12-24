@@ -9,6 +9,11 @@ import { TALK_SHARE, type PackMessage } from './contextPack'
 export const COMPACT_KEEP_RECENT = 12
 /** Folded when the history not yet summed up takes more than this share of the discussion's budget. */
 const COMPACT_FROM = 0.7
+/**
+ * …and when its older part (what the summary would take in) is this share of it at least: long latest messages alone
+ * fill the budget, and a call of the model each turn for a message or two would gain nothing.
+ */
+const COMPACT_WORTH = 0.3
 
 const sizeOf = (m: PackMessage) => m.name.length + m.text.length + (m.attach?.length ?? 0) + 4
 
@@ -19,11 +24,12 @@ const sizeOf = (m: PackMessage) => m.name.length + m.text.length + (m.attach?.le
 export function compactSplit(messages: readonly PackMessage[], question: number, budget: number, summaryUpto?: number): { summarize: PackMessage[]; keep: PackMessage[] } | undefined {
   const before = messages.slice(0, question)
   const fresh = (m: PackMessage) => summaryUpto === undefined || (m.seq ?? Infinity) > summaryUpto
-  const unsummed = before.filter(fresh)
-  if (unsummed.reduce((n, m) => n + sizeOf(m), 0) <= budget * TALK_SHARE * COMPACT_FROM) return undefined
+  const share = budget * TALK_SHARE
+  const sizeOfAll = (list: PackMessage[]) => list.reduce((n, m) => n + sizeOf(m), 0)
+  if (sizeOfAll(before.filter(fresh)) <= share * COMPACT_FROM) return undefined
   const cut = Math.max(0, before.length - COMPACT_KEEP_RECENT)
   const summarize = before.slice(0, cut).filter(fresh)
-  if (!summarize.length) return undefined
+  if (!summarize.length || sizeOfAll(summarize) < share * COMPACT_WORTH) return undefined
   return { summarize, keep: messages.slice(cut, question + 1) }
 }
 

@@ -13,7 +13,7 @@ const { stats, colW, isOff, xOf, widthOf, fmt, formatDuration } = useCalendarSta
       <template v-for="st in stats" :key="`f${st.n}`">
         <div
           v-if="colW >= 34 && (st.done || st.planned || st.notes)"
-          class="fcell tw:absolute tw:top-0 tw:bottom-0 tw:box-border tw:flex tw:flex-col tw:justify-center tw:py-0 tw:px-5 tw:border-l tw:border-l-white/5 tw:text-[10.5px] tw:leading-[12px] tw:whitespace-nowrap tw:overflow-hidden tw:[&.off]:bg-down/5"
+          class="fcell tw:absolute tw:top-0 tw:bottom-0 tw:box-border tw:flex tw:flex-col tw:justify-center tw:py-0 tw:px-5 tw:border-l tw:border-l-wash/5 tw:text-[10.5px] tw:leading-[12px] tw:whitespace-nowrap tw:overflow-hidden tw:[&.off]:bg-down/5"
           :class="{ off: isOff(st.n) }"
           :style="{ left: `${xOf(st.n)}px`, width: `${widthOf(st.n)}px` }"
           :title="`${fmt(st.day, { weekday: 'long', day: 'numeric', month: 'long' })}\nсделано ${formatDuration(st.done)} · продуктивно ${formatDuration(st.productive)}\nзапланировано ${formatDuration(st.planned)}\nсобытий ${st.count} · задач ${st.tasks} · встреч и созвонов ${st.meetings} · заметок ${st.notes}`"

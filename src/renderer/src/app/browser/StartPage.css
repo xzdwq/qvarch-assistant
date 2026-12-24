@@ -1,7 +1,7 @@
 /* StartPage: what its template cannot carry as utilities (scoped). */
 
 .st-h :deep(svg) {
-  color: var(--accent);
+  color: var(--accent-edge);
 }
 .tile :deep(svg) {
   grid-row: span 2;

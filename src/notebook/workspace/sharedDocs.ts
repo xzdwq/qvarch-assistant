@@ -110,8 +110,12 @@ function show(doc: string, l: Live): void {
   for (const p of open) if (docs.get(p)!.text !== l.st.value) setText(p, l.st.value)
   const file = files.get(doc)
   if (!open.length && file && l.fileText !== l.st.value) {
-    l.fileText = l.st.value
-    void window.qa.vaultWrite(file, l.st.value).catch(() => undefined)
+    const text = l.st.value
+    // (its file's text only once it is written: a write that failed is seen by `track`, and made again)
+    void window.qa.vaultWrite(file, text).then(
+      () => (l.fileText = text),
+      () => undefined,
+    )
   }
 }
 
@@ -228,9 +232,10 @@ async function sync(doc: string, l: Live): Promise<void> {
     show(doc, l)
   }
   const missing = l.st.missingFor(fromB64(r.sv))
-  if (!isEmptyUpdate(missing)) await serverCall('doc.update', { doc, update: toB64(missing) })
-  // what was typed offline is in `missing` already — not sent a second time
+  // what was typed offline is in `missing` already — not sent a second time; what is typed while it goes is queued
+  // anew (not sent — the next sync finds it missing again)
   l.queue.length = 0
+  if (!isEmptyUpdate(missing)) await serverCall('doc.update', { doc, update: toB64(missing) })
   // in step now: the pictures it shows too (nothing may have changed — no update would ask for them)
   mediaSoon(doc, l)
 }
@@ -359,11 +364,12 @@ export function track(doc: string, path: string, text: string): void {
   const l = lives.get(doc)
   const fmt = formatOf(path)
   if (!l) return void (fmt && start(doc, fmt, text))
+  if (!l.ready || pathsOf(doc).length || text === l.st.value) return
+  // as it was left here: others' changes did not reach the file (its write failed) — written again
+  if (text === l.fileText) return show(doc, l)
   // its file changed outside (not open — no editor sees it): a change
-  if (l.ready && !pathsOf(doc).length && text !== l.fileText && text !== l.st.value) {
-    l.fileText = text
-    l.st.setLocal(text, agentOf(path, text))
-  }
+  l.fileText = text
+  l.st.setLocal(text, agentOf(path, text))
 }
 /**
  * An AI agent wrote a shared note (its text now): its lines marked as the agent's — now when the note is in step,

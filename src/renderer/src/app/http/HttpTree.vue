@@ -8,7 +8,7 @@ import KvEditor from '../../components/KvEditor.vue'
 import { vFocusSelect as vFocus } from '../../lib/focusSelect'
 import { useHttpView } from './httpViewContext'
 
-const { collection, side, helpOpen } = useHttpView()
+const { collection, side } = useHttpView()
 const { doc, loaded, failure, sel, rows, renaming, addRequest, addFolder, remove, duplicate, paste, importPostman, onRowClick, dropNode } = collection
 /** Postman files picked: brought in, what came over told. */
 const pickFiles = ref<HTMLInputElement>()
@@ -101,6 +101,5 @@ function onDrop(target?: HttpNode): void {
         <KvEditor :rows="doc.settings.headers" key-hint="заголовок" />
         <p class="hint tw:mt-6 tw:mr-0 tw:mb-0 tw:ml-0 tw:text-muted tw:text-[12px]">Заголовок, заданный в самом запросе, важнее общего. Переменные {{ VAR }} работают и здесь.</p>
       </div>
-      <button class="howto tw:[.seg_button+&]:not-hover:border-l tw:[.seg_button+&]:not-hover:border-l-border-2 tw:flex tw:items-center tw:gap-8 tw:m-8 tw:py-8 tw:px-10 tw:border tw:border-dashed tw:border-border-3 tw:rounded-r3 tw:bg-panel-2 tw:text-text-2 tw:text-[12px] tw:text-left tw:hover:border-accent tw:hover:text-accent-fg tw:hover:enabled:bg-hover" @click="helpOpen = true"><Icon name="book" :size="14" />Инструкция: скрипты и переменные</button>
     </aside>
 </template>

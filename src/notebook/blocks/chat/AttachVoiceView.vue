@@ -79,7 +79,7 @@ const time = computed(() => said.value || (loading.value ? 'Загружаетс
 <template>
   <div class="tw:flex tw:flex-col tw:gap-4 tw:min-w-200 tw:mt-2 tw:py-2">
     <div class="tw:flex tw:items-center tw:gap-8">
-      <button class="tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-36 tw:h-36 tw:p-0 tw:border-0 tw:rounded-full tw:bg-accent tw:text-white tw:hover:brightness-110" :title="playing ? 'Пауза' : 'Слушать'" :disabled="loading" @click="toggle">
+      <button class="tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-36 tw:h-36 tw:p-0 tw:border-0 tw:rounded-full tw:bg-accent tw:text-on-accent-btn tw:hover:brightness-110" :title="playing ? 'Пауза' : 'Слушать'" :disabled="loading" @click="toggle">
         <Icon :name="playing ? 'pause' : 'play'" :size="15" />
       </button>
       <span class="tw:flex tw:flex-col tw:flex-1 tw:gap-4 tw:min-w-0">

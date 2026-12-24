@@ -10,7 +10,7 @@
  * tab's top left, the last's top right — as the area around it).
  */
 export const DOC_TAB =
-  "tw:relative tw:rounded-none tw:first:rounded-tl-(--doc-tab-corner) tw:last:rounded-tr-(--doc-tab-corner) tw:text-muted tw:hover:not-[&.on]:bg-white/5 tw:hover:not-[&.on]:text-text tw:[&.on]:bg-(--doc-tab-on-bg) tw:[&.on]:text-text-hi tw:[&.on]:before:content-[''] tw:[&.on]:before:absolute tw:[&.on]:before:inset-0 tw:[&.on]:before:rounded-[inherit] tw:[&.on]:before:border-t-2 tw:[&.on]:before:border-t-(--doc-tab-on-edge) tw:[&.on]:before:pointer-events-none"
+  "tw:relative tw:rounded-none tw:first:rounded-tl-(--doc-tab-corner) tw:last:rounded-tr-(--doc-tab-corner) tw:text-muted tw:hover:not-[&.on]:bg-wash/5 tw:hover:not-[&.on]:text-text tw:[&.on]:bg-(--doc-tab-on-bg) tw:[&.on]:text-text-hi tw:[&.on]:before:content-[''] tw:[&.on]:before:absolute tw:[&.on]:before:inset-0 tw:[&.on]:before:rounded-[inherit] tw:[&.on]:before:border-t-2 tw:[&.on]:before:border-t-(--doc-tab-on-edge) tw:[&.on]:before:pointer-events-none"
 
 /** A view's tab (the parts of one screen): the open one in the accent's colour, underlined with it. */
 export const VIEW_TAB = 'tw:text-muted tw:hover:not-[&.on]:text-text tw:[&.on]:text-accent-fg tw:[&.on]:[box-shadow:var(--shadow-underline)]'

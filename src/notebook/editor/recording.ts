@@ -55,9 +55,10 @@ export function recordingMarker(ui: RecordingUi) {
 }
 export type RecordingMarker = ReturnType<typeof recordingMarker>
 
-/** A recording starts: its place is shown under the cursor's line (where the recording will go). */
-export function showRecordingPlace(view: EditorView): void {
-  view.dispatch({ effects: setRecordingPlace.of(view.state.doc.lineAt(view.state.selection.main.head).to) })
+/** A recording's place shown under the cursor's line (where the recording will go) — or, given, under the line it was at. */
+export function showRecordingPlace(view: EditorView, at = view.state.selection.main.head): void {
+  const { doc } = view.state
+  view.dispatch({ effects: setRecordingPlace.of(doc.lineAt(Math.min(at, doc.length)).to) })
 }
 /** The recording's place (null — none), the marker taken away. */
 export function takeRecordingPlace(view: EditorView, marker: RecordingMarker): number | null {

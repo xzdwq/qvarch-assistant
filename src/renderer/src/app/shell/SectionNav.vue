@@ -25,7 +25,7 @@ function openMenu(e: MouseEvent, s: Section): void {
 </script>
 
 <template>
-  <nav class="seg nodrag tw:flex tw:items-stretch tw:gap-0" aria-label="Разделы">
+  <nav class="seg nodrag tw:self-stretch tw:flex tw:items-stretch tw:gap-0" aria-label="Разделы">
     <button
       v-for="v in sections"
       :key="v.id"

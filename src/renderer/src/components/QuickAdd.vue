@@ -246,17 +246,17 @@ defineExpose({ focus, setTime })
 <template>
   <div class="qa tw:group/qa tw:border tw:border-border-2 tw:rounded-r3 tw:bg-panel tw:[transition:border-color_0.12s] tw:[&.focused]:border-accent-line tw:[&.focused]:[box-shadow:0_0_0_3px_var(--accent-soft)]" :class="{ focused }">
     <div class="qrow tw:flex tw:items-center tw:gap-8 tw:pt-8 tw:pr-8 tw:pb-6 tw:pl-8">
-      <button ref="kindBtn" class="qk tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:gap-2 tw:w-42 tw:h-34 tw:p-0 tw:border tw:border-(--c) tw:rounded-r2 tw:bg-[color-mix(in_srgb,var(--c)_18%,transparent)] tw:text-(--c) tw:hover:bg-[color-mix(in_srgb,var(--c)_28%,transparent)]" :style="{ '--c': kindColor(kind) }" :title="`Вид события: ${kindLabel(kind)} — выбрать другой`" @mousedown.prevent @click="kindOpen = !kindOpen">
+      <button ref="kindBtn" class="qk tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:gap-2 tw:w-42 tw:h-34 tw:p-0 tw:border tw:border-(--c) tw:rounded-r2 tw:bg-[color-mix(in_srgb,var(--c)_18%,transparent)] tw:text-data tw:hover:bg-[color-mix(in_srgb,var(--c)_28%,transparent)]" :style="{ '--c': kindColor(kind) }" :title="`Вид события: ${kindLabel(kind)} — выбрать другой`" @mousedown.prevent @click="kindOpen = !kindOpen">
         <Icon :name="kindNow?.icon ?? 'tag'" :size="14" /><Icon name="chevronDown" :size="10" />
       </button>
       <Popover v-model:open="kindOpen" :anchor="kindBtn" :width="210" align-left :chrome="0" class="tw:flex tw:flex-col tw:p-4 tw:border tw:border-border-2 tw:rounded-r3 tw:bg-pop tw:shadow-pop">
         <button v-for="k in shownKinds" :key="k.id" class="tw:flex tw:items-center tw:gap-8 tw:h-30 tw:px-8 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text tw:text-[12.5px] tw:text-left tw:whitespace-nowrap tw:hover:not-[&.on]:bg-hover tw:[&.on]:bg-accent/18" :class="{ on: kind === k.id }" @mousedown.prevent @click="pickKind(k.id)">
-          <span class="tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-20 tw:h-20 tw:rounded-r2 tw:text-text-hi" :style="{ background: k.color }"><Icon :name="k.icon" :size="12" :stroke="2.2" /></span>{{ k.label }}
+          <span class="tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-20 tw:h-20 tw:rounded-r2 tw:text-on-data" :style="{ '--c': k.color, background: 'var(--c)' }"><Icon :name="k.icon" :size="12" :stroke="2.2" /></span>{{ k.label }}
         </button>
       </Popover>
       <div ref="fieldEl" class="qfield tw:flex-1 tw:min-w-0 tw:flex tw:items-start tw:gap-8 tw:min-h-34 tw:py-0 tw:px-10 tw:border tw:border-border-2 tw:rounded-r2 tw:bg-field tw:group-[.focused]/qa:border-accent">
         <button class="qclear tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-22 tw:h-22 tw:mt-6 tw:-ml-4 tw:mr-6 tw:p-0 tw:border-0 tw:rounded-r1 tw:bg-transparent tw:text-muted tw:hover:enabled:text-text tw:hover:enabled:bg-hover tw:disabled:opacity-40" title="Очистить поле (Esc)" :disabled="!text && !attached && !attrChips.length" @mousedown.prevent @click="clear"><Icon name="x" :size="13" /></button>
-        <span v-for="a in attrChips" :key="a.id" class="tw:inline-flex tw:items-center tw:gap-4 tw:flex-none tw:h-22 tw:mt-6 tw:pt-0 tw:pr-2 tw:pb-0 tw:pl-7 tw:rounded-r2 tw:bg-(--c)/16 tw:text-(--c) tw:text-[11.5px]" :style="{ '--c': a.color }" :title="`${a.name}: ${a.label}`">
+        <span v-for="a in attrChips" :key="a.id" class="tw:inline-flex tw:items-center tw:gap-4 tw:flex-none tw:h-22 tw:mt-6 tw:pt-0 tw:pr-2 tw:pb-0 tw:pl-7 tw:rounded-r2 tw:bg-(--c)/16 tw:text-data tw:text-[11.5px]" :style="{ '--c': a.color }" :title="`${a.name}: ${a.label}`">
           <Icon name="tag" :size="11" />{{ a.label }}
           <button class="tw:inline-flex tw:p-3 tw:border-0 tw:bg-transparent tw:text-inherit" :title="`Убрать «${a.name}»`" @click="dropAttr(a.id)"><Icon name="x" :size="10" /></button>
         </span>
@@ -294,7 +294,7 @@ defineExpose({ focus, setTime })
         <span v-if="task" class="pv task tw:inline-flex tw:items-center tw:gap-5 tw:flex-none tw:h-20 tw:py-0 tw:px-7 tw:rounded-r2 tw:max-w-340 tw:bg-info/14 tw:text-info-fg tw:font-data tw:[&.unknown]:bg-warn/14 tw:[&.unknown]:text-warn-fg" :class="{ unknown: !task.summary }" :title="task.summary || 'Задача не найдена в списке'">
           <Icon :name="isOwnTask(task.key) ? 'checkSquare' : 'jira'" :size="11" />{{ task.key }}<span v-if="task.summary" class="ts tw:overflow-hidden tw:text-ellipsis tw:font-ui tw:text-text-2">{{ task.summary }}</span>
         </span>
-        <span v-for="a in attrChips" :key="a.id" class="pv tw:inline-flex tw:items-center tw:gap-5 tw:flex-none tw:h-20 tw:py-0 tw:px-7 tw:rounded-r2 tw:bg-(--c)/14 tw:text-(--c)" :style="{ '--c': a.color }" :title="a.name"><Icon name="tag" :size="11" />{{ a.label }}</span>
+        <span v-for="a in attrChips" :key="a.id" class="pv tw:inline-flex tw:items-center tw:gap-5 tw:flex-none tw:h-20 tw:py-0 tw:px-7 tw:rounded-r2 tw:bg-(--c)/14 tw:text-data" :style="{ '--c': a.color }" :title="a.name"><Icon name="tag" :size="11" />{{ a.label }}</span>
         <span v-if="description" class="pv tw:inline-flex tw:items-center tw:gap-5 tw:flex-none tw:h-20 tw:py-0 tw:px-7 tw:rounded-r2 tw:bg-panel-3 tw:text-text-2" :title="description"><Icon name="note" :size="11" />описание</span>
         <span class="pv lbl tw:inline-flex tw:items-center tw:gap-5 tw:h-20 tw:py-0 tw:px-7 tw:rounded-r2 tw:flex-[0_1_auto] tw:min-w-0 tw:overflow-hidden tw:text-ellipsis tw:bg-transparent tw:text-text">«{{ label }}»</span>
         <span class="grow tw:flex-1"></span>
@@ -304,7 +304,7 @@ defineExpose({ focus, setTime })
     </div>
     <Popover v-model:open="sugOpen" :anchor="fieldEl" :width="420" align-left :chrome="0" max-height="none" :esc="false" class="qa-sug tw:flex tw:flex-col tw:p-4 tw:border tw:border-border-2 tw:rounded-r3 tw:bg-pop tw:shadow-pop" @mousedown.prevent>
         <button v-for="(it, i) in sug!.items" :key="it.id" class="qs tw:flex tw:items-center tw:gap-8 tw:py-6 tw:px-8 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text tw:text-[12.5px] tw:text-left tw:whitespace-nowrap tw:[&.on]:bg-accent-soft tw:hover:enabled:not-[&.on]:bg-hover tw:hover:enabled:border-border-3" :class="{ on: i === active }" @mouseenter="active = i" @click="pickSug(i)">
-          <Icon :name="it.icon" :size="13" :style="it.color ? { color: it.color } : {}" />
+          <Icon :name="it.icon" :size="13" :class="it.color && 'tw:text-data'" :style="it.color ? { '--c': it.color } : {}" />
           <b class="tw:flex-none tw:font-data tw:text-[12px] tw:font-semibold">{{ it.title }}</b>
           <span v-if="it.sub" class="qss tw:min-w-0 tw:overflow-hidden tw:text-ellipsis tw:text-text-2">{{ it.sub }}</span>
         </button>

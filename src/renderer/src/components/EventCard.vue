@@ -49,7 +49,7 @@ function toWork(): void {
       <p v-if="missing" class="muted tw:m-0 tw:text-muted">Этого события больше нет.</p>
       <template v-else-if="entry">
         <div class="h tw:flex tw:items-center tw:gap-6" :style="{ '--c': kind?.color ?? 'var(--accent)' }">
-          <span class="k tw:inline-flex tw:items-center tw:gap-6 tw:py-1 tw:px-8 tw:rounded-[10px] tw:bg-[color-mix(in_srgb,var(--c)_18%,transparent)] tw:text-(--c) tw:text-[12px]"><Icon :name="kind?.icon ?? 'tag'" :size="13" />{{ kind?.label ?? entry.kind }}</span>
+          <span class="k tw:inline-flex tw:items-center tw:gap-6 tw:py-1 tw:px-8 tw:rounded-[10px] tw:bg-[color-mix(in_srgb,var(--c)_18%,transparent)] tw:text-data tw:text-[12px]"><Icon :name="kind?.icon ?? 'tag'" :size="13" />{{ kind?.label ?? entry.kind }}</span>
           <span class="grow tw:flex-1"></span>
           <button class="x tw:inline-flex tw:w-24 tw:h-24 tw:items-center tw:justify-center tw:p-0 tw:border-0 tw:bg-transparent tw:text-muted tw:hover:enabled:bg-hover tw:hover:enabled:border-border-3" title="Закрыть" @click="emit('close')"><Icon name="x" :size="13" /></button>
         </div>

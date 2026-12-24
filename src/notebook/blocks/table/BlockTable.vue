@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import FoldHead from '../../ui/FoldHead.vue'
 import { useBlockFold } from '../../ui/blockFold'
+import { useBlockReadonly } from '../../ui/blockReadonly'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { addToLane, checkCell, columnTotal, columnType, coveredBy, isChecked, mergeAt, moveToLane, selectOptions, setBoard, setColumnType, tableValue, type ColumnType } from './model'
 import TableCellView from './TableCellView.vue'
@@ -34,6 +35,7 @@ import { useTablePaste } from './import/useTablePaste'
 const props = defineProps<{ src: string; autofocus?: boolean; path?: string; line?: number; onChange?: (src: string) => void; onExit?: (dir: 1 | -1) => void }>()
 /** Folded to its head (the host's fold, kept per block): the chevron at the head's start. */
 const fold = useBlockFold()
+const readonly = useBlockReadonly()
 const { t, save: saveDoc } = useTableDoc(() => props.src, (md) => props.onChange?.(md))
 // ---------- its variable in the note: the name given kept in the file with any edit ----------
 const tv = useTableVar(t, () => ({ path: props.path, line: props.line }))
@@ -44,8 +46,8 @@ const save = (now?: boolean) => {
 const root = ref<HTMLElement>()
 const tableEl = ref<HTMLTableElement>()
 const menuRef = ref<InstanceType<typeof TableMenu>>()
-const { edit, isEdit, leaveCell, blurCell, focusCell, onKey, setCell, addRow, delRow, addCol, delCol, setTotal, setAlign, sortBy } = useTableEditing(t, save, root, (dir) => props.onExit?.(dir))
-const { sel, inSel, selCells, cellDown, cellEnter, doMerge, curMerge, doUnmerge, onFocusCell, cellMenu, onCellMenu, cellItems } = useTableSelection(t, save, root, { isEdit, focusCell })
+const { edit, isEdit, leaveCell, blurCell, focusCell, onKey, setCell, addRow, delRow, addCol, delCol, setTotal, setAlign, sortBy } = useTableEditing(t, save, root, (dir) => props.onExit?.(dir), readonly)
+const { sel, inSel, selCells, cellDown, cellEnter, doMerge, curMerge, doUnmerge, onFocusCell, cellMenu, onCellMenu, cellItems } = useTableSelection(t, save, root, { isEdit, focusCell }, readonly)
 // ---------- cells from outside: a file / the clipboard imported, a spreadsheet's block pasted ----------
 const imp = useTableImport(t, save)
 useTablePaste(t, save, root, { sel, edit }, imp.offerGrid)
@@ -110,6 +112,7 @@ function boardAdd(value: string): void {
 }
 /** A card clicked: the table again, at that row. */
 function boardOpen(row: number): void {
+  if (readonly.value) return
   const by = t.value.board!
   showBoard(undefined)
   void focusCell(row, by === 0 ? 1 : 0)
@@ -135,11 +138,11 @@ defineExpose({ focusFirst: () => focusCell(-1, 0), focusLast: () => focusCell(t.
           <tr>
             <template v-for="(h, c) in t.head" :key="c">
             <th v-if="!coveredBy(t, -1, c)" v-bind="span(-1, c)" class="tw:group/g36 tw:first:rounded-tl-[7px] tw:last:rounded-tr-[7px] tw:relative tw:min-w-90 tw:max-w-420 tw:group-[.fixed-cols]/g33:min-w-0 tw:group-[.fixed-cols]/g33:max-w-none tw:p-0 tw:border-r tw:border-r-border tw:border-b tw:border-b-border tw:align-top tw:last:border-r-0 tw:bg-panel-2" :style="{ textAlign: mergeAt(t, -1, c) ? 'center' : (t.align[c] ?? 'left') }">
-              <button class="bt-plus col tw:absolute tw:z-3 tw:inline-flex tw:items-center tw:justify-center tw:w-18 tw:h-18 tw:p-0 tw:border tw:border-border-2 tw:rounded-[50%] tw:bg-pop tw:text-text-2 tw:opacity-0 tw:[transition:opacity_0.1s] tw:-top-9 tw:-right-9 tw:group-hover/g36:opacity-100 tw:hover:border-accent tw:hover:bg-accent tw:hover:text-white" title="Вставить столбец здесь" @mousedown.prevent @click="(addCol(c + 1), focusCell(-1, c + 1))"><Icon name="plus" :size="11" /></button>
-              <span class="bt-rz tw:absolute tw:z-2 tw:top-0 tw:-right-4 tw:bottom-0 tw:w-8 tw:cursor-col-resize tw:hover:not-active:[background:linear-gradient(90deg,transparent_3px,rgb(var(--accent-rgb)/0.8)_3px_5px,transparent_5px)] tw:active:[background:linear-gradient(90deg,transparent_3px,rgb(var(--accent-rgb)/0.8)_3px_5px,transparent_5px)]" title="Потяните — ширина столбца · двойной клик — по содержимому" @pointerdown="dragWidth(c, $event)" @dblclick="autoWidth(c)"></span>
+              <button class="nb-edit bt-plus col tw:absolute tw:z-3 tw:inline-flex tw:items-center tw:justify-center tw:w-18 tw:h-18 tw:p-0 tw:border tw:border-border-2 tw:rounded-[50%] tw:bg-pop tw:text-text-2 tw:opacity-0 tw:[transition:opacity_0.1s] tw:-top-9 tw:-right-9 tw:group-hover/g36:opacity-100 tw:hover:border-accent tw:hover:bg-accent tw:hover:text-on-accent-btn" title="Вставить столбец здесь" @mousedown.prevent @click="(addCol(c + 1), focusCell(-1, c + 1))"><Icon name="plus" :size="11" /></button>
+              <span class="nb-edit bt-rz tw:absolute tw:z-2 tw:top-0 tw:-right-4 tw:bottom-0 tw:w-8 tw:cursor-col-resize tw:hover:not-active:[background:linear-gradient(90deg,transparent_3px,rgb(var(--accent-rgb)/0.8)_3px_5px,transparent_5px)] tw:active:[background:linear-gradient(90deg,transparent_3px,rgb(var(--accent-rgb)/0.8)_3px_5px,transparent_5px)]" title="Потяните — ширина столбца · двойной клик — по содержимому" @pointerdown="dragWidth(c, $event)" @dblclick="autoWidth(c)"></span>
               <textarea class="tw:block tw:w-full tw:min-h-0 tw:pt-7 tw:pr-26 tw:pb-7 tw:pl-10 tw:border-0 tw:rounded-none tw:bg-transparent tw:[font-style:inherit] tw:[font-variant:inherit] tw:font-stretch-[inherit] tw:[font-size:inherit] tw:font-[inherit] tw:[&&]:leading-[1.45] tw:resize-none tw:field-sizing-content tw:outline-none tw:text-text-hi tw:[&&]:font-semibold tw:focus:[box-shadow:inset_0_0_0_2px_rgb(var(--accent-rgb)/0.7)]" v-if="isEdit(-1, c)" :data-rc="`-1:${c}`" :value="h" rows="1" spellcheck="false" :style="{ textAlign: t.align[c] ?? 'left' }" @input="setCell(-1, c, ($event.target as HTMLTextAreaElement).value)" @keydown="onKey($event, -1, c)" @focus="onFocusCell(-1, c)" @blur="blurCell($event, -1, c)"></textarea>
               <div v-else class="cv tw:min-h-[calc(1.45em+14px)] tw:max-w-420 tw:pt-7 tw:pr-26 tw:pb-7 tw:pl-10 tw:overflow-hidden tw:leading-[1.45] tw:text-ellipsis tw:whitespace-nowrap tw:cursor-text tw:[&.wrap]:whitespace-pre-wrap tw:[&.wrap]:[word-break:break-word] tw:group-[.fixed-cols]/g33:max-w-none tw:text-text-hi tw:font-semibold" :class="{ wrap: t.wrap }" :style="{ textAlign: t.align[c] ?? 'left' }" :title="!t.wrap && h.length > 24 ? h : undefined" @click="focusCell(-1, c)"><Markdown v-if="h" inline :text="h" /><template v-else>&nbsp;</template></div>
-              <button class="bt-cm tw:absolute tw:top-6 tw:right-4 tw:inline-flex tw:items-center tw:justify-center tw:w-20 tw:h-20 tw:p-0 tw:border-0 tw:rounded-[4px] tw:bg-panel-3 tw:text-text-2 tw:opacity-0 tw:group-hover/g36:not-group-focus-within/g36:opacity-100 tw:group-focus-within/g36:opacity-100 tw:hover:bg-hover tw:hover:text-text tw:hover:enabled:border-border-3" title="Столбец: вставить, выровнять, сортировать, удалить" @mousedown.prevent @click="openMenu('col', c, $event)"><Icon name="chevronDown" :size="12" /></button>
+              <button class="nb-edit bt-cm tw:absolute tw:top-6 tw:right-4 tw:inline-flex tw:items-center tw:justify-center tw:w-20 tw:h-20 tw:p-0 tw:border-0 tw:rounded-[4px] tw:bg-panel-3 tw:text-text-2 tw:opacity-0 tw:group-hover/g36:not-group-focus-within/g36:opacity-100 tw:group-focus-within/g36:opacity-100 tw:hover:bg-hover tw:hover:text-text tw:hover:enabled:border-border-3" title="Столбец: вставить, выровнять, сортировать, удалить" @mousedown.prevent @click="openMenu('col', c, $event)"><Icon name="chevronDown" :size="12" /></button>
             </th>
             </template>
           </tr>
@@ -149,8 +152,8 @@ defineExpose({ focusFirst: () => focusCell(-1, 0), focusLast: () => focusCell(t.
             <template v-for="(cell, c) in row" :key="c">
             <td class="tw:group/g32 tw:min-w-90 tw:max-w-420 tw:[&.sel]:bg-accent/16 tw:group-[.fixed-cols]/g33:min-w-0 tw:group-[.fixed-cols]/g33:max-w-none tw:p-0 tw:border-r tw:border-r-border tw:border-b tw:border-b-border tw:align-top tw:[&.lastcol]:border-r-0 tw:[&.merged]:align-middle tw:group-last/g34:border-b-0 tw:[&.tolast]:not-group-last/g34:border-b-0" v-if="!coveredBy(t, r, c)" v-bind="span(r, c)" :class="{ sel: inSel(r, c), tolast: (mergeAt(t, r, c)?.rs ?? 1) + r === t.rows.length, lastcol: c + (mergeAt(t, r, c)?.cs ?? 1) === t.head.length, merged: !!mergeAt(t, r, c) }" @pointerdown="cellDown($event, r, c)" @pointerenter="cellEnter(r, c)" @contextmenu="onCellMenu($event, r, c)">
               <template v-if="c === firstShown(r)">
-                <button class="bt-rh tw:absolute tw:top-7 tw:-left-19 tw:inline-flex tw:items-center tw:justify-center tw:w-16 tw:h-20 tw:p-0 tw:border-0 tw:rounded-[4px] tw:bg-transparent tw:text-muted tw:opacity-0 tw:group-hover/g34:not-group-focus-within/g34:opacity-100 tw:group-focus-within/g34:opacity-100 tw:hover:bg-hover tw:hover:text-text tw:hover:enabled:border-border-3" title="Строка: вставить, удалить" @mousedown.prevent @click="openMenu('row', r, $event)"><Icon name="grip" :size="12" /></button>
-                <button class="bt-plus row tw:absolute tw:z-3 tw:inline-flex tw:items-center tw:justify-center tw:w-18 tw:h-18 tw:p-0 tw:border tw:border-border-2 tw:rounded-[50%] tw:bg-pop tw:text-text-2 tw:opacity-0 tw:[transition:opacity_0.1s] tw:-left-21 tw:-bottom-9 tw:group-hover/g34:opacity-100 tw:hover:border-accent tw:hover:bg-accent tw:hover:text-white" title="Вставить строку здесь" @mousedown.prevent @click="(addRow(r + 1), focusCell(r + 1, 0))"><Icon name="plus" :size="11" /></button>
+                <button class="nb-edit bt-rh tw:absolute tw:top-7 tw:-left-19 tw:inline-flex tw:items-center tw:justify-center tw:w-16 tw:h-20 tw:p-0 tw:border-0 tw:rounded-[4px] tw:bg-transparent tw:text-muted tw:opacity-0 tw:group-hover/g34:not-group-focus-within/g34:opacity-100 tw:group-focus-within/g34:opacity-100 tw:hover:bg-hover tw:hover:text-text tw:hover:enabled:border-border-3" title="Строка: вставить, удалить" @mousedown.prevent @click="openMenu('row', r, $event)"><Icon name="grip" :size="12" /></button>
+                <button class="nb-edit bt-plus row tw:absolute tw:z-3 tw:inline-flex tw:items-center tw:justify-center tw:w-18 tw:h-18 tw:p-0 tw:border tw:border-border-2 tw:rounded-[50%] tw:bg-pop tw:text-text-2 tw:opacity-0 tw:[transition:opacity_0.1s] tw:-left-21 tw:-bottom-9 tw:group-hover/g34:opacity-100 tw:hover:border-accent tw:hover:bg-accent tw:hover:text-on-accent-btn" title="Вставить строку здесь" @mousedown.prevent @click="(addRow(r + 1), focusCell(r + 1, 0))"><Icon name="plus" :size="11" /></button>
               </template>
               <textarea class="tw:group-[.sel]/g32:select-none tw:block tw:w-full tw:min-h-0 tw:pt-7 tw:pr-26 tw:pb-7 tw:pl-10 tw:border-0 tw:rounded-none tw:bg-transparent tw:text-text tw:[font-style:inherit] tw:[font-variant:inherit] tw:[font-weight:inherit] tw:font-stretch-[inherit] tw:[font-size:inherit] tw:font-[inherit] tw:[&&]:leading-[1.45] tw:resize-none tw:field-sizing-content tw:outline-none tw:focus:[box-shadow:inset_0_0_0_2px_rgb(var(--accent-rgb)/0.7)]" v-if="isEdit(r, c)" :data-rc="`${r}:${c}`" :value="cell" rows="1" spellcheck="false" :style="{ textAlign: mergeAt(t, r, c) ? 'center' : (t.align[c] ?? 'left') }" @input="setCell(r, c, ($event.target as HTMLTextAreaElement).value)" @keydown="onKey($event, r, c)" @focus="onFocusCell(r, c)" @blur="blurCell($event, r, c)"></textarea>
               <div v-else class="cv tw:min-h-[calc(1.45em+14px)] tw:max-w-420 tw:pt-7 tw:pr-26 tw:pb-7 tw:pl-10 tw:overflow-hidden tw:leading-[1.45] tw:text-ellipsis tw:whitespace-nowrap tw:cursor-text tw:[&.wrap]:whitespace-pre-wrap tw:[&.wrap]:[word-break:break-word] tw:group-[.fixed-cols]/g33:max-w-none" :class="{ wrap: t.wrap }" :style="{ textAlign: mergeAt(t, r, c) ? 'center' : (t.align[c] ?? 'left') }" :title="!t.wrap && cell.length > 24 ? cell.slice(0, 2000) : undefined"><TableCellView :type="columnType(t, c)" :text="cell" @toggle="toggleCheck(r, c)" @set="(v) => setPicked(r, c, v)" /></div>
@@ -168,8 +171,8 @@ defineExpose({ focusFirst: () => focusCell(-1, 0), focusLast: () => focusCell(t.
       </table>
     </div>
     <div v-if="selCells > 1 || curMerge" class="bt-bar tw:flex tw:items-center tw:gap-8 tw:mt-6" @mousedown.prevent>
-      <button class="tw:inline-flex tw:items-center tw:gap-6 tw:h-26 tw:py-0 tw:px-10 tw:text-[12px]" v-if="selCells > 1" @click="doMerge"><Icon name="layers" :size="13" />Объединить ячейки ({{ selCells }})</button>
-      <button class="tw:inline-flex tw:items-center tw:gap-6 tw:h-26 tw:py-0 tw:px-10 tw:text-[12px]" v-else-if="curMerge" @click="doUnmerge"><Icon name="layers" :size="13" />Разъединить</button>
+      <button class="nb-edit tw:inline-flex tw:items-center tw:gap-6 tw:h-26 tw:py-0 tw:px-10 tw:text-[12px]" v-if="selCells > 1" @click="doMerge"><Icon name="layers" :size="13" />Объединить ячейки ({{ selCells }})</button>
+      <button class="nb-edit tw:inline-flex tw:items-center tw:gap-6 tw:h-26 tw:py-0 tw:px-10 tw:text-[12px]" v-else-if="curMerge" @click="doUnmerge"><Icon name="layers" :size="13" />Разъединить</button>
       <span v-if="selCells > 1" class="hint tw:text-muted tw:text-[11.5px]">Esc — отменить выбор</span>
     </div>
     </template>

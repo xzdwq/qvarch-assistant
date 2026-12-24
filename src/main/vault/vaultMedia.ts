@@ -1,4 +1,4 @@
-import { clipboard, net } from 'electron'
+import { clipboard, net, shell } from 'electron'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createHash, randomUUID } from 'node:crypto'
 import { dirname } from 'node:path'
@@ -44,6 +44,21 @@ export class VaultMedia {
     if (this.usedBy(needle)) return false
     rmSync(file, { force: true })
     return true
+  }
+  /**
+   * The recordings and pictures of notes put into the recycle bin follow them there (the notes may be taken back) —
+   * those no other note or board has. One the bin refuses stays where it is.
+   */
+  async trashUnused(audios: Iterable<string>, images: Iterable<string>): Promise<void> {
+    const media = [...[...audios].map((rel) => ({ rel, valid: AUDIO_REL, needle: `![[${rel}]]` })), ...[...images].map((rel) => ({ rel, valid: IMAGE_REL, needle: rel }))]
+    for (const { rel, valid, needle } of media) {
+      try {
+        const file = this.checked(rel, valid)
+        if (existsSync(file) && !this.usedBy(needle)) await shell.trashItem(file)
+      } catch (e) {
+        console.warn(`[vault] ${rel} is not in the recycle bin:`, e instanceof Error ? e.message : e)
+      }
+    }
   }
   /** Puts a file back (an undo brought it back after it was deleted); one already there stays. */
   private restore(file: string, bytes: Uint8Array): void {

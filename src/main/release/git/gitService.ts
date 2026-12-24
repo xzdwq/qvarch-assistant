@@ -105,9 +105,10 @@ export class GitService extends GitHistory {
         await this.git.raw(['cherry-pick', commit.sha]);
       }
       return 'applied';
-    } catch {
+    } catch (err) {
       return this.settleFailedCherryPick(
         commit,
+        err,
         `Конфликт при cherry-pick коммита ${commit.sha.slice(0, 8)} ("${commit.subject}"). ` +
           'Разрешите конфликт в рабочем каталоге, затем продолжите сборку релиза.'
       );
@@ -119,23 +120,31 @@ export class GitService extends GitHistory {
     try {
       await this.git.raw(['cherry-pick', '--continue']);
       return 'applied';
-    } catch {
+    } catch (err) {
       return this.settleFailedCherryPick(
         commit,
+        err,
         `Конфликт коммита ${commit.sha.slice(0, 8)} ("${commit.subject}") разрешён не полностью. ` +
           'Разрешите оставшиеся конфликты в рабочем каталоге и нажмите "Начать сборку" ещё раз.'
       );
     }
   }
 
-  /** A failed pick: no conflicting files — an empty pick, skipped; otherwise a GitConflictError. */
-  private async settleFailedCherryPick(commit: FirstParentCommit, conflictMessage: string): Promise<'empty'> {
-    const conflicted = await this.conflictedFiles();
-    if (conflicted.length === 0) {
-      await this.cherryPickSkip();
-      return 'empty';
-    }
-    throw new GitConflictError(conflictMessage, commit.sha);
+  /**
+   * A failed pick: conflicting files — a GitConflictError; really empty (this pick is in progress and changes
+   * nothing) — skipped. Anything else (a hook, signing, a file in the way, no user name) is git's own error and
+   * nothing is touched: `--skip` would throw away a conflict resolved by hand.
+   */
+  private async settleFailedCherryPick(commit: FirstParentCommit, cause: unknown, conflictMessage: string): Promise<'empty'> {
+    if ((await this.conflictedFiles()).length > 0) throw new GitConflictError(conflictMessage, commit.sha);
+    if ((await this.cherryPickHeadSha()) !== commit.sha || (await this.hasTrackedChanges())) throw cause;
+    await this.cherryPickSkip();
+    return 'empty';
+  }
+
+  /** Does the index or a tracked file differ from HEAD? */
+  private async hasTrackedChanges(): Promise<boolean> {
+    return (await this.git.raw(['status', '--porcelain', '--untracked-files=no'])).trim() !== '';
   }
 
   /**

@@ -1,5 +1,9 @@
 /* Island: what its template cannot carry as utilities (scoped). The parts keep their own rules beside them. */
 
+/* how solid its ground is: the pill's setting (--bga), held above what the scheme's words need over any wallpaper */
+.shell {
+  --ground: calc(var(--island-ground-min) + (1 - var(--island-ground-min)) * var(--bga, 1));
+}
 /* content cross-fade: pill ↔ panel (the roots of IslandPill / IslandPanel) */
 .ifade-enter-active {
   transition:

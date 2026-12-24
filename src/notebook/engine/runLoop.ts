@@ -3,7 +3,7 @@ import { pauseMs, type LoopRange, type LoopResult } from '../domain/loop'
 import { jsonClone } from '../domain/values'
 import { errorText, runApi } from './runApi'
 import { followEmits } from './runEmits'
-import { PassEnv, type RunEnv } from './runEnv'
+import { blocksOfPasses, PassEnv, type RunEnv } from './runEnv'
 import { isLoopItem, itemError, itemIsSoft, itemName, libsOf, loopGoesSerial, runItemsIn, type RunItem } from './runItems'
 import { noteRun, saveRunsSoon } from './runStore'
 import type { LoopRun, PassRun } from './runTypes'
@@ -198,8 +198,7 @@ function showPass(path: string, lr: LoopRun, index: number | undefined): void {
   const n = noteRun(path)
   const p = lr.passes[index ?? lr.passes.length - 1]
   if (!p) return
-  const keys = new Set(lr.passes.flatMap((x) => Object.keys(x.runs ?? {})))
-  for (const k of keys) {
+  for (const k of blocksOfPasses(lr)) {
     const r = p.runs?.[k]
     if (r) n.runs[k] = r
     else delete n.runs[k]

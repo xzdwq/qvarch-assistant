@@ -38,7 +38,7 @@ export function askPasswordInBlock(notePath: string, key: string, reason: string
     const ask: BlockPasswordAsk = { reason, answer: done }
     if (signal.aborted) return done(undefined)
     asks.set(id, ask)
-    setRunWaiting(notePath, key, `${reason} — введите пароль SSH в поле блока`)
+    setRunWaiting(notePath, key, `${reason} — введите пароль SSH или фразу ключа в поле блока`)
     signal.addEventListener('abort', gone, { once: true })
   })
 }

@@ -1,7 +1,9 @@
 /*
- * Colours of the contrast themes (surfaces, lines, text) and of the accent — picked by the root's data attributes
- * (set from the user's theme by lib/theme.ts in every window). «soft» is also what shows before the settings come.
- * The window's own canvas in main follows --bg and --text-2 (WINDOW_FRAME in shared/theme.ts; a test keeps them equal).
+ * Colours of the schemes and contrasts (surfaces, lines, text) and of the accent — picked by the root's data attributes
+ * (`data-scheme`, `data-contrast`; put from the user's theme by the preload before the first paint, then kept by
+ * lib/theme.ts in every window). The dark ones stand on `:root` alone, the light ones on `:root[data-scheme='light']` —
+ * they outweigh them. The window's own canvas in main follows --shell and --text-2 (WINDOW_FRAME in shared/theme.ts; a
+ * test keeps them equal).
  */
 :root,
 :root[data-contrast='soft'] {
@@ -71,11 +73,93 @@
   --accent-soft-alpha: 0.2;
 }
 
+/*
+ * The light scheme: white panels on a grey ground (what is raised in the dark by a lighter surface is told from the
+ * panel by a darker one here). Muted and dim words keep 4.5:1 on every surface, a wash over it included.
+ */
+:root[data-scheme='light'][data-contrast='soft'] {
+  --shell: #dfe3e9;
+  --bg: #eceff3;
+  --panel: #f6f7f9;
+  --panel-2: #eef1f5;
+  --panel-3: #e3e8ee;
+  --field-bg: #fbfcfd;
+  --hover: #e6eaf0;
+  --pop: #fafbfc;
+  --border: #d3d9e1;
+  --border-2: #b9c2ce;
+  --border-3: #6b7a90;
+  --line-control: #7d8a9d;
+  --text-hi: #1f2b3e;
+  --text: #2f3c50;
+  --text-2: #3c495d;
+  --muted: #47556a;
+  --dim: #505e73;
+  --accent-soft-alpha: 0.14;
+  --ink-cap: 0.48;
+  --edge-cap: 0.58;
+}
+
+:root[data-scheme='light'][data-contrast='normal'] {
+  --shell: #e2e6ec;
+  --bg: #f1f3f6;
+  --panel: #ffffff;
+  --panel-2: #f4f6f9;
+  --panel-3: #e8ecf1;
+  --field-bg: #ffffff;
+  --hover: #ebeff4;
+  --pop: #ffffff;
+  --border: #d3dae3;
+  --border-2: #aeb9c7;
+  --border-3: #6b7a90;
+  --line-control: #808d9f;
+  --text-hi: #091526;
+  --text: #1b2739;
+  --text-2: #344155;
+  --muted: #465469;
+  --dim: #526075;
+  --accent-soft-alpha: 0.14;
+  --ink-cap: 0.48;
+  --edge-cap: 0.58;
+}
+
+:root[data-scheme='light'][data-contrast='high'] {
+  --shell: #e4e8ed;
+  --bg: #f7f8fa;
+  --panel: #ffffff;
+  --panel-2: #f5f7f9;
+  --panel-3: #e9edf2;
+  --field-bg: #ffffff;
+  --hover: #e8edf3;
+  --pop: #ffffff;
+  --border: #b4bfcc;
+  --border-2: #808d9f;
+  --border-3: #5d6c82;
+  --line-control: #5d6c82;
+  --text-hi: #05080e;
+  --text: #081425;
+  --text-2: #253245;
+  --muted: #3d4b5f;
+  --dim: #4d5b70;
+  --accent-soft-alpha: 0.18;
+  --ink-cap: 0.42;
+  --edge-cap: 0.58;
+}
+
 /* the accent: the user's colour (--accent, --accent-rgb set by lib/theme.ts) and what is derived from it */
 :root {
+  /* the edge of a field, a checkbox: told from its ground (3:1 in the light) */
+  --line-control: var(--border-2);
+  /* the same of a field standing among others (in the dark quieter than the frames around it) */
+  --line-field: var(--border);
   --accent: #ff6b00;
+  /* the accent as a line / as a word: in the light darkened till it is seen on white (its hue kept) */
+  --accent-edge: var(--accent);
+  --accent-text: var(--accent);
   --accent-rgb: 255 107 0;
   --accent-hi: color-mix(in srgb, var(--accent), white 20%);
+  /* the bright accent as a word in a note: an address, a list's bullet */
+  --accent-hi-text: var(--accent-hi);
   --accent-fg: color-mix(in srgb, var(--accent), white var(--accent-fg-lift));
   --accent-soft: rgb(var(--accent-rgb) / var(--accent-soft-alpha));
   --accent-line: rgb(var(--accent-rgb) / 0.55);
@@ -87,7 +171,21 @@
   --on-accent: #ffffff;
 }
 
-/* the accent choices offered in the settings (a picked one is kept as the user's colour) */
+/*
+ * The accent in the light scheme, whatever colour the user picked: its lightness held under a cap (`--ink-cap` — words,
+ * `--edge-cap` — lines), a and b scaled with it — else an orange turns red. Text on it — black or white by its lightness.
+ */
+:root[data-scheme='light'] {
+  --accent-hi: color-mix(in srgb, var(--accent), black 12%);
+  --accent-hi-text: var(--accent-fg);
+  --line-field: var(--line-control);
+  --accent-fg: oklab(from var(--accent) min(l, var(--ink-cap)) calc(a * min(1, var(--ink-cap) / l)) calc(b * min(1, var(--ink-cap) / l)));
+  --accent-edge: oklab(from var(--accent) min(l, var(--edge-cap)) calc(a * min(1, var(--edge-cap) / l)) calc(b * min(1, var(--edge-cap) / l)));
+  --accent-text: var(--accent-fg);
+  --on-accent: oklab(from var(--accent) clamp(0, (0.62 - l) * 1000, 1) 0 0);
+}
+
+/* the accent choices offered in the settings (a picked one is kept as the user's colour: the same in both schemes) */
 :root {
   --accent-choice-orange: #ff6b00;
   --accent-choice-turquoise: #18ffff;

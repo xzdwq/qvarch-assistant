@@ -126,16 +126,16 @@ const total = computed(() => spec.value.params.reduce((n, p) => n + p.cases.leng
 
     <div class="fz-row tw:flex tw:items-center tw:gap-8 tw:min-w-0 tw:whitespace-nowrap">
       <span class="lab tw:flex-none tw:text-text-2">Запрос</span>
-      <input class="req tw:h-26 tw:min-w-0 tw:py-0 tw:px-6 tw:border tw:border-border tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit] tw:flex-[1_1_200px]" :value="spec.request" placeholder="POST /api/items/search — или вставьте адрес целиком" spellcheck="false" @change="setRequest(($event.target as HTMLInputElement).value)" />
+      <input class="req tw:h-26 tw:min-w-0 tw:py-0 tw:px-6 tw:border tw:border-line-field tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit] tw:flex-[1_1_200px]" :value="spec.request" placeholder="POST /api/items/search — или вставьте адрес целиком" spellcheck="false" @change="setRequest(($event.target as HTMLInputElement).value)" />
       <button class="pick tw:inline-flex tw:flex-none tw:items-center tw:gap-4 tw:h-24 tw:py-0 tw:px-8 tw:border tw:border-dashed tw:border-border-2 tw:rounded-[12px] tw:bg-transparent tw:text-text-2 tw:[&.on]:not-hover:border-accent tw:hover:border-accent tw:[&.on]:not-hover:text-text tw:hover:text-text tw:hover:enabled:bg-hover" :class="{ on: epOpen }" title="Выбрать из карты API (запросы, которые сайт уже отправлял во вкладке Браузера)" @click="epOpen = !epOpen"><Icon name="api" :size="12" />из карты API</button>
     </div>
     <div v-if="epOpen" class="fz-eps tw:flex tw:flex-col tw:gap-6 tw:p-6 tw:border tw:border-border tw:rounded-[6px]">
       <div class="fz-row tw:flex tw:items-center tw:gap-8 tw:min-w-0 tw:whitespace-nowrap">
-        <select class="tw:h-26 tw:min-w-0 tw:py-0 tw:px-6 tw:border tw:border-border tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit]" v-model="host" :disabled="!apiMapHosts.length" title="Сайт">
+        <select class="tw:h-26 tw:min-w-0 tw:py-0 tw:px-6 tw:border tw:border-line-field tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit]" v-model="host" :disabled="!apiMapHosts.length" title="Сайт">
           <option v-if="!apiMapHosts.length" value="">карта API пуста — откройте сайт во вкладке Браузера</option>
           <option v-for="h in apiMapHosts" :key="h.host" :value="h.host">{{ h.host }} · {{ h.endpoints }}</option>
         </select>
-        <input v-model="epQuery" class="q tw:h-26 tw:min-w-0 tw:py-0 tw:px-6 tw:border tw:border-border tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit] tw:flex-1" placeholder="Поиск: search, export…" spellcheck="false" />
+        <input v-model="epQuery" class="q tw:h-26 tw:min-w-0 tw:py-0 tw:px-6 tw:border tw:border-line-field tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit] tw:flex-1" placeholder="Поиск: search, export…" spellcheck="false" />
       </div>
       <div class="list tw:flex tw:max-h-220 tw:flex-col tw:overflow-y-auto">
         <button v-for="e in epShown" :key="e.key" class="ep tw:flex tw:items-baseline tw:gap-6 tw:py-3 tw:px-6 tw:overflow-hidden tw:border-0 tw:rounded-[4px] tw:bg-transparent tw:text-text tw:font-data tw:text-[12px] tw:text-left tw:text-ellipsis tw:whitespace-nowrap tw:hover:bg-hover tw:hover:enabled:border-border-3" :title="e.sample?.url" @click="pickEp(e)">
@@ -151,9 +151,9 @@ const total = computed(() => spec.value.params.reduce((n, p) => n + p.cases.leng
 
     <div class="fz-row tw:flex tw:items-center tw:gap-8 tw:min-w-0 tw:whitespace-nowrap">
       <span class="lab tw:flex-none tw:text-text-2">Найдено</span>
-      <input class="found tw:h-26 tw:min-w-0 tw:py-0 tw:px-6 tw:border tw:border-border tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit] tw:flex-[1_1_200px]" :value="spec.found ?? ''" placeholder="угадывается: total, count, data… или путь в ответе: meta.total" spellcheck="false" @change="((spec.found = ($event.target as HTMLInputElement).value.trim() || undefined), save())" />
+      <input class="found tw:h-26 tw:min-w-0 tw:py-0 tw:px-6 tw:border tw:border-line-field tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit] tw:flex-[1_1_200px]" :value="spec.found ?? ''" placeholder="угадывается: total, count, data… или путь в ответе: meta.total" spellcheck="false" @change="((spec.found = ($event.target as HTMLInputElement).value.trim() || undefined), save())" />
       <span class="lab tw:flex-none tw:text-text-2">Медленно, мс</span>
-      <input class="num tw:h-26 tw:min-w-0 tw:py-0 tw:px-6 tw:border tw:border-border tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit] tw:w-72" type="number" :value="spec.slowMs ?? ''" placeholder="авто" title="Ответ дольше — отмечается. По умолчанию 3 с или 5× от исходного" @change="((spec.slowMs = Number(($event.target as HTMLInputElement).value) || undefined), save())" />
+      <input class="num tw:h-26 tw:min-w-0 tw:py-0 tw:px-6 tw:border tw:border-line-field tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit] tw:w-72" type="number" :value="spec.slowMs ?? ''" placeholder="авто" title="Ответ дольше — отмечается. По умолчанию 3 с или 5× от исходного" @change="((spec.slowMs = Number(($event.target as HTMLInputElement).value) || undefined), save())" />
     </div>
 
     <div v-for="(p, pi) in spec.params" :key="p.path" class="fz-p tw:border-t tw:border-t-border" :class="{ open: open === p.path }">
@@ -170,14 +170,14 @@ const total = computed(() => spec.value.params.reduce((n, p) => n + p.cases.leng
           <input class="tw:h-26 tw:min-w-0 tw:py-0 tw:px-6 tw:border tw:border-border tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit]" type="checkbox" :checked="!!p.monotonic" @change="((p.monotonic = ($event.target as HTMLInputElement).checked), save())" />больше значений → не меньше найденных
         </label>
         <div v-for="(c, ci) in p.cases" :key="ci" class="fz-case tw:flex tw:items-center tw:gap-8 tw:min-w-0 tw:whitespace-nowrap">
-          <input v-model="c.label" class="lbl tw:h-26 tw:min-w-0 tw:py-0 tw:px-6 tw:border tw:border-border tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit] tw:w-170" placeholder="Подпись" spellcheck="false" @change="save" />
-          <input v-model="c.value" class="val tw:h-26 tw:min-w-0 tw:py-0 tw:px-6 tw:border tw:border-border tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit] tw:flex-[1_1_200px]" placeholder="size(21) · null · drop · '' · gen.text(255) · 'строка'" spellcheck="false" @change="save" />
+          <input v-model="c.label" class="lbl tw:h-26 tw:min-w-0 tw:py-0 tw:px-6 tw:border tw:border-line-field tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit] tw:w-170" placeholder="Подпись" spellcheck="false" @change="save" />
+          <input v-model="c.value" class="val tw:h-26 tw:min-w-0 tw:py-0 tw:px-6 tw:border tw:border-line-field tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit] tw:flex-[1_1_200px]" placeholder="size(21) · null · drop · '' · gen.text(255) · 'строка'" spellcheck="false" @change="save" />
           <button class="ib tw:inline-grid tw:flex-none tw:place-items-center tw:w-24 tw:h-24 tw:p-0 tw:border-0 tw:rounded-[4px] tw:bg-transparent tw:text-muted tw:hover:bg-hover tw:hover:text-text tw:hover:enabled:border-border-3" title="Убрать" @click="(p.cases.splice(ci, 1), save())"><Icon name="x" :size="12" /></button>
         </div>
         <div class="fz-add tw:flex tw:items-center tw:gap-8 tw:min-w-0 tw:flex-wrap tw:whitespace-normal">
           <span class="muted tw:text-muted">Добавить:</span>
           <button class="tw:inline-flex tw:flex-none tw:items-center tw:gap-4 tw:h-24 tw:py-0 tw:px-8 tw:border tw:border-dashed tw:border-border-2 tw:rounded-[12px] tw:bg-transparent tw:text-text-2 tw:hover:border-accent tw:hover:text-text" @click="(p.cases.push({ label: 'Своё', value: '' }), save())">своё значение</button>
-          <select class="tw:h-26 tw:min-w-0 tw:py-0 tw:px-6 tw:border tw:border-border tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit]" title="Типовой набор — добавится строками, их можно править и убирать" value="" @change="(addSet(p, ($event.target as HTMLSelectElement).value), (($event.target as HTMLSelectElement).value = ''))">
+          <select class="tw:h-26 tw:min-w-0 tw:py-0 tw:px-6 tw:border tw:border-line-field tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit]" title="Типовой набор — добавится строками, их можно править и убирать" value="" @change="(addSet(p, ($event.target as HTMLSelectElement).value), (($event.target as HTMLSelectElement).value = ''))">
             <option value="" disabled>типовой набор…</option>
             <option v-for="s in setsFor(p)" :key="s.id" :value="s.id" :title="s.cases.map((c) => c.label).join('\n')">{{ s.title }} ({{ s.cases.length }})</option>
           </select>
@@ -188,11 +188,11 @@ const total = computed(() => spec.value.params.reduce((n, p) => n + p.cases.leng
 
     <div class="fz-row tw:flex tw:items-center tw:gap-8 tw:min-w-0 tw:whitespace-nowrap">
       <span class="lab tw:flex-none tw:text-text-2">Параметр</span>
-      <select class="tw:h-26 tw:min-w-0 tw:py-0 tw:px-6 tw:border tw:border-border tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit]" v-if="offered.length" title="Параметры образца запроса" value="" @change="(addParam(($event.target as HTMLSelectElement).value), (($event.target as HTMLSelectElement).value = ''))">
+      <select class="tw:h-26 tw:min-w-0 tw:py-0 tw:px-6 tw:border tw:border-line-field tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit]" v-if="offered.length" title="Параметры образца запроса" value="" @change="(addParam(($event.target as HTMLSelectElement).value), (($event.target as HTMLSelectElement).value = ''))">
         <option value="" disabled>выбрать из запроса…</option>
         <option v-for="o in offered.filter((o) => !spec.params.some((p) => p.path === o.path))" :key="o.path" :value="o.path">{{ o.path }} — {{ KIND_RU[o.kind] }}: {{ o.sample }}</option>
       </select>
-      <input v-model="addPath" class="path tw:h-26 tw:min-w-0 tw:py-0 tw:px-6 tw:border tw:border-border tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit] tw:flex-[1_1_200px]" placeholder="или путь: body.filter.ids, query.limit" spellcheck="false" @keydown.enter.prevent="addParam(addPath)" />
+      <input v-model="addPath" class="path tw:h-26 tw:min-w-0 tw:py-0 tw:px-6 tw:border tw:border-line-field tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit] tw:flex-[1_1_200px]" placeholder="или путь: body.filter.ids, query.limit" spellcheck="false" @keydown.enter.prevent="addParam(addPath)" />
       <button class="pick tw:inline-flex tw:flex-none tw:items-center tw:gap-4 tw:h-24 tw:py-0 tw:px-8 tw:border tw:border-dashed tw:border-border-2 tw:rounded-[12px] tw:bg-transparent tw:text-text-2 tw:hover:border-accent tw:hover:text-text tw:hover:enabled:bg-hover" :disabled="!addPath.trim()" @click="addParam(addPath)"><Icon name="plus" :size="12" />добавить</button>
     </div>
   </div>

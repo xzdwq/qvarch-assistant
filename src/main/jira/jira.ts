@@ -212,26 +212,32 @@ export class Jira {
     if (!projects.length) return
     this.syncing = true
     this.changed()
+    // signed out (or in again) meanwhile — another cache: what this sync brings is of no use then
+    const cache = this.cache
     try {
       const { fields, toIssue } = await this.issueMapping()
       const open = await this.api.search(`project in (${projects.join(',')}) AND statusCategory != Done ORDER BY updated DESC`, fields, ALL_LIMIT, toIssue)
       const byKey = new Map<string, JiraIssue>()
       for (const i of open) byKey.set(i.key, i)
-      this.cache.issues = [...byKey.values()]
+      cache.issues = [...byKey.values()]
       // the tree's upper levels: the parents not among the tasks (done, of other projects, above the epics)
-      this.cache.parents = (
-        await fetchAncestors(this.cache.issues, (k) => byKey.has(k), (keys) => this.api.search(`key in (${keys.join(',')})`, fields, keys.length, toIssue))
+      cache.parents = (
+        await fetchAncestors(cache.issues, (k) => byKey.has(k), (keys) => this.api.search(`key in (${keys.join(',')})`, fields, keys.length, toIssue))
       ).map(withoutDescription)
-      this.cache.syncedAt = Date.now()
+      if (cache !== this.cache) return
+      cache.syncedAt = Date.now()
       this.error = undefined
-      this.storage.writeCache(this.cache)
+      this.storage.writeCache(cache)
     } catch (e) {
+      if (cache !== this.cache) return
       this.error = e instanceof Error ? e.message : String(e)
       this.errorAt = Date.now()
       console.warn('[jira] sync:', this.error)
     } finally {
       this.syncing = false
       this.changed()
+      // signed in again while this one went on: that sign-in's own sync did not start
+      if (cache !== this.cache) void this.sync()
     }
   }
 }

@@ -53,7 +53,7 @@ const olSynced = computed(() => (ol.value.syncedAt ? clockText(ol.value.syncedAt
         Встречи из календаря Outlook становятся блоками «Встреча» (только чтение). Созвон остаётся отдельным блоком и связывается со встречей,
         если был во время неё — даже если начался раньше, позже или затянулся. Изменённый вами блок встречи синхронизация не трогает, удалённый — не возвращает.
       </p>
-      <div class="srcseg tw:inline-flex tw:p-2 tw:mb-8 tw:rounded-[4px] tw:bg-white/5">
+      <div class="srcseg tw:inline-flex tw:p-2 tw:mb-8 tw:rounded-[4px] tw:bg-wash/5">
         <button class="tw:py-4 tw:px-12 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:text-[12px] tw:[&.on]:bg-accent/22 tw:[&.on]:text-text tw:[.seg3_button+&]:border-l tw:[.seg3_button+&]:border-l-border-2" :class="{ on: olForm.source === 'local' }" @click="(olForm.source = 'local'), applyOutlook()">Outlook на этом компьютере</button>
         <button class="tw:py-4 tw:px-12 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:text-[12px] tw:[&.on]:bg-accent/22 tw:[&.on]:text-text tw:[.seg3_button+&]:border-l tw:[.seg3_button+&]:border-l-border-2" :class="{ on: olForm.source === 'graph' }" @click="(olForm.source = 'graph'), applyOutlook()">Microsoft Graph</button>
       </div>

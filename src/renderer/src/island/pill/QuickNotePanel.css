@@ -6,7 +6,7 @@
 .qkinds {
   display: inline-flex;
   align-self: flex-start;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid color-mix(in srgb, var(--wash) 12%, transparent);
   border-radius: var(--r2);
   overflow: hidden;
 }

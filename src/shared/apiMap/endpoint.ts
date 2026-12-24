@@ -1,4 +1,4 @@
-import { UUID, parseJson } from './internal'
+import { UUID, decoded, parseJson } from './internal'
 
 // ---------- the endpoint ----------
 /** A path's segment that is an id: a uuid, a number, a long hex, a code with digits (PRD-000123), a long token. */
@@ -12,7 +12,7 @@ export function apiPath(url: string): { host: string; path: string; query: strin
     const u = new URL(url)
     const path = u.pathname
       .split('/')
-      .map((s) => (s && isIdSeg(decodeURIComponent(s)) ? ':id' : s))
+      .map((s) => (s && isIdSeg(decoded(s)) ? ':id' : s))
       .join('/')
     return { host: u.host, path: path || '/', query: [...new Set(u.searchParams.keys())].sort() }
   } catch {

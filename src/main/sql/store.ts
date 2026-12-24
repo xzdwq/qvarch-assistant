@@ -15,6 +15,14 @@ import { shortId } from '../../shared/id'
 type Stored = Omit<DbConn, 'password' | 'hasPassword'> & { enc?: string; plain?: string }
 /** Queries at once against one connection, at most (a note's «Выполнить всё» and a click — not a flood). */
 const PER_CONN = 3
+/** How long a structure read from a database is kept. */
+const STRUCTURE_KEPT_MS = 5 * 60_000
+/** A connection's structure as read: for completion, for an ER diagram; the reading for completion going on. */
+interface Structure {
+  schema?: DbSchema
+  er?: ErSchema
+  reading?: Promise<DbSchema | { error: string }>
+}
 
 export class SqlStore {
   private file: string
@@ -79,10 +87,13 @@ export class SqlStore {
       else next.plain = password
     }
     this.write(old ? list.map((x) => (x.id === old.id ? next : x)) : [...list, next])
+    // (it may be another database now)
+    this.structures.delete(next.id)
     return this.conns()
   }
   remove(id: string): DbConn[] {
     this.write(this.read().filter((x) => x.id !== id))
+    this.structures.delete(id)
     return this.conns()
   }
 
@@ -90,20 +101,37 @@ export class SqlStore {
   run(runId: string, connRef: string, sql: string, values: unknown[], mode: SqlMode): Promise<SqlRunOut> {
     return this.exec(runId, connRef, sql, values, mode, 'query')
   }
-  private schemas = new Map<string, DbSchema>()
-  /** The connection's tables and columns, kept 5 minutes (a query's typing asks often). */
+  /**
+   * What was read of each connection's structure. A connection saved again gets a new record: what is still being read
+   * by the old settings goes into the old one, never shown for the new database.
+   */
+  private readonly structures = new Map<string, Structure>()
+  private structureOf(id: string): Structure {
+    const had = this.structures.get(id)
+    if (had) return had
+    const made: Structure = {}
+    this.structures.set(id, made)
+    return made
+  }
+  /**
+   * The connection's tables and columns, kept 5 minutes (a query's typing asks often); asked by several blocks at
+   * once — read once.
+   */
   async schema(connRef: string, fresh = false): Promise<DbSchema | { error: string }> {
     const s = this.read().find((x) => x.name === connRef || x.id === connRef)
     if (!s) return { error: `Нет подключения «${connRef}»` }
-    const kept = this.schemas.get(s.id)
-    if (kept && !fresh && Date.now() - kept.at < 5 * 60_000) return kept
-    const out = await this.exec(`schema#${s.id}`, s.id, '', [], 'run', 'schema')
+    const known = this.structureOf(s.id)
+    if (known.schema && !fresh && Date.now() - known.schema.at < STRUCTURE_KEPT_MS) return known.schema
+    known.reading ??= this.readSchema(s.id, known).finally(() => (known.reading = undefined))
+    return known.reading
+  }
+  private async readSchema(connId: string, into: Structure): Promise<DbSchema | { error: string }> {
+    const out = await this.exec(`schema#${connId}#${shortId()}`, connId, '', [], 'run', 'schema')
     const sc = (out.run as { schema?: DbSchema } | undefined)?.schema
     if (!out.ok || !sc) return { error: out.error ?? 'Схему не прочитать' }
-    this.schemas.set(s.id, sc)
+    into.schema = sc
     return sc
   }
-  private ers = new Map<string, ErSchema>()
   /**
    * The connection's structure for an ER diagram (tables, columns, keys, references) — read only when asked (a button),
    * in a process of its own like any query (`runId` — to stop it: cancelled on the server); kept 5 minutes.
@@ -111,12 +139,12 @@ export class SqlStore {
   async er(runId: string, connRef: string, fresh = false): Promise<ErSchema | { error: string }> {
     const s = this.read().find((x) => x.name === connRef || x.id === connRef)
     if (!s) return { error: `Нет подключения «${connRef}»` }
-    const kept = this.ers.get(s.id)
-    if (kept && !fresh && Date.now() - kept.at < 5 * 60_000) return kept
+    const known = this.structureOf(s.id)
+    if (known.er && !fresh && Date.now() - known.er.at < STRUCTURE_KEPT_MS) return known.er
     const out = await this.exec(runId, s.id, '', [], 'run', 'er')
     const er = (out.run as { er?: ErSchema } | undefined)?.er
     if (!out.ok || !er) return { error: out.error ?? 'Структуру базы не прочитать' }
-    this.ers.set(s.id, er)
+    known.er = er
     return er
   }
   /** What a process is started for: a query, the completion's schema, the ER diagram's structure. */

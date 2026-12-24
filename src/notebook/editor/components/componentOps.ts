@@ -1,6 +1,7 @@
 import { EditorState, Transaction } from '@codemirror/state'
 import { EditorView, ViewPlugin } from '@codemirror/view'
-import { findLoops, type LoopRange } from '@nb/domain/loop'
+import type { LoopRange } from '@nb/domain/loop'
+import { docText, noteParseOf } from '@nb/domain/noteParse'
 import { COMPONENT_DELETE, COMPONENT_INPUT, COMPONENT_MOVE } from '../editorHost'
 import { componentRanges, type ComponentRange } from './componentField'
 
@@ -17,11 +18,13 @@ export function componentAt(view: EditorView, dom: HTMLElement): ComponentRange 
   const rs = componentRanges(view.state)
   return rs.find((r) => r.from === pos) ?? rs.find((r) => pos >= r.from && pos <= r.to)
 }
-/** A component's text replaced by what it wrote. */
-export function replaceComponent(view: EditorView, dom: HTMLElement, src: string): void {
+/** A component's text replaced by what it wrote (false — not taken: the note is only read). */
+export function replaceComponent(view: EditorView, dom: HTMLElement, src: string): boolean {
+  if (view.state.readOnly) return false
   const r = componentAt(view, dom)
-  if (!r || r.src === src) return
+  if (!r || r.src === src) return true
   view.dispatch({ changes: { from: r.from, to: r.to, insert: src }, annotations: Transaction.userEvent.of(COMPONENT_INPUT) })
+  return true
 }
 /** What goes with a component taken out: its lines, and one of two blank lines it leaves next to each other. */
 export function cutRangeOf(view: EditorView, r: Pick<ComponentRange, 'from' | 'to'>): { from: number; to: number } {
@@ -37,7 +40,7 @@ export function cutRangeOf(view: EditorView, r: Pick<ComponentRange, 'from' | 't
 /** A loop's start or end component: the loop (its start, its end line). */
 function loopOfComponent(view: EditorView, r: ComponentRange): LoopRange | undefined {
   const no = view.state.doc.lineAt(r.from).number
-  const loops = () => findLoops(view.state.doc.toString().split('\n'))
+  const loops = () => noteParseOf(docText(view.state.doc)).loops
   switch (r.kind) {
     case 'loop':
       return loops().find((l) => l.line0 === no)

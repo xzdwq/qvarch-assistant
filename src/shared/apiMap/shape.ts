@@ -21,7 +21,8 @@ export function shapeAdd(shape: Shape, body: unknown): void {
   shape.bodies++
   const seen = new Set<string>()
   const put = (path: string, v: unknown, key: string) => {
-    let f = shape.fields[path]
+    // (a field may be named as an object's own method: constructor, toString)
+    let f = Object.hasOwn(shape.fields, path) ? shape.fields[path] : undefined
     if (!f) {
       if (Object.keys(shape.fields).length >= MAX_FIELDS) return false
       f = shape.fields[path] = { types: [], n: 0, nulls: 0 }

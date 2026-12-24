@@ -135,20 +135,26 @@ const shotUrls = ref<Record<string, string>>({})
 const bigShot = ref<string>()
 watch(
   () => [run.value?.at, (run.value?.checks ?? []).flatMap((c) => c.shots?.map((x) => x.file) ?? []).join()] as const,
-  async ([at, files]) => {
-    for (const u of Object.values(shotUrls.value)) URL.revokeObjectURL(u)
+  async ([at, files], _was, onCleanup) => {
+    const out: Record<string, string> = {}
+    let over = false
+    // (another run, the block closed: the pictures let go — the ones still being read are not made)
+    onCleanup(() => {
+      over = true
+      for (const u of Object.values(out)) URL.revokeObjectURL(u)
+    })
     shotUrls.value = {}
     if (!at || !files || run.value?.state === 'run') return
-    const out: Record<string, string> = {}
     for (const file of files.split(',')) {
       try {
         const bytes = await window.qa.runFile(props.path, key.value, file)
+        if (over) return
         out[file] = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'image/png' }))
       } catch {
         // gone (an older run)
       }
     }
-    shotUrls.value = out
+    if (!over) shotUrls.value = out
   },
   { immediate: true },
 )
@@ -252,42 +258,42 @@ const allure = () => window.qa.pwAllure(props.path, key.value)
 <template>
   <div class="bp tw:contain-[inline-size] tw:flex tw:flex-col tw:gap-6 tw:pt-8 tw:pr-10 tw:pb-10 tw:pl-10 tw:border tw:border-border tw:[&&]:border-l-3 tw:[&&]:border-l-block-pw tw:rounded-[8px] tw:bg-panel tw:[.st.ok>&]:first:text-up-fg" @keydown.ctrl.enter.prevent="go">
     <RunHead :settings="settings" :fold="fold" :batch="batch" :report="report" send="pw" :src="src" icon="globe" kind="Playwright" :name="info.name" :run="run" can-run name-placeholder="сценарий" @rename="(name) => patch({ name })" @run="go" @stop="stop">
-      <span class="seg tw:inline-flex tw:border tw:border-border-2 tw:rounded-[6px] tw:overflow-hidden">
-        <button class="tw:h-22 tw:py-0 tw:px-7 tw:border-0 tw:rounded-none tw:bg-transparent tw:text-muted tw:font-data tw:text-[11px] tw:[&.on]:bg-accent/20 tw:[&.on]:text-accent-fg" :class="{ on: !ts }" @mousedown.prevent @click="patch({ lang: 'js' })">JS</button>
-        <button class="tw:h-22 tw:py-0 tw:px-7 tw:border-0 tw:rounded-none tw:bg-transparent tw:text-muted tw:font-data tw:text-[11px] tw:[&.on]:bg-accent/20 tw:[&.on]:text-accent-fg" :class="{ on: ts }" title="TypeScript: типы просто убираются перед выполнением" @mousedown.prevent @click="patch({ lang: 'ts' })">TS</button>
+      <span class="seg tw:inline-flex tw:flex-none tw:border tw:border-border-2 tw:rounded-[6px] tw:overflow-hidden">
+        <button class="nb-edit tw:h-22 tw:py-0 tw:px-7 tw:border-0 tw:rounded-none tw:bg-transparent tw:text-muted tw:font-data tw:text-[11px] tw:[&.on]:bg-accent/20 tw:[&.on]:text-accent-fg" :class="{ on: !ts }" @mousedown.prevent @click="patch({ lang: 'js' })">JS</button>
+        <button class="nb-edit tw:h-22 tw:py-0 tw:px-7 tw:border-0 tw:rounded-none tw:bg-transparent tw:text-muted tw:font-data tw:text-[11px] tw:[&.on]:bg-accent/20 tw:[&.on]:text-accent-fg" :class="{ on: ts }" title="TypeScript: типы просто убираются перед выполнением" @mousedown.prevent @click="patch({ lang: 'ts' })">TS</button>
       </span>
     </RunHead>
     <template v-if="!fold || fold.open">
     <div v-if="recording" class="recon tw:flex tw:items-center tw:gap-8 tw:py-6 tw:px-8 tw:border tw:border-stop/45 tw:rounded-[6px] tw:bg-stop/8 tw:text-[12px]"><i class="prd tw:flex-none tw:w-8 tw:h-8 tw:rounded-[50%] tw:bg-stop tw:animate-[Shared-blink-35_1.2s_ease-in-out_infinite]"></i><span class="tw:min-w-0 tw:truncate">Идёт запись {{ pwRec!.in ? `в «${pwRec!.in}»` : 'в Браузере' }} · строк: {{ pwRec!.count }}</span><span class="grow tw:flex-1"></span><button class="tw:h-26 tw:py-0 tw:px-10 tw:border tw:border-border-2 tw:rounded-[6px] tw:bg-panel tw:text-text tw:text-[12px]" @mousedown.prevent @click="stopPwRec()">Стоп — вставить сюда</button><button class="tw:h-26 tw:py-0 tw:px-10 tw:border tw:border-border-2 tw:rounded-[6px] tw:bg-panel tw:text-text tw:text-[12px]" @mousedown.prevent @click="stopPwRec(true)">Отменить</button></div>
     <div v-else-if="recUrl !== undefined" class="recon ask tw:flex tw:items-center tw:gap-8 tw:py-6 tw:px-8 tw:border tw:border-stop/45 tw:rounded-[6px] tw:bg-stop/8 tw:text-[12px]">
       <i class="prd tw:flex-none tw:w-8 tw:h-8 tw:rounded-[50%] tw:bg-stop tw:animate-[Shared-blink-35_1.2s_ease-in-out_infinite]"></i><span>С какой страницы начать:</span>
-      <input class="tw:flex-1 tw:min-w-120 tw:h-26 tw:py-0 tw:px-8 tw:border tw:border-border-2 tw:rounded-[6px] tw:bg-bg tw:text-text tw:font-data tw:text-[12px]" v-model="recUrl" spellcheck="false" placeholder="https://…" @keydown.enter.prevent="rec" @keydown.esc.prevent="recUrl = undefined" />
-      <button class="go tw:h-26 tw:py-0 tw:px-10 tw:border tw:border-border-2 tw:rounded-[6px] tw:text-[12px] tw:[&&]:border-stop tw:bg-stop tw:text-white" @mousedown.prevent @click="rec">Записать</button><button class="tw:h-26 tw:py-0 tw:px-10 tw:border tw:border-border-2 tw:rounded-[6px] tw:bg-panel tw:text-text tw:text-[12px]" @mousedown.prevent @click="recUrl = undefined">Отмена</button>
+      <input class="tw:flex-1 tw:min-w-120 tw:h-26 tw:py-0 tw:px-8 tw:border tw:border-line-control tw:rounded-[6px] tw:bg-bg tw:text-text tw:font-data tw:text-[12px]" v-model="recUrl" spellcheck="false" placeholder="https://…" @keydown.enter.prevent="rec" @keydown.esc.prevent="recUrl = undefined" />
+      <button class="go tw:h-26 tw:py-0 tw:px-10 tw:border tw:border-border-2 tw:rounded-[6px] tw:text-[12px] tw:[&&]:border-stop tw:bg-stop tw:text-on-solid" @mousedown.prevent @click="rec">Записать</button><button class="tw:h-26 tw:py-0 tw:px-10 tw:border tw:border-border-2 tw:rounded-[6px] tw:bg-panel tw:text-text tw:text-[12px]" @mousedown.prevent @click="recUrl = undefined">Отмена</button>
       <span v-if="recErr" class="er tw:mt-4 tw:mr-0 tw:mb-0 tw:ml-0 tw:text-down-fg tw:font-data tw:text-[12px] tw:whitespace-pre-wrap">{{ recErr }}</span>
     </div>
     <div class="bp-ed"><CodeArea v-model="code" :lang="ts ? 'typescript' : 'js'" :min-height="40" placeholder="await page.goto('https://…')" /></div>
     <div class="bp-opts tw:flex tw:flex-wrap tw:items-center tw:gap-y-6 tw:gap-x-10 tw:min-w-0">
-      <span class="seg tw:inline-flex tw:border tw:border-border-2 tw:rounded-[6px] tw:overflow-hidden">
-        <button class="tw:h-22 tw:py-0 tw:px-7 tw:border-0 tw:rounded-none tw:bg-transparent tw:text-muted tw:font-data tw:text-[11px] tw:[&.on]:bg-accent/20 tw:[&.on]:text-accent-fg" v-for="b in BROWSERS" :key="b.id" :class="{ on: (info.browser ?? 'msedge') === b.id }" :title="b.title" @mousedown.prevent @click="patch({ browser: b.id, in: undefined })">{{ b.label }}</button>
-        <button ref="ownBtn" class="tw:inline-flex tw:items-center tw:gap-3 tw:max-w-160 tw:h-22 tw:py-0 tw:px-7 tw:border-0 tw:rounded-none tw:bg-transparent tw:text-muted tw:font-data tw:text-[11px] tw:whitespace-nowrap tw:[&.on]:bg-accent/20 tw:[&.on]:text-accent-fg" :class="{ on: own }" :title="ownTitle" @mousedown.prevent @click="listNoteBrowsers(), (ownOpen = !ownOpen)"><span class="tw:min-w-0 tw:truncate">Qvarch{{ own && info.in ? ` · ${info.in}` : '' }}</span><Icon name="chevronDown" :size="9" class="tw:flex-none" /></button>
+      <span class="seg tw:inline-flex tw:flex-none tw:border tw:border-border-2 tw:rounded-[6px] tw:overflow-hidden">
+        <button class="nb-still tw:h-22 tw:py-0 tw:px-7 tw:border-0 tw:rounded-none tw:bg-transparent tw:text-muted tw:font-data tw:text-[11px] tw:[&.on]:bg-accent/20 tw:[&.on]:text-accent-fg" v-for="b in BROWSERS" :key="b.id" :class="{ on: (info.browser ?? 'msedge') === b.id }" :title="b.title" @mousedown.prevent @click="patch({ browser: b.id, in: undefined })">{{ b.label }}</button>
+        <button ref="ownBtn" class="nb-still tw:inline-flex tw:items-center tw:gap-3 tw:max-w-160 tw:h-22 tw:py-0 tw:px-7 tw:border-0 tw:rounded-none tw:bg-transparent tw:text-muted tw:font-data tw:text-[11px] tw:whitespace-nowrap tw:[&.on]:bg-accent/20 tw:[&.on]:text-accent-fg" :class="{ on: own }" :title="ownTitle" @mousedown.prevent @click="listNoteBrowsers(), (ownOpen = !ownOpen)"><span class="tw:min-w-0 tw:truncate">Qvarch{{ own && info.in ? ` · ${info.in}` : '' }}</span><Icon name="chevronDown" :size="9" class="tw:flex-none" /></button>
       </span>
       <label v-if="!own" class="chk tw:inline-flex tw:items-center tw:gap-4 tw:text-muted tw:font-data tw:text-[11px] tw:whitespace-nowrap" title="Показывать окно браузера во время выполнения (иначе — без окна)"><input type="checkbox" :checked="info.headed" @change="patch({ headed: ($event.target as HTMLInputElement).checked })" />окно</label>
       <label class="chk tw:inline-flex tw:items-center tw:gap-4 tw:text-muted tw:font-data tw:text-[11px] tw:whitespace-nowrap" title="Записывать трассировку (Trace Viewer): каждое действие со снимком страницы, сеть, консоль"><input type="checkbox" :checked="!info.notrace" @change="patch({ notrace: !($event.target as HTMLInputElement).checked })" />трассировка</label>
         <label v-if="!own" class="chk tw:inline-flex tw:items-center tw:gap-4 tw:text-muted tw:font-data tw:text-[11px] tw:whitespace-nowrap" title="Войти как в разделе «Браузер»: тест получает его cookies — сайт, на который вы вошли там (в том числе через ADFS), открывается уже с входом"><input type="checkbox" :checked="info.session" @change="patch({ session: ($event.target as HTMLInputElement).checked })" />вход из Браузера</label>
-        <button ref="recBtn" class="recb tw:inline-flex tw:flex-none tw:items-center tw:gap-6 tw:h-22 tw:py-0 tw:px-8 tw:border tw:border-stop/50 tw:rounded-[6px] tw:bg-transparent tw:text-text-2 tw:text-[11.5px] tw:hover:bg-stop/12 tw:hover:enabled:border-border-3 tw:[&.on]:bg-stop/12" :class="{ on: recOpen }" title="Записать сценарий: в разделе «Браузер» или в браузере этой заметки — ваши клики и ввод станут строками теста; «Стоп» вставит их сюда" @mousedown.prevent @click="onRecBtn"><i class="prd tw:flex-none tw:w-8 tw:h-8 tw:rounded-[50%] tw:bg-stop"></i>Записать</button>
+        <button ref="recBtn" class="nb-edit recb tw:inline-flex tw:flex-none tw:items-center tw:gap-6 tw:h-22 tw:py-0 tw:px-8 tw:border tw:border-stop/50 tw:rounded-[6px] tw:bg-transparent tw:text-text-2 tw:text-[11.5px] tw:hover:bg-stop/12 tw:hover:enabled:border-border-3 tw:[&.on]:bg-stop/12" :class="{ on: recOpen }" title="Записать сценарий: в разделе «Браузер» или в браузере этой заметки — ваши клики и ввод станут строками теста; «Стоп» вставит их сюда" @mousedown.prevent @click="onRecBtn"><i class="prd tw:flex-none tw:w-8 tw:h-8 tw:rounded-[50%] tw:bg-stop"></i>Записать</button>
         <span v-if="recErr && recUrl === undefined && lmode !== 'record'" class="ck-err tw:m-0 tw:text-down-fg tw:text-[12px]">{{ recErr }}</span>
-        <button ref="ckBtn" class="ckb tw:inline-flex tw:items-center tw:gap-5 tw:h-24 tw:py-0 tw:px-8 tw:text-[12px] tw:[&.on]:bg-accent/18 tw:[&.on]:text-accent-fg" :class="{ on: ckOpen }" title="Обернуть записанные действия в готовую проверку" @mousedown.prevent @click="(ckOpen = !ckOpen), (ckErr = '')"><Icon name="checkSquare" :size="12" />Проверить<Icon name="chevronDown" :size="10" /></button>
+        <button ref="ckBtn" class="nb-edit ckb tw:inline-flex tw:items-center tw:gap-5 tw:h-24 tw:py-0 tw:px-8 tw:text-[12px] tw:[&.on]:bg-accent/18 tw:[&.on]:text-accent-fg" :class="{ on: ckOpen }" title="Обернуть записанные действия в готовую проверку" @mousedown.prevent @click="(ckOpen = !ckOpen), (ckErr = '')"><Icon name="checkSquare" :size="12" />Проверить<Icon name="chevronDown" :size="10" /></button>
         <label class="chk tw:inline-flex tw:items-center tw:gap-4 tw:text-muted tw:font-data tw:text-[11px] tw:whitespace-nowrap" title="Ошибка этого сценария не останавливает «Выполнить всё» (ожидаемое падение, нестабильный тест)"><input type="checkbox" :checked="info.soft" @change="patch({ soft: ($event.target as HTMLInputElement).checked })" />не останавливать</label>
       <p v-if="ckErr" class="ck-err tw:m-0 tw:text-down-fg tw:text-[12px]">{{ ckErr }}</p>
       <p v-if="present.length" class="ck-on tw:flex tw:basis-full tw:flex-wrap tw:items-center tw:gap-y-4 tw:gap-x-6 tw:m-0 tw:text-[12px]" title="Проверки выполняются в этом порядке — по строкам сценария">
         <span class="muted tw:text-muted tw:text-[11.5px]">В сценарии:</span>
         <template v-for="(k, i) in present" :key="i"
-          ><Icon v-if="i" name="chevronRight" :size="10" class="muted tw:text-muted tw:text-[11.5px]" /><span class="ck-chip tw:inline-flex tw:items-center tw:gap-5 tw:h-22 tw:pt-0 tw:pr-2 tw:pb-0 tw:pl-7 tw:border tw:border-accent/40 tw:rounded-[11px] tw:bg-accent/10 tw:whitespace-nowrap"><Icon name="checkSquare" :size="11" />{{ labelOf(k) }}<button class="tw:inline-grid tw:place-items-center tw:w-18 tw:h-18 tw:p-0 tw:border-0 tw:rounded-[50%] tw:bg-transparent tw:text-muted tw:hover:bg-hover tw:hover:text-text" title="Убрать проверку из сценария" @mousedown.prevent @click="dropCheck(k)"><Icon name="x" :size="10" /></button></span></template
+          ><Icon v-if="i" name="chevronRight" :size="10" class="muted tw:text-muted tw:text-[11.5px]" /><span class="ck-chip tw:inline-flex tw:items-center tw:gap-5 tw:h-22 tw:pt-0 tw:pr-2 tw:pb-0 tw:pl-7 tw:border tw:border-accent/40 tw:rounded-[11px] tw:bg-accent/10 tw:whitespace-nowrap"><Icon name="checkSquare" :size="11" />{{ labelOf(k) }}<button class="nb-edit tw:inline-grid tw:place-items-center tw:w-18 tw:h-18 tw:p-0 tw:border-0 tw:rounded-[50%] tw:bg-transparent tw:text-muted tw:hover:bg-hover tw:hover:text-text" title="Убрать проверку из сценария" @mousedown.prevent @click="dropCheck(k)"><Icon name="x" :size="10" /></button></span></template
         >
-        <button v-if="present.includes('matrix')" class="mx-btn tw:inline-flex tw:items-center tw:gap-5 tw:h-22 tw:ml-4 tw:py-0 tw:px-9 tw:border tw:border-border-2 tw:rounded-[11px] tw:bg-transparent tw:text-text-2 tw:whitespace-nowrap tw:[&.on]:not-hover:border-accent tw:hover:border-accent tw:[&.on]:not-hover:text-text tw:hover:text-text tw:hover:enabled:bg-hover" :class="{ on: mxOpen }" title="Свои значения для полей: строки нужной длины, UUID, e-mail, числа, даты, JSON-объекты…" @mousedown.prevent @click="mxOpen = !mxOpen">
+        <button v-if="present.includes('matrix')" class="nb-edit mx-btn tw:inline-flex tw:items-center tw:gap-5 tw:h-22 tw:ml-4 tw:py-0 tw:px-9 tw:border tw:border-border-2 tw:rounded-[11px] tw:bg-transparent tw:text-text-2 tw:whitespace-nowrap tw:[&.on]:not-hover:border-accent tw:hover:border-accent tw:[&.on]:not-hover:text-text tw:hover:text-text tw:hover:enabled:bg-hover" :class="{ on: mxOpen }" title="Свои значения для полей: строки нужной длины, UUID, e-mail, числа, даты, JSON-объекты…" @mousedown.prevent @click="mxOpen = !mxOpen">
           <Icon name="settings" :size="11" />Значения матрицы
         </button>
-        <button v-if="present.includes('fuzz')" class="mx-btn tw:inline-flex tw:items-center tw:gap-5 tw:h-22 tw:ml-4 tw:py-0 tw:px-9 tw:border tw:border-border-2 tw:rounded-[11px] tw:bg-transparent tw:text-text-2 tw:whitespace-nowrap tw:[&.on]:not-hover:border-accent tw:hover:border-accent tw:[&.on]:not-hover:text-text tw:hover:text-text tw:hover:enabled:bg-hover" :class="{ on: fzOpen }" title="Какой запрос, какие параметры и какими значениями перебирать" @mousedown.prevent @click="fzOpen = !fzOpen">
+        <button v-if="present.includes('fuzz')" class="nb-edit mx-btn tw:inline-flex tw:items-center tw:gap-5 tw:h-22 tw:ml-4 tw:py-0 tw:px-9 tw:border tw:border-border-2 tw:rounded-[11px] tw:bg-transparent tw:text-text-2 tw:whitespace-nowrap tw:[&.on]:not-hover:border-accent tw:hover:border-accent tw:[&.on]:not-hover:text-text tw:hover:text-text tw:hover:enabled:bg-hover" :class="{ on: fzOpen }" title="Какой запрос, какие параметры и какими значениями перебирать" @mousedown.prevent @click="fzOpen = !fzOpen">
           <Icon name="settings" :size="11" />Параметры перебора
         </button>
       </p>
@@ -302,13 +308,13 @@ const allure = () => window.qa.pwAllure(props.path, key.value)
       </div>
       <div v-if="present.includes('layout')" class="lay-mode tw:flex tw:basis-full tw:flex-wrap tw:items-center tw:gap-6 tw:text-[12px]">
         <span class="muted tw:text-muted tw:text-[11.5px]">Вёрстка:</span>
-        <span class="seg tw:inline-flex tw:border tw:border-border-2 tw:rounded-[6px] tw:overflow-hidden">
-          <button class="tw:h-22 tw:py-0 tw:px-7 tw:border-0 tw:rounded-none tw:bg-transparent tw:text-muted tw:font-data tw:text-[11px] tw:[&.on]:bg-accent/20 tw:[&.on]:text-accent-fg tw:whitespace-nowrap" :class="{ on: lmode === 'here' }" title="Страница там, где стоит строка проверки, — на всех экранах и масштабах. Действия идут на записанном размере" @mousedown.prevent @click="setLMode('here')">на этой странице</button>
-          <button class="tw:h-22 tw:py-0 tw:px-7 tw:border-0 tw:rounded-none tw:bg-transparent tw:text-muted tw:font-data tw:text-[11px] tw:[&.on]:bg-accent/20 tw:[&.on]:text-accent-fg tw:whitespace-nowrap" :class="{ on: lmode === 'each' }" title="Весь сценарий заново на 375 / 768 / 1280 / 1920 px: где не прошёл (кнопка ушла в меню) — сказано, со снимком; где прошёл — вёрстка в конце. Сценарий, создающий данные, создаст их на каждом экране" @mousedown.prevent @click="setLMode('each')">весь сценарий на каждом экране</button>
-          <button class="tw:h-22 tw:py-0 tw:px-7 tw:border-0 tw:rounded-none tw:bg-transparent tw:text-muted tw:font-data tw:text-[11px] tw:[&.on]:bg-accent/20 tw:[&.on]:text-accent-fg tw:whitespace-nowrap" :class="{ on: lmode === 'record' }" title="Отдельный сценарий для узкого экрана (когда путь там другой: меню, боковая панель): запись в Браузере сразу этого размера, вёрстка в конце" @mousedown.prevent @click="setLMode('record')">свой сценарий для экрана</button>
+        <span class="seg tw:inline-flex tw:flex-none tw:border tw:border-border-2 tw:rounded-[6px] tw:overflow-hidden">
+          <button class="nb-still tw:h-22 tw:py-0 tw:px-7 tw:border-0 tw:rounded-none tw:bg-transparent tw:text-muted tw:font-data tw:text-[11px] tw:[&.on]:bg-accent/20 tw:[&.on]:text-accent-fg tw:whitespace-nowrap" :class="{ on: lmode === 'here' }" title="Страница там, где стоит строка проверки, — на всех экранах и масштабах. Действия идут на записанном размере" @mousedown.prevent @click="setLMode('here')">на этой странице</button>
+          <button class="nb-still tw:h-22 tw:py-0 tw:px-7 tw:border-0 tw:rounded-none tw:bg-transparent tw:text-muted tw:font-data tw:text-[11px] tw:[&.on]:bg-accent/20 tw:[&.on]:text-accent-fg tw:whitespace-nowrap" :class="{ on: lmode === 'each' }" title="Весь сценарий заново на 375 / 768 / 1280 / 1920 px: где не прошёл (кнопка ушла в меню) — сказано, со снимком; где прошёл — вёрстка в конце. Сценарий, создающий данные, создаст их на каждом экране" @mousedown.prevent @click="setLMode('each')">весь сценарий на каждом экране</button>
+          <button class="nb-still tw:h-22 tw:py-0 tw:px-7 tw:border-0 tw:rounded-none tw:bg-transparent tw:text-muted tw:font-data tw:text-[11px] tw:[&.on]:bg-accent/20 tw:[&.on]:text-accent-fg tw:whitespace-nowrap" :class="{ on: lmode === 'record' }" title="Отдельный сценарий для узкого экрана (когда путь там другой: меню, боковая панель): запись в Браузере сразу этого размера, вёрстка в конце" @mousedown.prevent @click="setLMode('record')">свой сценарий для экрана</button>
         </span>
         <template v-if="lmode === 'record'">
-          <button v-for="s in SCREENS" :key="s.w" class="scr tw:inline-flex tw:items-center tw:gap-5 tw:h-24 tw:py-0 tw:px-9 tw:font-data" :disabled="!!pwRec" :title="`Новый блок под этим: запись в Браузере на экране ${s.w}×${s.h} (${s.label}), в конце — вёрстка на этом экране`" @mousedown.prevent @click="recFor(s)"><i class="prd tw:flex-none tw:w-8 tw:h-8 tw:rounded-[50%] tw:bg-stop"></i>{{ s.w }}</button>
+          <button v-for="s in SCREENS" :key="s.w" class="nb-edit scr tw:inline-flex tw:items-center tw:gap-5 tw:h-24 tw:py-0 tw:px-9 tw:font-data" :disabled="!!pwRec" :title="`Новый блок под этим: запись в Браузере на экране ${s.w}×${s.h} (${s.label}), в конце — вёрстка на этом экране`" @mousedown.prevent @click="recFor(s)"><i class="prd tw:flex-none tw:w-8 tw:h-8 tw:rounded-[50%] tw:bg-stop"></i>{{ s.w }}</button>
           <span v-if="recErr" class="ck-err tw:m-0 tw:text-down-fg tw:text-[12px]">{{ recErr }}</span>
         </template>
       </div>

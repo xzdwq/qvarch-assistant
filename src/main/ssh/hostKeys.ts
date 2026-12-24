@@ -32,6 +32,15 @@ const ASK: Record<Exclude<HostKeyVerdict, 'known'>, (host: string, fp: string) =
     defaultId: 0,
     cancelId: 0,
   }),
+  otherType: (host, fp) => ({
+    type: 'warning',
+    title: 'Другой ключ сервера',
+    message: `${host} показал ключ другого типа, чем запомнен`,
+    detail: `Так бывает, когда на сервере добавили новый ключ — или при подмене соединения.\nОтпечаток этого ключа:\n${fp}\n\nСверьте его с владельцем сервера, если не знаете, откуда он.`,
+    buttons: ['Отмена', 'Подключиться один раз', 'Доверять и запомнить'],
+    defaultId: 0,
+    cancelId: 0,
+  }),
   revoked: (host, fp) => ({
     type: 'error',
     title: 'Ключ отозван',
@@ -50,6 +59,11 @@ const ANSWERS: Record<Exclude<HostKeyVerdict, 'known'>, Array<{ go: boolean; kee
     { go: false, keep: false },
   ],
   changed: [
+    { go: false, keep: false },
+    { go: true, keep: false },
+    { go: true, keep: true },
+  ],
+  otherType: [
     { go: false, keep: false },
     { go: true, keep: false },
     { go: true, keep: true },

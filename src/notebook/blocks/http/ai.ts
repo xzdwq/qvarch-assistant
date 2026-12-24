@@ -7,5 +7,6 @@ export const HTTP_GUIDE = [
   '',
   '{"email": "{{ config.user }}", "password": "{{ secret }}"}',
   '```',
+  'В JSON-теле значение внутри строки ("{{ x }}", "id-{{ x }}") экранируется само — вручную не экранируй; вне кавычек ("n": {{ n }}, "list": {{ list }}) подставляется как есть: число, объект, массив.',
   'Результат: login = { status, ok, statusText, headers (нижний регистр), body (JSON распарсен), time (мс), size, url }.',
 ].join('\n')

@@ -6,6 +6,6 @@
   -webkit-app-region: no-drag;
 }
 .status.idle {
-  background: rgba(127, 139, 157, 0.15);
+  background: color-mix(in srgb, var(--uncut) 15%, transparent);
   color: var(--text-2);
 }

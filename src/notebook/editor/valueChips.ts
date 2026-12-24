@@ -4,9 +4,11 @@ import { AUDIO_EMBED, IMAGE_EMBED } from '@shared/vault'
 import { inlineValue, resolvePath, TEMPLATE, type Values } from '@nb/domain/values'
 import { envResolver, hiddenMask, type RunEnv } from '@nb/engine'
 import { fencedBlocksOf } from '@nb/domain/noteBlocks'
+import { docText } from '@nb/domain/noteParse'
 import { HIDDEN_ON_SCREEN, maskValue } from '@shared/notebook/hiddenFields'
 import { codeFencesField } from './codeBlocks'
 import { componentRanges } from './components/componentField'
+import { readingMode } from './readingMode'
 import { editorHost, refreshDecorations } from './editorHost'
 
 /**
@@ -20,6 +22,9 @@ class ValueChip extends WidgetType {
     readonly ok: boolean,
   ) {
     super()
+  }
+  get saysText(): string {
+    return this.shown
   }
   eq(o: ValueChip): boolean {
     return o.path === this.path && o.shown === this.shown && o.ok === this.ok
@@ -44,8 +49,8 @@ class LineValues {
   hides?: Map<string, string[]>
   constructor(readonly view: EditorView) {}
   at(line: number): Values {
-    this.envOfLine ??= envResolver(this.view.state.facet(editorHost).notePath(), this.view.state.doc.toString())
-    this.hides ??= new Map(fencedBlocksOf(this.view.state.doc.toString()).flatMap((b) => (b.info.name && b.info.hide ? [[b.info.name, b.info.hide] as const] : [])))
+    this.envOfLine ??= envResolver(this.view.state.facet(editorHost).notePath(), docText(this.view.state.doc))
+    this.hides ??= new Map(fencedBlocksOf(docText(this.view.state.doc)).flatMap((b) => (b.info.name && b.info.hide ? [[b.info.name, b.info.hide] as const] : [])))
     const env = this.envOfLine(line)
     let vals = this.byEnv.get(env)
     if (!vals) this.byEnv.set(env, (vals = this.masked(env.values())))
@@ -61,18 +66,17 @@ class LineValues {
 }
 
 /** The chips of the visible lines (not in code, not in components, not on a picture's / a recording's line). */
-function buildValueChips(v: EditorView, values: LineValues): DecorationSet {
+function buildValueChips(v: EditorView, values: LineValues, ranges: readonly { from: number; to: number }[] = v.visibleRanges, focus = v.hasFocus && !v.state.facet(readingMode)): DecorationSet {
   const notePath = v.state.facet(editorHost).notePath()
   if (!notePath) return Decoration.none
   const s = v.state
   const out: Range<Decoration>[] = []
-  const focus = v.hasFocus
   const touched = (from: number, to: number) => focus && s.selection.ranges.some((r) => r.from <= to && r.to >= from)
   const fences = s.field(codeFencesField, false) ?? []
   const comps = componentRanges(s)
   const inCodeOrComponent = (pos: number) => fences.some((b) => pos >= b.from && pos <= b.to) || comps.some((c) => pos >= c.from && pos <= c.to)
   const valuesAtLine = (line: number) => values.at(line)
-  for (const { from, to } of v.visibleRanges) {
+  for (const { from, to } of ranges) {
     for (let pos = from; pos <= to; ) {
       const line = s.doc.lineAt(pos)
       pos = line.to + 1
@@ -93,6 +97,9 @@ function buildValueChips(v: EditorView, values: LineValues): DecorationSet {
   }
   return Decoration.set(out, true)
 }
+
+/** The chips of any place of the text (a copy takes what is off the screen too). */
+export const valueChipsIn = (v: EditorView, ranges: readonly { from: number; to: number }[], focus: boolean): DecorationSet => buildValueChips(v, new LineValues(v), ranges, focus)
 
 /** The value chips, drawn again on every update (the cursor shows the raw text); their values read again only when the text or the values change. */
 export const valueChips = ViewPlugin.fromClass(

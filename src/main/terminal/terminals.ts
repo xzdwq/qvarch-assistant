@@ -3,10 +3,11 @@ import { appEnvVars } from '../app/appEnvironment'
 import { existsSync, readdirSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { presetId, type TermAlert, type TermConfig, type TermSession } from '../../shared/terminal'
-import { readProjectInfo, ToolVersions } from './projectInfo'
+import { gitHere, readProjectInfo, ToolVersions } from './projectInfo'
 import type { PresetNotes } from './presetNotes'
 import { renderPreset, variableValues, type VariableSource } from './presetVariables'
-import { commandFailure, isCtrlCExit, lastAcceptedMark, lastPromptMark, openMarkTail, PROMPT_MARK_START, shellArgs, shellEnv } from './shellIntegration'
+import { commandFailure, isCtrlCExit, openMarkTail, shellArgs, shellEnv, shellMarks, type PromptMark } from './shellIntegration'
+import { ShellOutputs } from './shellOutputs'
 import { TermConfigFile } from './termConfigFile'
 import { windowsShellEnv } from './windowsEnv'
 import { newScanState, WatchScanner, type ScanState } from './watchScanner'
@@ -24,6 +25,8 @@ export interface SshShells {
 const KEEP = 400_000
 /** The output goes to the window in batches (a flood of tiny messages would choke it). */
 const SEND_MS = 16
+/** A shell's size until its pane tells its own. */
+const START_SIZE = { cols: 120, rows: 30 } as const
 const PWSH7 = 'C:\\Program Files\\PowerShell\\7\\pwsh.exe'
 /** A shell whose console did not connect in time is started again so many times. */
 const SPAWN_RETRIES = 2
@@ -40,12 +43,16 @@ interface Session {
   /** An unfinished mark at the end of the last chunk. */
   carry: string
   startedAt?: number
+  /** The number of the last reading of its folder's project (an earlier one that comes later is dropped). */
+  reading?: number
   /** Ctrl+C was pressed while the command ran. */
   interrupted?: boolean
   /** The last history entry seen (a new one — a command ran). */
   hid?: string
   /** The shell reports an accepted command line (PSReadLine is there). */
   hook?: boolean
+  /** How many lines it accepted so far. */
+  lines?: number
   /** Between that report and the prompt: the command's own output. */
   running?: boolean
   out: string
@@ -70,6 +77,7 @@ export class Terminals {
   cfg: TermConfig
   private readonly shell: string
   private readonly versions = new ToolVersions()
+  private readonly outputs = new ShellOutputs()
   private readonly watches: WatchScanner
 
   constructor(
@@ -101,10 +109,17 @@ export class Terminals {
     return [...this.sessions.values()].map((x) => x.s)
   }
   /** What a pane drawn again must show: the shell's output so far (up to `upto` sent; the rest comes as data). */
-  replay(id: string): { buf: string; upto: number } {
+  replay(id: string): { buf: string; upto: number; cols: number; rows: number } {
     const ses = this.sessions.get(id)
-    if (!ses) return { buf: '', upto: 0 }
-    return { buf: ses.buf.slice(0, ses.buf.length - ses.out.length), upto: ses.sent }
+    // (its size: what a program placed by the cursor stands right only in a grid as big)
+    const size = { cols: ses?.cols ?? START_SIZE.cols, rows: ses?.rows ?? START_SIZE.rows }
+    if (!ses) return { buf: '', upto: 0, ...size }
+    return { buf: ses.buf.slice(0, ses.buf.length - ses.out.length), upto: ses.sent, ...size }
+  }
+  /** Whether a shell reports its accepted lines (not known before its first prompt) and how many it accepted so far. */
+  acceptedLines(id: string): { reports: boolean; count: number } {
+    const ses = this.sessions.get(id)
+    return { reports: !!ses?.hook, count: ses?.lines ?? 0 }
   }
 
   /**
@@ -131,7 +146,7 @@ export class Terminals {
     const label = this.sshShells?.label(sessionId)
     if (!this.sshShells || !label) throw new Error('Сессия не найдена')
     // (asked before the tab is made: a password needed — no tab is left behind)
-    const proc = await this.sshShells.open(sessionId, 120, 30)
+    const proc = await this.sshShells.open(sessionId, START_SIZE.cols, START_SIZE.rows)
     const used = new Set(this.list().map((s) => s.title))
     let title = label.title
     for (let n = 2; used.has(title); n++) title = `${label.title} ${n}`
@@ -165,8 +180,9 @@ export class Terminals {
     const ses = this.sessions.get(id)
     if (!ses || ses.s.exited === undefined) return
     if (ses.s.ssh) {
-      const proc = await this.sshShells!.open(ses.s.ssh.id, ses.cols ?? 120, ses.rows ?? 30)
-      if (this.sessions.get(id) !== ses) return proc.kill()
+      const proc = await this.sshShells!.open(ses.s.ssh.id, ses.cols ?? START_SIZE.cols, ses.rows ?? START_SIZE.rows)
+      // (its tab closed meanwhile, or another restart came first)
+      if (this.sessions.get(id) !== ses || ses.s.exited === undefined) return proc.kill()
       Object.assign(ses.s, { exited: undefined, failed: undefined, busy: false })
       this.data(ses, '\r\n\x1b[2m— подключено заново —\x1b[0m\r\n')
       this.attachSsh(ses, proc)
@@ -195,7 +211,7 @@ export class Terminals {
    */
   private spawn(pty: PtyLib, ses: Session, dir: string, env: Record<string, string>, attempt: number): void {
     const args = shellArgs(this.cfg.profile, dir)
-    const p = ptyProcess(pty.spawn(this.shell, args, { name: 'xterm-256color', cols: ses.cols ?? 120, rows: ses.rows ?? 30, cwd: homedir(), env }))
+    const p = ptyProcess(pty.spawn(this.shell, args, { name: 'xterm-256color', cols: ses.cols ?? START_SIZE.cols, rows: ses.rows ?? START_SIZE.rows, cwd: homedir(), env }))
     ses.p = p
     let said = false
     p.onData((d) => {
@@ -240,34 +256,46 @@ export class Terminals {
       this.changed()
       return
     }
-    // the marks (one may be split between two chunks)
+    // the marks in their order: a prompt and the next line accepted may come together (one may be split between two chunks)
     const text = ses.carry + d
-    let from = ses.carry.length
-    // the command line is accepted (its echo is done): from here on — the command's own output
-    const qc = lastAcceptedMark(text)
-    if (qc) {
-      ses.hook = true
-      ses.running = true
-      from = Math.max(from, qc.end)
-      if (qc.line?.trim()) this.onCommand?.(qc.line.trim(), ses.s.info.cwd)
-      if (!ses.s.busy) {
-        ses.s.busy = true
-        ses.startedAt = Date.now()
-        this.changed()
-      }
-    }
-    const at = text.indexOf(PROMPT_MARK_START, from)
-    // the reactions read what a command printed — not the prompt and the typing
-    // (no line-accepted mark — no PSReadLine — then everything after Enter)
-    if ((ses.hook ? ses.running : ses.s.busy) && this.watches.active) this.watches.feed(ses, text.slice(from, at < 0 ? text.length : at))
-    const mark = lastPromptMark(text)
     ses.carry = openMarkTail(text)
-    if (!mark) return
-    // the prompt is back: the command ended
+    let from = 0
+    for (const m of shellMarks(text)) {
+      if (m.kind === 'accepted') this.accepted(ses, m.line)
+      else {
+        this.printed(ses, text.slice(from, m.at))
+        this.promptBack(ses, m.prompt)
+      }
+      from = m.end
+    }
+    this.printed(ses, text.slice(from, text.length - ses.carry.length))
+  }
+  /** The reactions read what a command printed — not the prompt and the typing (no PSReadLine — all that came after Enter). */
+  private printed(ses: Session, text: string): void {
+    if ((ses.hook ? ses.running : ses.s.busy) && this.watches.active) this.watches.feed(ses, text)
+  }
+  /** The command line is accepted (its echo is done): from here on — the command's own output. */
+  private accepted(ses: Session, line?: string): void {
+    ses.hook = true
+    ses.lines = (ses.lines ?? 0) + 1
+    ses.running = true
+    if (line?.trim()) this.onCommand?.(line.trim(), ses.s.info.cwd)
+    if (!ses.s.busy) this.started(ses)
+  }
+  /** A command goes on from now. */
+  private started(ses: Session): void {
+    ses.s.busy = true
+    ses.startedAt = Date.now()
+    ses.interrupted = false
+    this.changed()
+  }
+  /** The prompt is back: the command ended (how — by its mark), the shell is in the folder it tells. */
+  private promptBack(ses: Session, mark: PromptMark): void {
     if (ses.startedAt) ses.s.lastMs = Date.now() - ses.startedAt
     ses.startedAt = undefined
     ses.s.busy = false
     ses.running = false
+    if (mark.reports === '1') ses.hook = true
     // a new history entry — a command ended: well, or not (Ctrl+C is no failure)
     if (mark.historyId !== undefined && mark.historyId !== ses.hid) {
       if (ses.hid !== undefined || mark.historyId) ses.s.failed = commandFailure(mark, !!ses.interrupted)
@@ -295,13 +323,9 @@ export class Terminals {
     const ses = this.sessions.get(id)
     if (!ses || ses.s.exited !== undefined) return
     if (ses.s.busy && data.includes('\x03')) ses.interrupted = true
-    // (a server's shell tells its prompts only with the folder hook: without it busy is never known there)
-    if (/[\r\n]/.test(data) && !ses.s.busy && (!ses.s.ssh || ses.s.info.cwd)) {
-      ses.s.busy = true
-      ses.startedAt = Date.now()
-      ses.interrupted = false
-      this.changed()
-    }
+    // (a shell that reports its accepted lines tells itself when a command starts: Enter may only go on with a line or
+    // pick from a menu; a server's shell tells its prompts only with the folder hook: without it busy is never known)
+    if (/[\r\n]/.test(data) && !ses.s.busy && !ses.hook && (!ses.s.ssh || ses.s.info.cwd)) this.started(ses)
     try {
       ses.p.write(data)
     } catch {
@@ -358,8 +382,16 @@ export class Terminals {
   }
 
   // ---------- the line over the terminal ----------
+  /** Its folder and branch at once (another folder — the old one's project gone), the rest when read; only the latest reading counts. */
   private async refresh(ses: Session, cwd: string, tools: Array<string | undefined>): Promise<void> {
-    ses.s.info = await readProjectInfo(cwd, tools, this.versions)
+    if (cwd !== ses.s.info.cwd) {
+      const { node, npm, pnpm } = ses.s.info
+      ses.s.info = { cwd, branch: gitHere(cwd)?.branch, node, npm, pnpm }
+    }
+    const reading = (ses.reading = (ses.reading ?? 0) + 1)
+    const info = await readProjectInfo(cwd, tools, this.versions)
+    if (ses.reading !== reading) return
+    ses.s.info = info
     this.changed()
   }
 
@@ -379,7 +411,7 @@ export class Terminals {
   /** Where a shell's variables are worked out (no shell — the last folder used). */
   private variableSource(id: string | undefined): VariableSource {
     const ses = id ? this.sessions.get(id) : undefined
-    return { cwd: ses?.s.info.cwd || this.cfg.lastCwd || homedir(), info: ses?.s.info, vars: this.cfg.vars, shell: this.shell, notes: this.presetNotes }
+    return { cwd: ses?.s.info.cwd || this.cfg.lastCwd || homedir(), info: ses?.s.info, vars: this.cfg.vars, shell: this.shell, notes: this.presetNotes, outputs: this.outputs }
   }
   /** A preset's command with its `{{ … }}` worked out for a shell, and the inserts that came out empty. */
   render(id: string, cmd: string, answers: Record<string, string>, script?: string): { text: string; empty: string[] } {

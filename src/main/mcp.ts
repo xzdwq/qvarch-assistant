@@ -44,6 +44,8 @@ export interface McpInfo extends McpConfig {
   bridge: string
   exe: string
 }
+/** A request at most, bytes. */
+const BODY_MAX = 10 * 1024 * 1024
 const VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05']
 
 export class Mcp {
@@ -158,11 +160,16 @@ export class Mcp {
     if (!bearer || !tools) return json(401, { error: 'Нужен токен Qvarch (Настройки → ИИ-агенты)' })
     // (no server-sent stream, no session to end: only POST)
     if (req.method !== 'POST') return json(405)
-    let raw = ''
-    for await (const chunk of req) {
-      raw += chunk
-      if (raw.length > 10 * 1024 * 1024) return json(413)
+    // (bytes joined, then decoded once: a letter split between two pieces stays whole)
+    const pieces: Buffer[] = []
+    let size = 0
+    for await (const chunk of req as AsyncIterable<Buffer>) {
+      size += chunk.length
+      // (past the limit it is read to its end, kept no more: the client hears the answer, not a cut connection)
+      if (size <= BODY_MAX) pieces.push(chunk)
     }
+    if (size > BODY_MAX) return json(413, { jsonrpc: '2.0', id: null, error: { code: -32600, message: `Запрос больше ${BODY_MAX / 1024 / 1024} МБ` } })
+    const raw = Buffer.concat(pieces).toString('utf8')
     let msg: unknown
     try {
       msg = JSON.parse(raw)
@@ -233,19 +240,23 @@ process.stdin.on('data', (d) => {
     if (line) send(line)
   }
 })
+// (a refusal by HTTP status alone: said to the client as its call's error — left unanswered, it would wait for ever)
+const REFUSED = { 401: 'Qvarch Assistant не принял токен — перезапустите клиент', 413: 'Слишком большой запрос' }
 function send(line) {
   let id = null
   try { id = JSON.parse(line).id ?? null } catch {}
+  const fail = (message) => { if (id !== null) process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, error: { code: -32000, message } }) + '\\n') }
   const c = readCfg()
   const req = http.request({ host: '127.0.0.1', port, path: '/mcp', method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', Authorization: 'Bearer ' + c.token } }, (res) => {
     let body = ''
     res.setEncoding('utf8')
     res.on('data', (x) => (body += x))
-    res.on('end', () => { if (res.statusCode === 200 && body) process.stdout.write(body.replace(/\\n/g, ' ') + '\\n') })
+    res.on('end', () => {
+      if (res.statusCode === 200 && body) process.stdout.write(body.replace(/\\n/g, ' ') + '\\n')
+      else if (res.statusCode !== 202) fail(REFUSED[res.statusCode] || 'Qvarch Assistant ответил ошибкой ' + res.statusCode)
+    })
   })
-  req.on('error', () => {
-    if (id !== null) process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, error: { code: -32000, message: 'Qvarch Assistant не запущен — откройте приложение' } }) + '\\n')
-  })
+  req.on('error', () => fail('Qvarch Assistant не запущен — откройте приложение'))
   req.end(line)
 }
 `

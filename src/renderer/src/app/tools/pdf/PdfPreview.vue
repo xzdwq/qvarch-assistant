@@ -60,7 +60,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="tw:flex tw:flex-col tw:items-center tw:gap-10">
     <p v-if="failed" class="tw:m-0 tw:text-down-fg tw:text-[12px]">Предпросмотр не открылся: {{ failed }}</p>
-    <canvas v-for="(s, i) in sizes" :key="i" :ref="setCanvas(i + 1)" class="tw:block tw:flex-none tw:bg-text-hi tw:[box-shadow:var(--shadow-menu)]" :style="{ width: `${width}px`, height: `${(s.h / s.w) * width}px` }"></canvas>
+    <canvas v-for="(s, i) in sizes" :key="i" :ref="setCanvas(i + 1)" class="tw:block tw:flex-none tw:bg-page tw:[box-shadow:var(--shadow-menu)]" :style="{ width: `${width}px`, height: `${(s.h / s.w) * width}px` }"></canvas>
     <p v-if="doc && doc.numPages > sizes.length && sizes.length" class="tw:m-0 tw:text-muted tw:text-[12px]">… и ещё {{ doc.numPages - sizes.length }} стр.</p>
   </div>
 </template>

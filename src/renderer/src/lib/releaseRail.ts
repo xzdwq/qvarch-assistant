@@ -1,6 +1,5 @@
 import type { CommitInfo, PlanItem } from '@shared/release'
 import { escapeHtml } from '@shared/html'
-import { cssColor } from './cssColor'
 
 /**
  * The branch rail left of the release chronology (ported from the VS Code panel): lane 0 is the dev trunk;
@@ -92,23 +91,25 @@ const curve = (x0: number, y0: number, x1: number, y1: number) => {
 }
 function dot(x: number, y: number, color: string, branch: string | null): string {
   const data = branch ? ` data-branch="${escapeHtml(branch)}"` : ''
-  return `<circle cx="${x}" cy="${y}" r="${DOT_R + 2}" class="rh"${data} /><circle cx="${x}" cy="${y}" r="${DOT_R}" fill="${color}"${data} />`
+  return `<circle cx="${x}" cy="${y}" r="${DOT_R + 2}" class="rh"${data} /><circle cx="${x}" cy="${y}" r="${DOT_R}" style="fill:${color}"${data} />`
 }
 
-/** The SVG inside: lines first, then the dots over them. */
-export function drawRail(rail: Rail, merged: Row[], centers: number[], height: number, colorFor: (b: string) => string, trunk = cssColor('--release-rail-trunk')): string {
+const TRUNK = 'var(--release-rail-trunk)'
+
+/** The SVG inside: lines first, then the dots over them. Its colours stand in `style`: variables, they follow the theme by themselves. */
+export function drawRail(rail: Rail, merged: Row[], centers: number[], height: number, colorFor: (b: string) => string): string {
   const total = merged.length
   if (!total) return ''
   const tx = laneX(0)
   const lastY = centers[total - 1]
   const lines: string[] = []
   const dots: string[] = []
-  lines.push(`<path d="M ${tx},-2 L ${tx},${centers[0]}" stroke="${trunk}" stroke-dasharray="3 3" class="rl" />`)
-  lines.push(`<path d="M ${tx},${centers[0]} L ${tx},${lastY}" stroke="${trunk}" class="rl" />`)
+  lines.push(`<path d="M ${tx},-2 L ${tx},${centers[0]}" style="stroke:${TRUNK}" stroke-dasharray="3 3" class="rl" />`)
+  lines.push(`<path d="M ${tx},${centers[0]} L ${tx},${lastY}" style="stroke:${TRUNK}" class="rl" />`)
   const offAnchor = new Map<number, string>()
   for (const [b, r] of rail.ranges) if (r.start !== null && r.start > 0) offAnchor.set(r.start - 1, b)
   merged.forEach((row, idx) => {
-    let color = trunk
+    let color = TRUNK
     let dotBranch: string | null = null
     for (const [b, r] of rail.ranges)
       if (r.mergedAtRow === idx || r.intermediateMergeRows.includes(idx)) {
@@ -129,20 +130,20 @@ export function drawRail(rail: Rail, merged: Row[], centers: number[], height: n
     const merged_ = r.mergedAtRow !== null
     const absorbed = !merged_ && r.absorbedAtRow !== null
     const vertEnd = merged_ ? Math.max(r.start, r.mergedAtRow! - 1) : absorbed ? r.absorbedAtRow! : total - 1
-    if (r.start > 0) lines.push(`<path d="${curve(tx, centers[r.start - 1], x, centers[r.start])}" stroke="${trunk}" class="rl"${data} />`)
-    else lines.push(`<path d="M ${x},-2 L ${x},${centers[r.start]}" stroke="${color}" stroke-dasharray="3 3" class="rl"${data} />`)
-    if (vertEnd > r.start) lines.push(`<path d="M ${x},${centers[r.start]} L ${x},${centers[vertEnd]}" stroke="${color}" class="rl"${data} />`)
+    if (r.start > 0) lines.push(`<path d="${curve(tx, centers[r.start - 1], x, centers[r.start])}" style="stroke:${TRUNK}" class="rl"${data} />`)
+    else lines.push(`<path d="M ${x},-2 L ${x},${centers[r.start]}" style="stroke:${color}" stroke-dasharray="3 3" class="rl"${data} />`)
+    if (vertEnd > r.start) lines.push(`<path d="M ${x},${centers[r.start]} L ${x},${centers[vertEnd]}" style="stroke:${color}" class="rl"${data} />`)
     for (const mi of r.intermediateMergeRows) {
       const from = Math.max(r.start, mi - 1)
-      if (from !== mi) lines.push(`<path d="${curve(x, centers[from], tx, centers[mi])}" stroke="${color}" class="rl"${data} />`)
+      if (from !== mi) lines.push(`<path d="${curve(x, centers[from], tx, centers[mi])}" style="stroke:${color}" class="rl"${data} />`)
     }
-    if (merged_) lines.push(`<path d="${curve(x, centers[vertEnd], tx, centers[r.mergedAtRow!])}" stroke="${color}" class="rl"${data} />`)
+    if (merged_) lines.push(`<path d="${curve(x, centers[vertEnd], tx, centers[r.mergedAtRow!])}" style="stroke:${color}" class="rl"${data} />`)
     else if (absorbed) {
       const ai = r.absorbedAtRow!
       const gap = centers[ai] - centers[Math.max(0, ai - 1)]
       const endY = ai + 1 < total ? centers[ai + 1] : centers[ai] + (gap || 24)
-      lines.push(`<path d="${curve(x, centers[ai], tx, endY)}" stroke="${color}" class="rl"${data} />`)
-    } else lines.push(`<path d="M ${x},${lastY} L ${x},${height + 4}" stroke="${color}" stroke-dasharray="3 3" class="rl"${data} />`)
+      lines.push(`<path d="${curve(x, centers[ai], tx, endY)}" style="stroke:${color}" class="rl"${data} />`)
+    } else lines.push(`<path d="M ${x},${lastY} L ${x},${height + 4}" style="stroke:${color}" stroke-dasharray="3 3" class="rl"${data} />`)
     merged.forEach((row, idx) => {
       if (row.kind === 'item' && row.item.branch === b) dots.push(dot(x, centers[idx], color, b))
     })
@@ -150,15 +151,20 @@ export function drawRail(rail: Rail, merged: Row[], centers: number[], height: n
   return lines.join('') + dots.join('')
 }
 
-/** Colours given in order of first use, a golden-angle step apart — neighbours look different. */
-export function makeColors(): { colorFor: (name: string) => string; reset: () => void } {
+/**
+ * Colours given in order of first use, a golden-angle step apart — neighbours look different: a chip's fill (under
+ * black words, the same in both schemes) and the same hue as a line of the rail (by the scheme's lightness).
+ */
+export function makeColors(): { colorFor: (name: string) => string; lineFor: (name: string) => string; reset: () => void } {
   const assigned = new Map<string, number>()
   let next = 0
+  const hueOf = (name: string): string => {
+    if (!assigned.has(name)) assigned.set(name, next++)
+    return ((assigned.get(name)! * 137.508) % 360).toFixed(1)
+  }
   return {
-    colorFor(name: string) {
-      if (!assigned.has(name)) assigned.set(name, next++)
-      return `hsl(${((assigned.get(name)! * 137.508) % 360).toFixed(1)}, 68%, 60%)`
-    },
+    colorFor: (name) => `hsl(${hueOf(name)}, 68%, 60%)`,
+    lineFor: (name) => `hsl(${hueOf(name)}, 68%, var(--rail-lightness))`,
     reset() {
       assigned.clear()
       next = 0

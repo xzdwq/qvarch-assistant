@@ -12,6 +12,16 @@ const reader = () => {
   return { s, tick: (ms: number) => void (t += ms) }
 }
 
+describe('Claude Code stream: its words so far', () => {
+  it('the last ones of its own (a turn stopped before its result keeps them), not a sub-agent’s', () => {
+    const { s } = reader()
+    const says = (text: string, parent: string | null = null) => `${JSON.stringify({ type: 'assistant', parent_tool_use_id: parent, message: { content: [{ type: 'text', text }] } })}\n`
+    expect(s.said).toBe('')
+    s.feed(says('Первое') + says('Второе') + says('чужое', 'toolu_1'))
+    expect(s.said).toBe('Второе')
+  })
+})
+
 describe('Claude Code stream: its own tools', () => {
   it('a call and its result — one step: args, size of the result (not its text), timed', () => {
     const { s, tick } = reader()

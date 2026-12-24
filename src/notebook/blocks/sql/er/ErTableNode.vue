@@ -19,7 +19,7 @@ const MARKS: Array<{ on: (c: ErColumn) => boolean; word: string; hint: string; c
   { on: (c) => c.pk, word: 'PK', hint: 'первичный ключ', cls: 'tw:bg-warn/20 tw:text-warn-fg' },
   { on: (c) => !!c.fk?.length, word: 'FK', hint: 'внешний ключ', cls: 'tw:bg-accent/20 tw:text-accent-fg' },
   { on: (c) => c.unique && !c.pk, word: 'UQ', hint: 'уникальное', cls: 'tw:bg-info/18 tw:text-info-fg' },
-  { on: (c) => !c.nullable && !c.pk, word: 'NN', hint: 'NOT NULL', cls: 'tw:bg-white/8 tw:text-text-2' },
+  { on: (c) => !c.nullable && !c.pk, word: 'NN', hint: 'NOT NULL', cls: 'tw:bg-wash/8 tw:text-text-2' },
 ]
 function hintOf(c: ErColumn): string {
   return [
@@ -45,14 +45,14 @@ const lit = (c: ErColumn) => er.lit.value.columns.has(colId(props.id, c.name))
       @contextmenu.prevent.stop="er.menu(id, $event)"
     >
       <span class="tw:min-w-0 tw:truncate">{{ data.label }}</span>
-      <span v-if="data.table.view" class="tw:flex-none tw:px-5 tw:rounded-r1 tw:bg-white/8 tw:text-muted tw:text-[10px] tw:font-normal">view</span>
+      <span v-if="data.table.view" class="tw:flex-none tw:px-5 tw:rounded-r1 tw:bg-wash/8 tw:text-muted tw:text-[10px] tw:font-normal">view</span>
       <span class="tw:flex-1"></span>
       <span v-if="data.table.comment" class="tw:min-w-0 tw:max-w-140 tw:truncate tw:text-muted tw:text-[11px] tw:font-normal">{{ data.table.comment }}</span>
     </div>
     <div
       v-for="c in data.table.columns"
       :key="c.name"
-      class="tw:relative tw:flex tw:flex-none tw:items-center tw:gap-6 tw:h-22 tw:px-10 tw:whitespace-nowrap tw:cursor-pointer tw:hover:bg-white/5 tw:[&.lit]:bg-accent/20 tw:[&.lit]:[box-shadow:inset_2px_0_0_var(--accent)]"
+      class="tw:relative tw:flex tw:flex-none tw:items-center tw:gap-6 tw:h-22 tw:px-10 tw:whitespace-nowrap tw:cursor-pointer tw:hover:bg-wash/5 tw:[&.lit]:bg-accent/20 tw:[&.lit]:[box-shadow:inset_2px_0_0_var(--accent-edge)]"
       :class="{ lit: lit(c) }"
       :title="hintOf(c)"
       @pointerenter="er.point({ kind: 'column', table: id, column: c.name })"

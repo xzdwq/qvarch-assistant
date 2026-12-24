@@ -9,7 +9,7 @@ import type { DirSummary, RemoteProps } from '@shared/ssh/remoteProps'
 import { sizeText } from '@shared/sizeText'
 import { remoteError } from '@shared/remoteError'
 import Icon from '../../components/Icon.vue'
-import { sudoAsk } from '../../lib/ssh'
+import { passwordAsk, sudoAsk, withConnected } from '../../lib/ssh'
 import SftpAccessEditor from './SftpAccessEditor.vue'
 
 const props = defineProps<{ sessionId: string; path: string }>()
@@ -30,8 +30,10 @@ async function load(path: string, again = false): Promise<void> {
   }
   error.value = ''
   try {
-    const r = await window.qa.ssh('props', props.sessionId, path)
-    if (path === props.path) info.value = r
+    const r = await withConnected(props.sessionId, () => window.qa.ssh('props', props.sessionId, path))
+    if (path !== props.path) return
+    if (r) info.value = r
+    else error.value = 'Нет подключения к серверу'
   } catch (e) {
     if (path === props.path) error.value = remoteError(e)
   }
@@ -44,7 +46,7 @@ async function countDir(): Promise<void> {
   counting.value = true
   countError.value = ''
   try {
-    const r = await window.qa.ssh('countDir', props.sessionId, path)
+    const r = await withConnected(props.sessionId, () => window.qa.ssh('countDir', props.sessionId, path))
     if (path === props.path) count.value = r
   } catch (e) {
     if (path === props.path) countError.value = remoteError(e)
@@ -94,8 +96,8 @@ const copyPath = () => void navigator.clipboard.writeText(props.path)
 
 // Esc closes it (and goes no further)
 function onKey(e: KeyboardEvent): void {
-  // (sudo's password asked over it: its own Esc)
-  if (e.key !== 'Escape' || sudoAsk.value) return
+  // (a password asked over it: its own Esc)
+  if (e.key !== 'Escape' || sudoAsk.value || passwordAsk.value) return
   e.preventDefault()
   e.stopPropagation()
   emit('close')
@@ -106,7 +108,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey, true))
 
 <template>
   <Teleport to="body">
-    <div class="tw:fixed tw:inset-0 tw:z-1500 tw:flex tw:items-center tw:justify-center tw:bg-black/55" @mousedown.self="emit('close')">
+    <div class="tw:fixed tw:inset-0 tw:z-1500 tw:flex tw:items-center tw:justify-center tw:bg-scrim" @mousedown.self="emit('close')">
       <section class="tw:flex tw:flex-col tw:gap-10 tw:w-[min(520px,calc(100vw-32px))] tw:max-h-[calc(100vh-48px)] tw:p-14 tw:border tw:border-border-2 tw:rounded-r3 tw:bg-panel tw:[box-shadow:var(--shadow-pop-edge)] tw:text-[12.5px]">
         <header class="tw:flex tw:flex-none tw:items-center tw:gap-8 tw:min-w-0 tw:whitespace-nowrap">
           <Icon :name="isDir ? 'folder' : 'file'" :size="16" class="tw:flex-none" :class="isDir ? 'tw:text-warn' : 'tw:text-muted'" />

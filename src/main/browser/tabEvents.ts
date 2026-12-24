@@ -34,6 +34,8 @@ export interface TabEventsHost extends BrowserHost {
   readonly files: { preload: string }
   nav(id: string, action: NavAction): void
   zoom(id: string, percent: number): void
+  /** A tab's page closed itself (window.close()): the tab goes with it. */
+  closedItself(tab: Tab): void
   readonly pageZoom: PageZoom
   readonly linkStatus: LinkStatus
   readonly inspector: InspectMode
@@ -74,12 +76,18 @@ export function wireTab(b: TabEventsHost, tab: Tab): void {
     t.audible = e.audible || undefined
     b.changed()
   })
-  // (its page closed — asleep, restarted: nothing plays)
+  const view = tab.view
   wc.once('destroyed', () => {
+    // (made anew already — the old page's end says nothing of it)
+    if (tab.view !== view) return
+    // (its page closed — asleep, restarted: nothing plays)
     tab.playing = false
-    if (!t.audible) return
-    t.audible = undefined
-    b.changed()
+    if (t.audible) {
+      t.audible = undefined
+      b.changed()
+    }
+    // closed by itself: neither the tab's closing, nor its sleep, nor its restart
+    if (!tab.asleep && b.tabs.get(t.id) === tab) b.closedItself(tab)
   })
   wc.on('did-start-loading', () => ((t.loading = true), b.changed()))
   wc.on('did-stop-loading', () => ((t.loading = false), sync()))

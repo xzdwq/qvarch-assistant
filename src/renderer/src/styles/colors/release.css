@@ -1,7 +1,40 @@
 /* Colours of the release screen. */
 :root {
-  /* a caution mark: a commit touching the files of another branch, a task diverged on dev */
+  /* a caution mark: a task diverged on dev (a word) */
   --release-caution: #fb923c;
+  /* the badges' fills under black words: a commit touching the files of another branch, a possible conflict */
+  --release-overlap: #fb923c;
+  --release-maybe: var(--warn-fg);
+  /* words on the fills: «already in main» (the accent), the build's start and its cancel */
+  --release-on-main: var(--on-chip);
+  --release-on-start: var(--on-accent);
+  --release-on-cancel: var(--on-accent);
+  /* a plain button under the pointer (in the dark `brightness()` lights it up; over white that is not seen) */
+  --release-button-hover: color-mix(in oklab, var(--wash) 8%, transparent);
+  /* what lies under the projects window */
+  --release-backdrop: color-mix(in oklab, var(--bg) 50%, transparent);
+  /* how much is left of what steps back: dev's context rows, a remark after a name, the totals */
+  --release-context-opacity: 0.55;
+  --release-remark-opacity: 0.5;
+  --release-totals-opacity: 0.85;
   /* the main line of the chronology rail */
   --release-rail-trunk: #6b7387;
+  /* the lightness of a branch's own hue drawn as a line (hsl(hue 68% var(--rail-lightness))) */
+  --rail-lightness: 60%;
+}
+
+/* the light scheme */
+:root[data-scheme='light'] {
+  --release-caution: #8c4f1d;
+  --release-overlap: #fb923c;
+  --release-maybe: #ffcc80;
+  --release-on-main: var(--on-accent);
+  --release-on-start: var(--on-up);
+  --release-on-cancel: var(--on-down);
+  --release-button-hover: color-mix(in oklab, var(--wash) 14%, transparent);
+  --release-backdrop: var(--scrim);
+  --release-context-opacity: 0.9;
+  --release-remark-opacity: 0.75;
+  --release-totals-opacity: 1;
+  --rail-lightness: 32%;
 }

@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { BODY_MODES, buildHeaders, kv, newRequest, toCurl, type HttpRequest } from '../../src/shared/http'
+import { BODY_MODES, buildHeaders, buildUrl, kv, newRequest, toCurl, type HttpRequest } from '../../src/shared/http'
 
 const vars = { host: 'api.test', id: '7', tok: 'T' }
 const req = (patch: Partial<HttpRequest>): HttpRequest => ({ ...newRequest('r'), url: 'https://{{host}}/x', ...patch })
 
 describe('http request', () => {
+  it('the parameters go before the #part of the address', () => {
+    const params = [kv('a', '{{id}}')]
+    expect(buildUrl(req({ params }), vars)).toBe('https://api.test/x?a=7')
+    expect(buildUrl(req({ url: 'https://h.test/x#top', params }), vars)).toBe('https://h.test/x?a=7#top')
+    expect(buildUrl(req({ url: 'https://h.test/x?b=1#/p?c=2', params }), vars)).toBe('https://h.test/x?b=1&a=7#/p?c=2')
+    expect(buildUrl(req({ url: 'https://h.test/#/p?c=2', params }), vars)).toBe('https://h.test/?a=7#/p?c=2')
+    expect(buildUrl(req({ url: 'https://h.test/x#top' }), vars)).toBe('https://h.test/x#top')
+  })
   it('headers: own ones, then the authorization and the body type (unless set by hand)', () => {
     expect(buildHeaders(req({ auth: { type: 'bearer', token: '{{tok}}', user: '', pass: '' }, body: { mode: 'json', text: '{}', rawType: '', rows: [] } }), vars)).toEqual([
       ['Authorization', 'Bearer T'],

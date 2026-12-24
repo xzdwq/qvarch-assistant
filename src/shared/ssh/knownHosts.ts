@@ -57,17 +57,18 @@ export function keysOf(text: string, host: string, port: number, hmac: HostHmac)
   return out
 }
 
-export const HOST_KEY_VERDICTS = ['known', 'unknown', 'changed', 'revoked'] as const
+export const HOST_KEY_VERDICTS = ['known', 'unknown', 'changed', 'otherType', 'revoked'] as const
 export type HostKeyVerdict = (typeof HOST_KEY_VERDICTS)[number]
 /**
  * A server's key against what is known of it: the same key — known; revoked — refused; another key of the same type —
- * changed (a possible attack); nothing of that type — unknown (asked once).
+ * changed (a possible attack); known by keys of other types only — otherType (the server is not a new one: it may be
+ * an attack too); nothing known — unknown (asked once).
  */
 export function hostKeyVerdict(known: readonly KnownKey[], keyType: string, key: string): HostKeyVerdict {
   if (known.some((k) => k.revoked && k.key === key)) return 'revoked'
   if (known.some((k) => !k.revoked && k.key === key)) return 'known'
   if (known.some((k) => !k.revoked && k.keyType === keyType)) return 'changed'
-  return 'unknown'
+  return known.some((k) => !k.revoked) ? 'otherType' : 'unknown'
 }
 
 /** The line that makes a host known by its key. */

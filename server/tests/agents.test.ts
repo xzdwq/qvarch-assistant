@@ -5,7 +5,7 @@ import { TRANSPORT_PATH, type TransportEvent } from '../../src/shared/transport/
 import { Db } from '../src/db'
 import { startTransport, type Transport } from '../src/hub'
 import { MODULES } from '../src/modules'
-import { startPg } from './pg'
+import { TestPg } from '../../tests/testPg'
 
 /**
  * The members' AI agents in a chat on a real PostgreSQL: put in by their owner only (a name made unique), writing by
@@ -20,19 +20,22 @@ async function until(cond: () => boolean, ms = 5000): Promise<void> {
   }
 }
 
-let pg: Awaited<ReturnType<typeof startPg>>
+const pg = new TestPg()
 let db: Db
 let server: Transport
 beforeAll(async () => {
-  pg = await startPg()
+  await pg.start()
   db = new Db(pg.url)
   server = await startTransport({ port: 0, databaseUrl: pg.url, accessCode: '', version: 'test', mediaSecret: '' }, db, MODULES)
 }, 120_000)
 afterAll(async () => {
-  await server?.close()
-  await db?.close()
-  await pg?.stop()
-})
+  try {
+    await server?.close()
+    await db?.close()
+  } finally {
+    await pg.stop()
+  }
+}, 120_000)
 
 async function app(name: string) {
   const events: TransportEvent[] = []

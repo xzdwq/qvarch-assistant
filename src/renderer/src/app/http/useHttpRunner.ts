@@ -37,8 +37,9 @@ export function useHttpRunner({ doc, req, folder }: HttpCollection) {
   function abortSingle(): void {
     if (single.value) void window.qa.httpAbort(single.value)
   }
-  // a chain's step (it runs in the main process) — its variables into this collection too
-  watch(lastStep, (s) => s && takeRunVars(doc.vars, s.out.vars))
+  // a chain's step (it runs in the main process) — the variables it changed into this collection too (each step's at
+  // once: a step holds only its own changes, none may be missed)
+  watch(lastStep, (s) => void (s && takeRunVars(doc.vars, s.out.vars)), { flush: 'sync' })
 
   // ---------- a folder: its requests as a chain, run in order ----------
   const folderReqs = computed(() => (folder.value ? allRequests(folder.value.children) : []))

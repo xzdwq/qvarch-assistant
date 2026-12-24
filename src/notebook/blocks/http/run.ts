@@ -5,7 +5,7 @@ import type { BlockRunner } from '../../engine/blockRunner'
 import { cutText, indentText, RUN_STATE_TEXT, tookText } from '../../engine/reportText'
 import { runApi } from '../../engine/runApi'
 import { LatestRuns, trackedRun } from '../../engine/trackedRun'
-import { parseHttpText, publishedAnswer } from './httpText'
+import { fillBody, parseHttpText, publishedAnswer } from './httpText'
 
 /** Requests going on (a request run again before the first answered — the first answer is dropped). */
 const latest = new LatestRuns()
@@ -21,22 +21,23 @@ export const runner: BlockRunner = {
     // (missing — the names the note has not: the HTTP variables may fill them; broken — a wrong path into a value it has)
     const missing: string[] = []
     const broken: BrokenPath[] = []
-    const fill = (s: string) => {
-      const r = interpolate(s, ctx)
+    const noted = (r: ReturnType<typeof interpolate>) => {
       const wrong = new Set(r.broken.map((b) => b.path))
       missing.push(...r.missing.filter((m) => !wrong.has(m)))
       broken.push(...r.broken)
       return r.text
     }
+    const fill = (s: string) => noted(interpolate(s, ctx))
     const url = fill(p.url)
     const headers = p.headers.map(([k, v]) => [k, fill(v)] as [string, string])
-    const body = fill(p.body)
+    const ctype = headers.find(([k]) => k.toLowerCase() === 'content-type')?.[1] ?? ''
+    const filled = fillBody(p.body, ctype, ctx)
+    const body = noted(filled)
     const req = newRequest(item.info.name ?? 'Блок заметки')
     req.method = (p.method as HttpMethod) || 'GET'
     req.url = url
     req.headers = headers.map(([k, v]) => kv(k, v))
-    const ctype = headers.find(([k]) => k.toLowerCase() === 'content-type')?.[1] ?? ''
-    if (body) req.body = /json/i.test(ctype) || (!ctype && /^\s*[[{]/.test(body)) ? { mode: 'json', text: body, rawType: 'application/json', rows: [] } : { mode: 'raw', text: body, rawType: ctype || 'text/plain', rows: [] }
+    if (body) req.body = filled.json ? { mode: 'json', text: body, rawType: 'application/json', rows: [] } : { mode: 'raw', text: body, rawType: ctype || 'text/plain', rows: [] }
     return trackedRun(latest, env, item.key, { state: 'run', at: Date.now(), request: { method: req.method, url, headers, body, missing } }, async ({ runId }) => {
       // a value of the note with a wrong path into it: never sent empty or as {{ }} (the HTTP variables fill only
       // names the note has not)

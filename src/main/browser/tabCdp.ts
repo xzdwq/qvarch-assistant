@@ -33,6 +33,8 @@ export class TabCdp {
     const d = tab.view.webContents.debugger
     if (!d.isAttached()) {
       d.attach('1.3')
+      // (attached anew — a detach, a page made again: no domain is on, whoever held the network before)
+      this.network.delete(tab)
       d.removeAllListeners('message')
       d.removeAllListeners('detach')
       d.on('message', (_e, method, params, sessionId) => {

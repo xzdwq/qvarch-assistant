@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { userInfo } from 'node:os'
 import { basename, dirname, join } from 'node:path'
@@ -7,8 +6,9 @@ import { BUILTIN_VARS, builtinValues, psQuote, VAR_NAME, type BuiltinVarFacts, t
 import type { PresetNotes } from './presetNotes'
 import { presetScriptFile } from './presetScriptFile'
 import { findUp } from './projectInfo'
+import { ShellOutputs } from './shellOutputs'
 
-/** A JS insert's time limit (a formula, `{{ … }}`, `sh(…)`). */
+/** A JS insert's time limit (a formula, `{{ … }}`). */
 const EVAL_LIMIT_MS = 5000
 
 /** A value as it goes into a command: a regex match → its group (or the whole match); nothing → empty. */
@@ -37,6 +37,8 @@ export interface VariableSource {
   shell: string
   /** The notebook's notes for `note(…)` (none — it throws). */
   notes?: Pick<PresetNotes, 'note'>
+  /** The outputs of `sh(…)` kept between the times the values are shown (none — each time run anew). */
+  outputs?: ShellOutputs
 }
 
 /** The lock files by package manager, in the order they are looked for. */
@@ -60,9 +62,12 @@ function builtinFacts({ cwd, info }: VariableSource): BuiltinVarFacts {
   return { cwd, dir: basename(cwd), info, now: new Date(), user: userInfo().username, pkg, lockfile, env: process.env }
 }
 
-/** The built-in variables for a shell, then one's own (each sees those above it); ask(…) → the answers given. */
-export function variableScope(src: VariableSource, answers: Record<string, string>): vm.Context {
-  const { cwd } = src
+/**
+ * The built-in variables for a shell, then one's own (each sees those above it); ask(…) → the answers given. `reuse` —
+ * an `sh(…)` output of a moment ago will do (the values only shown; a command to run gets it fresh).
+ */
+export function variableScope(src: VariableSource, answers: Record<string, string>, reuse = false): vm.Context {
+  const { cwd, outputs = new ShellOutputs() } = src
   const ctx = vm.createContext({
     ...builtinValues(builtinFacts(src)),
     ask: (label: string, def = '') => answers[label] ?? def,
@@ -75,11 +80,7 @@ export function variableScope(src: VariableSource, answers: Record<string, strin
     },
     /** The output of a command in this folder (5 s at most). */
     sh: (command: string) => {
-      try {
-        return execFileSync(src.shell, ['-NoProfile', '-NoLogo', '-Command', command], { cwd, timeout: EVAL_LIMIT_MS, windowsHide: true, encoding: 'utf8' }).trim()
-      } catch (e) {
-        throw new Error(`sh(${command}): ${e instanceof Error ? e.message.split('\n')[0] : String(e)}`)
-      }
+      return outputs.read(String(command), { shell: src.shell, cwd, branch: src.info?.branch }, reuse)
     },
   })
   for (const v of src.vars) {
@@ -112,7 +113,7 @@ export function variableValues(src: VariableSource): Record<string, { value?: st
   const asks: Record<string, string> = new Proxy({}, { get: (_t, k) => `‹${String(k)}›` })
   let ctx: vm.Context
   try {
-    ctx = variableScope(src, asks)
+    ctx = variableScope(src, asks, true)
   } catch (e) {
     // one's own variable failed: the ones before it worked, it has the error
     const msg = e instanceof Error ? e.message : String(e)

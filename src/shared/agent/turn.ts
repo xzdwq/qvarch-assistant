@@ -77,8 +77,8 @@ export interface TurnAnswer {
   error?: string
   /** It was stopped (by the person, the app closing). */
   stopped?: boolean
-  /** A message written to it meanwhile came too late to reach the model (its last step was taken): answer it anew. */
-  steerMissed?: boolean
+  /** How many of the last messages written to it meanwhile its model never read (its last step was taken, it failed): they are answered anew. */
+  steerMissed?: number
   /** What its calls touched (the journal's graph). */
   touches?: Touch[]
   /** The turn step by step (the journal's trajectory). */

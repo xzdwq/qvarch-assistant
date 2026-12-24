@@ -3,7 +3,7 @@ import { ipcRenderer, webUtils } from 'electron'
 import { PAGE_MARK } from '../shared/browser/pageMarks'
 import { PAGE_CHANNELS, type PageRecState } from '../shared/browser/pageChannels'
 import { UI } from '../shared/browser/uiKits'
-import { CHECKABLE_INPUT_TYPES, TEXT_INPUT_TYPES, q, textOf, fieldLocator, rowFieldLocator, listFieldLocator, locatorFor, placeOf, fileInputLocator, whatOf, qt, sayClick, fieldWords, say, targetOf } from './recorderDom'
+import { CHECKABLE_INPUT_TYPES, TEXT_INPUT_TYPES, q, textOf, fieldLocator, rowFieldLocator, listFieldLocator, locatorFor, placeOf, fileInputLocator, whatOf, qt, sayClick, fieldWords, say, targetOf, innerOf, isEditor, shadowHost } from './recorderDom'
 
 /**
  * Recording a Playwright scenario in the app's browser: clicks, typing, Enter / Escape, choices in lists — each
@@ -22,7 +22,11 @@ type Act = {
 let on = false
 
 // typing: one fill() per field, written when the next thing happens
-let typing: { el: HTMLInputElement | HTMLTextAreaElement; loc: string } | undefined
+type Typed = HTMLInputElement | HTMLTextAreaElement | HTMLElement
+let typing: { el: Typed; loc: string } | undefined
+const isField = (el: Element): el is HTMLInputElement | HTMLTextAreaElement => el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement
+/** What is typed: a field's value, an editor's text (its last line's own break is not typed). */
+const typedIn = (el: Typed): string => (isField(el) ? el.value : el.innerText.replace(/\n$/, ''))
 function flush(): void {
   const t = typing
   typing = undefined
@@ -30,7 +34,10 @@ function flush(): void {
   const where = fieldWords(t.el)
   const into = `в ${where}`
   if (t.el instanceof HTMLInputElement && t.el.type === 'password') send({ code: say(`await ${t.loc}.fill('')`, `Ввести пароль ${into} (пароль не записывается — подставьте сами)`), note: 'пароль' })
-  else send({ code: say(`await ${t.loc}.fill(${q(t.el.value)})`, t.el.value ? `Ввести ${qt(t.el.value.length > 80 ? `${t.el.value.slice(0, 80)}…` : t.el.value)} ${into}` : `Очистить ${where}`) })
+  else {
+    const text = typedIn(t.el)
+    send({ code: say(`await ${t.loc}.fill(${q(text)})`, text ? `Ввести ${qt(text.length > 80 ? `${text.slice(0, 80)}…` : text)} ${into}` : `Очистить ${where}`) })
+  }
 }
 function send(a: Act): void {
   ipcRenderer.send(PAGE_CHANNELS.recAct, a)
@@ -58,7 +65,9 @@ function onClick(e: MouseEvent): void {
     return
   }
   if (el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) return
-  if (typing && typing.el !== el) flush()
+  // (another place in the editor being typed into: the text goes as a whole)
+  if (typing?.el === el) return
+  flush()
   const loc = locatorFor(el)
   const words = sayClick(el)
   if (el instanceof HTMLInputElement && CHECKABLE_INPUT_TYPES.has(el.type)) send({ code: say(`await ${loc}.${el.checked ? 'check' : 'uncheck'}()`, words) })
@@ -103,8 +112,10 @@ function onDbl(e: MouseEvent): void {
 }
 function onInput(e: Event): void {
   if (!on || !e.isTrusted) return
-  const el = e.target as HTMLInputElement | HTMLTextAreaElement
-  if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)) return
+  const el = innerOf(e)
+  // inside a web component `change` does not come out to the page: a choice is taken from its `input`
+  if (shadowHost(el) && picked(el)) return
+  if (!isField(el) && !(el instanceof HTMLElement && isEditor(el))) return
   if (el instanceof HTMLInputElement && /^(checkbox|radio|file|range|color)$/.test(el.type)) return
   if (typing?.el !== el) {
     flush()
@@ -116,7 +127,7 @@ function onInput(e: Event): void {
  * the files chosen next replace the click that opened the system's window (a replay never shows that window).
  */
 let fileOpenAt = 0
-document.addEventListener('click', (e) => (e.target as Element)?.matches?.('input[type="file"]') && (fileOpenAt = Date.now()), true)
+document.addEventListener('click', (e) => innerOf(e)?.matches?.('input[type="file"]') && (fileOpenAt = Date.now()), true)
 const pathsOf = (list: FileList | null | undefined) => [...(list ?? [])].map((f) => webUtils.getPathForFile(f)).filter(Boolean)
 function onDrop(e: DragEvent): void {
   if (!on || !e.isTrusted || !e.dataTransfer?.files.length) return
@@ -128,29 +139,35 @@ function onDrop(e: DragEvent): void {
 }
 function onChange(e: Event): void {
   if (!on || !e.isTrusted) return
-  const el = e.target as Element
+  const el = innerOf(e)
+  if (!picked(el) && typing?.el === el) flush()
+}
+/** Files chosen, an option of a native list picked: written; anything else is not a choice (false). */
+function picked(el: Element): boolean {
   if (el instanceof HTMLInputElement && el.type === 'file') {
     const paths = pathsOf(el.files)
-    if (!paths.length) return
+    if (!paths.length) return true
     flush()
-    send({ code: '', files: { how: 'input', loc: fileInputLocator(el), paths, where: placeOf(el).trim().replace(/^в /, ''), opener: Date.now() - fileOpenAt < 300_000 } })
+    send({ code: '', files: { how: 'input', loc: shadowHost(el) ? locatorFor(el) : fileInputLocator(el), paths, where: placeOf(el).trim().replace(/^в /, ''), opener: Date.now() - fileOpenAt < 300_000 } })
     fileOpenAt = 0
-    return
+    return true
   }
   if (el instanceof HTMLSelectElement) {
     flush()
     const opt = el.selectedOptions[0]?.textContent?.trim() || el.value
     send({ code: say(`await ${locatorFor(el)}.selectOption(${q(el.value)})`, `Выбрать ${qt(opt)} в списке ${qt(whatOf(el).text || 'без подписи')}`) })
-  } else if (typing?.el === el) flush()
+    return true
+  }
+  return false
 }
 function onKey(e: KeyboardEvent): void {
   if (!on || !e.isTrusted || !['Enter', 'Escape', 'Tab'].includes(e.key)) return
-  const el = e.target as Element
+  const el = innerOf(e)
   const loc = typing?.el === el ? typing.loc : el && el !== document.body ? locatorFor(el) : undefined
   flush()
   if (e.key === 'Tab') return
   const key = e.key === 'Escape' ? 'Esc' : e.key
-  send({ code: say(loc ? `await ${loc}.press(${q(e.key)})` : `await page.keyboard.press(${q(e.key)})`, el && el !== document.body && (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) ? `Нажать ${key} в ${fieldWords(el)}` : `Нажать ${key}`) })
+  send({ code: say(loc ? `await ${loc}.press(${q(e.key)})` : `await page.keyboard.press(${q(e.key)})`, el && el !== document.body && (isField(el) || isEditor(el)) ?`Нажать ${key} в ${fieldWords(el)}` : `Нажать ${key}`) })
 }
 
 // ---------- what the page shows while recording: the element under the pointer, a badge ----------
@@ -168,12 +185,17 @@ function ui(show: boolean): void {
   badge = document.createElement('div')
   badge.id = 'qa-pwrec'
   badge.style.cssText = `position:fixed;z-index:2147483647;right:10px;bottom:10px;padding:5px 10px;border-radius:14px;background:${PAGE_MARK.line};color:${PAGE_MARK.onLine};font:600 12px system-ui,sans-serif;box-shadow:0 2px 8px ${PAGE_MARK.shadow};pointer-events:none`
-  badge.textContent = '● Запись'
+  sayBadge()
   document.documentElement.append(box, badge)
+}
+/** The pointer is over an embedded page (an iframe): what is done in there does not reach the recorder. */
+let overFrame = false
+function sayBadge(): void {
+  if (badge) badge.textContent = `● Запись${count ? ` · ${count}` : ''}${overFrame ? ' · действия внутри встроенной страницы (iframe) не записываются' : ''}`
 }
 function flashBadge(): void {
   count++
-  if (badge) badge.textContent = `● Запись · ${count}`
+  sayBadge()
 }
 function onOver(e: MouseEvent): void {
   if (!on || !box) return
@@ -181,6 +203,8 @@ function onOver(e: MouseEvent): void {
   const r = el.getBoundingClientRect()
   Object.assign(box.style, { display: 'block', left: `${r.left - 2}px`, top: `${r.top - 2}px`, width: `${r.width + 4}px`, height: `${r.height + 4}px` })
   box.title = ''
+  const frame = innerOf(e) instanceof HTMLIFrameElement
+  if (frame !== overFrame) ((overFrame = frame), sayBadge())
 }
 function set(v: boolean): void {
   if (v === on) return
@@ -209,6 +233,6 @@ window.addEventListener('DOMContentLoaded', () => {
     // a new page while recording: the badge goes on with the count so far
     set(true)
     count = v.count
-    if (badge) badge.textContent = count ? `● Запись · ${count}` : '● Запись'
+    sayBadge()
   })
 })

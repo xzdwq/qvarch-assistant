@@ -4,6 +4,10 @@ import { XLSX_LINK_FONT } from '../../shared/theme'
 
 /** exceljs, loaded when a file is first written / read (it is big). */
 const excel = async () => (await import('exceljs')).default
+/** The most characters an Excel cell holds (a longer one — Excel calls the file damaged). */
+const CELL_TEXT_MAX = 32_767
+/** A text cut to what a cell holds, «…» at its end. */
+const fitCell = (s: string) => (s.length > CELL_TEXT_MAX ? `${s.slice(0, CELL_TEXT_MAX - 1)}…` : s)
 
 /**
  * Rows as an Excel workbook: a header row (bold, frozen, a filter on it), the columns as wide as their contents
@@ -17,7 +21,7 @@ export async function rowsXlsx(columns: RowsColumn[], rows: unknown[][]): Promis
   ws.columns = columns.map((c, i) => ({ header: c.name, key: `c${i}`, width: Math.min(60, Math.max(10, c.name.length + 2, ...rows.slice(0, 200).map((r) => text(r[i]).length + 2))) }))
   ws.getRow(1).font = { bold: true }
   for (const r of rows) {
-    const row = ws.addRow(r.map((v) => (isTableLink(v) ? { text: v.text, hyperlink: v.url } : v !== null && typeof v === 'object' ? JSON.stringify(v) : v)))
+    const row = ws.addRow(r.map((v) => (isTableLink(v) ? { text: fitCell(v.text), hyperlink: v.url } : v !== null && typeof v === 'object' ? fitCell(JSON.stringify(v)) : typeof v === 'string' ? fitCell(v) : v)))
     r.forEach((v, i) => isTableLink(v) && (row.getCell(i + 1).font = XLSX_LINK_FONT))
   }
   if (columns.length) ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: columns.length } }
@@ -34,6 +38,8 @@ function dateText(d: Date, numFmt: string | undefined): string {
 /** A cell's text as the sheet shows it (a formula — its result, rich text — its letters, a date — formatted). */
 function cellText(cell: Cell): string {
   const v = cell.value
+  // (exceljs fails on the text of an empty merged region's cells)
+  if (v === null || v === undefined) return ''
   if (v instanceof Date) return dateText(v, cell.numFmt)
   const result = v && typeof v === 'object' && 'result' in v ? v.result : undefined
   if (result instanceof Date) return dateText(result, cell.numFmt)

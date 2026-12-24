@@ -25,12 +25,12 @@ const { els, g, hourPx, onDown, onMove, onUp, onDbl, onContext, hover, visibleNu
     <div
       v-for="n in visibleNums"
       :key="`c${n}`"
-      class="col tw:absolute tw:top-0 tw:bottom-0 tw:box-border tw:pointer-events-none tw:[&.sep]:not-[&.month]:border-l tw:[&.sep]:not-[&.month]:border-l-white/5 tw:[&&]:group-[.roomy]/strip:[&.sep]:border-l-white/7 tw:[&.off]:not-[&.today]:bg-down/5 tw:[&.month]:border-l tw:[&.month]:border-l-muted/45 tw:[&.today]:bg-info/10"
+      class="col tw:absolute tw:top-0 tw:bottom-0 tw:box-border tw:pointer-events-none tw:[&.sep]:not-[&.month]:border-l tw:[&.sep]:not-[&.month]:border-l-wash/5 tw:[&&]:group-[.roomy]/strip:[&.sep]:border-l-wash/7 tw:[&.off]:not-[&.today]:bg-down/5 tw:[&.month]:border-l tw:[&.month]:border-l-muted/45 tw:[&.today]:bg-info/10"
       :class="{ off: isOff(n), today: n === todayNum, month: toKey(n).endsWith('-01'), sep: colW >= 8 }"
       :style="{ left: `${xOf(n)}px`, width: `${widthOf(n)}px` }"
     ></div>
-    <div v-for="h in hours" :key="`h${h}`" class="hline tw:absolute tw:left-0 tw:right-0 tw:border-t tw:border-t-white/5 tw:pointer-events-none" :style="{ top: `${h * hourPx}px` }"></div>
-    <div v-for="s in subLines" :key="`sl${s.label}`" class="hline sub tw:[&&]:[border-top-style:dashed] tw:[&&]:border-t-white/3 tw:[&&]:[&.half]:border-t-white/4.5 tw:absolute tw:left-0 tw:right-0 tw:border-t tw:border-t-white/5 tw:pointer-events-none" :class="{ half: s.half }" :style="{ top: `${s.y}px` }"></div>
+    <div v-for="h in hours" :key="`h${h}`" class="hline tw:absolute tw:left-0 tw:right-0 tw:border-t tw:border-t-wash/5 tw:pointer-events-none" :style="{ top: `${h * hourPx}px` }"></div>
+    <div v-for="s in subLines" :key="`sl${s.label}`" class="hline sub tw:[&&]:[border-top-style:dashed] tw:[&&]:border-t-wash/3 tw:[&&]:[&.half]:border-t-wash/4.5 tw:absolute tw:left-0 tw:right-0 tw:border-t tw:border-t-wash/5 tw:pointer-events-none" :class="{ half: s.half }" :style="{ top: `${s.y}px` }"></div>
 
     <!-- the pointer's moment on the day: a line + "+" to add an event there -->
     <template v-if="hover && (!g || g.kind === 'pending') && colW >= 40">
@@ -38,7 +38,7 @@ const { els, g, hourPx, onDown, onMove, onUp, onDbl, onContext, hover, visibleNu
         <span class="hcur-t tw:absolute tw:left-2 tw:-top-14 tw:py-0 tw:px-4 tw:rounded-r2 tw:bg-bg/85 tw:text-accent-fg tw:text-[10px]">{{ formatHM(hover.t) }}</span>
       </div>
       <button
-        class="hplus tw:absolute tw:z-6 tw:inline-flex tw:items-center tw:justify-center tw:w-20 tw:h-20 tw:p-0 tw:border-0 tw:rounded-[50%] tw:bg-accent tw:text-on-accent tw:[box-shadow:0_2px_8px_rgba(0,0,0,0.5)] tw:cursor-pointer tw:hover:bg-accent tw:hover:[transform:scale(1.1)] tw:hover:enabled:border-border-3"
+        class="hplus tw:absolute tw:z-6 tw:inline-flex tw:items-center tw:justify-center tw:w-20 tw:h-20 tw:p-0 tw:border-0 tw:rounded-[50%] tw:bg-accent tw:text-on-accent tw:[box-shadow:0_2px_8px_rgb(var(--shadow-rgb)/calc(0.5*var(--shadow-k)))] tw:cursor-pointer tw:hover:bg-accent tw:hover:[transform:scale(1.1)] tw:hover:enabled:border-border-3"
         :style="{ left: `${xOf(hover.n) + widthOf(hover.n) - 24}px`, top: `${yOf(hover.t, toKey(hover.n)) - 10}px` }"
         :title="`Новое событие ${formatHM(hover.t)}`"
         @pointerdown.stop
@@ -66,7 +66,7 @@ const { els, g, hourPx, onDown, onMove, onUp, onDbl, onContext, hover, visibleNu
     <div
       v-for="p in placed"
       :key="p.e.id"
-      class="ev tw:absolute tw:box-border tw:pt-1 tw:pr-3 tw:pb-1 tw:pl-4 tw:border-l-3 tw:border-l-(--c) tw:rounded-r2 tw:bg-[color-mix(in_srgb,var(--c)_30%,var(--bg))] tw:text-text tw:text-[10.5px] tw:leading-[12.5px] tw:overflow-hidden tw:cursor-grab tw:z-1 tw:[&.thin]:p-0 tw:[&.thin]:not-[&.future]:border-l-0 tw:[&.thin]:rounded-[1.5px] tw:[&.thin]:not-[&.future]:[background:var(--c)] tw:[&.thin]:not-[&.dragging]:opacity-85 tw:hover:not-[&.sel]:not-[&.dragging]:z-3 tw:hover:filter-[brightness(1.2)] tw:[&.sel]:not-[&.dragging]:[box-shadow:0_0_0_2px_var(--text-hi),0_4px_14px_rgba(0,0,0,0.5)] tw:[&.sel]:not-[&.dragging]:z-4 tw:[&.dragging]:z-5 tw:[&.dragging]:cursor-grabbing tw:[&.dragging]:[box-shadow:0_8px_22px_rgba(0,0,0,0.55)] tw:[&.dragging]:opacity-92 tw:[&.future]:[background:repeating-linear-gradient(135deg,rgba(255,255,255,0.07)_0_4px,transparent_4px_9px),color-mix(in_srgb,var(--c)_20%,var(--bg))] tw:[&.future]:[border-left-style:dashed] tw:[&.thin]:[&.future]:[background:var(--c)] tw:[&&]:[&.thin]:[&.future]:opacity-45 tw:before:content-[''] tw:before:absolute tw:before:left-0 tw:before:right-0 tw:before:h-5 tw:before:cursor-ns-resize tw:before:select-none tw:before:top-0 tw:after:content-[''] tw:after:absolute tw:after:left-0 tw:after:right-0 tw:after:h-5 tw:after:cursor-ns-resize tw:after:select-none tw:after:bottom-0"
+      class="ev tw:absolute tw:box-border tw:pt-1 tw:pr-3 tw:pb-1 tw:pl-4 tw:border-l-3 tw:border-l-(--c) tw:rounded-r2 tw:bg-[color-mix(in_srgb,var(--c)_var(--event-tint),var(--bg))] tw:text-text tw:text-[10.5px] tw:leading-[12.5px] tw:overflow-hidden tw:cursor-grab tw:z-1 tw:[&.thin]:p-0 tw:[&.thin]:not-[&.future]:border-l-0 tw:[&.thin]:rounded-[1.5px] tw:[&.thin]:not-[&.future]:[background:var(--c)] tw:[&.thin]:not-[&.dragging]:opacity-85 tw:hover:not-[&.sel]:not-[&.dragging]:z-3 tw:hover:filter-[brightness(var(--event-hover))] tw:[&.sel]:not-[&.dragging]:[box-shadow:0_0_0_2px_var(--text-hi),0_4px_14px_rgb(var(--shadow-rgb)/calc(0.5*var(--shadow-k)))] tw:[&.sel]:not-[&.dragging]:z-4 tw:[&.dragging]:z-5 tw:[&.dragging]:cursor-grabbing tw:[&.dragging]:[box-shadow:0_8px_22px_rgb(var(--shadow-rgb)/calc(0.55*var(--shadow-k)))] tw:[&.dragging]:opacity-92 tw:[&.future]:[background:repeating-linear-gradient(135deg,color-mix(in_srgb,var(--wash)_7%,transparent)_0_4px,transparent_4px_9px),color-mix(in_srgb,var(--c)_var(--event-tint-future),var(--bg))] tw:[&.future]:[border-left-style:dashed] tw:[&.thin]:[&.future]:[background:var(--c)] tw:[&&]:[&.thin]:[&.future]:opacity-45 tw:before:content-[''] tw:before:absolute tw:before:left-0 tw:before:right-0 tw:before:h-5 tw:before:cursor-ns-resize tw:before:select-none tw:before:top-0 tw:after:content-[''] tw:after:absolute tw:after:left-0 tw:after:right-0 tw:after:h-5 tw:after:cursor-ns-resize tw:after:select-none tw:after:bottom-0"
       :class="{ future: p.e.start > nowMs, thin: p.w < 40, dragging: p.dragging, sel: selectedId === p.e.id }"
       :data-entry="p.e.id"
       :style="{ left: `${p.x}px`, top: `${p.y}px`, width: `${p.w}px`, height: `${p.h}px`, '--c': kindColor(p.e.kind), '--lines': p.lines }"
@@ -90,7 +90,7 @@ const { els, g, hourPx, onDown, onMove, onUp, onDbl, onContext, hover, visibleNu
     <button
       v-for="p in notePins"
       :key="p.note.id"
-      class="npin tw:absolute tw:z-5 tw:inline-flex tw:items-center tw:justify-center tw:w-15 tw:h-15 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-warn tw:text-bg tw:[box-shadow:0_1px_4px_rgba(0,0,0,0.5)] tw:cursor-pointer tw:[transition:transform_0.18s_cubic-bezier(0.32,0.72,0,1)] tw:hover:enabled:bg-hover tw:hover:enabled:border-border-3"
+      class="npin tw:absolute tw:z-5 tw:inline-flex tw:items-center tw:justify-center tw:w-15 tw:h-15 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-warn tw:text-on-warn tw:[box-shadow:0_1px_4px_rgb(var(--shadow-rgb)/calc(0.5*var(--shadow-k)))] tw:cursor-pointer tw:[transition:transform_0.18s_cubic-bezier(0.32,0.72,0,1)] tw:hover:enabled:bg-hover tw:hover:enabled:border-border-3"
       :data-note="p.note.id"
       :style="{ left: `${p.x}px`, top: `${p.y - 7}px`, transform: fan.shift(pinPlaces.get(p.note.id), 18, -1), zIndex: 8 + (pinPlaces.get(p.note.id)?.n ?? 1) - (pinPlaces.get(p.note.id)?.i ?? 0) }"
       @pointerenter="pinPlaces.get(p.note.id) && fan.enter(pinPlaces.get(p.note.id)!.key)"

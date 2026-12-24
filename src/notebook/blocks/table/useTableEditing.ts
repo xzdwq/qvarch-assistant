@@ -7,7 +7,7 @@ import { addColumn, deleteRowAt, insertRowAt, removeColumn, setColumnTotal, sort
  * cells stays light). Tab — the next cell, Enter — the one below (a new row at the end), ↑ / ↓ across lines and out
  * of the table, Esc — out. And what changes its shape: rows, columns, alignment, order, totals.
  */
-export function useTableEditing(t: Ref<TableModel>, save: (now?: boolean) => void, root: Ref<HTMLElement | undefined>, exit: (dir: 1 | -1) => void) {
+export function useTableEditing(t: Ref<TableModel>, save: (now?: boolean) => void, root: Ref<HTMLElement | undefined>, exit: (dir: 1 | -1) => void, readonly: Readonly<Ref<boolean>>) {
   const cols = () => t.value.head.length
   const cellEl = (r: number, c: number): HTMLTextAreaElement | null => root.value?.querySelector(`[data-rc="${r}:${c}"]`) ?? null
 
@@ -23,6 +23,7 @@ export function useTableEditing(t: Ref<TableModel>, save: (now?: boolean) => voi
   }
   /** The cell becomes a field, the caret at `at` (a click's place; none — its end). Row -1 — the head. */
   async function focusCell(r: number, c: number, at?: number): Promise<void> {
+    if (readonly.value) return
     edit.value = { r, c }
     await nextTick()
     const el = cellEl(r, c)

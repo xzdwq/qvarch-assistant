@@ -9,7 +9,7 @@ export const EXT_UI = {
   /** A section's caption. */
   cap: 'tw:flex tw:items-center tw:gap-6 tw:mt-6 tw:mb-0 tw:text-muted tw:text-[11px] tw:tracking-[0.04em] tw:uppercase',
   /** A one-line field. */
-  field: 'tw:h-26 tw:py-0 tw:px-8 tw:border tw:border-border-2 tw:rounded-[6px] tw:bg-bg tw:text-text tw:font-data tw:text-[12px]',
+  field: 'tw:h-26 tw:py-0 tw:px-8 tw:border tw:border-line-control tw:rounded-[6px] tw:bg-bg tw:text-text tw:font-data tw:text-[12px]',
   /** A labelled field (the label above). */
   label: 'tw:flex tw:flex-col tw:gap-3 tw:text-muted tw:text-[11.5px]',
   /** A checkbox with its word. */

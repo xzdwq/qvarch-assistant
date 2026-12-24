@@ -1,5 +1,5 @@
 import { computed, ref, watch, type Ref } from 'vue'
-import { findLinks, recordingToHttp, type RecFull, type RecItem, type RecLink } from '@shared/browser'
+import { findLinks, recordingToHttp, recSummary, type RecFull, type RecItem, type RecLink } from '@shared/browser'
 import { recItems, recState } from '../../lib/browser'
 import { firstRequestOf, importToHttp } from '../../lib/httpImport'
 
@@ -47,6 +47,14 @@ export function useRecordingPanel(deps: { recOpen: Ref<boolean>; openHttp: (requ
     if (focus.value?.id === x.id) return void (focus.value = undefined)
     focus.value = (await window.qa.browser('recFull', [x.id]))[0]
   }
+  // one opened before its answer came: read again when the list says it changed
+  watch(recItems, async (l) => {
+    const f = focus.value
+    const now = f && l.find((x) => x.id === f.id)
+    if (!now || JSON.stringify(recSummary(f)) === JSON.stringify(now)) return
+    const full = (await window.qa.browser('recFull', [f.id]))[0]
+    if (full && focus.value?.id === f.id) focus.value = full
+  })
   function clearRec(): void {
     if (recItems.value.length && !confirm('Очистить записанные запросы?')) return
     picked.value = new Set()

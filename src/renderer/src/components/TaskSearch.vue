@@ -65,14 +65,14 @@ function onKey(e: KeyboardEvent): void {
 
 <template>
   <span ref="root" class="ts tw:inline-flex" @click="toggle"><slot /></span>
-  <Popover v-slot="{ room }" v-model:open="open" :anchor="root" :width="420" align-left :chrome="70" max-height="none" class="ts-pop tw:flex tw:flex-col tw:border tw:border-border tw:rounded-[4px] tw:bg-panel tw:[box-shadow:0_16px_40px_rgba(0,0,0,0.5)] tw:overflow-hidden" @pointerdown.stop>
+  <Popover v-slot="{ room }" v-model:open="open" :anchor="root" :width="420" align-left :chrome="70" max-height="none" class="ts-pop tw:flex tw:flex-col tw:border tw:border-border tw:rounded-[4px] tw:bg-panel tw:[box-shadow:0_16px_40px_rgb(var(--shadow-rgb)/calc(0.5*var(--shadow-k)))] tw:overflow-hidden" @pointerdown.stop>
       <div class="sbox tw:flex tw:items-center tw:gap-8 tw:py-8 tw:px-10 tw:border-b tw:border-b-border tw:text-muted">
         <Icon name="search" :size="13" />
         <input class="tw:flex-1 tw:min-w-0 tw:border-0 tw:outline-none tw:bg-transparent tw:text-text tw:text-[13px]" ref="input" v-model="q" :placeholder="placeholder ?? 'Найти задачу Jira или свою · Enter — выбрать'" spellcheck="false" @keydown="onKey" />
       </div>
       <div class="items tw:overflow-y-auto tw:p-4" :style="{ maxHeight: `${room}px` }" @scroll.passive="onFindScroll">
-        <button v-if="q.trim()" class="it create tw:flex tw:items-center tw:gap-8 tw:w-full tw:py-6 tw:px-8 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-[12.5px] tw:text-left tw:whitespace-nowrap tw:hover:enabled:bg-white/6 tw:text-(--task-create) tw:hover:enabled:border-border-3" @click="create"><Icon name="plus" :size="12" />Создать свою задачу «{{ q.trim() }}»</button>
-        <button v-for="i in items" :key="i.key" class="it tw:flex tw:items-center tw:gap-8 tw:w-full tw:py-6 tw:px-8 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text tw:text-[12.5px] tw:text-left tw:whitespace-nowrap tw:hover:enabled:bg-white/6 tw:[&.taken]:opacity-50 tw:hover:enabled:border-border-3" :class="{ taken: marked(i.key) }" :disabled="marked(i.key)" @click="pick(i)">
+        <button v-if="q.trim()" class="it create tw:flex tw:items-center tw:gap-8 tw:w-full tw:py-6 tw:px-8 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-[12.5px] tw:text-left tw:whitespace-nowrap tw:hover:enabled:bg-wash/6 tw:text-(--task-create) tw:hover:enabled:border-border-3" @click="create"><Icon name="plus" :size="12" />Создать свою задачу «{{ q.trim() }}»</button>
+        <button v-for="i in items" :key="i.key" class="it tw:flex tw:items-center tw:gap-8 tw:w-full tw:py-6 tw:px-8 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text tw:text-[12.5px] tw:text-left tw:whitespace-nowrap tw:hover:enabled:bg-wash/6 tw:[&.taken]:opacity-50 tw:hover:enabled:border-border-3" :class="{ taken: marked(i.key) }" :disabled="marked(i.key)" @click="pick(i)">
           <Icon :name="i.own ? 'checkSquare' : 'jira'" :size="12" class="src tw:[&&]:flex-none tw:text-info tw:[&.own]:text-up" :class="{ own: i.own }" />
           <b class="tw:flex-none tw:font-data tw:text-[12px]">{{ i.key }}</b>
           <span class="sum tw:flex-1 tw:min-w-0 tw:overflow-hidden tw:text-ellipsis tw:text-text-2">{{ i.summary }}</span>

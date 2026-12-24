@@ -1,5 +1,6 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { noteEntry } from '@shared/notes'
+import { dayKey } from '@shared/timeline'
 import type { Ms } from '@shared/types'
 import { kindLabel } from '../lib/palette'
 import type { IslandDay } from './useIslandDay'
@@ -27,7 +28,7 @@ function readTab(): QuickTab {
  * The same area records a voice note or the call, and adds an event (see useQuickEvent).
  */
 export function useQuickNote(els: IslandElements, day: IslandDay, island: IslandSettings, hooks: { cancelExpand: () => void }) {
-  const { today, data, live } = day
+  const { data, live } = day
   const noteOpen = ref(false)
   const note = ref<{ id: string; at: Ms; text: string }>()
   const qtab = ref<QuickTab>(readTab())
@@ -42,7 +43,7 @@ export function useQuickNote(els: IslandElements, day: IslandDay, island: Island
   const qMsg = ref('')
   /** The open note already got its audio (it must not be deleted as "empty" on close). */
   const noteHasAudio = ref(false)
-  const rec = useQuickRecording({ today, settings: island.settings, note, qMsg, noteHasAudio })
+  const rec = useQuickRecording({ settings: island.settings, note, qMsg, noteHasAudio })
   let noteTimer: ReturnType<typeof setTimeout> | undefined
 
   /** The block the open note will belong to (or "during a call" when the call block is not cut yet). */
@@ -74,9 +75,11 @@ export function useQuickNote(els: IslandElements, day: IslandDay, island: Island
     clearTimeout(noteTimer)
     noteTimer = setTimeout(() => void saveNote(), 400)
   }
+  /** The note's day — the one it was opened on (it may be typed past midnight). */
+  const dayOf = (n: { at: Ms }) => dayKey(n.at)
   async function saveNote(): Promise<void> {
     const n = note.value
-    if (n?.text.trim()) await window.qa.saveNote(today.value, { ...n })
+    if (n?.text.trim()) await window.qa.saveNote(dayOf(n), { ...n })
   }
   async function closeNote(): Promise<void> {
     clearTimeout(noteTimer)
@@ -88,16 +91,16 @@ export function useQuickNote(els: IslandElements, day: IslandDay, island: Island
     if (!n) return
     // a recording is saved already
     if (noteHasAudio.value) return
-    if (n.text.trim()) await window.qa.saveNote(today.value, { ...n })
-    else await window.qa.deleteNote(today.value, n.id) // typed and erased — nothing to keep
+    if (n.text.trim()) await window.qa.saveNote(dayOf(n), { ...n })
+    else await window.qa.deleteNote(dayOf(n), n.id) // typed and erased — nothing to keep
   }
   /** Текст: the note becomes an own task (the note stays, linked). */
   async function quickToTask(): Promise<void> {
     const n = note.value
     if (!n?.text.trim()) return
     clearTimeout(noteTimer)
-    await window.qa.saveNote(today.value, { ...n })
-    await window.qa.noteToTask(today.value, n.id)
+    await window.qa.saveNote(dayOf(n), { ...n })
+    await window.qa.noteToTask(dayOf(n), n.id)
     // the note is now a "Задача" block on the timeline — the panel closes (nothing left to save or delete)
     noteOpen.value = false
     note.value = undefined

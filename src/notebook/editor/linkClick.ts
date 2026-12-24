@@ -17,9 +17,6 @@ export function caretInto(view: EditorView, dom: HTMLElement): void {
   view.focus()
 }
 
-/** The hint of a drawn link: what it is, and how it is opened. */
-export const openHint = (what: string): string => `${what}\nCtrl+щелчок — открыть · щелчок — править`
-
 /** The hint of a Jira task drawn in a note: a click — its card; Ctrl+click — the browser. */
 export const jiraHint = (key: string, site: boolean): string =>
   `Задача Jira ${key}\nщелчок — карточка задачи · Ctrl+щелчок — ${site ? 'открыть во встроенном браузере' : 'адрес Jira не задан (Настройки → Jira)'}`

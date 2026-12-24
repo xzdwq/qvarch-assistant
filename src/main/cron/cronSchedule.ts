@@ -56,6 +56,8 @@ export class CronSchedule {
 
   /** A job made or changed (its id — the one changed; a broken expression — refused with why). */
   save(patch: Partial<CronJob>): CronJob {
+    // (the clock looked at first: a time gone before the change is not the changed job's — it never runs late)
+    if (this.run) this.tick()
     const was = patch.id ? this.jobs.find((j) => j.id === patch.id) : undefined
     const job = cleanJob({ ...was, ...patch, runs: was?.runs ?? [] })
     if (!job) throw new Error('Расписание не сохранено: нужна заметка и верное cron-выражение (5 полей или 6 с секундами)')

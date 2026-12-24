@@ -11,8 +11,6 @@
   -webkit-app-region: no-drag;
 }
 /* the section's actions: in the middle of the bar */
-/* the «Ещё» menu — teleported to <body> (placed by placeFloat) */
-/* (out of the title bar: its button look is given here) */
 /* the sections: terminal tabs — the open one is lit and named */
 .date {
   position: relative;

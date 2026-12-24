@@ -1,6 +1,7 @@
 import type { BrowserWindow, Session, WebContents, WebContentsView } from 'electron'
 import type { BrowserEmit, BrowserTab, Visit } from '../../shared/browser'
 import type { UaMetadata } from '../../shared/browser/chromeIdentity'
+import type { TabRest } from '../../shared/browser/tabSleep'
 import type { TabCdp } from './tabCdp'
 
 /**
@@ -12,7 +13,7 @@ import type { TabCdp } from './tabCdp'
 export const CDP_OWNERS = ['rec', 'device', 'hook', 'check', 'pw', 'run', 'chrome', 'inspect', 'copy', 'agent'] as const
 export type CdpOwner = (typeof CDP_OWNERS)[number]
 /** The work that keeps a tab awake while it is not shown (its page closed would lose it). */
-export const KEEPS_AWAKE: readonly CdpOwner[] = ['rec', 'pw', 'run', 'device']
+export const KEEPS_AWAKE: readonly CdpOwner[] = ['rec', 'pw', 'run', 'device', 'agent']
 
 /** A tab of the Браузер section as the main process keeps it: its page (a view of its own) and what is on it. */
 export interface Tab {
@@ -40,13 +41,18 @@ export interface Tab {
   visit?: Visit
   /** Its page unloaded (the view closed) — made again when it is shown. */
   asleep?: boolean
-  /** When it was last on the screen. */
+  /** When it was last put on the screen (the one shown last is the one looked at last). */
   seen: number
+  /** When it left the screen, or an AI agent last worked in it: its rest is counted from then, `seen` stays the person's. */
+  usedAt?: number
   /** When it last played sound or its media stopped (it rests from then — `mayFallAsleep`). */
   heardAt?: number
   /** Its page plays media now: never asleep, never slowed down in the background. */
   playing?: boolean
 }
+/** Since when a tab rests, as `mayFallAsleep` counts it: put on the screen, taken off it, worked in — the latest. */
+export const restOf = (t: Tab): TabRest => ({ seen: Math.max(t.seen, t.usedAt ?? 0), heardAt: t.heardAt, playing: t.playing })
+
 /** A box of the window; `radius` — the native view's corners rounded (it reaches a corner of a rounded block). */
 export type Box = { x: number; y: number; w: number; h: number; radius?: number }
 /** Where a visible tab's page goes (the renderer's rectangle), its docked tools, its device-mode scale. */

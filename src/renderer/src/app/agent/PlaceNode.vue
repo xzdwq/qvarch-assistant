@@ -44,7 +44,7 @@ const openBySystem = () => void window.qa.placeOpen(props.path).catch((e: unknow
 
 <template>
   <div
-    class="tw:flex tw:items-center tw:gap-5 tw:h-22 tw:pr-6 tw:rounded-r2 tw:text-[12px] tw:whitespace-nowrap tw:cursor-default tw:hover:bg-white/5"
+    class="tw:flex tw:items-center tw:gap-5 tw:h-22 tw:pr-6 tw:rounded-r2 tw:text-[12px] tw:whitespace-nowrap tw:cursor-default tw:hover:bg-wash/5"
     :style="{ paddingLeft: `${4 + depth * 12}px` }"
     :title="`${path}\nПеретащите в сообщение — ИИ получит путь · двойной щелчок — открыть`"
     draggable="true"

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { isBoard } from '@shared/whiteboard'
-import NotebookHelp from '../../components/NotebookHelp.vue'
 import EventModal from '../../components/EventModal.vue'
 import EventCard from '../../components/EventCard.vue'
 import RefCardPop from '../../components/RefCardPop.vue'
@@ -10,7 +9,7 @@ import Popover from '../../components/Popover.vue'
 import { atPoint, openWhile } from '../../lib/usePopover'
 import { useTablet } from '../../lib/tablet'
 import { pointerTravel } from '../../lib/cssZoom'
-import { closeTab, doc, files, layout, loadTree, onOutside, openFile, saveAll } from '../../lib/notebook'
+import { closeTab, doc, files, layout, loadTree, openFile, saveAll } from '../../lib/notebook'
 import { isViewTab } from '@nb/workspace/viewTabs'
 import { provideNotebookScreen } from '@nb/screen/notebookScreen'
 import NoteSidebar from '@nb/screen/NoteSidebar.vue'
@@ -31,7 +30,7 @@ watch(
   () => props.active,
   (on) => on === false && void saveAll(),
 )
-const { toast, actions, events, vars, menu, images, helpOpen } = provideNotebookScreen()
+const { toast, actions, events, vars, menu, images } = provideNotebookScreen()
 const { msg } = toast
 const { eventText, onEventMade, evCard, refCard } = events
 const { varsOpen } = vars
@@ -49,11 +48,7 @@ onMounted(async () => {
   if (!layout.shown && !layout.panes.some((p) => p.tabs.length) && files.value.length) openFile(files.value[0])
   layout.shown = true
 })
-const offVault = window.qa.onVault((paths) => void onOutside(paths))
-onBeforeUnmount(() => {
-  offVault()
-  void saveAll()
-})
+onBeforeUnmount(() => void saveAll())
 
 /**
  * The tablet drawing on a board («Полотно Qvarch»): only the board takes the pen — the width handles next to it
@@ -130,7 +125,6 @@ const edgeBase = 'tw:flex-none tw:bg-border tw:[&&]:bg-clip-content tw:z-2 tw:[t
     <Teleport to="body">
       <TreeMenu v-if="treeMenu" :menu="treeMenu" />
     </Teleport>
-    <NotebookHelp v-if="helpOpen" @close="helpOpen = false" />
   </div>
 </template>
 

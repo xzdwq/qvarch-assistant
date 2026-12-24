@@ -36,6 +36,8 @@ export class VaultGraph {
   /** Notes taken off the queue, to be indexed slice by slice. */
   private backlog: string[] = []
   private timer?: NodeJS.Timeout
+  /** The start's check waits on its own: a note saved meanwhile never puts it off. */
+  private reconcileTimer?: NodeJS.Timeout
   private started = false
   private closed = false
 
@@ -53,10 +55,11 @@ export class VaultGraph {
   /** The background work begins (before it, saves are only marked — the start's check takes them anyway). */
   start(): void {
     this.started = true
-    this.timer = setTimeout(() => this.reconcile(), RECONCILE_DELAY_MS)
+    this.reconcileTimer = setTimeout(() => this.reconcile(), RECONCILE_DELAY_MS)
   }
   close(): void {
     this.closed = true
+    clearTimeout(this.reconcileTimer)
     clearTimeout(this.timer)
     this.opened?.close()
     this.opened = undefined

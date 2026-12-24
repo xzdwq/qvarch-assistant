@@ -14,7 +14,7 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  background: repeating-linear-gradient(135deg, rgba(0, 0, 0, 0.35) 0 6px, rgba(0, 0, 0, 0.18) 6px 12px);
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--shade) 35%, transparent) 0 6px, color-mix(in srgb, var(--shade) 18%, transparent) 6px 12px);
   pointer-events: none;
 }
 .mainl,
@@ -57,7 +57,7 @@
 /* a block's text: up to two small lines, the icon inline at its start */
 /* resize handles lie over the block's edges — they take no room from the text */
 .uncut {
-  background: repeating-linear-gradient(135deg, rgba(127, 139, 157, 0.3) 0 6px, rgba(127, 139, 157, 0.1) 6px 12px);
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--uncut) 30%, transparent) 0 6px, color-mix(in srgb, var(--uncut) 10%, transparent) 6px 12px);
   background-size: 17px 17px;
   animation: Timeline-flow 1.4s linear infinite;
   color: var(--text-2);
@@ -72,7 +72,7 @@
 }
 .app:hover {
   opacity: 1;
-  outline: 1px solid rgba(255, 255, 255, 0.6);
+  outline: 1px solid color-mix(in srgb, var(--wash) 60%, transparent);
   z-index: 1;
 }
 .app.idle,
@@ -88,10 +88,10 @@
   margin-left: 12px;
   width: 300px;
   padding: 8px 10px;
-  background: rgba(13, 17, 23, 0.97);
+  background: var(--timeline-card);
   border: 1px solid var(--border);
   border-radius: 4px;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 12px 30px rgb(var(--shadow-rgb) / calc(0.5 * var(--shadow-k)));
   font-size: 12px;
   pointer-events: none;
   z-index: 10;

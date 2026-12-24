@@ -2,6 +2,7 @@
 import { onMounted, ref, watch } from 'vue'
 import { parseToggle, toggleMd, type ToggleModel } from './model'
 import Icon from '@renderer/components/Icon.vue'
+import { onReadonlyStart } from '@nb/ui/blockReadonly'
 import Markdown from '@renderer/components/Markdown.vue'
 import { useDrawnText } from '../../ui/useDrawnText'
 
@@ -20,7 +21,9 @@ watch(
 let timer: ReturnType<typeof setTimeout> | undefined
 function save(now = false): void {
   clearTimeout(timer)
+  timer = undefined
   const go = () => {
+    timer = undefined
     const md = toggleMd(t.value)
     if (md === mine) return
     mine = md
@@ -29,6 +32,7 @@ function save(now = false): void {
   if (now) go()
   else timer = setTimeout(go, 250)
 }
+onReadonlyStart(() => timer && save(true))
 const titleEl = ref<HTMLInputElement>()
 const bodyEl = ref<HTMLTextAreaElement>()
 /** The text drawn as Markdown until it is edited (ui/useDrawnText). */

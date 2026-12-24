@@ -27,13 +27,20 @@ export function guardPermissions(ses: Session, sitesAllowed: () => boolean, mayO
 
 /** Downloads go to the system's Downloads folder (a name taken — numbered), their progress told to the window. */
 export function keepDownloads(ses: Session, emit: BrowserEmit): void {
+  /** The names of the downloads going on: such a file is not on the disk yet under its own name (Windows — any case). */
+  const going = new Set<string>()
+  const taken = (path: string) => going.has(path.toLowerCase()) || existsSync(path)
   ses.on('will-download', (_e, item) => {
     const dir = app.getPath('downloads')
     const name = item.getFilename() || 'download'
     let path = join(dir, name)
-    for (let n = 1; existsSync(path); n++) path = join(dir, `${basename(name, extname(name))} (${n})${extname(name)}`)
+    for (let n = 1; taken(path); n++) path = join(dir, `${basename(name, extname(name))} (${n})${extname(name)}`)
+    going.add(path.toLowerCase())
     item.setSavePath(path)
     emit('download', { name: basename(path), path, state: 'progress' })
-    item.once('done', (_ev, state) => emit('download', { name: basename(path), path, state }))
+    item.once('done', (_ev, state) => {
+      going.delete(path.toLowerCase())
+      emit('download', { name: basename(path), path, state })
+    })
   })
 }

@@ -1,6 +1,6 @@
 import type { BlockSpec } from '../../domain/blockSpec'
-import { heightPerLine } from '../detectors'
-import { TOGGLE_CLOSE, TOGGLE_OPEN, toggleMd } from './model'
+import { heightPerLine, wordsOf } from '../detectors'
+import { parseToggle, TOGGLE_CLOSE, TOGGLE_OPEN, toggleMd } from './model'
 
 /** A fold: `<details>` … `</details>` (an unclosed one is plain text). */
 export const spec: BlockSpec<'toggle'> = {
@@ -17,6 +17,7 @@ export const spec: BlockSpec<'toggle'> = {
     },
   },
   estimateHeight: heightPerLine(40, 24),
+  shownText: (src) => wordsOf(parseToggle(src)),
   rawEditable: true,
   // (is a fold itself)
   fold: 'none',

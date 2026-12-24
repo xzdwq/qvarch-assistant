@@ -58,7 +58,7 @@ const ROW = 'tw:flex tw:flex-none tw:items-center tw:gap-6 tw:h-26 tw:px-6 tw:bo
 <template>
   <button
     ref="btn"
-    class="tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-24 tw:h-24 tw:p-0 tw:border tw:border-border-2 tw:rounded-r2 tw:bg-white/4 tw:text-text-2 tw:text-[10px] tw:font-semibold tw:tracking-[0.02em] tw:cursor-pointer tw:hover:bg-white/9 tw:hover:text-text tw:[&.on]:border-accent/60 tw:[&.on]:text-accent-fg"
+    class="tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-24 tw:h-24 tw:p-0 tw:border tw:border-border-2 tw:rounded-r2 tw:bg-wash/4 tw:text-text-2 tw:text-[10px] tw:font-semibold tw:tracking-[0.02em] tw:cursor-pointer tw:hover:bg-wash/9 tw:hover:text-text tw:[&.on]:border-accent/60 tw:[&.on]:text-accent-fg"
     :class="{ on: open }"
     :title="shownPreset ? `Шаблон «${shownPreset.name}» · клик — список шаблонов, колесо — следующий` : 'Шаблоны заметки — создать первый'"
     @mousedown.prevent
@@ -73,7 +73,7 @@ const ROW = 'tw:flex tw:flex-none tw:items-center tw:gap-6 tw:h-26 tw:px-6 tw:bo
       <input
         ref="nameInput"
         :value="shownPreset.name"
-        class="tw:flex-none tw:h-26 tw:mb-4 tw:px-8 tw:border tw:border-border tw:rounded-r2 tw:bg-field tw:text-text tw:outline-none tw:focus:border-accent"
+        class="tw:flex-none tw:h-26 tw:mb-4 tw:px-8 tw:border tw:border-line-field tw:rounded-r2 tw:bg-field tw:text-text tw:outline-none tw:focus:border-accent"
         title="Название шаблона"
         spellcheck="false"
         @change="rename"
@@ -81,7 +81,7 @@ const ROW = 'tw:flex tw:flex-none tw:items-center tw:gap-6 tw:h-26 tw:px-6 tw:bo
       />
       <div class="tw:flex tw:flex-col tw:gap-1 tw:min-h-0 tw:overflow-y-auto">
         <button v-for="p in presetStore.presets" :key="p.id" :class="[ROW, { on: p.id === shownPreset.id }]" :title="`${p.name}: ${p.items.length} элем.`" @click="pick(p.id)">
-          <span class="tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-20 tw:h-18 tw:rounded-r1 tw:bg-white/6 tw:text-[9.5px] tw:font-semibold">{{ presetInitials(p.name) }}</span>
+          <span class="tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-20 tw:h-18 tw:rounded-r1 tw:bg-wash/6 tw:text-[9.5px] tw:font-semibold">{{ presetInitials(p.name) }}</span>
           <span class="tw:min-w-0 tw:truncate">{{ p.name }}</span>
           <span class="tw:flex-1"></span>
           <span class="tw:flex-none tw:text-muted tw:text-[11px]">{{ p.items.length }}</span>

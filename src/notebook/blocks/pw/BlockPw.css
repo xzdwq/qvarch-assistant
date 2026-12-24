@@ -17,6 +17,6 @@
 }
 /* in groups (the field matrix): the group's name once, its rows marked by their verdict */
 .lg.warn {
-  border-color: #fbbf24;
-  color: #fde68a;
+  border-color: var(--log-warn-line);
+  color: var(--log-warn);
 }

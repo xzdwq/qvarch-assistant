@@ -153,6 +153,7 @@ onMounted(() => {
           '&.cm-focused': { outline: 'none' },
           '.cm-content': { fontFamily: 'var(--font-data)', caretColor: 'var(--accent-fg)', padding: '10px 0' },
           '.cm-line': { padding: '0 14px' },
+          '.cm-placeholder': { color: 'var(--code-placeholder)' },
           '.cm-scroller': { overflow: 'auto' },
           '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection': { backgroundColor: 'rgb(var(--accent-rgb) / 0.3) !important' },
         }),
@@ -202,7 +203,7 @@ const CHEAT: Array<[string, string]> = [
 <template>
   <div class="rx tw:flex tw:flex-col tw:h-full tw:min-h-0">
     <div class="top tw:flex-none tw:flex tw:items-center tw:gap-10 tw:pt-12 tw:pr-14 tw:pb-6 tw:pl-14">
-      <div class="pat tw:flex-1 tw:min-w-0 tw:flex tw:items-center tw:h-40 tw:pt-0 tw:pr-4 tw:pb-0 tw:pl-12 tw:border tw:border-border-2 tw:rounded-r2 tw:bg-field tw:font-data tw:focus-within:not-[&.bad]:border-accent tw:[&.bad]:border-down" :class="{ bad: !!error }">
+      <div class="pat tw:flex-1 tw:min-w-0 tw:flex tw:items-center tw:h-40 tw:pt-0 tw:pr-4 tw:pb-0 tw:pl-12 tw:border tw:border-line-control tw:rounded-r2 tw:bg-field tw:font-data tw:focus-within:not-[&.bad]:border-accent tw:[&.bad]:border-down" :class="{ bad: !!error }">
         <span class="sl tw:text-muted tw:text-[15px]">/</span>
         <input class="tw:flex-1 tw:min-w-0 tw:h-38 tw:py-0 tw:px-4 tw:border-0 tw:bg-transparent tw:text-text-hi tw:font-data tw:text-[15px] tw:outline-none" :value="src" spellcheck="false" placeholder="выражение, например \d{4}-\d{2}-\d{2}" @input="onSrcInput(($event.target as HTMLInputElement).value)" />
         <span class="sl tw:text-muted tw:text-[15px]">/{{ flags }}</span>

@@ -162,7 +162,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
         v-for="(b, i) in rows"
         :key="b.id"
         :data-id="b.id"
-        class="tw:flex tw:items-center tw:gap-8 tw:py-6 tw:px-8 tw:rounded-r2 tw:cursor-default tw:touch-none tw:[&.on]:bg-hover tw:[&.dragging]:opacity-50 tw:[&.drop-into]:bg-accent/18 tw:[&.drop-before]:[box-shadow:inset_0_2px_0_var(--accent)] tw:[&.drop-after]:[box-shadow:inset_0_-2px_0_var(--accent)]"
+        class="tw:flex tw:items-center tw:gap-8 tw:py-6 tw:px-8 tw:rounded-r2 tw:cursor-default tw:touch-none tw:[&.on]:bg-hover tw:[&.dragging]:opacity-50 tw:[&.drop-into]:bg-accent/18 tw:[&.drop-before]:[box-shadow:inset_0_2px_0_var(--accent-edge)] tw:[&.drop-after]:[box-shadow:inset_0_-2px_0_var(--accent-edge)]"
         :class="[{ on: active === i && !drag.dragging.value }, rowCls(b.id)]"
         :title="b.url ?? b.title"
         @mousemove="active = i"

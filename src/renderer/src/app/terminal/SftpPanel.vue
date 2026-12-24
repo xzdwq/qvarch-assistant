@@ -13,6 +13,7 @@ import Popover from '../../components/Popover.vue'
 import { vFocusSelect as vFocus } from '../../lib/focusSelect'
 import { openWhile } from '../../lib/usePopover'
 import { pointerTravel } from '../../lib/cssZoom'
+import { termLayout } from '../../lib/terminal'
 import SftpPropsDialog from './SftpPropsDialog.vue'
 import SftpTransfers from './SftpTransfers.vue'
 import { useTermView } from './termViewContext'
@@ -21,21 +22,38 @@ const props = defineProps<{ session: TermSession }>()
 const files = useTermView().files
 const ex = files.explorerOf(props.session)!
 onUnmounted(() => files.forget(props.session.id))
-// the terminal's folder changed, or a command ended (a prompt): the explorer follows / reads its folder again
+/** On screen: not hidden, its tab in front. */
+const shown = computed(() => !files.hidden.value && termLayout.panes.some((p) => p.active === props.session.id))
+/** The terminal moved, or a command ended (a prompt), and the explorer has not caught up yet. */
+let behind = false
+// the explorer follows / reads its folder again: once for a prompt, and only while it is seen (else — when shown);
+// one that leads the terminal to the session's folder does it unseen too
 watch(
-  () => props.session.info.cwd,
-  (cwd) => files.followTerminal(ex, cwd),
+  [() => props.session.info.cwd, () => props.session.busy, shown],
+  ([cwd, busy], [wasCwd, wasBusy]) => {
+    if (cwd !== wasCwd || (wasBusy && !busy)) behind = true
+    if (!shown.value && !ex.lead) return
+    if (behind && cwd && ex.sync) files.followTerminal(ex, cwd)
+    else files.begin(ex)
+    behind = false
+  },
 )
-watch(
-  () => props.session.busy,
-  (busy, was) => was && !busy && files.followTerminal(ex, props.session.info.cwd),
-)
+if (shown.value || ex.lead) files.begin(ex)
 /** The terminal tells its folder (the hook took): going together means something. */
 const cwdKnown = computed(() => !!props.session.info.cwd)
 
 const crumbs = computed(() => remoteCrumbs(ex.path || '/'))
-const when = (ms: number) => (ms ? new Date(ms).toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' }) : '')
-const isDir = isDirEntry
+// (one for all rows: made anew for each it costs most of the drawing)
+const dates = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'short', timeStyle: 'short' })
+const when = (ms: number) => (ms ? dates.format(ms) : '')
+/** The entries as drawn: worked out once for a listing. */
+const rows = computed(() =>
+  (ex.listing?.entries ?? []).map((e) => {
+    const dir = isDirEntry(e)
+    const size = dir ? '' : sizeText(e.size)
+    return { e, dir, size, title: `${e.name}\n${e.rights} · ${when(e.mtime)}${size && ` · ${size}`}` }
+  }),
+)
 
 /** Files are dragged over the list from Windows' Explorer. */
 const dropping = ref(false)
@@ -144,7 +162,7 @@ function dragWidth(e: PointerEvent): void {
     </form>
     <!-- the folder's entries: files dropped here go up to it -->
     <div
-      class="tw:relative tw:flex-1 tw:min-h-0 tw:overflow-y-auto tw:outline-none tw:[&.drop]:bg-accent/10 tw:[&.drop]:[outline:2px_dashed_var(--accent)] tw:[&.drop]:-outline-offset-4"
+      class="tw:relative tw:flex-1 tw:min-h-0 tw:overflow-y-auto tw:outline-none tw:[&.drop]:bg-accent/10 tw:[&.drop]:[outline:2px_dashed_var(--accent-edge)] tw:[&.drop]:-outline-offset-4"
       :class="{ drop: dropping }"
       tabindex="0"
       @keydown="onKey"
@@ -154,18 +172,19 @@ function dragWidth(e: PointerEvent): void {
       @contextmenu.self.prevent="onMenu($event)"
     >
       <div
-        v-for="e in ex.listing?.entries ?? []"
-        :key="e.path"
+        v-for="r in rows"
+        :key="r.e.path"
+        v-memo="[r, ex.selected.has(r.e.path)]"
         class="tw:flex tw:items-center tw:gap-6 tw:h-24 tw:px-8 tw:text-[12px] tw:cursor-default tw:select-none tw:hover:not-[&.on]:bg-hover tw:[&.on]:bg-accent/20 tw:[&.on]:text-text-hi"
-        :class="{ on: ex.selected.has(e.path) }"
-        :title="`${e.name}\n${e.rights} · ${when(e.mtime)}${isDir(e) ? '' : ` · ${sizeText(e.size)}`}`"
-        @click="files.select(ex, e, $event.ctrlKey || $event.metaKey)"
-        @dblclick="files.open(ex, e)"
-        @contextmenu.prevent="onMenu($event, e)"
+        :class="{ on: ex.selected.has(r.e.path) }"
+        :title="r.title"
+        @click="files.select(ex, r.e, $event.ctrlKey || $event.metaKey)"
+        @dblclick="files.open(ex, r.e)"
+        @contextmenu.prevent="onMenu($event, r.e)"
       >
-        <Icon :name="isDir(e) ? 'folder' : 'file'" :size="13" class="tw:flex-none" :class="isDir(e) ? 'tw:text-warn' : 'tw:text-muted'" />
-        <span class="tw:flex-1 tw:min-w-0 tw:truncate" :class="{ 'tw:italic': e.kind === 'link' }">{{ e.name }}</span>
-        <span v-if="!isDir(e)" class="tw:flex-none tw:text-muted tw:font-data tw:text-[11px]">{{ sizeText(e.size) }}</span>
+        <Icon :name="r.dir ? 'folder' : 'file'" :size="13" class="tw:flex-none" :class="r.dir ? 'tw:text-warn' : 'tw:text-muted'" />
+        <span class="tw:flex-1 tw:min-w-0 tw:truncate" :class="{ 'tw:italic': r.e.kind === 'link' }">{{ r.e.name }}</span>
+        <span v-if="!r.dir" class="tw:flex-none tw:text-muted tw:font-data tw:text-[11px]">{{ r.size }}</span>
       </div>
       <p v-if="ex.listing && !ex.listing.entries.length" class="tw:m-10 tw:text-muted tw:text-[11.5px]">Папка пуста — перетащите сюда файлы, чтобы загрузить</p>
       <p v-if="ex.listing?.cut" class="tw:m-10 tw:text-muted tw:text-[11.5px]">Показаны первые {{ ex.listing.entries.length }}, ещё {{ ex.listing.cut }} не показано</p>

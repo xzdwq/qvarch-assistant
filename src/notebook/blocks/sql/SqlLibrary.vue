@@ -82,10 +82,10 @@ function pick(t: SqlTemplate): void {
 </script>
 
 <template>
-  <button ref="btn" class="pill tw:inline-flex tw:flex-none tw:items-center tw:gap-4 tw:h-24 tw:py-0 tw:px-10 tw:border tw:border-border-2 tw:rounded-[12px] tw:bg-transparent tw:text-text-2 tw:whitespace-nowrap tw:[&.on]:not-hover:border-accent tw:hover:border-accent tw:[&.on]:not-hover:text-text tw:hover:text-text tw:hover:enabled:bg-hover" :class="{ on: open }" title="Взять запрос из блокнота: из любой заметки, по папкам" @mousedown.prevent @click="toggle"><Icon name="book" :size="12" />библиотека</button>
+  <button ref="btn" class="nb-edit pill tw:inline-flex tw:flex-none tw:items-center tw:gap-4 tw:h-24 tw:py-0 tw:px-10 tw:border tw:border-border-2 tw:rounded-[12px] tw:bg-transparent tw:text-text-2 tw:whitespace-nowrap tw:[&.on]:not-hover:border-accent tw:hover:border-accent tw:[&.on]:not-hover:text-text tw:hover:text-text tw:hover:enabled:bg-hover" :class="{ on: open }" title="Взять запрос из блокнота: из любой заметки, по папкам" @mousedown.prevent @click="toggle"><Icon name="book" :size="12" />библиотека</button>
   <Popover v-model:open="open" :anchor="btn" :width="560" align-left :chrome="0" :max-height="fitHeight" class="sqll-pop tw:flex tw:flex-col tw:overflow-hidden tw:border tw:border-border-2 tw:rounded-[8px] tw:[background:var(--bg-2,var(--bg))] tw:[box-shadow:var(--sql-library-shadow)] tw:text-[12.5px]">
       <div class="sqll-head tw:flex tw:items-center tw:gap-8 tw:p-8 tw:border-b tw:border-b-border">
-        <input class="tw:flex-1 tw:h-26 tw:min-w-0 tw:py-0 tw:px-8 tw:border tw:border-border tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit]" ref="input" v-model="q" placeholder="Поиск: название, таблица, база, хост…" spellcheck="false" />
+        <input class="tw:flex-1 tw:h-26 tw:min-w-0 tw:py-0 tw:px-8 tw:border tw:border-line-field tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit]" ref="input" v-model="q" placeholder="Поиск: название, таблица, база, хост…" spellcheck="false" />
         <span class="muted tw:text-muted">{{ total }}</span>
       </div>
       <div class="sqll-list tw:overflow-y-auto tw:pt-4 tw:pr-0 tw:pb-8 tw:pl-0">

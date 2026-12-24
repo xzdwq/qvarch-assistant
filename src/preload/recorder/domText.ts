@@ -70,17 +70,24 @@ const ROLE_OF_INPUT: Record<string, string> = {
 }
 /** Roles named by their label (a field, a flag), not by their text. */
 const LABELLED_ROLES: ReadonlySet<string> = new Set(['textbox', 'combobox', 'checkbox', 'radio'])
+/** An editor's own element: text is typed straight into it (contenteditable), not into a field — the outermost one. */
+export const isEditor = (el: Element): boolean => (el as HTMLElement).isContentEditable && !(el.parentElement as HTMLElement | null)?.isContentEditable
+/** Editors as CSS (the page's own mark, whatever its value). */
+export const EDITORS = '[contenteditable]:not([contenteditable="false"])'
 /** The label of a field: <label for>, a wrapping <label> (a kit's field wrapper may be one), aria. */
 export function labelOf(el: Element): string {
   const a = el.getAttribute('aria-label')
   if (a) return a.trim()
+  // (inside a web component its labels are in its own tree)
+  const own = el.getRootNode()
+  const root = own instanceof ShadowRoot ? own : document
   const by = el.getAttribute('aria-labelledby')
   if (by) {
-    const t = by.split(/\s+/).map((id) => document.getElementById(id)?.textContent ?? '').join(' ').replace(/\s+/g, ' ').trim()
+    const t = by.split(/\s+/).map((id) => root.getElementById(id)?.textContent ?? '').join(' ').replace(/\s+/g, ' ').trim()
     if (t) return t
   }
   if (el.id) {
-    const l = document.querySelector(`label[for="${CSS.escape(el.id)}"]`)
+    const l = root.querySelector(`label[for="${CSS.escape(el.id)}"]`)
     if (l) return textOf(l)
   }
   const wrap = el.closest('label')

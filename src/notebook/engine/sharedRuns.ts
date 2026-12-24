@@ -1,3 +1,4 @@
+import type { SqlResult } from '../../shared/sql'
 import { RESULT_KINDS, resultKindOf, type ResultKind } from '../../shared/transport/results'
 import type { BlockRun, CtxItem, LoopRun, NoteRun, PassRun } from './runTypes'
 
@@ -26,12 +27,17 @@ const decodeKey = (k: string) => {
     return k
   }
 }
+/** A field's value as the others get it: a secret one's text or number hidden. */
+const hideField = (name: string, v: unknown): unknown => (SECRET_HEADER.test(name) && (typeof v === 'string' || typeof v === 'number') ? HIDDEN : hideFields(v))
 /** A JSON's secret fields (any depth) hidden. */
 function hideFields(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(hideFields)
-  if (!v || typeof v !== 'object') return v
-  return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, SECRET_HEADER.test(k) && (typeof x === 'string' || typeof x === 'number') ? HIDDEN : hideFields(x)]))
+  // (a date, a map… have no fields to look into)
+  if (Object.prototype.toString.call(v) !== '[object Object]') return v
+  return Object.fromEntries(Object.entries(v as object).map(([k, x]) => [k, hideField(k, x)]))
 }
+/** A query's rows with its secret columns hidden. */
+const hideColumns = (t: SqlResult): SqlResult => ({ ...t, rows: t.rows.map((r) => r.map((v, i) => hideField(t.columns[i]?.name ?? '', v))) })
 /** A request's / an answer's body with its secrets hidden: a JSON's fields (laid out as it was), a form's parameters. */
 export function hideInBody(body: string): string {
   const t = body.trim()
@@ -44,10 +50,12 @@ export function hideInBody(body: string): string {
   }
   return /^[^\s=&]+=[^\s]*(&[^\s=&]+=[^\s]*)*$/.test(t) ? hideInQuery(t) : body
 }
-/** A block's run as the others get it: the secret headers, query parameters and body fields hidden. */
+/** A block's run as the others get it: the secret headers, query parameters, body and value fields, columns hidden. */
 export function scrubRun(r: BlockRun): BlockRun {
   return {
     ...r,
+    ...(r.value !== undefined ? { value: hideFields(r.value) } : {}),
+    ...(r.table ? { table: hideColumns(r.table) } : {}),
     ...(r.request ? { request: { ...r.request, url: hideInQuery(r.request.url), body: hideInBody(r.request.body), headers: hideHeaders(r.request.headers)! } } : {}),
     ...(r.response ? { response: { ...r.response, url: hideInQuery(r.response.url), body: hideInBody(r.response.body), headers: hideHeaders(r.response.headers)! } } : {}),
   }

@@ -9,6 +9,9 @@ export const LINK_ATTR = 'data-link-url'
 /** The address a link's «copy» gives: an e-mail — without `mailto:`. */
 export const linkAddress = (url: string) => url.replace(/^mailto:/i, '')
 
+/** The hint of a drawn link: what it is, and how a click takes it (`reading` — nothing is edited: a plain click opens). */
+export const openHint = (what: string, reading: boolean) => `${what}\n${reading ? 'щелчок — открыть' : 'Ctrl+щелчок — открыть · щелчок — править'}`
+
 /** The link opens in a page (an e-mail does not). */
 export const opensInPage = (url: string) => /^https?:\/\//i.test(url)
 

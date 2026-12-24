@@ -1,5 +1,6 @@
 import { ref, shallowRef } from 'vue'
 import type { BrowserEvents, BrowserTab, CertInfo, NavAction } from '@shared/browser'
+import { fileUrl } from '@shared/url'
 import { bLayout, hostOf } from '../../lib/browser'
 
 /**
@@ -61,7 +62,7 @@ export function useSiteTools(deps: { byId: (id?: string) => BrowserTab | undefin
     e.preventDefault()
     for (const f of files) {
       const path = window.qa.pathForFile(f)
-      if (path) void deps.newTab(bLayout.cur, `file:///${encodeURI(path.replace(/\\/g, '/'))}`)
+      if (path) void deps.newTab(bLayout.cur, fileUrl(path))
     }
     for (const u of links) void deps.newTab(bLayout.cur, u)
   }

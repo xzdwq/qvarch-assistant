@@ -12,7 +12,7 @@ const { tabDrag, zone } = useBrowserView().paneDrag
 </script>
 
 <template>
-  <section class="pane tw:relative tw:min-w-0 tw:flex tw:flex-col tw:[&.cur]:after:content-[''] tw:[&.cur]:after:absolute tw:[&.cur]:after:top-0 tw:[&.cur]:after:left-0 tw:[&.cur]:after:right-0 tw:[&.cur]:after:h-2 tw:[&.cur]:after:bg-accent/80 tw:[&.cur]:after:pointer-events-none" :class="{ cur: bLayout.cur === pi && bLayout.panes.length > 1 }" :style="{ flex: bLayout.panes.length > 1 ? `${pi ? 1 - bLayout.split : bLayout.split} 1 0` : '1 1 0' }" @pointerdown.capture="bLayout.cur = pi">
+  <section class="pane tw:relative tw:min-w-0 tw:flex tw:flex-col tw:[&.cur]:after:content-[''] tw:[&.cur]:after:absolute tw:[&.cur]:after:top-0 tw:[&.cur]:after:left-0 tw:[&.cur]:after:right-0 tw:[&.cur]:after:h-2 tw:[&.cur]:after:bg-(--pane-current) tw:[&.cur]:after:pointer-events-none" :class="{ cur: bLayout.cur === pi && bLayout.panes.length > 1 }" :style="{ flex: bLayout.panes.length > 1 ? `${pi ? 1 - bLayout.split : bLayout.split} 1 0` : '1 1 0' }" @pointerdown.capture="bLayout.cur = pi">
     <PaneTabBar :p="p" :pi="pi" />
     <PaneNavBar :p="p" :pi="pi" />
     <PaneFindBar :p="p" />

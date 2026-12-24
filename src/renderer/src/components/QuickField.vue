@@ -83,7 +83,7 @@ defineExpose({ focus: () => el.value?.focus() })
   <div ref="wrapEl" class="qf tw:flex tw:flex-col tw:gap-5 tw:min-w-0">
     <textarea
       ref="el"
-      class="qft tw:w-full tw:min-h-34 tw:resize-none tw:overflow-auto tw:py-7 tw:px-9 tw:border tw:border-border-2 tw:rounded-r2 tw:bg-field tw:text-text tw:[font-style:inherit] tw:[font-variant:inherit] tw:[font-weight:inherit] tw:font-stretch-[inherit] tw:font-[inherit] tw:[&&]:text-[13px] tw:[&&]:leading-[1.4] tw:focus:border-accent tw:focus:outline-none"
+      class="qft tw:w-full tw:min-h-34 tw:resize-none tw:overflow-auto tw:py-7 tw:px-9 tw:border tw:border-line-control tw:rounded-r2 tw:bg-field tw:text-text tw:[font-style:inherit] tw:[font-variant:inherit] tw:[font-weight:inherit] tw:font-stretch-[inherit] tw:font-[inherit] tw:[&&]:text-[13px] tw:[&&]:leading-[1.4] tw:focus:border-accent tw:focus:outline-none"
       :value="modelValue"
       :rows="rows"
       spellcheck="false"
@@ -99,7 +99,7 @@ defineExpose({ focus: () => el.value?.focus() })
     </div>
     <Popover v-model:open="sugOpen" :anchor="wrapEl" :width="380" align-left :chrome="0" max-height="none" :esc="false" class="qf-sug tw:flex tw:flex-col tw:p-4 tw:border tw:border-border-2 tw:rounded-r3 tw:bg-pop tw:shadow-pop" @mousedown.prevent>
         <button v-for="(it, i) in sug!.items" :key="it.id" class="qs tw:flex tw:items-center tw:gap-8 tw:py-6 tw:px-8 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text tw:text-[12.5px] tw:text-left tw:whitespace-nowrap tw:[&.on]:bg-accent-soft tw:hover:enabled:not-[&.on]:bg-hover tw:hover:enabled:border-border-3" :class="{ on: i === active }" @mouseenter="active = i" @click="pickSug(i)">
-          <Icon :name="it.icon" :size="13" :style="it.color ? { color: it.color } : {}" />
+          <Icon :name="it.icon" :size="13" :class="it.color && 'tw:text-data'" :style="it.color ? { '--c': it.color } : {}" />
           <b class="tw:flex-none tw:font-data tw:text-[12px]">{{ it.title }}</b>
           <span v-if="it.sub" class="qss tw:min-w-0 tw:overflow-hidden tw:text-ellipsis tw:text-text-2">{{ it.sub }}</span>
         </button>

@@ -233,6 +233,14 @@ export const parseClientFrame = (raw: string): ClientFrame | null => parse<Clien
 /** A frame from the server as the app reads it. */
 export const parseServerFrame = (raw: string): ServerFrame | null => parse<ServerFrame>(raw, SERVER_SHAPES)
 
+/**
+ * What a request ends with when the server may not have got it — no connection, lost on the way, no answer in time (its
+ * own refusals say other words). Between the processes only an error's words go: they are told by these.
+ */
+export const UNANSWERED_TEXT = { offline: 'Нет связи с сервером', lost: 'Связь с сервером прервалась', timeout: 'Сервер не ответил' } as const
+/** Whether a request's error is one of those: the same request may be sent again (the server keeps a repeated one once). */
+export const isUnanswered = (message: string): boolean => (Object.values(UNANSWERED_TEXT) as string[]).includes(message)
+
 /** The answer to a refused connection, in words for the person. */
 export const FAIL_TEXT: Record<FailCode, string> = {
   version: 'Версия приложения и сервера несовместимы — обновите приложение',

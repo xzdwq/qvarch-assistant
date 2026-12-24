@@ -4,6 +4,8 @@ import { useBlockFold } from '../../ui/blockFold'
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { mermaidBody, mermaidMd } from './model'
 import Icon from '@renderer/components/Icon.vue'
+import { darkScheme } from '@renderer/lib/themeSignal'
+import { onReadonlyStart } from '@nb/ui/blockReadonly'
 
 /**
  * A diagram (Mermaid): flowcharts, sequences, states, ER, Gantt… drawn from its text. «Код» opens the text
@@ -31,8 +33,7 @@ async function draw(): Promise<void> {
   const my = ++seq
   try {
     const { default: mermaid } = await import('mermaid')
-    const dark = !document.documentElement.classList.contains('light')
-    mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: dark ? 'dark' : 'default', fontFamily: 'Inter Variable, sans-serif' })
+    mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: darkScheme() ? 'dark' : 'default', fontFamily: 'Inter Variable, sans-serif' })
     const { svg: out } = await mermaid.render(`qa-mmd-${Date.now()}-${my}`, code.value || 'flowchart LR\n  A')
     if (my !== seq) return
     svg.value = out
@@ -52,19 +53,24 @@ watch(
   },
   { immediate: true },
 )
+// (Mermaid puts its colours into the picture itself: drawn anew in the other scheme)
+watch(darkScheme, () => void draw())
 onBeforeUnmount(() => clearTimeout(timer))
 let saveTimer: ReturnType<typeof setTimeout> | undefined
 function onCode(v: string): void {
   code.value = v
   clearTimeout(saveTimer)
-  saveTimer = setTimeout(() => {
-    const md = mermaidMd(code.value)
-    if (md !== mine) {
-      mine = md
-      props.onChange?.(md)
-    }
-  }, 400)
+  saveTimer = setTimeout(write, 400)
 }
+function write(): void {
+  clearTimeout(saveTimer)
+  saveTimer = undefined
+  const md = mermaidMd(code.value)
+  if (md === mine) return
+  mine = md
+  props.onChange?.(md)
+}
+onReadonlyStart(() => saveTimer && write())
 </script>
 
 <template>
@@ -77,7 +83,7 @@ function onCode(v: string): void {
     </div>
     <template v-if="!fold || fold.open">
     <div class="bm-b tw:grid tw:grid-cols-[minmax(0,1fr)] tw:gap-12 tw:group-[.editing]/bm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-      <textarea v-if="editing" :value="code" spellcheck="false" class="bm-code tw:min-h-160 tw:py-8 tw:px-10 tw:border tw:border-border-2 tw:rounded-[6px] tw:bg-bg tw:text-text tw:font-data tw:text-[12.5px] tw:leading-[1.5] tw:resize-y tw:field-sizing-content tw:outline-none tw:focus:border-accent" placeholder="flowchart LR&#10;  A --> B" @input="onCode(($event.target as HTMLTextAreaElement).value)"></textarea>
+      <textarea v-if="editing" :value="code" spellcheck="false" class="bm-code tw:min-h-160 tw:py-8 tw:px-10 tw:border tw:border-line-control tw:rounded-[6px] tw:bg-bg tw:text-text tw:font-data tw:text-[12.5px] tw:leading-[1.5] tw:resize-y tw:field-sizing-content tw:outline-none tw:focus:border-accent" placeholder="flowchart LR&#10;  A --> B" @input="onCode(($event.target as HTMLTextAreaElement).value)"></textarea>
       <!-- eslint-disable-next-line vue/no-v-html — Mermaid's own SVG, made with securityLevel strict -->
       <div class="bm-svg tw:flex tw:justify-center tw:min-w-0 tw:overflow-x-auto" v-html="svg"></div>
     </div>

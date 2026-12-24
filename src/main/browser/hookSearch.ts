@@ -71,7 +71,8 @@ export class HookSearch {
     const r = reqs.get(requestId)
     reqs.delete(requestId)
     const page = tab.view.webContents.getURL()
-    if (!r?.url || !this.hooks.searching(page)) return
+    // (only an answer some extension looks into: a video's or a picture's body is not copied out of the page for nothing)
+    if (!r?.url || !this.hooks.wants(page, { url: r.url, cdpType: r.type, mime: r.mime })) return
     // the body at once (the page may forget it) — the search itself goes to its own process
     void tab.view.webContents.debugger
       .sendCommand('Network.getResponseBody', { requestId })

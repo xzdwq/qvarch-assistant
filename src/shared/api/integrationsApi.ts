@@ -63,8 +63,8 @@ export interface QaIntegrationsApi {
   /** A shell that ended started again in its tab (its folder, the environment read anew). */
   termRestart(id: string): Promise<void>
   termRename(id: string, title: string): Promise<void>
-  /** A shell's output so far (a pane drawing it again). */
-  termReplay(id: string): Promise<{ buf: string; upto: number }>
+  /** A shell's output so far (a pane drawing it again) and the size it was printed at. */
+  termReplay(id: string): Promise<{ buf: string; upto: number; cols: number; rows: number }>
   /** Every variable's value for a shell (or its error). */
   termValues(id?: string): Promise<Record<string, { value?: string; error?: string }>>
   /** The reactions' notices (and why they are paused, if they are). */

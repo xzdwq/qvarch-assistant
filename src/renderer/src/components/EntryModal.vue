@@ -20,7 +20,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 
 <template>
   <Teleport to="body">
-    <div class="em-back tw:fixed tw:inset-0 tw:z-1500 tw:flex tw:items-start tw:justify-center tw:pt-[10vh] tw:bg-black/55" @mousedown.self="emit('close')">
+    <div class="em-back tw:fixed tw:inset-0 tw:z-1500 tw:flex tw:items-start tw:justify-center tw:pt-[10vh] tw:bg-scrim" @mousedown.self="emit('close')">
       <div class="em tw:w-[min(560px,calc(100vw-32px))] tw:max-h-[80vh] tw:overflow-auto tw:pt-12 tw:pr-16 tw:pb-16 tw:pl-16 tw:border tw:border-border-2 tw:rounded-r3 tw:bg-panel tw:[box-shadow:var(--shadow-pop-edge)]">
         <div class="em-h tw:flex tw:items-center tw:justify-between tw:mb-6">
           <span class="cap">{{ title }}</span>

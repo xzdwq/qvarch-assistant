@@ -1,5 +1,5 @@
 import { randomInt, randomUUID } from 'node:crypto'
-import { docTitleOf, freeDocPath, INVITE_ALPHABET, INVITE_LENGTH, SPACE_ROLES, type Space, type SpaceKind, type SpaceRole } from '../../../../src/shared/transport/space'
+import { docTitleOf, freeDocPath, INVITE_ALPHABET, INVITE_LENGTH, rolesAbove, SPACE_ROLES, type Space, type SpaceKind, type SpaceRole } from '../../../../src/shared/transport/space'
 import type { Db, Sql } from '../../db'
 
 /** The spaces' tables: a space, its members with roles, its invitations, its documents. */
@@ -179,9 +179,17 @@ export class SpaceStore {
       if (r) return code
     }
   }
-  /** An invitation used: the device joins with its role (a member already keeps the higher of the two). */
+  /** Every invitation of the space revoked (one being used now is waited for: its member is in the space then). */
+  async revokeInvites(sql: Sql, space: string): Promise<void> {
+    await sql.rows('delete from space_invites where space = $1', [space])
+  }
+  /**
+   * An invitation used: the device joins with its role (a member already keeps the higher of the two). The invitation
+   * is held till the end of the transaction — revoked meanwhile, it does not let in (the invitation is locked before
+   * the members, here, in a removal and in a change of a role).
+   */
   async join(sql: Sql, code: string, device: string): Promise<string | undefined> {
-    const inv = await sql.one<{ space: string; role: SpaceRole }>('select space, role from space_invites where code = $1 and expires_at > now()', [code])
+    const inv = await sql.one<{ space: string; role: SpaceRole }>('select space, role from space_invites where code = $1 and expires_at > now() for share', [code])
     if (!inv) return undefined
     // (the roles from the highest: the lower position wins)
     await sql.rows(
@@ -193,8 +201,19 @@ export class SpaceStore {
     )
     return inv.space
   }
-  async setRole(space: string, device: string, role: SpaceRole): Promise<boolean> {
-    return (await this.db.rows(`update space_members set role = $3 where space = $1 and device = $2 and role <> 'owner' returning device`, [space, device, role])).length > 0
+  /**
+   * A member's role changed (the owner's never). A role lowered revokes the space's invitations with a higher one: a
+   * code the member knows must not bring the old role back. They are locked before the member (as in `join`): one
+   * being used now is waited for, the member's role is read after it.
+   */
+  async setRole(sql: Sql, space: string, device: string, role: SpaceRole): Promise<boolean> {
+    const above = await sql.rows<{ code: string }>('select code from space_invites where space = $1 and role = any($2::text[]) order by code for update', [space, rolesAbove(role)])
+    const cur = await sql.one<{ role: SpaceRole }>(`select role from space_members where space = $1 and device = $2 and role <> 'owner' for update`, [space, device])
+    if (!cur) return false
+    await sql.rows('update space_members set role = $3 where space = $1 and device = $2', [space, device, role])
+    // (only those locked above: one made since would be locked after the member)
+    if (rolesAbove(role).includes(cur.role)) await sql.rows('delete from space_invites where code = any($1::text[])', [above.map((i) => i.code)])
+    return true
   }
   /** A member gone (the owner stays: the space is deleted instead). */
   async remove(sql: Sql, space: string, device: string): Promise<boolean> {

@@ -1,6 +1,6 @@
 import { EditorState, StateField, type Range } from '@codemirror/state'
 import { Decoration, EditorView, type DecorationSet } from '@codemirror/view'
-import { findLoops, loopDepths } from '@nb/domain/loop'
+import { docText, noteParseOf } from '@nb/domain/noteParse'
 
 /**
  * A loop's band: on the left of all it holds (its start, its blocks, its text, its end) — a loop in a loop, one
@@ -15,10 +15,8 @@ export function setLoopBand(dom: HTMLElement, band: number): void {
 }
 /** The lines of text in loops: their bands. */
 function buildBands(state: EditorState): DecorationSet {
-  const lines = state.doc.toString().split('\n')
-  const loops = findLoops(lines)
+  const { lines, loops, depth } = noteParseOf(docText(state.doc))
   if (!loops.some((l) => l.end !== undefined)) return Decoration.none
-  const depth = loopDepths(loops, lines.length)
   const out: Range<Decoration>[] = []
   for (let i = 1; i <= lines.length; i++) if (depth[i]) out.push(Decoration.line({ class: 'cm-loopband', attributes: { style: `--ld: ${depth[i]}` } }).range(state.doc.line(i).from))
   return Decoration.set(out)

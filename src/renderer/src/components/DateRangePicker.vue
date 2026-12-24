@@ -83,11 +83,11 @@ const WD = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
 
 <template>
   <Teleport to="body">
-    <div :ref="panelRef" class="drp tw:fixed tw:z-5000 tw:w-296 tw:pt-12 tw:pr-14 tw:pb-14 tw:pl-14 tw:rounded-r3 tw:border tw:border-white/10 tw:bg-panel-2 tw:[box-shadow:var(--shadow-dialog)] tw:text-text tw:select-none" :style="style" @mouseleave="hover = undefined" @wheel.prevent="shiftMonth($event.deltaY > 0 ? 1 : -1)">
+    <div :ref="panelRef" class="drp tw:fixed tw:z-5000 tw:w-296 tw:pt-12 tw:pr-14 tw:pb-14 tw:pl-14 tw:rounded-r3 tw:border tw:border-wash/10 tw:bg-panel-2 tw:[box-shadow:var(--shadow-dialog)] tw:text-text tw:select-none" :style="style" @mouseleave="hover = undefined" @wheel.prevent="shiftMonth($event.deltaY > 0 ? 1 : -1)">
       <div class="mh tw:flex tw:items-center tw:justify-between tw:mb-8 tw:text-[14px]">
-        <button class="nb tw:inline-flex tw:p-4 tw:border-0 tw:rounded-[4px] tw:bg-transparent tw:text-muted tw:hover:bg-white/7 tw:hover:text-text tw:hover:enabled:border-border-3" @click="shiftMonth(-1)"><Icon name="chevronLeft" :size="16" /></button>
+        <button class="nb tw:inline-flex tw:p-4 tw:border-0 tw:rounded-[4px] tw:bg-transparent tw:text-muted tw:hover:bg-wash/7 tw:hover:text-text tw:hover:enabled:border-border-3" @click="shiftMonth(-1)"><Icon name="chevronLeft" :size="16" /></button>
         <b>{{ title }}</b>
-        <button class="nb tw:inline-flex tw:p-4 tw:border-0 tw:rounded-[4px] tw:bg-transparent tw:text-muted tw:hover:bg-white/7 tw:hover:text-text tw:hover:enabled:border-border-3" @click="shiftMonth(1)"><Icon name="chevronRight" :size="16" /></button>
+        <button class="nb tw:inline-flex tw:p-4 tw:border-0 tw:rounded-[4px] tw:bg-transparent tw:text-muted tw:hover:bg-wash/7 tw:hover:text-text tw:hover:enabled:border-border-3" @click="shiftMonth(1)"><Icon name="chevronRight" :size="16" /></button>
       </div>
       <div class="days tw:grid tw:grid-cols-[repeat(7,1fr)] tw:gap-y-3">
         <span v-for="w in WD" :key="w" class="wd tw:pt-4 tw:pr-0 tw:pb-6 tw:pl-0 tw:text-dim tw:text-[11px] tw:text-center">{{ w }}</span>
@@ -99,15 +99,15 @@ const WD = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
           @click="pick(c.day)"
           @mouseenter="b === undefined && (hover = c.day)"
         >
-          <span class="tw:inline-flex tw:items-center tw:justify-center tw:w-32 tw:h-32 tw:rounded-[4px] tw:group-hover/dd:not-group-[.edge]/dd:bg-white/8 tw:group-[.edge]/dd:bg-accent tw:group-[.edge]/dd:text-on-accent tw:group-[.edge]/dd:font-semibold">{{ c.n }}</span>
+          <span class="tw:inline-flex tw:items-center tw:justify-center tw:w-32 tw:h-32 tw:rounded-[4px] tw:group-hover/dd:not-group-[.edge]/dd:bg-wash/8 tw:group-[.edge]/dd:bg-accent tw:group-[.edge]/dd:text-on-accent tw:group-[.edge]/dd:font-semibold">{{ c.n }}</span>
         </button>
       </div>
       <div class="ft tw:my-10 tw:mx-2 tw:text-text-2 tw:text-[12.5px]">
         <span class="tw:[&.warn]:text-down-fg" :class="{ warn: tooLong }">Дней выбрано: {{ count }}<template v-if="tooLong"> (до {{ max }})</template></span>
       </div>
       <div class="acts tw:flex tw:gap-8">
-        <button class="bt tw:flex-1 tw:h-34 tw:border-0 tw:rounded-[4px] tw:bg-white/8 tw:text-text tw:text-[13px] tw:hover:enabled:bg-white/12 tw:disabled:opacity-45 tw:hover:enabled:border-border-3" @click="emit('close')">Отмена</button>
-        <button class="bt pri tw:flex-1 tw:h-34 tw:border-0 tw:rounded-[4px] tw:text-[13px] tw:hover:enabled:bg-white/12 tw:bg-accent tw:text-on-accent tw:font-semibold tw:hover:enabled:filter-[brightness(1.1)] tw:disabled:opacity-45 tw:hover:enabled:border-border-3" :disabled="tooLong" @click="apply">Применить</button>
+        <button class="bt tw:flex-1 tw:h-34 tw:border-0 tw:rounded-[4px] tw:bg-wash/8 tw:text-text tw:text-[13px] tw:hover:enabled:bg-wash/12 tw:disabled:opacity-45 tw:hover:enabled:border-border-3" @click="emit('close')">Отмена</button>
+        <button class="bt pri tw:flex-1 tw:h-34 tw:border-0 tw:rounded-[4px] tw:text-[13px] tw:hover:enabled:bg-wash/12 tw:bg-accent tw:text-on-accent tw:font-semibold tw:hover:enabled:filter-[brightness(1.1)] tw:disabled:opacity-45 tw:hover:enabled:border-border-3" :disabled="tooLong" @click="apply">Применить</button>
       </div>
     </div>
   </Teleport>

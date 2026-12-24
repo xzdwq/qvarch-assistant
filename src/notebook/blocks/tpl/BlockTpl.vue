@@ -64,7 +64,7 @@ async function copy(): Promise<void> {
   <div class="bt tw:contain-[inline-size] tw:flex tw:flex-col tw:gap-6 tw:pt-8 tw:pr-10 tw:pb-10 tw:pl-10 tw:border tw:border-border tw:[&&]:border-l-3 tw:[&&]:border-l-(--block-tpl) tw:rounded-[8px] tw:bg-panel">
     <RunHead :settings="settings" :fold="fold" :batch="batch" icon="note" kind="Шаблон" :name="parts.info.name" :can-run="false" name-placeholder="текст" @rename="rename">
       <button
-        class="tw:inline-flex tw:items-center tw:gap-4 tw:h-22 tw:py-0 tw:px-6 tw:border-0 tw:rounded-[5px] tw:bg-transparent tw:text-muted tw:text-[11.5px] tw:hover:bg-hover tw:hover:text-text tw:[&.on]:bg-accent/20 tw:[&.on]:text-accent-fg"
+        class="nb-edit tw:inline-flex tw:items-center tw:gap-4 tw:h-22 tw:py-0 tw:px-6 tw:border-0 tw:rounded-[5px] tw:bg-transparent tw:text-muted tw:text-[11.5px] tw:hover:bg-hover tw:hover:text-text tw:[&.on]:bg-accent/20 tw:[&.on]:text-accent-fg"
         :class="{ on: parts.info.chat }"
         :title="parts.info.chat ? 'Текст уходит в чат документа при каждом выполнении (@ИИ · … в нём зовёт ИИ). Клик — не отправлять' : 'Отправлять заполненный текст в чат документа при каждом выполнении (в том числе по расписанию); @ИИ · … в тексте позовёт ИИ'"
         @mousedown.prevent

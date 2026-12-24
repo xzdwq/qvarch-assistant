@@ -27,5 +27,8 @@ export const webOrigin = (url: string): string => {
   return /^https?:/.test(o) ? o : ''
 }
 
+/** A file's path on the disk (C:\a\b #1.html) as an address: what would start a query or a hash in it — encoded. */
+export const fileUrl = (path: string): string => `file:///${encodeURI(path.replace(/\\/g, '/')).replace(/[?#]/g, encodeURIComponent)}`
+
 /** The site a host belongs to: its last two labels («cdn.a.example» → «a.example»). */
 export const baseDomain = (host: string): string => host.split('.').slice(-2).join('.')

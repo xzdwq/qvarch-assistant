@@ -21,7 +21,7 @@ const iconBtn = 'tw:inline-flex tw:items-center tw:justify-center tw:w-20 tw:h-2
 
 <template>
   <div class="tw:relative tw:flex tw:flex-none tw:items-center tw:gap-6 tw:h-24 tw:px-10 tw:cursor-ns-resize tw:select-none tw:text-muted tw:font-data tw:text-[10.5px] tw:tracking-[0.05em]" title="Потяните вверх или вниз — высота панели" @pointerdown="startDrag" @pointermove="onDrag" @pointerup="endDrag" @pointercancel="endDrag">
-    <span class="tw:absolute tw:left-1/2 tw:top-3 tw:w-36 tw:h-3 tw:-ml-18 tw:rounded-full tw:bg-white/14"></span>
+    <span class="tw:absolute tw:left-1/2 tw:top-3 tw:w-36 tw:h-3 tw:-ml-18 tw:rounded-full tw:bg-wash/14"></span>
     <Icon name="terminal" :size="12" class="tw:text-accent-fg" />TERMINAL
     <span class="tw:flex-1"></span>
     <button :class="iconBtn" title="Скрыть (так же — TERMINAL в строке состояния)" @click="emit('close')"><Icon name="x" :size="12" /></button>

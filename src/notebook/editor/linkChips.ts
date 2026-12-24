@@ -3,8 +3,9 @@ import type { LinkChip } from '@shared/notebook/linkCards'
 import { iconSvg } from '@renderer/components/Icon.vue'
 import { issueOf } from '@renderer/lib/noteEvents'
 import { openUrl } from '@renderer/lib/links'
-import { caretInto, jiraHint, openHint, opensLink } from './linkClick'
-import { LINK_ATTR } from '@shared/notebook/linkActions'
+import { caretInto, jiraHint, opensLink } from './linkClick'
+import { isReading } from './readingMode'
+import { LINK_ATTR, openHint } from '@shared/notebook/linkActions'
 import { issueStatusClass, openRefCard } from './eventChips'
 
 /**
@@ -40,6 +41,9 @@ export class LinkChipWidget extends WidgetType {
   ) {
     super()
   }
+  get saysText(): string {
+    return this.chip.label ?? ('key' in this.chip ? this.chip.key : this.chip.url)
+  }
   eq(o: LinkChipWidget): boolean {
     return o.chip.url === this.chip.url && o.chip.label === this.chip.label && o.stamp === this.stamp
   }
@@ -56,7 +60,10 @@ export class LinkChipWidget extends WidgetType {
     text.className = 'cm-lchip-t'
     box.append(ic, text)
     const issue = c.kind === 'jira' ? issueOf(c.key) : undefined
-    box.title = c.kind === 'jira' ? jiraHint(c.key, true) : openHint(c.kind === 'mail' ? `Написать: ${c.url.slice(7)}` : c.url)
+    // (said when pointed at: the chip stays the same when the reading mode is turned on or off)
+    box.onmouseenter = () => {
+      box.title = c.kind === 'jira' ? jiraHint(c.key, true) : openHint(c.kind === 'mail' ? `Написать: ${c.url.slice(7)}` : c.url, isReading(view))
+    }
     switch (c.kind) {
       case 'jira': {
         text.textContent = c.label ?? (issue ? `${c.key} ${issue.summary}` : c.key)
@@ -85,8 +92,9 @@ export class LinkChipWidget extends WidgetType {
     box.onmousedown = (e) => e.preventDefault()
     box.onclick = (e) => {
       if (opensLink(e)) return openUrl(c.url, true)
-      // a Jira task: its card; any other link — its text to edit
+      // a Jira task: its card; any other link — its text to edit (only read — opened)
       if (c.kind === 'jira') return openRefCard(view, box, c.key)
+      if (isReading(view)) return openUrl(c.url, true)
       caretInto(view, box)
     }
     return box

@@ -12,7 +12,7 @@
   border-bottom: 2px solid var(--regex-match-b-line);
 }
 .text :deep(.rx-m.cur) {
-  outline: 1px solid var(--accent);
+  outline: 1px solid var(--accent-edge);
 }
 .text :deep(.rx-g.g1) {
   color: var(--regex-group-1);
@@ -32,5 +32,5 @@
   height: 1.1em;
   margin: 0 -1px;
   vertical-align: text-bottom;
-  background: var(--accent);
+  background: var(--accent-edge);
 }

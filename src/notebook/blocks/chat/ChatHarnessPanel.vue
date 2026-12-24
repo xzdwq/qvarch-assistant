@@ -72,7 +72,7 @@ const guideTitles = computed(() => {
       <span v-if="run.iteration" class="tw:min-w-0 tw:truncate tw:text-dim tw:text-[11px] tw:font-data" title="Итерация из лимита">итер. {{ run.iteration - run.iterBase }}/{{ run.limits.iterations }}</span>
       <span class="tw:flex-1"></span>
       <HarnessRoomSettings :room="room" />
-      <button v-if="run.phase === 'confirm'" :class="btn" class="tw:bg-accent tw:text-white tw:hover:brightness-110" :title="edits.agent ? 'ИИ учтёт выбранные инструкции и замечания (ваши правки сохранятся), потом сразу работа' : 'Принять план (с вашими правками) и начать работу'" @click="begin"><Icon name="play" :size="9" />Начать</button>
+      <button v-if="run.phase === 'confirm'" :class="btn" class="tw:bg-accent tw:text-on-accent-btn tw:hover:brightness-110" :title="edits.agent ? 'ИИ учтёт выбранные инструкции и замечания (ваши правки сохранятся), потом сразу работа' : 'Принять план (с вашими правками) и начать работу'" @click="begin"><Icon name="play" :size="9" />Начать</button>
       <button v-if="ended && run.phase !== 'done'" :class="btn" title="Продолжить с того же места (лимиты — заново)" @click="port.resume(room)"><Icon name="play" :size="9" />Продолжить</button>
       <button v-if="!ended" :class="btn" title="Остановить harness" @click="port.stop(room)"><Icon name="stop" :size="9" />Стоп</button>
       <button v-if="ended" class="tw:inline-flex tw:items-center tw:justify-center tw:w-20 tw:h-20 tw:p-0 tw:border-0 tw:rounded-full tw:bg-transparent tw:text-muted tw:hover:text-text" title="Убрать панель" @click="port.close(room)"><Icon name="x" :size="11" /></button>

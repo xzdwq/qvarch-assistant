@@ -48,7 +48,13 @@ export class PageLayout {
   }
   /** A tab closed (or its page made anew: shown again by the next layout). */
   forget(id: string): void {
+    this.left(id)
     this.shownIds.delete(id)
+  }
+  /** A page on the screen leaves it: it rests from now (looked at for an hour, it does not sleep the minute it is left). */
+  private left(id: string): void {
+    const t = this.shownIds.has(id) ? this.host.tabs.get(id) : undefined
+    if (t) t.usedAt = Date.now()
   }
   /** The pages put where the renderer said last (a page made anew goes to its place at once). */
   relayout(): void {
@@ -65,6 +71,7 @@ export class PageLayout {
         t.dev.setVisible(false)
       }
     }
+    for (const id of this.shownIds) this.left(id)
     this.shownIds.clear()
   }
   /** Each view's corners as set last (set again only when they change). */
@@ -96,7 +103,10 @@ export class PageLayout {
           this.onScale(t)
         }
         if (!this.shownIds.has(id)) t.view.setVisible(true)
-      } else if (this.shownIds.has(id) && !t.asleep) t.view.setVisible(false)
+      } else {
+        this.left(id)
+        if (this.shownIds.has(id) && !t.asleep) t.view.setVisible(false)
+      }
       if (t.dev) {
         if (r?.dev && r.dev.w > 1 && r.dev.h > 1) {
           put(t.dev, r.dev)

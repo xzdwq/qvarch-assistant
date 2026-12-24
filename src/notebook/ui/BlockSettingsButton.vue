@@ -14,7 +14,7 @@ const lit = computed(() => sections.value.filter((s) => s.isSet(s.setting)).map(
 </script>
 
 <template>
-  <span v-if="sections.length" ref="btn" class="tw:inline-flex">
+  <span v-if="sections.length" ref="btn" class="nb-edit tw:inline-flex">
     <button
       class="tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-26 tw:h-26 tw:p-0 tw:border tw:border-border-2 tw:rounded-[6px] tw:bg-transparent tw:text-muted tw:hover:enabled:bg-hover tw:hover:enabled:text-text tw:[&.on]:text-accent-fg tw:[&.on]:border-accent/50"
       :class="{ on: lit.length > 0 }"

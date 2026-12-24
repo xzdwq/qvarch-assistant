@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import FoldHead from '../../ui/FoldHead.vue'
 import { useBlockFold } from '../../ui/blockFold'
+import { useBlockReadonly } from '../../ui/blockReadonly'
 import { computed, ref } from 'vue'
 import { BOARD_MODES, boardDocOf, boardHeightOf, boardModeOf, boardPathOf, withBoardHeight, withBoardMode, type BoardMode } from './model'
 import HeightGrip from '../../ui/HeightGrip.vue'
@@ -22,6 +23,7 @@ import MenuButton, { type MenuItem } from '@renderer/components/MenuButton.vue'
 const props = defineProps<{ src: string; onChange?: (src: string) => void }>()
 /** Folded to its head (the host's fold, kept per block): the chevron at the head's start. */
 const fold = useBlockFold()
+const readonly = useBlockReadonly()
 /** The board as the block names it (in a shared note — maybe in someone else's notebook). */
 const written = computed(() => boardPathOf(props.src))
 const inTree = (p: string) => {
@@ -36,7 +38,8 @@ const path = computed(() => {
   if (sharedDoc.value) return pathOfShared(sharedDoc.value) ?? ''
   return inTree(written.value) ? written.value : (sharedPathHere(written.value) ?? written.value)
 })
-const mode = computed(() => boardModeOf(props.src))
+/** (A note only read — its board is only shown.) */
+const mode = computed<BoardMode>(() => (readonly.value ? 'view' : boardModeOf(props.src)))
 const MODE_LABEL: Record<BoardMode, string> = { view: 'Смотреть', edit: 'Рисовать' }
 const MODE_ICON: Record<BoardMode, string> = { view: 'eye', edit: 'penTool' }
 const MODE_TITLE: Record<BoardMode, string> = {
@@ -76,8 +79,14 @@ async function withPicture(use: (png: Uint8Array) => Promise<void>): Promise<voi
     busy.value = false
   }
 }
+const toPicture: MenuItem = {
+  label: 'Преобразовать в снимок',
+  icon: 'image',
+  title: 'Сохранить картинку доски сейчас — она встанет на это место, связь с доской разорвётся',
+  run: () => withPicture(async (png) => props.onChange?.(imageEmbed(await window.qa.vaultSaveImage(png)))),
+}
 /** What the picture of the board is for: copied (the board stays), or put in the board's place (the link gone). */
-const pictureItems: MenuItem[] = [
+const pictureItems = computed<MenuItem[]>(() => [
   {
     label: 'Копировать в буфер',
     icon: 'copy',
@@ -89,13 +98,8 @@ const pictureItems: MenuItem[] = [
         setTimeout(() => (copied.value = false), 1500)
       }),
   },
-  {
-    label: 'Преобразовать в снимок',
-    icon: 'image',
-    title: 'Сохранить картинку доски сейчас — она встанет на это место, связь с доской разорвётся',
-    run: () => withPicture(async (png) => props.onChange?.(imageEmbed(await window.qa.vaultSaveImage(png)))),
-  },
-]
+  ...(readonly.value ? [] : [toPicture]),
+])
 </script>
 
 <template>
@@ -105,7 +109,7 @@ const pictureItems: MenuItem[] = [
       <b class="tw:overflow-hidden tw:text-text-hi tw:text-ellipsis tw:whitespace-nowrap">{{ name || 'не выбрана' }}</b>
       <span class="bb-live tw:text-up-fg tw:text-[11px]" title="Доска та же, что в своей вкладке — изменения видны сразу">● вживую</span>
       <span v-if="exists" class="seg tw:inline-flex tw:flex-none tw:border tw:border-border-2 tw:rounded-[6px] tw:overflow-hidden" @mousedown.prevent>
-        <button v-for="m in BOARD_MODES" :key="m" class="tw:inline-flex tw:items-center tw:gap-4 tw:h-22 tw:py-0 tw:px-7 tw:border-0 tw:rounded-none tw:bg-transparent tw:text-muted tw:text-[11.5px] tw:[&.on]:bg-accent/20 tw:[&.on]:text-accent-fg" :class="{ on: mode === m }" :title="MODE_TITLE[m]" @click="setMode(m)"><Icon :name="MODE_ICON[m]" :size="12" />{{ MODE_LABEL[m] }}</button>
+        <button v-for="m in BOARD_MODES" :key="m" class="nb-edit tw:inline-flex tw:items-center tw:gap-4 tw:h-22 tw:py-0 tw:px-7 tw:border-0 tw:rounded-none tw:bg-transparent tw:text-muted tw:text-[11.5px] tw:[&.on]:bg-accent/20 tw:[&.on]:text-accent-fg" :class="{ on: mode === m }" :title="MODE_TITLE[m]" @click="setMode(m)"><Icon :name="MODE_ICON[m]" :size="12" />{{ MODE_LABEL[m] }}</button>
       </span>
       <span v-if="error" class="bb-err tw:text-down-fg">{{ error }}</span>
       <span class="grow tw:flex-1"></span>

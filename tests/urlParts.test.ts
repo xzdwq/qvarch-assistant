@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import { fileUrl } from '../src/shared/url'
 import { buildUrl, parseUrl } from '../src/shared/urlParts'
+
+it('a file of the disk as an address: # ? % in its name are its name', () => {
+  const u = new URL(fileUrl('C:\\Мои файлы\\a #1?50%.html'))
+  expect(u.hash + u.search).toBe('')
+  expect(decodeURIComponent(u.pathname)).toBe('/C:/Мои файлы/a #1?50%.html')
+})
 
 describe('an address in parts', () => {
   const url = 'https://app.example.com:8443/items/list?search=%D0%B1%D0%BE%D0%BB%D1%82&ids=1,2&flag&page=2#top'

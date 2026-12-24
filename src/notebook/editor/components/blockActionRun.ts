@@ -23,7 +23,7 @@ function blockTargets(view: EditorView, dom: HTMLElement): ComponentRange[] {
   return componentRanges(view.state).filter((x) => sel.includes(x.from))
 }
 /** What the blocks of this block's menu can do together. */
-export const targetCaps = (view: EditorView, dom: HTMLElement): BlockCaps => blockCaps(blockTargets(view, dom).map((r) => r.kind))
+export const targetCaps = (view: EditorView, dom: HTMLElement): BlockCaps => ({ ...blockCaps(blockTargets(view, dom).map((r) => r.kind)), readonly: view.state.readOnly })
 
 /** The overlapping or touching ranges joined (one change each — a transaction takes no overlaps). */
 function joined(parts: Array<{ from: number; to: number }>): Array<{ from: number; to: number }> {

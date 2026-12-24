@@ -10,6 +10,8 @@ export interface QaNotebookApi {
   vaultTree(): Promise<VaultNode[]>
   vaultRead(path: string): Promise<string>
   vaultWrite(path: string, text: string): Promise<void>
+  /** An edited note saved over the text it was made from; the file has another one — not written, that text returned. */
+  vaultSave(path: string, text: string, was: string): Promise<string | undefined>
   /** A new note / folder with a free name in `dir`; its path. */
   vaultCreate(dir: string, kind: VaultEntryKind, name?: string, text?: string): Promise<string>
   /** Rename / move; the new path. */

@@ -1,6 +1,6 @@
 import { webContents, type WebContents } from 'electron'
 import { randomUUID } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { closeSync, openSync, readSync } from 'node:fs'
 import { basename } from 'node:path'
 import { apiPath } from '../../shared/apiMap'
 import { sameAddress } from '../../shared/browser/scenarioAddress'
@@ -8,13 +8,30 @@ import type { BrowserTab, DeviceMode, PwRecState } from '../../shared/browser'
 import type { PageRecState } from '../../shared/browser/pageChannels'
 import { toPage } from '../ipc/browserPageIpc'
 import { guestSurface, tabSurface, type RecSurface } from './recSurface'
+import { quoted, waitLine } from './scenarioWait'
 import type { BrowserHost } from './tab'
 
 /** How long a stop waits for the page to write down the rest (it answers at once; a hung page does not). */
 const FLUSH_WAIT_MS = 800
 
-/** A JS string literal in single quotes (an address in a scenario's line). */
-const quoted = (x: string) => x.replace(/\\/g, '\\\\').replace(/'/g, "\\'")
+/** A line longer than this is not taken from a page (a text typed into an editor is kept whole up to here). */
+const LINE_MAX = 20_000
+/** How much of a picked file's start its upload is known by, bytes. */
+const HEAD_BYTES = 64
+
+/** A file's first bytes (a big file is not read whole for them); not readable — none. */
+function headOf(path: string): Buffer {
+  let fd: number | undefined
+  try {
+    fd = openSync(path, 'r')
+    const head = Buffer.alloc(HEAD_BYTES)
+    return head.subarray(0, readSync(fd, head, 0, HEAD_BYTES, 0))
+  } catch {
+    return Buffer.alloc(0)
+  } finally {
+    if (fd !== undefined) closeSync(fd)
+  }
+}
 /** A line's code without its step's words (the same click described twice is the same click). */
 const bare = (x?: string) => (x ?? '').replace(/\s*\/\/ шаг: .*$/, '')
 
@@ -26,6 +43,8 @@ interface Recording {
   lines: string[]
   stopping?: boolean
   at?: string
+  /** The wait written last after an action, and the address the page was at before it. */
+  wait?: { line: string; from: string }
   device?: boolean
   /** Files just picked: the request that carries them is looked for in the page's traffic (its line gets the binding). */
   uploads?: Array<{ line: string; names: string[]; heads: Buffer[]; at: number }>
@@ -56,7 +75,7 @@ export class ScenarioRecorder {
   onPageAct(wc: WebContents, raw: unknown): void {
     const a = raw as { code?: unknown; replace?: unknown; files?: { how?: unknown; loc?: unknown; paths?: unknown; where?: unknown; opener?: unknown } } | undefined
     const r = this.r
-    if (!r || r.where.contents() !== wc || typeof a?.code !== 'string' || a.code.length > 2000) return
+    if (!r || r.where.contents() !== wc || typeof a?.code !== 'string' || a.code.length > LINE_MAX) return
     // files picked / dropped: kept with the notebook, the line names them there (a replay needs no window of the system's)
     if (a.files && typeof a.files.loc === 'string' && Array.isArray(a.files.paths) && a.files.paths.length) return this.onFiles(r, a.files as { how?: unknown; loc: string; paths: unknown[]; where?: unknown; opener?: unknown })
     // a double click: the clicks it was made of go
@@ -85,13 +104,7 @@ export class ScenarioRecorder {
     const where = /^(поле( редактирования| без подписи)?|область загрузки)$/i.test(String(f.where ?? '').trim()) ? '' : String(f.where ?? '').slice(0, 80)
     // the click that opened the system's window — it is what the files replace
     if (f.opener && /\.click\(\)/.test(r.lines[r.lines.length - 1] ?? '')) r.lines.pop()
-    const heads = f.paths.map((p) => {
-      try {
-        return readFileSync(String(p)).subarray(0, 64)
-      } catch {
-        return Buffer.alloc(0)
-      }
-    })
+    const heads = f.paths.map((p) => headOf(String(p)))
     const what = rels.length > 1 ? 'файлы' : 'файл'
     const upLine = f.how === 'drop' ? `await qa.dropFiles(${f.loc}, ${arg}) // шаг: Перетащить ${what} ${names} в ${where}` : `await ${f.loc}.setInputFiles(${arg}) // шаг: Загрузить ${what} ${names}${where ? ` в ${where}` : ''}`
     r.lines.push(upLine)
@@ -252,22 +265,17 @@ export class ScenarioRecorder {
     const r = this.r
     if (!r || r.stopping || r.where.contents() !== wc || !/^https?:/i.test(url)) return
     const last = r.lines[r.lines.length - 1] ?? ''
+    // sent on from the address just waited for (the site's root → its first page): the place it ends at is waited for,
+    // not the one passed through — a replay may never see that
+    const passed = r.wait && r.wait.line === last ? r.wait : undefined
     // after a goto (its redirects, a sign-in) — nothing; after a click / typing — a wait
-    if (!/\.(click|dblclick|press|fill|check|uncheck|selectOption)\(/.test(last)) return
-    const prev = r.at ?? r.url
+    if (!passed && !/\.(click|dblclick|press|fill|check|uncheck|selectOption)\(/.test(last)) return
+    if (passed) r.lines.pop()
+    const prev = passed?.from ?? r.at ?? r.url
     r.at = url
-    let u: URL
-    let p: URL
-    try {
-      u = new URL(url)
-      p = new URL(prev)
-    } catch {
-      return
-    }
-    if (u.href === p.href) return
-    // the path changed — waited for by it; the same path, other parameters (a card of a list) — by the whole address
-    if (u.pathname !== p.pathname && u.pathname !== '/') r.lines.push(`await page.waitForURL('**${quoted(u.pathname)}**')`)
-    else r.lines.push(`await page.waitForURL((url) => url.href.includes('${quoted(u.pathname + u.search + u.hash)}'))`)
-    this.told()
+    const line = waitLine(prev, url)
+    r.wait = line ? { line, from: prev } : undefined
+    if (line) r.lines.push(line)
+    if (line || passed) this.told()
   }
 }

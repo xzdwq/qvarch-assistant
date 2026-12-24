@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { REQ_CAT_WORDS, REQ_WORDS, reqCat } from '@shared/browser/inspect/constants'
 import { ms } from '@shared/browser/inspect/inspectReport'
 import { clockText } from '@shared/browser/inspect/perfMonitor'
@@ -30,17 +30,25 @@ const bar = computed(() => {
   const width = Math.max(0.006, ((props.req.end ?? props.req.start + props.span * 0.02) - props.req.start) / props.span)
   return { left: `${Math.min(99, left * 100)}%`, width: `${Math.min(100 - left * 100, width * 100)}%`, background: bad.value ? 'var(--down)' : color.value }
 })
-async function toggle(): Promise<void> {
-  open.value = !open.value
-  if (open.value && !full.value) full.value = await window.qa.browser('inspectRequest', props.tabId, props.req.id)
+/** Its headers read: when opened, and again as its answer comes while it is open. */
+async function read(): Promise<void> {
+  full.value = (await window.qa.browser('inspectRequest', props.tabId, props.req.id)) ?? full.value
 }
+function toggle(): void {
+  open.value = !open.value
+  if (open.value) void read()
+}
+watch(
+  () => `${props.req.status} ${props.req.end} ${props.req.failed}`,
+  () => open.value && void read(),
+)
 const headers = (h?: Record<string, string>) => Object.entries(h ?? {}).sort(([a], [b]) => a.localeCompare(b))
 </script>
 
 <template>
   <div class="tw:flex tw:flex-col tw:min-w-0">
     <button class="tw:grid tw:grid-cols-[40px_34px_minmax(0,1fr)_34px_60px] tw:items-center tw:gap-6 tw:w-full tw:h-20 tw:px-2 tw:border-0 tw:bg-transparent tw:text-left tw:text-[11.5px] tw:font-data tw:hover:bg-hover" :title="`${req.method} ${req.url}\n${REQ_CAT_WORDS[cat].name} (${REQ_WORDS[req.type] ?? req.type})${req.size ? ' · ' + kb(req.size) : ''}${req.cached ? ' · из кэша' : ''}${req.failed ? '\n' + req.failed : ''}`" @click="toggle">
-      <span class="tw:h-15 tw:rounded-[3px] tw:text-center tw:text-[9.5px] tw:leading-[15px] tw:font-bold tw:text-white tw:truncate" :style="{ background: color }">{{ REQ_CAT_WORDS[cat].short }}</span>
+      <span class="tw:h-15 tw:rounded-[3px] tw:text-center tw:text-[9.5px] tw:leading-[15px] tw:font-bold tw:text-(--on-viz) tw:truncate" :style="{ background: color }">{{ REQ_CAT_WORDS[cat].short }}</span>
       <span class="tw:text-muted tw:truncate">{{ req.method }}</span>
       <span class="tw:relative tw:min-w-0 tw:h-full tw:flex tw:items-center">
         <i class="tw:absolute tw:top-3 tw:bottom-3 tw:rounded-[2px] tw:opacity-40" :style="bar"></i>

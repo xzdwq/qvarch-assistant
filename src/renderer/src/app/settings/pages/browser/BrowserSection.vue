@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { SWITCH, SWITCH_ROW } from '../../switchClass'
-/** Settings · the built-in browser: history, untrusted certificates, sleeping tabs, the User-Agent; applied at once. */
+/** Settings · the built-in browser: history, untrusted certificates, the Windows sign-in, sleeping tabs, the User-Agent; applied at once. */
 import { computed, ref } from 'vue'
 import { DEFAULT_BROWSER_SETTINGS, UA_PRESETS, type BrowserSettings } from '@shared/browser'
 import { onBrowserEvent } from '../../../../lib/browser'
 import BrowserImport from './BrowserImport.vue'
 import BrowserFlags from './BrowserFlags.vue'
+import BrowserSignIn from './BrowserSignIn.vue'
 
 const brSet = ref<BrowserSettings>({ ...DEFAULT_BROWSER_SETTINGS })
 const uaDefault = ref('')
@@ -53,6 +54,7 @@ function applyUa(): void {
         <label :class="SWITCH_ROW"><input :class="SWITCH" type="checkbox" :checked="brSet.acceptBadCerts" @change="brPatch({ acceptBadCerts: ($event.target as HTMLInputElement).checked })" /><span class="tw:-order-1">Открывать сайты с недоверенным сертификатом</span></label>
       </div>
       <p class="muted small tw:mt-0 tw:mr-0 tw:mb-12 tw:ml-0 tw:text-[12px]">Свой (самоподписанный), просроченный или выданный на другое имя — как у внутренних сайтов. Такой сайт открывается сразу, замок перед адресом становится красным: защищённость соединения тогда не гарантируется. Выключено — Qvarch спросит; а не загрузившаяся часть страницы (счётчик, реклама) больше не заменяет страницу ошибкой.</p>
+      <BrowserSignIn :settings="brSet" @patch="brPatch" />
       <div class="olopts tw:flex tw:flex-col tw:max-w-420 tw:mt-10">
         <label :class="SWITCH_ROW"><input :class="SWITCH" type="checkbox" :checked="brSet.sitePermissions" @change="brPatch({ sitePermissions: ($event.target as HTMLInputElement).checked })" /><span class="tw:-order-1">Камера, микрофон и чтение буфера обмена — сайтам</span></label>
       </div>

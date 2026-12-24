@@ -1,5 +1,5 @@
 import { onBeforeUnmount, onMounted } from 'vue'
-import { closeTab, curPane, layout, toggleSplit } from '@nb/workspace/paneLayout'
+import { closeTab, curPane, layout, toggleReading, toggleSplit } from '@nb/workspace/paneLayout'
 import { hasKeys } from '@renderer/lib/views'
 import type { NoteEditor } from './noteEditors'
 
@@ -14,7 +14,7 @@ const isTextField = (t: EventTarget | null) => t instanceof HTMLElement && (t.is
 
 /**
  * The notes screen's shortcuts: Ctrl+N — a new note, Ctrl+Shift+F — search, Ctrl+W — close, Ctrl+\ — split, Ctrl+Tab — next tab,
- * Ctrl+A outside a text field — the current pane's note chosen whole (not the page with both panes).
+ * Ctrl+E — the reading mode, Ctrl+A outside a text field — the current pane's note chosen whole (not the page with both panes).
  */
 export function useNotebookKeys(actions: { newNote: () => unknown; openSearch: () => unknown; curEditor: () => NoteEditor | undefined }) {
   const shortcuts: Shortcut[] = [
@@ -36,6 +36,7 @@ export function useNotebookKeys(actions: { newNote: () => unknown; openSearch: (
         if (p.tabs.length) p.active = p.tabs[(i + (e.shiftKey ? -1 : 1) + p.tabs.length) % p.tabs.length].path
       },
     },
+    { when: (_k, e) => e.code === 'KeyE' && !e.shiftKey && !e.altKey && !e.defaultPrevented, run: () => toggleReading(curPane()) },
     // (by the physical key: any keyboard layout; a board / a view in the pane — their own keys)
     {
       when: (_k, e) => e.code === 'KeyA' && !e.shiftKey && !e.altKey && !e.defaultPrevented && !isTextField(e.target) && !!actions.curEditor(),

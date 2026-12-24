@@ -25,10 +25,11 @@ export function shiftDay(day: string, delta: number): string {
   return dayKey(new Date(y, m - 1, d + delta).getTime())
 }
 
-/** "HH:MM" on a given day → epoch ms. */
+/** "HH:MM" on a given day → epoch ms (by the clock: also on a day the clocks are changed). */
 export function atTime(day: string, hm: string): Ms {
+  const [y, mo, d] = day.split('-').map(Number)
   const [h, m] = hm.split(':').map(Number)
-  return dayStart(day) + (h || 0) * HOUR + (m || 0) * MINUTE
+  return new Date(y, mo - 1, d, h || 0, m || 0).getTime()
 }
 
 /** Local `HH:MM` of a moment (the tracker's name for `clockText`). */

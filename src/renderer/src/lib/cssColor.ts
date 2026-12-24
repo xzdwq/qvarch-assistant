@@ -1,9 +1,13 @@
+import { themeVersion } from './themeSignal'
+
 /**
  * A colour defined in CSS (a variable of the theme / a palette) as a concrete value — for what cannot take
  * `var(--x)`: a canvas, the terminal's renderer, `<input type="color">`, a colour saved into the user's data.
- * `el` — where to read it (a variable set on an element); the document's root by default.
+ * `el` — where to read it (a variable set on an element); the document's root by default. Never kept: read anew each
+ * time, and a `computed` / a template reading it follows the theme (lib/themeSignal.ts).
  */
 export function cssColor(name: `--${string}`, el: Element = document.documentElement): string {
+  void themeVersion.value
   return getComputedStyle(el).getPropertyValue(name).trim()
 }
 

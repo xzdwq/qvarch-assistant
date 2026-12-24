@@ -15,12 +15,33 @@ export interface TermProcess {
   onExit(cb: (code: number) => void): void
 }
 
+/**
+ * What node-pty holds of a shell that ended by itself, let go: its output thread (`kill`) and its console's process —
+ * that one lives until its input pipe closes. The pipe is node-pty's own (`_agent` is private): not there in another
+ * version — only the thread is let go.
+ */
+function letGo(p: IPty): void {
+  const { _agent } = p as unknown as { _agent?: { inSocket?: { destroy?: () => void } } }
+  for (const step of [() => p.kill(), () => _agent?.inSocket?.destroy?.()]) {
+    try {
+      step()
+    } catch {
+      // gone already
+    }
+  }
+}
+
 /** A local shell's pseudo-console as a tab's process. */
 export function ptyProcess(p: IPty): TermProcess {
+  let ended = false
+  p.onExit(() => {
+    ended = true
+    letGo(p)
+  })
   return {
     write: (d) => p.write(d),
     resize: (c, r) => p.resize(c, r),
-    kill: () => p.kill(),
+    kill: () => void (ended || p.kill()),
     onData: (cb) => void p.onData(cb),
     onExit: (cb) => void p.onExit(({ exitCode }) => cb(exitCode)),
   }

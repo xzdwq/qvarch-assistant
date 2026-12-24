@@ -4,9 +4,11 @@ import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import { markdownLanguage } from '@codemirror/lang-markdown'
 import { tags as t } from '@lezer/highlight'
 import { iconSvg } from '@renderer/components/Icon.vue'
+import { codeHighlighting } from '@renderer/lib/codeHighlight'
+import { editorScheme } from '@renderer/lib/editorScheme'
 import { PEER_SLOTS } from './peerCursors'
 
-/** The note editor's look: Markdown and code colours, the editor's own theme, the search panel in Russian. */
+/** The note editor's look: Markdown's colours (the code's — lib/codeHighlight.ts), the editor's own theme, the search panel in Russian. */
 
 /** Markdown: headings, emphasis, links, quotes — the note's own text only (a ```markdown fence has its own colours). */
 const markdownHighlight = HighlightStyle.define(
@@ -19,7 +21,7 @@ const markdownHighlight = HighlightStyle.define(
   { tag: t.emphasis, fontStyle: 'italic' },
   { tag: t.strikethrough, textDecoration: 'line-through', color: 'var(--muted)' },
   { tag: t.link, color: 'var(--accent-fg)' },
-  { tag: t.url, color: 'var(--accent-hi)' },
+  { tag: t.url, color: 'var(--accent-hi-text)' },
   { tag: t.monospace, fontFamily: 'var(--font-data)', fontSize: '0.9em' },
   { tag: t.quote, color: 'var(--syntax-quote)' },
   { tag: [t.processingInstruction, t.meta], color: 'var(--syntax-meta)' },
@@ -27,23 +29,7 @@ const markdownHighlight = HighlightStyle.define(
   ],
   { scope: markdownLanguage },
 )
-/** Code inside the blocks: a dark palette close to VS Code's. */
-const codeHighlight = HighlightStyle.define([
-  { tag: [t.keyword, t.controlKeyword, t.moduleKeyword, t.operatorKeyword, t.definitionKeyword], color: 'var(--syntax-keyword)' },
-  { tag: [t.string, t.special(t.string), t.regexp], color: 'var(--syntax-string)' },
-  { tag: [t.number, t.bool, t.null, t.atom], color: 'var(--syntax-number)' },
-  { tag: [t.comment, t.lineComment, t.blockComment, t.docComment], color: 'var(--syntax-comment)', fontStyle: 'italic' },
-  { tag: [t.propertyName, t.attributeName], color: 'var(--syntax-property)' },
-  { tag: [t.function(t.variableName), t.function(t.propertyName)], color: 'var(--syntax-function)' },
-  { tag: [t.typeName, t.className, t.tagName, t.standard(t.tagName)], color: 'var(--syntax-type)' },
-  { tag: [t.operator, t.punctuation, t.separator, t.bracket, t.angleBracket], color: 'var(--syntax-punctuation)' },
-  { tag: [t.variableName, t.definition(t.variableName)], color: 'var(--syntax-variable)' },
-  { tag: t.special(t.variableName), color: 'var(--syntax-special)' },
-  { tag: t.attributeValue, color: 'var(--syntax-string)' },
-  { tag: t.meta, color: 'var(--syntax-meta)' },
-])
-const editorTheme = EditorView.theme(
-  {
+const editorTheme = EditorView.theme({
     '&': { color: 'var(--text)', backgroundColor: 'transparent', fontSize: '1em' },
     '&.cm-focused': { outline: 'none' },
     '.cm-scroller': { fontFamily: 'inherit', lineHeight: '1.65', padding: '4px 0 40vh', overflow: 'visible' },
@@ -89,7 +75,7 @@ const editorTheme = EditorView.theme(
       fontSize: '12.5px',
       outline: 'none',
     },
-    '.cm-textfield:focus': { borderColor: 'var(--accent)' },
+    '.cm-textfield:focus': { borderColor: 'var(--accent-edge)' },
     '.cm-button': {
       margin: '0',
       padding: '4px 10px',
@@ -134,7 +120,7 @@ const editorTheme = EditorView.theme(
       mask: `url("data:image/svg+xml,${encodeURIComponent(iconSvg('tag', 24, 2.2))}") center / contain no-repeat`,
     },
     '.cm-lp-link': { color: 'var(--accent-fg)', textDecoration: 'underline', textDecorationColor: 'var(--editor-link-underline)', cursor: 'pointer' },
-    '.cm-lp-bullet': { display: 'inline-block', width: '1.1em', color: 'var(--accent-hi)', fontWeight: '700' },
+    '.cm-lp-bullet': { display: 'inline-block', width: '1.1em', color: 'var(--accent-hi-text)', fontWeight: '700' },
     '.cm-lp-check': { verticalAlign: '-0.12em', margin: '0 0.35em 0 0', width: '1em', height: '1em', accentColor: 'var(--accent)', cursor: 'pointer' },
     // comments of a shared note: their places underlined, a sign on the margin
     '.cm-comment': { backgroundColor: 'rgb(var(--accent-rgb) / 0.12)', borderBottom: '2px solid rgb(var(--accent-rgb) / 0.55)', cursor: 'pointer' },
@@ -210,9 +196,7 @@ const editorTheme = EditorView.theme(
     },
     '.cm-lp-copy:hover': { background: 'var(--editor-hover-wash)', color: 'var(--editor-copy-hover)' },
     '.cm-lp-done': { textDecoration: 'line-through', color: 'var(--muted)' },
-  },
-  { dark: true },
-)
+})
 /** The search panel in Russian. */
 const searchPhrases = EditorState.phrases.of({
   Find: 'Найти',
@@ -235,5 +219,5 @@ const searchPhrases = EditorState.phrases.of({
 })
 
 /** The editor's look as extensions (in the order the editor had them). */
-export const editorHighlighting = [syntaxHighlighting(markdownHighlight), syntaxHighlighting(codeHighlight)]
-export const editorLook = [searchPhrases, editorTheme]
+export const editorHighlighting = [syntaxHighlighting(markdownHighlight), codeHighlighting]
+export const editorLook = () => [searchPhrases, editorTheme, editorScheme()]

@@ -30,7 +30,7 @@ export class SudoRunner {
 
   /** The password given (or the session's kept SSH one) remembered for its next sudo runs. */
   remember(id: string, password: string | undefined, useSsh: boolean): void {
-    const p = useSsh ? this.store.password(id) : password
+    const p = useSsh ? this.store.secret(id, 'password') : password
     if (p) this.passwords.set(id, p)
     else this.passwords.delete(id)
   }

@@ -4,7 +4,7 @@ import { urlHost } from '@shared/url'
 import { isPinned, isTabGroupColor, normalizeStrip, TAB_GROUP_COLORS, type StripPane, type TabGroup } from '@shared/browser/tabStrip'
 import { DEFAULT_CHECK, type CheckProblem, type CheckState } from '@shared/check'
 import type { InspectNews } from '@shared/browser/inspect/types'
-import { applyInspectNews, inspectCopied } from './browserInspect'
+import { applyInspectNews, inspectCopied, keepInspectViews } from './browserInspect'
 import { storeLater } from './storedRef'
 
 /** The browser's state from the main process: tabs, the recording, bookmarks — shared by the section and the status bar. */
@@ -41,7 +41,10 @@ export function startBrowser(): void {
 }
 /** The main process's news this module keeps the state of: the event → where it goes. */
 const STATE_EVENTS: Record<string, (p: unknown) => void> = {
-  tabs: (p) => (tabs.value = p as BrowserTab[]),
+  tabs: (p) => {
+    tabs.value = p as BrowserTab[]
+    keepInspectViews(new Set(tabs.value.map((t) => t.id)))
+  },
   rec: (p) => {
     const r = p as { state: RecState; items: RecItem[] }
     recState.value = r.state

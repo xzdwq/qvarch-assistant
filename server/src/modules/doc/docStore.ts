@@ -37,20 +37,31 @@ export class DocStore {
   }
   /** The document as kept: its state, the updates after it applied. */
   async load(doc: string): Promise<{ y: Y.Doc; pending: number }> {
-    const y = new Y.Doc()
-    const st = await this.db.one<{ state: Buffer; upto: number }>('select state, upto from doc_state where doc = $1', [doc])
-    if (st) Y.applyUpdate(y, st.state)
-    const ups = await this.db.rows<{ update: Buffer }>('select update from doc_updates where doc = $1 and seq > $2 order by seq', [doc, st?.upto ?? 0])
-    for (const u of ups) Y.applyUpdate(y, u.update)
-    return { y, pending: ups.length }
+    const { y, seqs } = await this.read(doc, this.db)
+    return { y, pending: seqs.length }
   }
-  /** The updates merged into the state (the document as `y` is now, up to the last update kept). */
-  async compact(doc: string, y: Y.Doc): Promise<void> {
+  /**
+   * The state and the updates not merged into it yet, read by one statement: a merge going on is seen whole or not at
+   * all. Every update there counts, whatever its number (one given its number earlier may be committed later).
+   */
+  private async read(doc: string, sql: Sql): Promise<{ y: Y.Doc; seqs: number[] }> {
+    const rows = await sql.rows<{ seq: number | null; data: Buffer }>(
+      `select null::bigint as seq, state as data from doc_state where doc = $1
+       union all select seq, update from doc_updates where doc = $1 order by seq nulls first`,
+      [doc],
+    )
+    const y = new Y.Doc()
+    for (const r of rows) Y.applyUpdate(y, r.data)
+    return { y, seqs: rows.flatMap((r) => (r.seq === null ? [] : [r.seq])) }
+  }
+  /** The updates merged into the state: exactly the ones read here go (one merge of a document at a time). */
+  async compact(doc: string): Promise<void> {
     await this.db.tx(async (sql) => {
-      const last = await sql.one<{ seq: number | null }>('select max(seq) as seq from doc_updates where doc = $1', [doc])
-      if (!last?.seq) return
-      await sql.rows('insert into doc_state (doc, state, upto) values ($1, $2, $3) on conflict (doc) do update set state = excluded.state, upto = excluded.upto', [doc, Buffer.from(Y.encodeStateAsUpdate(y)), last.seq])
-      await sql.rows('delete from doc_updates where doc = $1 and seq <= $2', [doc, last.seq])
+      await sql.rows(`select pg_advisory_xact_lock(hashtext('doc'), hashtext($1))`, [doc])
+      const { y, seqs } = await this.read(doc, sql)
+      if (!seqs.length) return
+      await sql.rows('insert into doc_state (doc, state, upto) values ($1, $2, $3) on conflict (doc) do update set state = excluded.state, upto = excluded.upto', [doc, Buffer.from(Y.encodeStateAsUpdate(y)), seqs[seqs.length - 1]])
+      await sql.rows('delete from doc_updates where doc = $1 and seq = any($2::bigint[])', [doc, seqs])
     })
   }
 }

@@ -54,7 +54,7 @@ const seg = 'tw:h-22 tw:py-0 tw:px-7 tw:border-0 tw:rounded-none tw:bg-transpare
         </label>
         <button class="tw:inline-flex tw:flex-none tw:p-3 tw:border-0 tw:rounded-[4px] tw:bg-transparent tw:text-muted tw:hover:enabled:bg-hover tw:hover:enabled:text-text tw:disabled:opacity-40" :disabled="!source" :title="source ? `Открыть ${source}` : 'Заметка не найдена'" @mousedown.prevent @click="source && openNote(source)"><Icon name="external" :size="12" /></button>
         <span class="tw:inline-flex tw:flex-none tw:border tw:border-border-2 tw:rounded-[6px] tw:overflow-hidden">
-          <button v-for="m in VALUES_RUN_MODES" :key="m" :class="[seg, { on: s.run === m }]" :title="MODE[m].hint" @mousedown.prevent @click="body = withValues(body, 'run', m)">{{ MODE[m].label }}</button>
+          <button class="nb-still" v-for="m in VALUES_RUN_MODES" :key="m" :class="[seg, { on: s.run === m }]" :title="MODE[m].hint" @mousedown.prevent @click="body = withValues(body, 'run', m)">{{ MODE[m].label }}</button>
         </span>
       </div>
       <p v-if="run?.state === 'error'" class="tw:m-0 tw:min-w-0 tw:truncate tw:text-down-fg tw:text-[11.5px]" :title="run.error">{{ run.error }}</p>

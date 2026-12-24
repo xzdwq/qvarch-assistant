@@ -1,4 +1,5 @@
 import { httpBlocks, namesIn, type HttpExample } from '@shared/httpBlock'
+import { editNote } from '@nb/workspace/noteDocs'
 
 /**
  * Requests (the API map's, a Swagger's) into the notebook: the site's login for them (its token headers — the
@@ -21,15 +22,14 @@ export async function authFor(urls: string[]): Promise<(url: string) => Array<[s
   }
   return (u) => by.get(keyOf(u)) ?? []
 }
-/** The requests as blocks (names free among `taken`), with the site's login. */
-export async function blocksOf(xs: HttpExample[], taken?: Set<string>): Promise<string> {
-  return httpBlocks(xs, await authFor(xs.map((x) => x.url)), taken)
+/** The requests as blocks, with the site's login. */
+export async function blocksOf(xs: HttpExample[]): Promise<string> {
+  return httpBlocks(xs, await authFor(xs.map((x) => x.url)))
 }
-/** The requests at the end of a note there is — only the requests (the note's text untouched). */
+/** The requests at the end of a note there is — only the requests (the note's text, open and typed in too, untouched). */
 export async function appendToNote(path: string, xs: HttpExample[]): Promise<void> {
-  const text = await window.qa.vaultRead(path)
-  const blocks = await blocksOf(xs, namesIn(text))
-  await window.qa.vaultWrite(path, `${text.replace(/\s+$/, '')}${text.trim() ? '\n\n' : ''}${blocks}\n`)
+  const auth = await authFor(xs.map((x) => x.url))
+  await editNote(path, (text) => `${text.replace(/\s+$/, '')}${text.trim() ? '\n\n' : ''}${httpBlocks(xs, auth, namesIn(text))}\n`)
 }
 /** A new note (its folder made when there is none); its path. */
 export async function newNote(dir: string, name: string, text: string): Promise<string> {

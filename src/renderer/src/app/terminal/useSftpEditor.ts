@@ -1,9 +1,9 @@
 import { computed, ref } from 'vue'
 import { remoteError } from '@shared/remoteError'
-import { noAccess, SSH_REMOTE_CHANGED } from '@shared/ssh/api'
-import { editorLang } from '@shared/ssh/remoteEdit'
+import { noAccess, notEditable, SSH_REMOTE_CHANGED } from '@shared/ssh/api'
+import { editorLang, fromEditor, lineEndsOf, toEditor, type LineEnds } from '@shared/ssh/remoteEdit'
 import type { RemoteEntry } from '@shared/ssh/remoteFiles'
-import { withSudo } from '../../lib/ssh'
+import { withConnected, withSudo } from '../../lib/ssh'
 
 /** A server's text file open in the editor: what it holds now, what it was when read (or last saved). */
 export interface EditedFile {
@@ -11,6 +11,8 @@ export interface EditedFile {
   path: string
   name: string
   lang: string
+  /** The file's line ends: given back when saved. */
+  ends: LineEnds
   text: string
   /** The text as on the server (read or saved): differs from `text` — unsaved changes. */
   saved: string
@@ -44,19 +46,29 @@ export function useSftpEditor() {
     clearTimeout(noteTimer)
     noteTimer = setTimeout(() => (f.note = ''), ms)
   }
-  /** A call as the signed-in user, or as root (sudo's password asked for when needed; cancelled — undefined). */
-  const call = <T>(sessionId: string, sudo: boolean, what: string, fn: () => Promise<T>) => (sudo ? withSudo(sessionId, what, fn) : fn())
+  /**
+   * A call as the signed-in user, or as root (sudo's password asked for when needed); the connection lost — made again
+   * first, its password asked over the editor. undefined — cancelled.
+   */
+  const call = <T>(sessionId: string, sudo: boolean, what: string, fn: () => Promise<T>) => withConnected(sessionId, async () => (sudo ? await withSudo(sessionId, what, fn) : await fn()))
 
-  /** A file opened for editing (`sudo` — read as root); not text, too big, not allowed — why (the caller decides). */
+  /**
+   * A file opened for editing (`sudo` — read as root); not text, too big, not allowed — why (the caller decides). Any
+   * other failure (no connection) is thrown: it says nothing of the file.
+   */
   async function open(sessionId: string, e: RemoteEntry, sudo = false): Promise<OpenResult> {
     try {
       const r = await call(sessionId, sudo, `Открыть ${e.path}`, () => window.qa.ssh('readText', sessionId, e.path, sudo))
       if (!r) return { ok: false, cancelled: true }
-      file.value = { sessionId, path: e.path, name: e.name, lang: editorLang(e.name), text: r.text, saved: r.text, mtime: r.mtime, busy: false, error: '', conflict: false, denied: false, sudo, note: '' }
+      const ends = lineEndsOf(r.text)
+      const text = toEditor(r.text, ends)
+      file.value = { sessionId, path: e.path, name: e.name, lang: editorLang(e.name), ends, text, saved: text, mtime: r.mtime, busy: false, error: '', conflict: false, denied: false, sudo, note: '' }
       return { ok: true }
     } catch (err) {
       const reason = remoteError(err)
-      return { ok: false, reason, denied: noAccess(reason) }
+      const denied = noAccess(reason)
+      if (!denied && !notEditable(reason)) throw new Error(reason)
+      return { ok: false, reason, denied }
     }
   }
   /** Saved back to the server (`force` — over a change made there meanwhile; `asRoot` — from now on through sudo). */
@@ -68,7 +80,7 @@ export function useSftpEditor() {
     f.error = ''
     try {
       const text = f.text
-      const r = await call(f.sessionId, sudo, `Сохранить ${f.path}`, () => window.qa.ssh('writeText', f.sessionId, f.path, text, f.mtime, force, sudo))
+      const r = await call(f.sessionId, sudo, `Сохранить ${f.path}`, () => window.qa.ssh('writeText', f.sessionId, f.path, fromEditor(text, f.ends), f.mtime, force, sudo))
       if (!r) return
       f.mtime = r.mtime
       f.saved = text
@@ -90,7 +102,7 @@ export function useSftpEditor() {
   async function saveAs(): Promise<void> {
     const f = file.value
     if (!f) return
-    const to = await window.qa.ssh('saveLocal', f.name, f.text)
+    const to = await window.qa.ssh('saveLocal', f.name, fromEditor(f.text, f.ends))
     if (to) say(f, `Копия сохранена: ${to}`)
   }
   /** The file as it is on the server now copied next to it (name.backup-date; as root when edited so). */

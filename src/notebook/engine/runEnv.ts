@@ -1,8 +1,9 @@
 import { toRaw } from 'vue'
 import type { ValueSource } from '../domain/blockInfo'
-import { findLoops, loopAt, type LoopRange } from '../domain/loop'
+import { loopAt, type LoopRange } from '../domain/loop'
+import { noteParseOf } from '../domain/noteParse'
 import { jsonClone, type Values } from '../domain/values'
-import { noteRun, pathOfRun, publishIntoRun, valuesOfRun } from './runStore'
+import { homeOfRun, noteRun, pathOfRun, publishIntoRun, valuesOfRun } from './runStore'
 import { keyNow, keyStarted, runSettled } from './runKeys'
 import type { BlockRun, LoopRun, NoteRun, PassRun } from './runTypes'
 
@@ -13,7 +14,7 @@ import type { BlockRun, LoopRun, NoteRun, PassRun } from './runTypes'
  */
 export abstract class RunEnv {
   constructor(
-    /** The note's path when this env was made (a run's process ids are made of it). */
+    /** The note's path when this env was made. */
     protected readonly startPath: string,
   ) {}
   /** The note's runs (the object: it follows a rename of the note). */
@@ -37,11 +38,11 @@ export abstract class RunEnv {
   /** A value seen here was gathered by a run that did not end well (stopped, failed) — what came is all there is. */
   abstract isPartial(name: string): boolean
   /**
-   * The id a block's (or a loop's) run goes by in the main process — the key it started with (its results moved
-   * meanwhile: stopped from where they are now).
+   * The id a block's (or a loop's) run goes by in the main process — the note it started in and the key it started
+   * with (the note renamed, its results moved meanwhile: stopped from where they are now).
    */
   runSlot(key: string): string {
-    return `${this.startPath}#${this.id ? key : keyStarted(this.notePath, key)}${this.id}`
+    return `${homeOfRun(this.note)}#${this.id ? key : keyStarted(this.notePath, key)}${this.id}`
   }
   /** Where a run started under `key` keeps its results now (the note's own runs may move: a block given its id). */
   keyNow(key: string): string {
@@ -89,6 +90,16 @@ export class NoteEnv extends RunEnv {
   publish(name: string, value: unknown, from: ValueSource, block: string): void {
     publishIntoRun(this.note, this.notePath, name, value, from, block)
   }
+}
+
+/** The blocks (their keys) that ran in each loop's passes: gathered as they run — never all passes looked through again. */
+const passBlocks = new WeakMap<LoopRun, Set<string>>()
+export function blocksOfPasses(lr: LoopRun): Set<string> {
+  const raw = toRaw(lr)
+  let keys = passBlocks.get(raw)
+  // (a loop read from the disk or got from the server: looked through once)
+  if (!keys) passBlocks.set(raw, (keys = new Set(raw.passes.flatMap((p) => Object.keys(toRaw(p).runs ?? {})))))
+  return keys
 }
 
 /** A loop's pass: its values over the outer ones; what it publishes — its own (set() — the outer's too, when serial). */
@@ -144,6 +155,7 @@ export class PassEnv extends RunEnv {
     return toRaw(lr.passes[lr.sel ?? lr.passes.length - 1]) === toRaw(this.pass)
   }
   protected onRunRecorded(key: string, run: BlockRun): void {
+    blocksOfPasses(this.loopRun).add(key)
     if (this.isShown()) this.note.runs[key] = run
   }
 }
@@ -159,7 +171,7 @@ export function envAtLine(path: string, line: number, text: string): RunEnv {
  * The envs of a text's lines, its loops found once (the editor asks for many lines at a time: {{ value }} chips).
  */
 export function envResolver(path: string, text: string): (line: number) => RunEnv {
-  const loops = findLoops(text.split('\n'))
+  const { loops } = noteParseOf(text)
   // (by the loop's place: two loops may share a key — a duplicated one)
   const byLoop = new Map<number, RunEnv>()
   const note = new NoteEnv(path)

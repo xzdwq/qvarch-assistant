@@ -9,7 +9,7 @@ defineProps<{ r: Exclude<Row, { kind: 'item' }> }>()
 </script>
 
 <template>
-  <div class="trow ctx tw:grid tw:grid-cols-[var(--rail,18px)_152px_minmax(160px,1fr)_144px_124px] tw:items-stretch tw:border-b tw:[border-bottom-style:dashed] tw:border-b-border tw:last:border-b-0 tw:opacity-[0.55] tw:text-[11px] tw:[&&]:max-[860px]:grid-cols-[var(--rail,18px)_120px_minmax(160px,1fr)_120px]">
+  <div class="trow ctx tw:grid tw:grid-cols-[var(--rail,18px)_152px_minmax(160px,1fr)_144px_124px] tw:items-stretch tw:border-b tw:[border-bottom-style:dashed] tw:border-b-border tw:last:border-b-0 tw:opacity-(--release-context-opacity) tw:text-[11px] tw:[&&]:max-[860px]:grid-cols-[var(--rail,18px)_120px_minmax(160px,1fr)_120px]">
     <span class="tw:max-[860px]:nth-5:hidden"></span>
     <div class="cell cbr tw:min-w-0 tw:py-3 tw:px-8 tw:flex tw:items-start tw:gap-6 tw:max-[860px]:nth-5:hidden"><span class="lane dev tw:flex-[1_1_auto] tw:min-w-0 tw:py-1 tw:px-6 tw:rounded-r2 tw:text-[11px] tw:text-center tw:wrap-break-word tw:[word-break:break-word] tw:border tw:border-dashed tw:border-border tw:bg-transparent tw:text-text">{{ rs.devBranch }}</span></div>
     <div class="cell ccm tw:min-w-0 tw:py-3 tw:px-8 tw:max-[860px]:nth-5:hidden">

@@ -25,8 +25,6 @@ export function withRoomPlace(list: readonly string[], path: string, on: boolean
 
 /** What a folder lists at most (its first ones by name, folders first). */
 export const PLACE_LIST_MAX = 400
-/** A file read at most at once, characters (the rest — by `offset`). */
-export const PLACE_READ_MAX = 60_000
 /** A file larger than this is not read (a log, a dump — looked for in instead). */
 export const PLACE_FILE_MAX = 20 * 1024 * 1024
 /** Files found at most, and entries looked at at most, in one search. */

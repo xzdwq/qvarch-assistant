@@ -117,8 +117,8 @@ const btn = 'tw:inline-flex tw:items-center tw:justify-center tw:gap-4 tw:h-24 t
       <span class="tw:inline-flex tw:flex-none tw:items-stretch tw:h-24 tw:border tw:border-border-2 tw:rounded-[6px] tw:overflow-hidden">
         <button v-for="v in QUERY_VIEWS" :key="v" class="tw:inline-flex tw:items-center tw:h-full tw:py-0 tw:px-7 tw:border-0 tw:rounded-none tw:leading-none tw:bg-transparent tw:text-muted tw:text-[11.5px] tw:hover:text-text tw:[&.on]:bg-accent/18 tw:[&.on]:text-accent-fg" :class="{ on: q.view === v }" @mousedown.prevent @click="setView(v)">{{ QUERY_VIEW_TITLES[v] }}</button>
       </span>
-      <button :class="[btn, { 'tw:bg-accent/18 tw:text-accent-fg': editing }]" title="Условия, вид и столбцы подборки" @mousedown.prevent @click="editing = !editing"><Icon name="settings" :size="13" /></button>
-      <button :class="btn" title="Новая заметка с условиями подборки" @mousedown.prevent @click="add()"><Icon name="plus" :size="13" /></button>
+      <button class="nb-edit" :class="[btn, { 'tw:bg-accent/18 tw:text-accent-fg': editing }]" title="Условия, вид и столбцы подборки" @mousedown.prevent @click="editing = !editing"><Icon name="settings" :size="13" /></button>
+      <button class="nb-edit" :class="btn" title="Новая заметка с условиями подборки" @mousedown.prevent @click="add()"><Icon name="plus" :size="13" /></button>
     </div>
     <template v-if="!fold || fold.open">
       <NotesQueryEditor v-if="editing" :query="q" @change="edit" />

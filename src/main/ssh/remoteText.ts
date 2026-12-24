@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import type { SFTPWrapper, Stats } from 'ssh2'
-import { backupPath, looksText, TEXT_EDIT_MAX, TEXT_SNIFF } from '../../shared/ssh/remoteEdit'
+import { backupPath, isText, TEXT_EDIT_MAX } from '../../shared/ssh/remoteEdit'
 import { BACKUP_SCRIPT, EXIT_CHANGED, parseMtimeOutput, parseReadOutput, READ_SCRIPT, WRITE_SCRIPT } from '../../shared/ssh/sudo'
 import { sizeText } from '../../shared/sizeText'
-import { SSH_REMOTE_CHANGED as REMOTE_CHANGED } from '../../shared/ssh/api'
+import { SSH_NOT_TEXT, SSH_REMOTE_CHANGED as REMOTE_CHANGED, SSH_TOO_BIG } from '../../shared/ssh/api'
 import { sftpError, statOf } from './sftpService'
 import { runError, type SudoRunner } from './sudoRunner'
 
@@ -28,8 +28,9 @@ const unlink = (sftp: SFTPWrapper, path: string) => new Promise<void>((ok) => sf
 
 /** The bytes read → the editor's text (too big, not text — the reason it is not opened). */
 function textOf(buf: Buffer, size: number, mtime: number): RemoteText {
-  if (size > TEXT_EDIT_MAX) throw new Error(`Файл слишком большой для редактора (${sizeText(size)}, можно до ${sizeText(TEXT_EDIT_MAX)})`)
-  if (!looksText(buf.subarray(0, TEXT_SNIFF))) throw new Error('Это не текстовый файл')
+  if (size > TEXT_EDIT_MAX) throw new Error(`${SSH_TOO_BIG} (${sizeText(size)}, можно до ${sizeText(TEXT_EDIT_MAX)})`)
+  // (the whole of it: one letter in another encoding far inside would be saved back as «�»)
+  if (!isText(buf)) throw new Error(SSH_NOT_TEXT)
   return { text: buf.toString('utf8'), mtime, size }
 }
 

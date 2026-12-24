@@ -3,10 +3,11 @@ import type { QaApi } from '../api'
 /**
  * The one contract of the window ↔ main process bridge: every method of `window.qa` (QaApi) — its channel and how it
  * crosses: `invoke` — asks and waits for the answer, `send` — tells (no answer), `event` — main → window (a
- * subscription). The preload builds `window.qa` from it, the main process registers its handlers by it — the names
- * and the argument types are QaApi's, written once.
+ * subscription), `sync` — asks and holds the window till the answer (only what the first paint needs). The preload
+ * builds `window.qa` from it, the main process registers its handlers by it — the names and the argument types are
+ * QaApi's, written once.
  */
-export type RouteKind = 'invoke' | 'send' | 'event'
+export type RouteKind = 'invoke' | 'send' | 'event' | 'sync'
 export interface Route<K extends RouteKind = RouteKind> {
   kind: K
   channel: string
@@ -14,13 +15,14 @@ export interface Route<K extends RouteKind = RouteKind> {
 const invoke = (channel: string): Route<'invoke'> => ({ kind: 'invoke', channel })
 const send = (channel: string): Route<'send'> => ({ kind: 'send', channel })
 const event = (channel: string): Route<'event'> => ({ kind: 'event', channel })
+const sync = (channel: string): Route<'sync'> => ({ kind: 'sync', channel })
 
 /** Methods done in the preload itself (no crossing). */
 export type LocalMethod = 'pathForFile'
 export type BridgedMethod = Exclude<keyof QaApi, LocalMethod>
 
-/** How a method's type says it crosses: a subscription (a callback in, an unsubscribe out), a promise — asked, else told. */
-export type KindOf<F> = F extends (cb: never) => () => void ? 'event' : F extends (...a: never[]) => unknown ? (ReturnType<F> extends Promise<unknown> ? 'invoke' : 'send') : never
+/** How a method's type says it crosses: a subscription (a callback in, an unsubscribe out), a promise — asked, nothing — told, a plain value — asked at once. */
+export type KindOf<F> = F extends (cb: never) => () => void ? 'event' : F extends (...a: never[]) => unknown ? (ReturnType<F> extends Promise<unknown> ? 'invoke' : ReturnType<F> extends void ? 'send' : 'sync') : never
 
 export const QA_ROUTES = {
   getDay: invoke('qa:getDay'),
@@ -75,6 +77,8 @@ export const QA_ROUTES = {
   noteToTask: invoke('qa:noteToTask'),
   getSelection: invoke('qa:getSelection'),
   setSelection: send('qa:setSelection'),
+  themeNow: sync('qa:themeNow'),
+  appInfo: invoke('qa:appInfo'),
   getSettings: invoke('qa:getSettings'),
   updateSettings: invoke('qa:updateSettings'),
   islandSolid: send('qa:islandSolid'),
@@ -203,6 +207,7 @@ export const QA_ROUTES = {
   vaultTree: invoke('qa:vaultTree'),
   vaultRead: invoke('qa:vaultRead'),
   vaultWrite: invoke('qa:vaultWrite'),
+  vaultSave: invoke('qa:vaultSave'),
   vaultCreate: invoke('qa:vaultCreate'),
   vaultMove: invoke('qa:vaultMove'),
   vaultDelete: invoke('qa:vaultDelete'),
@@ -320,5 +325,6 @@ export const QA_ROUTES = {
 export type InvokeMethod = { [K in BridgedMethod]: KindOf<QaApi[K]> extends 'invoke' ? K : never }[BridgedMethod]
 export type SendMethod = { [K in BridgedMethod]: KindOf<QaApi[K]> extends 'send' ? K : never }[BridgedMethod]
 export type EventMethod = { [K in BridgedMethod]: KindOf<QaApi[K]> extends 'event' ? K : never }[BridgedMethod]
-/** What an event carries (its callback's arguments). */
+export type SyncMethod = { [K in BridgedMethod]: KindOf<QaApi[K]> extends 'sync' ? K : never }[BridgedMethod]
+/** What an event carries(its callback's arguments). */
 export type EventArgs<K extends EventMethod> = QaApi[K] extends (cb: (...a: infer A) => void) => () => void ? A : never

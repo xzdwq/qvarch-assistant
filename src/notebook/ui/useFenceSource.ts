@@ -1,6 +1,7 @@
 import { computed, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import type { BlockInfo } from '@nb/domain/blockInfo'
 import { joinFence, splitFence, type FenceParts } from '@nb/domain/fence'
+import { onReadonlyStart } from './blockReadonly'
 
 /**
  * A fenced block's text edited by its component: the body in a field, the info line by buttons — written back into
@@ -48,5 +49,6 @@ export function useFenceSource(props: { src: string; onChange?: (src: string) =>
   const current = (): FenceParts => ({ ...splitFence(mine), body: body.value })
   // the block closed right after typing (the tab, the note): the last keys are not lost
   onBeforeUnmount(() => timer && flush())
+  onReadonlyStart(() => timer && flush())
   return { parts, info, body, patchInfo, flush, current }
 }

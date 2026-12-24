@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
+import { withLf } from '../../shared/textSplice'
 import { UNTITLED_NOTE } from '../../shared/vault'
 
 /** The text being saved, kept whole beside its note until the note is written (`.tmp`: the watcher and tree skip it). */
@@ -30,13 +31,14 @@ export class VaultFiles {
     return relative(this.root, file).split(sep).join('/')
   }
 
+  /** A note's text, its line ends `\n` (a file made elsewhere may have `\r\n`: it is rewritten only when it is edited). */
   read(rel: string): string {
     const file = this.abs(rel)
     this.recover(file)
     const st = statSync(file)
     const c = this.cache.get(rel)
     if (c && c.mtime === st.mtimeMs) return c.text
-    const text = readFileSync(file, 'utf8')
+    const text = withLf(readFileSync(file, 'utf8'))
     this.cache.set(rel, { mtime: st.mtimeMs, text })
     return text
   }
@@ -55,9 +57,15 @@ export class VaultFiles {
     rmSync(side, { force: true })
     const st = statSync(file)
     this.own.set(rel, { text, mtime: st.mtimeMs, size: st.size })
-    this.cache.set(rel, { mtime: st.mtimeMs, text })
+    this.cache.set(rel, { mtime: st.mtimeMs, text: withLf(text) })
   }
-  /** A save that did not finish (the app or the computer went down): the note gets the text that was being saved. */
+  /** What the file has now, when it is not `was` (changed outside; the watcher may not have told yet); as it was, or gone — undefined. */
+  changedSince(rel: string, was: string): string | undefined {
+    if (!existsSync(this.abs(rel))) return undefined
+    const now = this.read(rel)
+    return now === was ? undefined : now
+  }
+  /** A save that did not finish(the app or the computer went down): the note gets the text that was being saved. */
   private recover(file: string): void {
     const side = sideOf(file)
     if (!existsSync(side)) return
@@ -69,9 +77,10 @@ export class VaultFiles {
   forgetUnder(rel: string): void {
     for (const k of [...this.cache.keys()]) if (k === rel || k.startsWith(rel + '/')) this.cache.delete(k)
   }
-  /** One path's cached text forgotten (changed outside). */
+  /** One path's cached text forgotten (changed outside), our last save too: the file put back to it later is a change again. */
   forget(rel: string): void {
     this.cache.delete(rel)
+    this.own.delete(rel)
   }
   /**
    * Is the file on disk what we wrote ourselves (then a change seen there is our own save)? Its time and size as we

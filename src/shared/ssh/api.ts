@@ -1,20 +1,32 @@
 import type { AccessChange } from './remoteAccess'
 import type { RemoteListing } from './remoteFiles'
 import type { DirSummary, RemoteProps } from './remoteProps'
+import type { ForwardStatus } from './forwards'
 import type { SshSession, SshSessionInput } from './sessions'
+import type { SecretKind } from './signIn'
 import type { Transfer } from './transfers'
 
 /** What the window may ask of SSH (one IPC channel, the method's name first). */
 export interface SshApi {
   sessions(): SshSession[]
-  /** A session saved (a new one gets its id); a bad one — refused with the reason. */
-  saveSession(s: SshSessionInput): SshSession
+  /**
+   * A session saved (a new one gets its id); a bad one — refused with the reason. Its address changed while others
+   * connect through it — refused with SSH_OTHERS_VIA until `sure`.
+   */
+  saveSession(s: SshSessionInput, sure?: boolean): SshSession
+  /** (refused while others connect through it) */
   deleteSession(id: string): void
   /**
-   * The session's connection made (or the one there taken). No password kept, or it did not fit — refused with
-   * SSH_NEEDS_PASSWORD: the window asks for one and calls again with it (`save` — kept for next time).
+   * The session's connection made (or the one there taken). A password or a key's passphrase is needed — of this
+   * session or of one it goes through — it is told what to ask for: the window asks and calls again with it.
    */
-  connect(id: string, password?: string, save?: boolean): Promise<void>
+  connect(id: string, given?: SecretGiven[]): Promise<SecretAsk | undefined>
+  /** The port forwards that are on, or failed. */
+  forwards(): ForwardStatus[]
+  /** A session's forward switched on (its failure — in its status; a secret needed — refused as any call) or off. */
+  setForward(sessionId: string, forwardId: string, on: boolean): Promise<void>
+  /** A private key's file, picked in a dialog: its path. */
+  pickKeyFile(): Promise<string | undefined>
   /** The folder the explorer opens: the session's own, else the user's home on the server. */
   startDir(id: string): Promise<string>
   list(id: string, path: string): Promise<RemoteListing>
@@ -63,17 +75,18 @@ export interface SshApi {
   /** A local folder, picked in a dialog (`title` — its head; none — «Скачать в папку»; `start` — where it opens). */
   pickFolder(title?: string, start?: string): Promise<string | undefined>
   transfers(): Transfer[]
-  /** A transfer stopped (none — every one going and waiting). */
-  cancel(transferId?: string): void
-  /** The ended transfers dropped from the list. */
-  clearEnded(): void
+  /** A transfer stopped (none — every one going and waiting: a session's, or all). */
+  cancel(transferId?: string, sessionId?: string): void
+  /** The ended transfers dropped from the list (a session's, or all). */
+  clearEnded(sessionId?: string): void
 }
-export const SSH_METHODS: Array<keyof SshApi> = ['sessions', 'saveSession', 'deleteSession', 'connect', 'startDir', 'list', 'mkdir', 'rename', 'remove', 'upload', 'download', 'downloadAsk', 'reveal', 'props', 'countDir', 'open', 'readText', 'writeText', 'backup', 'setAccess', 'sudoPassword', 'saveLocal', 'pickFiles', 'pickFolder', 'transfers', 'cancel', 'clearEnded']
+export const SSH_METHODS: Array<keyof SshApi> = ['sessions', 'saveSession', 'deleteSession', 'connect', 'forwards', 'setForward', 'pickKeyFile', 'startDir', 'list', 'mkdir', 'rename', 'remove', 'upload', 'download', 'downloadAsk', 'reveal', 'props', 'countDir', 'open', 'readText', 'writeText', 'backup', 'setAccess', 'sudoPassword', 'saveLocal', 'pickFiles', 'pickFolder', 'transfers', 'cancel', 'clearEnded']
 
 /** The SSH side's news to the window. */
 export interface SshEvents {
   sessions: SshSession[]
   transfers: Transfer[]
+  forwards: ForwardStatus[]
   /** A session's connection ended (the server, the network, closed by the app). */
   closed: { id: string; reason: string }
 }
@@ -81,14 +94,35 @@ export type SshEventName = keyof SshEvents
 export type SshEventArgs = { [K in SshEventName]: [type: K, payload: SshEvents[K]] }[SshEventName]
 export type SshEmit = <K extends SshEventName>(type: K, payload: SshEvents[K]) => void
 
-/** The start of the error a connection gives when it needs a password (none kept, or the kept one did not fit). */
-export const SSH_NEEDS_PASSWORD = 'Нужен пароль'
-export const needsPassword = (message: string) => message.includes(SSH_NEEDS_PASSWORD)
+/** What a connection needs the person to type, and for which session (its own, or one it goes through). */
+export interface SecretAsk {
+  sessionId: string
+  kind: SecretKind
+  /** Why it is asked, said to the person: none kept, it did not fit; whose it is. */
+  reason: string
+}
+/** What the person typed for it (`save` — kept for next time). */
+export interface SecretGiven {
+  sessionId: string
+  kind: SecretKind
+  value: string
+  save: boolean
+}
+/** The start of the error a connection gives when it needs a secret (none kept, or the kept one did not fit). */
+export const SSH_NEEDS: Record<SecretKind, string> = { password: 'Нужен пароль', passphrase: 'Нужна фраза ключа' }
+/** A call failed only because a password or a key's passphrase has to be typed. */
+export const needsPassword = (message: string) => Object.values(SSH_NEEDS).some((start) => message.includes(start))
+/** The start of the error a save gives when other sessions connect through the one whose address changes. */
+export const SSH_OTHERS_VIA = 'Через эту сессию подключаются'
 /** The start of the error a save gives when the file changed on the server after it was opened. */
 export const SSH_REMOTE_CHANGED = 'Файл на сервере изменился'
 /** The end of the error SFTP gives when the signed-in user may not do it (the window offers sudo). */
 export const SSH_NO_ACCESS = 'нет доступа'
 export const noAccess = (message: string) => message.endsWith(`: ${SSH_NO_ACCESS}`)
+/** The starts of the errors reading a file for the editor gives when it is not for the editor (Windows opens it then). */
+export const SSH_TOO_BIG = 'Файл слишком большой для редактора'
+export const SSH_NOT_TEXT = 'Это не текстовый файл'
+export const notEditable = (message: string) => message.startsWith(SSH_TOO_BIG) || message.startsWith(SSH_NOT_TEXT)
 /** The start of the error a sudo call gives when it needs sudo's password (none given, or it did not fit). */
 export const SSH_NEEDS_SUDO = 'Нужен пароль sudo'
 export const needsSudo = (message: string) => message.includes(SSH_NEEDS_SUDO)

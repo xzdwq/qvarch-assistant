@@ -1,8 +1,12 @@
 <script setup lang="ts">
 /** A server's text file in an editor: save to the server (Ctrl+S), save a copy to this PC, make a backup next to it. */
+import { EditorState } from '@codemirror/state'
 import CodeArea from '../../components/CodeArea.vue'
 import Icon from '../../components/Icon.vue'
 import { useTermView } from './termViewContext'
+
+/** Only \n ends a line: a file of mixed line ends keeps each as it is (the editor makes them all \n otherwise). */
+const KEEP_ENDS = [EditorState.lineSeparator.of('\n')]
 
 const { file, dirty, save, saveAs, backup, close } = useTermView().editor
 function onKey(e: KeyboardEvent): void {
@@ -17,7 +21,7 @@ function onKey(e: KeyboardEvent): void {
 </script>
 
 <template>
-  <div v-if="file" class="tw:fixed tw:inset-0 tw:z-1500 tw:flex tw:items-center tw:justify-center tw:bg-black/55" @keydown="onKey">
+  <div v-if="file" class="tw:fixed tw:inset-0 tw:z-1500 tw:flex tw:items-center tw:justify-center tw:bg-scrim" @keydown="onKey">
     <section class="tw:flex tw:flex-col tw:gap-8 tw:w-[min(1100px,calc(100vw-32px))] tw:h-[min(820px,calc(100vh-48px))] tw:p-12 tw:border tw:border-border-2 tw:rounded-r3 tw:bg-panel tw:[box-shadow:var(--shadow-pop-edge)]">
       <header class="tw:flex tw:flex-none tw:items-center tw:gap-6 tw:min-w-0 tw:whitespace-nowrap">
         <Icon name="file" :size="14" class="tw:flex-none tw:text-muted" />
@@ -32,7 +36,7 @@ function onKey(e: KeyboardEvent): void {
         <button class="tw:flex-none tw:inline-flex tw:p-5 tw:border-0 tw:bg-transparent tw:text-muted tw:hover:text-text" title="Закрыть (Esc)" @click="close"><Icon name="x" :size="14" /></button>
       </header>
       <div class="tw:flex-1 tw:min-h-0 tw:flex tw:flex-col tw:border tw:border-border tw:rounded-r2 tw:overflow-hidden">
-        <CodeArea v-model="file.text" :lang="file.lang" fill :min-height="200" :run="() => save()" />
+        <CodeArea v-model="file.text" :lang="file.lang" :extensions="file.ends === 'mixed' ? KEEP_ENDS : undefined" fill :min-height="200" :run="() => save()" />
       </div>
       <footer v-if="file.error || file.note" class="tw:flex tw:flex-none tw:items-center tw:gap-8 tw:min-w-0 tw:text-[12px]">
         <span v-if="file.error" class="tw:min-w-0 tw:truncate tw:text-down-fg" :title="file.error">{{ file.error }}</span>

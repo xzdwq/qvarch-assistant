@@ -1,5 +1,6 @@
 import { reactive } from 'vue'
 import { agentLineMarks, followMarks, keptOfMarks, marksAfterAgent, marksOfKept, type AgentLines, type LineMarks } from '@shared/notebook/agentLines'
+import { withLf } from '@shared/textSplice'
 import type { LineAuthor } from '@shared/transport/sharedText'
 import { doc } from './noteDocs'
 import { agentWrote, sharedDocOfPath, sharedTick } from './sharedDocs'
@@ -98,7 +99,9 @@ export function lineAuthorsOf(path: string): Map<number, LineAuthor> {
 }
 
 /** An AI agent wrote a note (its text before and after): the lines it put in are marked as its. */
-export async function markAgentWrite(path: string, before: string, after: string, agent: string): Promise<void> {
+export async function markAgentWrite(path: string, before: string, written: string, agent: string): Promise<void> {
+  // (its line ends as the note keeps them)
+  const after = withLf(written)
   if (sharedDocOfPath(path)) return agentWrote(path, after, agent)
   const f = await load(path, () => before)
   follow(f, path, before)

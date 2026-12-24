@@ -26,7 +26,7 @@ const OURS = 'mcp__'
 export const STREAM_NO_RESULT = '(без ответа — ход прерван)'
 
 type Block = { type?: string; id?: string; name?: string; input?: unknown; tool_use_id?: string; content?: unknown; is_error?: boolean; text?: string }
-type Line = { type?: string; message?: { content?: unknown } } & StreamResult
+type Line = { type?: string; message?: { content?: unknown }; parent_tool_use_id?: string | null } & StreamResult
 
 const blocksOf = (l: Line): Block[] => (Array.isArray(l.message?.content) ? (l.message.content as Block[]) : [])
 /** A tool result's text: a string, or its text parts. */
@@ -46,6 +46,8 @@ export class ClaudeStream {
   private readonly open = new Map<string, { name: string; args: string; at: number }>()
   /** The result line, once it came. */
   result?: StreamResult
+  /** Its last words so far (a turn stopped before its result keeps them; a sub-agent's are not its own). */
+  said = ''
 
   constructor(private readonly now: () => number) {}
 
@@ -77,6 +79,13 @@ export class ClaudeStream {
       return []
     }
     if (l.type === 'result') this.result = l
+    if (l.type === 'assistant' && !l.parent_tool_use_id) {
+      const words = blocksOf(l)
+        .flatMap((b) => (b.type === 'text' && b.text ? [b.text] : []))
+        .join('\n')
+        .trim()
+      if (words) this.said = words
+    }
     const out: StreamTool[] = []
     for (const b of blocksOf(l)) {
       if (b.type === 'tool_use' && b.id && b.name && !b.name.startsWith(OURS)) this.open.set(b.id, { name: b.name, args: JSON.stringify(b.input ?? {}), at: this.now() })

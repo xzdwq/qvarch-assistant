@@ -5,7 +5,7 @@
  */
 import { computed, nextTick, ref, watch } from 'vue'
 import Icon from '@renderer/components/Icon.vue'
-import { groupMessages, mentionable, mergeRooms, replyOf, type ChatMessage, type ChatReply } from '@shared/transport/chat'
+import { cameAbove, groupMessages, mentionable, mergeRooms, messageKey, replyOf, type ChatMessage, type ChatReply } from '@shared/transport/chat'
 import { waitingMessage } from '@shared/transport/chatOffline'
 import { useChatPort } from './chatPort'
 import ChatMessageItem from './ChatMessageItem.vue'
@@ -13,6 +13,7 @@ import ChatComposer from './ChatComposer.vue'
 import ChatHarnessPanel from './ChatHarnessPanel.vue'
 import ChatApprovalCard from './ChatApprovalCard.vue'
 import ChatAgentStatus from './ChatAgentStatus.vue'
+import ChatSendFailed from './ChatSendFailed.vue'
 
 /**
  * `readonly` — the messages only (one who may read, not write: a reader of a shared note); `also` — the branches
@@ -75,13 +76,15 @@ const atBottom = () => !list.value || list.value.scrollHeight - list.value.scrol
 function toBottom(): void {
   if (list.value) list.value.scrollTop = list.value.scrollHeight
 }
+// (another room, or its messages came: its end is shown; a message changed — a reaction — moves nothing)
+watch([() => props.room, () => messages.value.length > 0], () => nextTick(toBottom), { immediate: true })
+/** The message at an end of the feed, as told apart from the others (none — no messages). */
+const keyAt = (i: number) => {
+  const m = messages.value.at(i)
+  return m && messageKey(m)
+}
 watch(
-  () => [props.room, messages.value.length > 0],
-  () => nextTick(toBottom),
-  { immediate: true },
-)
-watch(
-  () => [messages.value.at(-1)?.seq, pending.value.length, typing.value],
+  [() => keyAt(-1), () => pending.value.length, typing],
   () => {
     const stick = atBottom()
     void nextTick(() => stick && toBottom())
@@ -89,9 +92,9 @@ watch(
 )
 /** Older messages come in at the top: the view stays on what was read. */
 watch(
-  () => messages.value[0]?.seq,
-  (now, before) => {
-    if (!list.value || before === undefined || now === undefined || now >= before) return
+  () => keyAt(0),
+  (_now, before) => {
+    if (!list.value || !before || !cameAbove(messages.value, before)) return
     const fromBottom = list.value.scrollHeight - list.value.scrollTop
     void nextTick(() => list.value && (list.value.scrollTop = list.value.scrollHeight - fromBottom))
   },
@@ -128,7 +131,7 @@ async function showMessage(room: string, seq: number): Promise<void> {
     <!-- (the wall never scrolls sideways: what is wide scrolls inside its message) -->
     <div ref="list" class="wall tw:overflow-y-auto tw:overflow-x-hidden tw:px-14 tw:@max-[450px]/chatwall:pr-6 tw:@max-[450px]/chatwall:[scrollbar-gutter:stable] tw:pt-12 tw:pb-12 tw:rounded-[14px]" :class="{ 'tw:flex-1 tw:min-h-0': !height }" :style="height ? { height: `${height}px` } : undefined" @scroll="onScroll">
       <p v-if="complete && !messages.length" class="tw:my-20 tw:text-center tw:text-muted tw:text-[13px]">Сообщений пока нет</p>
-      <template v-for="(m, i) in messages" :key="m.seq">
+      <template v-for="(m, i) in messages" :key="messageKey(m)">
         <div v-if="newDay(i)" class="tw:flex tw:justify-center tw:my-8"><span class="tw:py-2 tw:px-10 tw:rounded-full tw:bg-bg/50 tw:text-muted tw:text-[11.5px]">{{ day(m.at) }}</span></div>
         <ChatMessageItem
           :m="m"
@@ -144,8 +147,11 @@ async function showMessage(room: string, seq: number): Promise<void> {
       </template>
       <!-- on their way: one's agent's answers written with no server — as its messages, greyed -->
       <template v-for="o in pending" :key="o.clientId">
-      <div v-if="o.agent" class="tw:opacity-70" title="Ответ ИИ ждёт связи с сервером — уйдёт следом за вопросом">
-        <ChatMessageItem :m="waitingMessage(o, { id: me, name: '' })" :me="me" :members="members" readonly first last />
+      <div v-if="o.agent">
+        <div class="tw:opacity-70" :title="o.failed ? undefined : 'Ответ ИИ ждёт связи с сервером — уйдёт следом за вопросом'">
+          <ChatMessageItem :m="waitingMessage(o, { id: me, name: '' })" :me="me" :members="members" readonly first last />
+        </div>
+        <ChatSendFailed v-if="o.failed" class="tw:mt-2" :why="o.failed" @retry="chat.retry(o)" @discard="chat.discard(o)" />
       </div>
       <div v-else class="tw:flex tw:flex-row-reverse tw:items-end tw:gap-6 tw:mt-2">
         <div class="tw:min-w-0 tw:max-w-[78%] tw:@max-[450px]/chatwall:max-w-full tw:py-6 tw:px-12 tw:rounded-[16px] tw:bg-accent/20" :class="o.failed ? 'tw:[box-shadow:inset_0_0_0_1px_var(--down)]' : 'tw:opacity-70'">
@@ -153,11 +159,7 @@ async function showMessage(room: string, seq: number): Promise<void> {
           <div class="tw:text-text tw:text-[13px] tw:leading-[1.45] tw:whitespace-pre-wrap tw:wrap-anywhere">{{ o.text }}</div>
         </div>
         <span class="tw:flex tw:flex-none tw:items-center tw:gap-2 tw:pb-1 tw:text-[10.5px]">
-          <template v-if="o.failed">
-            <span class="tw:max-w-160 tw:truncate tw:text-down-fg" :title="o.failed">{{ o.failed }}</span>
-            <button class="tw:inline-flex tw:items-center tw:justify-center tw:w-20 tw:h-20 tw:p-0 tw:border-0 tw:rounded-full tw:bg-transparent tw:text-muted tw:hover:text-text" title="Повторить" @click="chat.retry(o)"><Icon name="refresh" :size="12" /></button>
-            <button class="tw:inline-flex tw:items-center tw:justify-center tw:w-20 tw:h-20 tw:p-0 tw:border-0 tw:rounded-full tw:bg-transparent tw:text-muted tw:hover:text-text" title="Убрать" @click="chat.discard(o)"><Icon name="x" :size="12" /></button>
-          </template>
+          <ChatSendFailed v-if="o.failed" :why="o.failed" @retry="chat.retry(o)" @discard="chat.discard(o)" />
           <span v-else-if="!online" class="tw:inline-flex tw:items-center tw:gap-3 tw:text-dim" title="Отправится, когда будет связь с сервером"><Icon name="clock" :size="11" />ждёт связи</span>
           <span v-else class="tw:text-dim">отправляется…</span>
         </span>

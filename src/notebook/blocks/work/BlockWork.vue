@@ -228,7 +228,7 @@ const exportItems = computed<MenuItem[]>(() => rowsExportItems(() => navigator.c
           </tr>
           <tr v-for="it in d.items" :key="it.id" class="wk-row tw:group/wk-row tw:cursor-pointer" title="Открыть на таймлайне" @click="open(d.day, it.id)">
             <td class="c-kind tw:py-6 tw:px-8 tw:border-b tw:border-b-border tw:align-middle tw:group-hover/wk-row:bg-hover tw:w-[1%] tw:whitespace-nowrap">
-              <span class="ki tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-22 tw:h-22 tw:rounded-[5px] tw:mr-8 tw:align-middle" :style="{ color: kindOf(it.kind)?.color, background: `color-mix(in srgb, ${kindOf(it.kind)?.color ?? 'var(--muted)'} 16%, transparent)` }"><Icon :name="kindOf(it.kind)?.icon ?? 'tag'" :size="12" /></span>
+              <span class="ki tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-22 tw:h-22 tw:rounded-[5px] tw:mr-8 tw:align-middle tw:text-data" :style="{ '--c': kindOf(it.kind)?.color, background: `color-mix(in srgb, ${kindOf(it.kind)?.color ?? 'var(--muted)'} 16%, transparent)` }"><Icon :name="kindOf(it.kind)?.icon ?? 'tag'" :size="12" /></span>
               <span class="kl tw:text-text-2">{{ kindOf(it.kind)?.label ?? it.kind }}</span>
             </td>
             <td class="c-name tw:py-6 tw:px-8 tw:border-b tw:border-b-border tw:align-middle tw:group-hover/wk-row:bg-hover"><span class="tw:text-text">{{ it.label }}</span><code class="tw:ml-8 tw:py-0 tw:px-5 tw:rounded-[4px] tw:bg-panel-3 tw:text-text-2 tw:font-data tw:text-[0.85em]" v-if="it.task">{{ it.task }}</code></td>
@@ -243,7 +243,7 @@ const exportItems = computed<MenuItem[]>(() => rowsExportItems(() => navigator.c
         <section v-for="d in report.days" :key="d.day">
           <div v-if="multi" class="wk-day l tw:pt-10 tw:pr-8 tw:pb-6 tw:pl-8 tw:bg-transparent tw:border-b tw:border-b-border-2 tw:flex tw:justify-between"><span class="dn tw:text-text-hi tw:font-semibold tw:first-letter:uppercase">{{ dayTitle(d.day) }}</span><span class="dt tw:float-right tw:text-accent-fg tw:font-data tw:text-[12px]">{{ durText(d.total) }}</span></div>
           <div v-for="it in d.items" :key="it.id" class="wk-li tw:grid tw:grid-cols-[22px_minmax(0,1fr)_auto_auto] tw:items-center tw:gap-10 tw:py-5 tw:px-8 tw:rounded-[6px] tw:cursor-pointer tw:hover:bg-hover" title="Открыть на таймлайне" @click="open(d.day, it.id)">
-            <span class="ki tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-22 tw:h-22 tw:rounded-[5px]" :style="{ color: kindOf(it.kind)?.color, background: `color-mix(in srgb, ${kindOf(it.kind)?.color ?? 'var(--muted)'} 16%, transparent)` }"><Icon :name="kindOf(it.kind)?.icon ?? 'tag'" :size="12" /></span>
+            <span class="ki tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-22 tw:h-22 tw:rounded-[5px] tw:text-data" :style="{ '--c': kindOf(it.kind)?.color, background: `color-mix(in srgb, ${kindOf(it.kind)?.color ?? 'var(--muted)'} 16%, transparent)` }"><Icon :name="kindOf(it.kind)?.icon ?? 'tag'" :size="12" /></span>
             <span class="lt tw:overflow-hidden tw:text-text tw:text-ellipsis tw:whitespace-nowrap">{{ it.label }}<code class="tw:ml-8 tw:py-0 tw:px-5 tw:rounded-[4px] tw:bg-panel-3 tw:text-text-2 tw:font-data tw:text-[0.85em]" v-if="it.task">{{ it.task }}</code></span>
             <span class="lm tw:text-muted tw:text-[12px] tw:whitespace-nowrap">{{ kindOf(it.kind)?.label ?? it.kind }} · {{ clockText(it.start) }}–{{ clockText(it.end) }}</span>
             <b class="ld tw:min-w-70 tw:text-text-hi tw:font-data tw:text-[12.5px] tw:font-medium tw:text-right">{{ durText(it.end - it.start) }}</b>
@@ -254,7 +254,7 @@ const exportItems = computed<MenuItem[]>(() => rowsExportItems(() => navigator.c
       <div class="wk-tot tw:flex tw:flex-col tw:gap-6 tw:mt-6 tw:pt-10 tw:border-t tw:border-t-border-2">
         <div class="cap tw:text-muted tw:font-data tw:text-[10.5px] tw:tracking-[0.06em] tw:uppercase">Итого по типам</div>
         <div v-for="k in report.byKind" :key="k.kind" class="wk-kt tw:grid tw:grid-cols-[22px_minmax(120px,220px)_minmax(60px,1fr)_90px] tw:items-center tw:gap-10 tw:text-[0.92em]">
-          <span class="ki tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-22 tw:h-22 tw:rounded-[5px]" :style="{ color: kindOf(k.kind)?.color, background: `color-mix(in srgb, ${kindOf(k.kind)?.color ?? 'var(--muted)'} 16%, transparent)` }"><Icon :name="kindOf(k.kind)?.icon ?? 'tag'" :size="12" /></span>
+          <span class="ki tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-22 tw:h-22 tw:rounded-[5px] tw:text-data" :style="{ '--c': kindOf(k.kind)?.color, background: `color-mix(in srgb, ${kindOf(k.kind)?.color ?? 'var(--muted)'} 16%, transparent)` }"><Icon :name="kindOf(k.kind)?.icon ?? 'tag'" :size="12" /></span>
           <span class="kn tw:text-text">{{ kindOf(k.kind)?.label ?? k.kind }}<em class="tw:ml-6 tw:text-muted tw:text-[11px] tw:not-italic">{{ k.count }}</em></span>
           <span class="bar tw:h-6 tw:rounded-[3px] tw:bg-panel-3 tw:overflow-hidden"><i class="tw:block tw:h-full tw:rounded-[3px]" :style="{ width: `${(k.ms / maxKind) * 100}%`, background: kindOf(k.kind)?.color ?? 'var(--accent)' }"></i></span>
           <b class="tw:text-text-hi tw:font-data tw:text-[12.5px] tw:font-medium tw:text-right">{{ durText(k.ms) }}</b>

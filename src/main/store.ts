@@ -1,7 +1,7 @@
 import { app } from 'electron'
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { Db } from './db'
-import { readJsonFile, writeAtomic } from './fsAtomic'
+import { readJsonOrThrow, writeAtomic } from './fsAtomic'
 import { join } from 'node:path'
 import { DEFAULT_KINDS } from '../shared/kinds'
 import { DEFAULT_UI, mergeUi } from '../shared/ui'
@@ -55,7 +55,7 @@ export class Store {
     this.dropRemovedData()
     this.importJsonDays()
     this.numberTasks()
-    const raw = (readJsonFile<Settings>(this.settingsFile) ?? {}) as Settings & Record<string, unknown>
+    const raw = (readJsonOrThrow<Settings>(this.settingsFile) ?? {}) as Settings & Record<string, unknown>
     let hadLegacy = LEGACY_SETTINGS.some((k) => k in raw)
     for (const k of LEGACY_SETTINGS) delete raw[k]
     const jira = raw.jira as Record<string, unknown> | undefined
@@ -100,7 +100,7 @@ export class Store {
     const dir = join(this.root, 'days')
     if (!existsSync(dir)) return
     const files = readdirSync(dir).filter((f) => /^\d{4}-\d{2}-\d{2}\.json$/.test(f))
-    const days = files.map((f) => readJsonFile<DayData>(join(dir, f))).filter((d): d is DayData => !!d?.day)
+    const days = files.map((f) => readJsonOrThrow<DayData>(join(dir, f))).filter((d): d is DayData => !!d?.day)
     if (days.length) this.db.importDays(days)
     let backup = join(this.root, 'days-json-backup')
     for (let i = 2; existsSync(backup); i++) backup = join(this.root, `days-json-backup-${i}`)
@@ -287,10 +287,10 @@ export class Store {
   }
   /** The last own task number given out (meta.json) — numbers are never reused. */
   private lastTaskNo(): number {
-    return readJsonFile<{ lastTaskNo?: number }>(join(this.root, 'meta.json'))?.lastTaskNo ?? 0
+    return readJsonOrThrow<{ lastTaskNo?: number }>(join(this.root, 'meta.json'))?.lastTaskNo ?? 0
   }
   private setLastTaskNo(n: number): void {
-    writeAtomic(join(this.root, 'meta.json'), JSON.stringify({ ...readJsonFile<object>(join(this.root, 'meta.json')), lastTaskNo: n }, null, 2))
+    writeAtomic(join(this.root, 'meta.json'), JSON.stringify({ ...readJsonOrThrow<object>(join(this.root, 'meta.json')), lastTaskNo: n }, null, 2))
   }
 
   close(): void {

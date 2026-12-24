@@ -1,3 +1,4 @@
+import { clipText } from '../../shared/agent/clip'
 import { maskNoteText, SecretMask } from '../../shared/notebook/hiddenFields'
 import type { McpTool } from '../mcp'
 
@@ -15,6 +16,13 @@ export class ModelMask {
   /** A text as the AI reads it. */
   text(s: string): string {
     return this.secrets.text(maskNoteText(s))
+  }
+  /**
+   * A long text's part as the AI reads it (`clipText`), masked whole first: a hidden value on the border of two parts,
+   * or a block whose start is in the part before, would not be known by the part alone.
+   */
+  part(s: string, offset = 0): string {
+    return clipText(this.text(s), offset)
   }
   /** Tools whose answers (and errors) the AI reads masked. */
   tools(list: McpTool[]): McpTool[] {

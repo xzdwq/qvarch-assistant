@@ -1,3 +1,4 @@
+import { toRaw } from 'vue'
 import type { PwResult, PwTarget } from '../../../shared/api'
 import type { RunTrigger } from '../../../shared/cronJobs'
 import { formatNetwork } from '../../../shared/browser/networkThrottle'
@@ -10,7 +11,6 @@ import { tookText } from '../../engine/reportText'
 import { runApi } from '../../engine/runApi'
 import type { RunEnv } from '../../engine/runEnv'
 import { libsOf, runsSnapshot, type BlockItem } from '../../engine/runItems'
-import { loadedNoteRun } from '../../engine/runStore'
 import { LatestRuns, processRun, trackedRun } from '../../engine/trackedRun'
 import { checkLines, stepLines } from './modelReport'
 
@@ -25,8 +25,7 @@ function listenToProgress(): void {
   listening = true
   runApi().onPwProgress((runId, steps) => {
     const own = running.get(runId)
-    const i = runId.lastIndexOf('#')
-    const r = own ? own.env.runs[own.env.keyNow(own.key)] : loadedNoteRun(runId.slice(0, i))?.runs[runId.slice(i + 1)]
+    const r = own?.env.runs[own.env.keyNow(own.key)]
     if (r?.state === 'run') r.steps = steps
   })
 }
@@ -55,8 +54,9 @@ export const runner: BlockRunner = {
   run({ env, item, noteText, recheck }) {
     listenToProgress()
     const key = item.key
-    // (what its run before gave — a matrix keeps the values whose inputs did not change)
-    const before = env.runs[env.keyNow(key)]?.value
+    // (what its run before gave — a matrix keeps the values whose inputs did not change; raw: Vue's proxy cannot be
+    // sent to another process)
+    const before = toRaw(env.runs[env.keyNow(key)]?.value)
     const memo = Array.isArray(before) ? before : undefined
     // (the process is known by the block's slot: run again, the old one is stopped — «Перезапущено»)
     return trackedRun(latest, env, key, { state: 'run', at: Date.now(), steps: [] }, async ({ slot }) => {

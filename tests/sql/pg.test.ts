@@ -1,29 +1,17 @@
-import { rmSync } from 'node:fs'
-import { createServer } from 'node:net'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import EmbeddedPostgres from 'embedded-postgres'
 import pg from 'pg'
 import { readSchema, runSql } from '../../src/main/sql/engine'
 import { bindSql, erAround, guardSql, type DbConn } from '../../src/shared/sql'
 import { erCatalogOf, readEr } from '../../src/main/sql/erCatalog'
-import { testDir } from '../testTemp'
+import { TestPg } from '../testPg'
 
 /**
  * The PostgreSQL side against a real server (embedded, its own folder and port): read only by the server too, a lock
  * of another session not waited for, a query too long cancelled, «Стоп» cancelling it on the server — and no
  * connection of ours left behind after any of it.
  */
-/** A free port of its own each run (a server of a run killed midway may still hold the one before). */
 let PORT = 0
-const freePort = () =>
-  new Promise<number>((ok) => {
-    const s = createServer().listen(0, '127.0.0.1', () => {
-      const p = (s.address() as { port: number }).port
-      s.close(() => ok(p))
-    })
-  })
-let server: EmbeddedPostgres
-let dir: string
+const server = new TestPg()
 let admin: pg.Client
 const conn = (over: Partial<DbConn> = {}): DbConn => ({ id: 't', name: 't', kind: 'pg', host: '127.0.0.1', port: PORT, database: 'qa', user: 'postgres', password: 'pw', ...over })
 /** Our sessions on the server now (application_name «qvarch»). */
@@ -35,13 +23,8 @@ const noneLeft = async () => {
 }
 
 beforeAll(async () => {
-  PORT = await freePort()
-  dir = testDir('pg-')
-  server = new EmbeddedPostgres({ databaseDir: dir, user: 'postgres', password: 'pw', port: PORT, persistent: false, onLog: () => undefined, onError: () => undefined, // (no I/O worker processes: on Windows they outlive the server's stop)
-    postgresFlags: ['-c', 'io_method=sync'] })
-  await server.initialise()
   await server.start()
-  await server.createDatabase('qa')
+  PORT = server.port
   admin = new pg.Client({ host: '127.0.0.1', port: PORT, database: 'qa', user: 'postgres', password: 'pw', application_name: 'admin' })
   await admin.connect()
   await admin.query('create table items (id int primary key, name text, cat int)')
@@ -53,13 +36,8 @@ beforeAll(async () => {
 }, 180_000)
 afterAll(async () => {
   await admin?.end().catch(() => undefined)
-  await server?.stop().catch(() => undefined)
-  try {
-    rmSync(dir, { recursive: true, force: true })
-  } catch {
-    // (the server's files may still be held a moment)
-  }
-}, 60_000)
+  await server.stop()
+}, 120_000)
 
 describe('PostgreSQL: read, safely', () => {
   it('rows read up to the limit, the rest not fetched; the connection closed', async () => {

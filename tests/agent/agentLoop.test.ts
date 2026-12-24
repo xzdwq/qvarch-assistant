@@ -44,6 +44,20 @@ describe('agent loop: stopped', () => {
   })
 })
 
+describe('agent loop: stopped while the model thinks', () => {
+  it('what it had said before stays; an error of its own is still an error', async () => {
+    const ac = new AbortController()
+    const first: ModelStep = { text: 'нашёл три места', calls: [call('a')] }
+    const session = (second: () => Promise<ModelStep>): ModelSession => {
+      let i = 0
+      return { step: () => (i++ ? second() : Promise.resolve(first)), answer: () => undefined }
+    }
+    const stopped = await runAgentLoop({ session: session(async () => (ac.abort(), Promise.reject(new Error('aborted')))), signal: ac.signal, callTool: async () => 'ok' })
+    expect(stopped).toMatchObject({ text: 'нашёл три места', note: 'Остановлено' })
+    await expect(runAgentLoop({ session: session(() => Promise.reject(new Error('сеть'))), signal: new AbortController().signal, callTool: async () => 'ok' })).rejects.toThrow('сеть')
+  })
+})
+
 describe('agent loop: told anew before each answer', () => {
   it("adds what is new to the step's last result; nothing new — the results as they are", async () => {
     const s = fakeSession([

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { newFolder, newRequest, type HttpFolder, type HttpKV, type HttpNode } from '../../src/shared/http'
 import {
+  changedVars,
   cloneWithNewIds,
   HTTP_COPY_FORMATS,
+  importInto,
   jsonBodyError,
   methodShort,
   moveNode,
@@ -81,6 +83,20 @@ describe('http: the request', () => {
     const rows: HttpKV[] = [{ on: true, key: 'token', value: 'old' }, { on: true, key: '', value: '' }]
     takeRunVars(rows, { token: 'new', id: '7' })
     expect(rows.map((r) => `${r.key}=${r.value}`)).toEqual(['token=new', 'id=7', '='])
+  })
+  it('a run\'s variables: into the row requests take the value from, still secret; no empty row — at the end', () => {
+    const rows: HttpKV[] = [{ on: false, key: 'token', value: 'off' }, { on: true, key: 'token', value: 'old', secret: true }]
+    expect(takeRunVars(rows, { token: 'new', id: '7' })).toBe(true)
+    expect(rows).toEqual([{ on: false, key: 'token', value: 'off' }, { on: true, key: 'token', value: 'new', secret: true }, { on: true, key: 'id', value: '7' }])
+    expect(takeRunVars(rows, { token: 'new' })).toBe(false)
+  })
+  it('what a run changed: the new and the changed ones only', () => {
+    expect(changedVars({ a: '1', b: '2' }, { a: '1', b: '3', c: '', constructor: 'x' })).toEqual({ b: '3', c: '', constructor: 'x' })
+  })
+  it('requests brought in: an empty value never wipes a typed one; the row that is on takes the new one', () => {
+    const doc = { items: [] as HttpNode[], vars: [{ on: true, key: 'token', value: 'typed' }, { on: false, key: 'host', value: 'x' }, { on: true, key: 'host', value: 'old' }] as HttpKV[] }
+    importInto(doc, undefined, [{ on: true, key: 'token', value: '', secret: true }, { on: true, key: 'host', value: 'new' }, { on: true, key: 'pass', value: '' }])
+    expect(doc.vars).toEqual([{ on: true, key: 'token', value: 'typed', secret: true }, { on: false, key: 'host', value: 'x' }, { on: true, key: 'host', value: 'new' }, { on: true, key: 'pass', value: '' }])
   })
   it('copied as «Весь запрос» reads back; anything else does not', () => {
     const r = newRequest('x')

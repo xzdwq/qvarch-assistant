@@ -47,11 +47,14 @@ export async function askPage<O extends PageAgentOp>(wc: WebContents, cmd: Extra
  * action: all of it put back.
  */
 export class AgentSession {
+  /** The actions going on in each page (several at once share the protocol and the throttling: the last one puts them back). */
+  private static readonly going = new WeakMap<WebContents, { count: number; throttling: boolean }>()
+  /** The page acted in — this very one, whatever becomes of its tab meanwhile (closed, its page made anew). */
+  readonly wc: WebContents
   private dbg?: Electron.Debugger
   private inflight = new Map<string, number>()
   private netAt = Date.now()
   private stopNet?: () => void
-  private readonly throttling: boolean
   /** The page went to another document meanwhile (a link followed, a form sent). */
   navigated = false
   private readonly onNav = (d: { isMainFrame: boolean; isSameDocument: boolean }) => {
@@ -62,10 +65,10 @@ export class AgentSession {
     private readonly host: BrowserHost,
     readonly tab: Tab,
   ) {
-    this.throttling = this.wc.getBackgroundThrottling()
-  }
-  get wc(): WebContents {
-    return this.tab.view.webContents
+    this.wc = tab.view.webContents
+    const going = AgentSession.going.get(this.wc) ?? { count: 0, throttling: this.wc.getBackgroundThrottling() }
+    going.count++
+    AgentSession.going.set(this.wc, going)
   }
 
   static async open(host: BrowserHost, tab: Tab): Promise<AgentSession> {
@@ -84,21 +87,33 @@ export class AgentSession {
       await this.host.cdp.networkOn(this.tab, 'agent')
     } catch {
       // the page's DevTools hold the protocol: Electron's input, the page's own quiet only
-      if (this.tab.dbg.has('agent')) this.host.cdp.drop(this.tab, 'agent')
+      if (this.pageThere() && this.tab.dbg.has('agent') && this.goingHere() === 1) this.host.cdp.drop(this.tab, 'agent')
       this.stopNet?.()
       this.stopNet = undefined
       this.dbg = undefined
     }
   }
+  /** Its page is there and still its tab's. */
+  private pageThere(): boolean {
+    return !this.wc.isDestroyed() && !this.tab.asleep && this.tab.view.webContents === this.wc
+  }
+  private goingHere(): number {
+    return AgentSession.going.get(this.wc)?.count ?? 0
+  }
   async close(): Promise<void> {
+    // (the listeners first: they go however the page is — it may have been closed meanwhile)
+    this.stopNet?.()
     this.wc.off('did-start-navigation', this.onNav)
-    if (this.wc.isDestroyed()) return
-    if (this.dbg) {
-      await this.dbg.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: false }).catch(() => undefined)
-      this.stopNet?.()
-      this.host.cdp.drop(this.tab, 'agent')
-    }
-    this.wc.setBackgroundThrottling(this.throttling)
+    const going = AgentSession.going.get(this.wc)
+    if (going) going.count--
+    // (another action goes on in the page: what they share is put back by the last one)
+    if (this.goingHere() || !this.pageThere()) return
+    if (this.dbg) await this.dbg.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: false }).catch(() => undefined)
+    // (begun or gone while the page answered)
+    if (this.goingHere() || !this.pageThere()) return
+    AgentSession.going.delete(this.wc)
+    if (this.tab.dbg.has('agent')) this.host.cdp.drop(this.tab, 'agent')
+    if (going) this.wc.setBackgroundThrottling(going.throttling)
   }
 
   /** The page's requests the answer may come by: started — going, finished or failed — done. */
@@ -129,6 +144,7 @@ export class AgentSession {
   }
 
   ask<O extends PageAgentOp>(cmd: Extract<PageAgentCmd, { op: O }>, ms?: number): Promise<PageAgentAnswers[O]> {
+    if (this.wc.isDestroyed()) return Promise.reject(new Error('Вкладка закрылась во время действия — список: browser_tabs'))
     return askPage(this.wc, cmd, ms)
   }
 

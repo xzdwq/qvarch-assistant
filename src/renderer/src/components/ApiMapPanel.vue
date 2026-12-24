@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useDraft } from '../lib/drafts'
+import { latestLoad } from '@shared/latestLoad'
 import { urlHost } from '@shared/url'
 import { avgMs, compareSpec, errCount, searchMatch, searchText, searchWords, statusLine, type ApiEndpoint } from '@shared/apiMap'
 import type { ApiOp, ApiSpec } from '@shared/openapi'
@@ -60,19 +61,14 @@ const hostOptions = computed(() => {
   return l
 })
 const list = shallowRef<ApiEndpoint[]>([])
-let busy = false
-async function load(): Promise<void> {
-  if (busy) return
-  busy = true
-  try {
-    const next = host.value ? await window.qa.browser('apiMapList', host.value) : []
-    const sig = (l: ApiEndpoint[]) => l.map((e) => `${e.key}|${e.count}|${e.last}`).join('\n')
-    if (sig(next) !== sig(list.value)) list.value = next
-  } finally {
-    busy = false
-  }
-}
-watch(host, load, { immediate: true })
+const sig = (l: ApiEndpoint[]) => l.map((e) => `${e.key}|${e.count}|${e.last}`).join('\n')
+const load = latestLoad<string, ApiEndpoint[]>({
+  key: () => host.value,
+  read: async (h) => (h ? window.qa.browser('apiMapList', h) : []),
+  take: (next) => sig(next) !== sig(list.value) && (list.value = next),
+})
+// (another site's list gone at once: shown — or put into a note — under this one's name it would be wrong)
+watch(host, () => ((list.value = []), void load()), { immediate: true })
 // news of the map: the list read again at most every 3 s (a page sends dozens of requests a second; the list is big)
 let tickTimer: ReturnType<typeof setTimeout> | undefined
 watch(apiMapTick, () => (tickTimer ??= setTimeout(() => ((tickTimer = undefined), void load()), 3000)))
@@ -182,7 +178,7 @@ const setWatching = (on: boolean) => window.qa.browser('checkSet', { on })
       <button class="primary tw:flex-none tw:[.am-seg_button+&]:border-l tw:[.am-seg_button+&]:border-l-border-2 tw:hover:enabled:border-accent-hi" @click="setWatching(true)">Включить</button>
     </p>
     <div class="am-top tw:flex tw:items-center tw:gap-6 tw:min-w-0">
-      <select class="tw:min-w-0 tw:max-w-full tw:flex-[0_1_auto] tw:h-26 tw:py-0 tw:px-6 tw:border tw:border-border tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit]" v-model="host" :disabled="!hostOptions.length" title="Сайт">
+      <select class="tw:min-w-0 tw:max-w-full tw:flex-[0_1_auto] tw:h-26 tw:py-0 tw:px-6 tw:border tw:border-line-field tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit]" v-model="host" :disabled="!hostOptions.length" title="Сайт">
         <option v-if="!hostOptions.length" value="">сайтов пока нет</option>
         <option v-for="h in hostOptions" :key="h.host" :value="h.host">{{ h.host }} · {{ h.n }}</option>
       </select>
@@ -223,7 +219,7 @@ const setWatching = (on: boolean) => window.qa.browser('checkSet', { on })
     </div>
     <div class="am-q tw:flex tw:items-center tw:gap-6 tw:min-w-0">
       <label class="tw:flex tw:flex-1 tw:items-center tw:gap-6 tw:min-w-0 tw:pl-6 tw:border tw:border-border tw:rounded-[4px] tw:bg-field tw:text-muted"><Icon name="search" :size="12" /><input class="tw:h-26 tw:py-0 tw:px-6 tw:rounded-[4px] tw:text-text tw:[font:inherit] tw:flex-1 tw:min-w-0 tw:border-0 tw:bg-transparent" v-model="qIn" placeholder="Путь или адрес целиком, поле, код ответа…" title="Можно вставить адрес запроса целиком — id в нём сведутся к :id. Несколько слов — должны найтись все" spellcheck="false" /></label>
-      <select class="tw:h-26 tw:py-0 tw:px-6 tw:border tw:border-border tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit]" v-model="sort" title="Порядок">
+      <select class="tw:h-26 tw:py-0 tw:px-6 tw:border tw:border-line-field tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit]" v-model="sort" title="Порядок">
         <option v-for="s in SORTS" :key="s.id" :value="s.id">{{ s.label }}</option>
       </select>
     </div>

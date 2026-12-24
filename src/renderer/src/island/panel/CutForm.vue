@@ -57,13 +57,13 @@ const { kind, label, saving, cutTasks, cutParsed, detectedCalls, pickKind, useCa
     </div>
 
     <div class="actions tw:flex tw:gap-8 tw:items-stretch">
-      <button class="apply tw:[.seg2_&]:border-0 tw:[.seg2_&]:rounded-none tw:[.seg2_&]:py-3 tw:[.seg2_&]:px-8 tw:[.seg2_&]:text-[11px] tw:[.seg2_&]:bg-transparent tw:flex-none tw:flex tw:items-center tw:justify-center tw:w-46 tw:rounded-[4px] tw:bg-up tw:border tw:border-up tw:text-text-hi tw:[&&]:hover:enabled:bg-up tw:hover:enabled:not-[.seg2_&]:border-border-3" title="Применить (Enter)" :disabled="saving" @click="cut()"><Icon name="check" :size="20" :stroke="2.6" /></button>
-      <div class="kseg tw:flex-1 tw:min-w-0 tw:flex tw:border tw:border-white/12 tw:rounded-[4px] tw:overflow-hidden">
-        <button class="tw:[.seg2_&]:[&.on]:not-hover:bg-accent tw:flex-[1_1_0] tw:min-w-0 tw:flex tw:flex-col tw:items-center tw:gap-3 tw:pt-6 tw:pr-4 tw:pb-5 tw:pl-4 tw:border-0 tw:rounded-none tw:[&&]:border-l tw:[&&]:border-l-white/8 tw:bg-white/2 tw:text-[11px] tw:text-text-2 tw:[&&]:first:border-l-0 tw:hover:bg-white/7 tw:[&.on]:text-text-hi"
+      <button class="apply tw:[.seg2_&]:border-0 tw:[.seg2_&]:rounded-none tw:[.seg2_&]:py-3 tw:[.seg2_&]:px-8 tw:[.seg2_&]:text-[11px] tw:[.seg2_&]:bg-transparent tw:flex-none tw:flex tw:items-center tw:justify-center tw:w-46 tw:rounded-[4px] tw:bg-up tw:border tw:border-up tw:text-on-up tw:[&&]:hover:enabled:bg-up tw:hover:enabled:not-[.seg2_&]:border-border-3" title="Применить (Enter)" :disabled="saving" @click="cut()"><Icon name="check" :size="20" :stroke="2.6" /></button>
+      <div class="kseg tw:flex-1 tw:min-w-0 tw:flex tw:border tw:border-wash/12 tw:rounded-[4px] tw:overflow-hidden">
+        <button class="tw:[.seg2_&]:[&.on]:not-hover:bg-accent tw:flex-[1_1_0] tw:min-w-0 tw:flex tw:flex-col tw:items-center tw:gap-3 tw:pt-6 tw:pr-4 tw:pb-5 tw:pl-4 tw:border-0 tw:rounded-none tw:[&&]:border-l tw:[&&]:border-l-wash/8 tw:bg-wash/2 tw:text-[11px] tw:text-text-2 tw:[&&]:first:border-l-0 tw:hover:bg-wash/7 tw:[&.on]:text-on-data"
           v-for="k in shownKinds"
           :key="k.id"
           :class="{ on: kind === k.id }"
-          :style="kind === k.id ? { background: k.color } : {}"
+          :style="kind === k.id ? { '--c': k.color, background: 'var(--c)' } : {}"
           :title="k.label"
           @click="pickKind(k.id)"
         >

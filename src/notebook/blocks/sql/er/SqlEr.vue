@@ -65,7 +65,7 @@ const shown = computed<Edge<ErEdgeData>[]>(() => {
   const any = l.lines.size > 0
   return er.edges.value.map((e) => {
     const on = l.lines.has(e.id)
-    const color = on ? cssColor('--accent') : cssColor(`--er-type-${e.data!.kind}`)
+    const color = on ? 'var(--accent-edge)' : cssColor(`--er-type-${e.data!.kind}`)
     return {
       ...e,
       animated: on && l.moving,

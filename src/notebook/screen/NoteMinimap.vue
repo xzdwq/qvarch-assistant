@@ -2,14 +2,15 @@
 /**
  * A note's minimap beside its text (as in a code editor): the document drawn small, the visible part as a slider.
  * A click puts the view there, a drag moves it, the wheel scrolls the note. Painted again when the text, its
- * heights, the scroll or the size change (one frame at most).
+ * heights, the scroll, the size or the theme change (one frame at most).
  */
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { EditorView } from '@codemirror/view'
 import { MINIMAP_SCALE, sliderOf, viewTopForSlider, type MinimapGeometry } from '@shared/notebook/minimap'
 import { onViewChange } from '../editor/minimap/minimapFeed'
 import { paintMinimap } from '../editor/minimap/paintMinimap'
 import { cssZoomOf, pointIn } from '@renderer/lib/cssZoom'
+import { themeVersion } from '@renderer/lib/themeSignal'
 
 const props = defineProps<{
   view: EditorView
@@ -74,6 +75,7 @@ function setHot(on: boolean): void {
   schedule()
 }
 
+watch(themeVersion, schedule)
 let unfeed = () => {}
 const sized = new ResizeObserver(schedule)
 onMounted(() => {

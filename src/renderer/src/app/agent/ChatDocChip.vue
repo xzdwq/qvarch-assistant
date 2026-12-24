@@ -74,7 +74,7 @@ function make(): void {
   })
 }
 const rowCls = 'tw:flex tw:items-center tw:gap-6 tw:min-w-0 tw:h-26 tw:pl-6 tw:pr-2 tw:rounded-r2 tw:text-[12.5px] tw:hover:bg-hover'
-const xCls = 'tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-20 tw:h-20 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-dim tw:hover:bg-white/10 tw:hover:text-text'
+const xCls = 'tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-20 tw:h-20 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-dim tw:hover:bg-wash/10 tw:hover:text-text'
 </script>
 
 <template>
@@ -83,7 +83,7 @@ const xCls = 'tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w
       <Icon name="note" :size="11" /><span v-if="count" class="tw:min-w-0 tw:truncate tw:@max-[420px]:hidden">{{ label }}</span>
     </button>
   </span>
-  <Popover v-model:open="open" :anchor="btn" :width="300" class="tw:fixed tw:z-5000 tw:p-5 tw:rounded-[4px] tw:border tw:border-white/10 tw:bg-panel-2 tw:[box-shadow:var(--shadow-menu)] tw:flex tw:flex-col" @pointerdown.stop>
+  <Popover v-model:open="open" :anchor="btn" :width="300" class="tw:fixed tw:z-5000 tw:p-5 tw:rounded-[4px] tw:border tw:border-wash/10 tw:bg-panel-2 tw:[box-shadow:var(--shadow-menu)] tw:flex tw:flex-col" @pointerdown.stop>
     <template v-if="count">
       <div class="tw:px-6 tw:pt-2 tw:pb-4 tw:text-dim tw:text-[11px]">Документы чата</div>
       <div v-if="bound.home" :class="rowCls" :title="`${bound.home} — чат создан в этой заметке: ИИ работает в ней, откуда бы ни писали`">
@@ -98,7 +98,7 @@ const xCls = 'tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w
         <Icon name="folder" :size="13" class="tw:flex-none" /><span class="tw:flex-1 tw:min-w-0 tw:truncate">{{ folderName(f) }}</span>
         <button :class="xCls" title="Отвязать папку" @click="unbindFolder(room.id, f)"><Icon name="x" :size="11" /></button>
       </div>
-      <div class="tw:h-1 tw:my-4 tw:mx-6 tw:bg-white/8"></div>
+      <div class="tw:h-1 tw:my-4 tw:mx-6 tw:bg-wash/8"></div>
     </template>
     <button :class="item" @click="make"><Icon name="filePlus" :size="13" />Создать документ чата</button>
     <div class="tw:px-6 tw:py-4"><SuggestInput v-model="picking" :options="options" placeholder="Привязать заметку или папку…" @commit="pick" @cancel="open = false" /></div>

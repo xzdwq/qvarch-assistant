@@ -2,14 +2,18 @@ import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { safeStorage } from 'electron'
 import { readJsonFile, writeJsonAtomic } from '../fsAtomic'
-import { cleanSessionInput, type SshSession, type SshSessionInput } from '../../shared/ssh/sessions'
+import { cleanLastUse, type LastUse } from '../../shared/ssh/lastUse'
+import { cleanSessionInput, type SshSession, type SshSessionFields, type SshSessionInput } from '../../shared/ssh/sessions'
+import { SECRET_KINDS, type SecretKind } from '../../shared/ssh/signIn'
 
-/** A session as kept on disk: its fields and its password encrypted by Windows (base64), if one is kept. */
-type Stored = Omit<SshSession, 'hasPassword'> & { secret?: string }
+/** Where each secret is kept in the file: encrypted by Windows (base64). */
+const SECRET_FIELD = { password: 'secret', passphrase: 'keySecret' } as const satisfies Record<SecretKind, string>
+/** A session as kept on disk: its fields, the secrets kept, when it was last worked on. */
+type Stored = SshSessionFields & { secret?: string; keySecret?: string; lastUse?: LastUse }
 
 /**
- * The saved SSH sessions in data/ssh-sessions.json. Passwords are encrypted by Windows for this user (safeStorage);
- * they leave this class only to connect — the window gets `hasPassword`.
+ * The saved SSH sessions in data/ssh-sessions.json. Passwords and keys' passphrases are encrypted by Windows for this
+ * user (safeStorage); they leave this class only to connect — the window gets whether one is kept.
  */
 export class SshSessionStore {
   private readonly file: string
@@ -20,8 +24,15 @@ export class SshSessionStore {
     const raw = readJsonFile<{ sessions?: unknown[] }>(this.file)?.sessions ?? []
     this.list = raw.flatMap((x) => {
       const c = cleanSessionInput(x)
-      const secret = (x as { secret?: unknown }).secret
-      return c.ok && c.session.id ? [{ ...withoutPassword(c.session), ...(typeof secret === 'string' && secret ? { secret } : {}) }] : []
+      if (!c.ok || !c.session.id) return []
+      const kept = x as Record<string, unknown>
+      const s: Stored = withoutSecrets(c.session)
+      for (const kind of SECRET_KINDS) {
+        const v = kept[SECRET_FIELD[kind]]
+        if (typeof v === 'string' && v) s[SECRET_FIELD[kind]] = v
+      }
+      const lastUse = cleanLastUse(kept.lastUse)
+      return [lastUse ? { ...s, lastUse } : s]
     })
   }
 
@@ -32,15 +43,23 @@ export class SshSessionStore {
     const s = this.list.find((x) => x.id === id)
     return s && shown(s)
   }
-  /** A session saved: a new id for a new one; its password kept, replaced or forgotten as sent. */
+  /**
+   * A session saved: a new id for a new one; its secrets kept, replaced or forgotten as sent (another key file — the
+   * old one's passphrase goes); when it was last worked on stays.
+   */
   save(input: SshSessionInput): SshSession {
     const c = cleanSessionInput(input)
     if (!c.ok) throw new Error(c.error)
-    const { password, ...fields } = c.session
+    const fields = withoutSecrets(c.session)
     const was = this.list.find((x) => x.id === fields.id)
     const next: Stored = { ...fields, id: was ? was.id : randomUUID() }
-    const secret = password === undefined ? was?.secret : password ? encrypt(password) : undefined
-    if (secret) next.secret = secret
+    for (const kind of SECRET_KINDS) {
+      const typed = c.session[kind]
+      const stays = kind === 'password' || was?.keyFile === fields.keyFile
+      const secret = typed === undefined ? (stays ? was?.[SECRET_FIELD[kind]] : undefined) : typed ? encrypt(typed) : undefined
+      if (secret) next[SECRET_FIELD[kind]] = secret
+    }
+    if (was?.lastUse) next.lastUse = was.lastUse
     this.list = was ? this.list.map((x) => (x === was ? next : x)) : [...this.list, next]
     this.write()
     return shown(next)
@@ -49,9 +68,9 @@ export class SshSessionStore {
     this.list = this.list.filter((x) => x.id !== id)
     this.write()
   }
-  /** The session's kept password (none, or it cannot be read on this computer — undefined). */
-  password(id: string): string | undefined {
-    const secret = this.list.find((x) => x.id === id)?.secret
+  /** The session's kept secret (none, or it cannot be read on this computer — undefined). */
+  secret(id: string, kind: SecretKind): string | undefined {
+    const secret = this.list.find((x) => x.id === id)?.[SECRET_FIELD[kind]]
     if (!secret || !safeStorage.isEncryptionAvailable()) return undefined
     try {
       return safeStorage.decryptString(Buffer.from(secret, 'base64'))
@@ -59,11 +78,20 @@ export class SshSessionStore {
       return undefined
     }
   }
-  /** A password kept for a session (one that worked). */
-  keepPassword(id: string, password: string): void {
+  /** A secret kept for a session (one that worked). */
+  keepSecret(id: string, kind: SecretKind, value: string): void {
     const s = this.list.find((x) => x.id === id)
     if (!s) return
-    s.secret = encrypt(password)
+    s[SECRET_FIELD[kind]] = encrypt(value)
+    this.write()
+  }
+  lastUse(id: string): LastUse | undefined {
+    return this.list.find((x) => x.id === id)?.lastUse
+  }
+  keepLastUse(id: string, use: LastUse): void {
+    const s = this.list.find((x) => x.id === id)
+    if (!s) return
+    s.lastUse = use
     this.write()
   }
   private write(): void {
@@ -71,13 +99,13 @@ export class SshSessionStore {
   }
 }
 
-function withoutPassword(s: SshSessionInput): Omit<SshSession, 'hasPassword'> {
-  const { password: _password, ...rest } = s
+function withoutSecrets(s: SshSessionInput): SshSessionFields {
+  const { password: _password, passphrase: _passphrase, ...rest } = s
   return rest
 }
 function shown(s: Stored): SshSession {
-  const { secret, ...rest } = s
-  return { ...rest, hasPassword: !!secret }
+  const { secret, keySecret, ...rest } = s
+  return { ...rest, hasPassword: !!secret, hasPassphrase: !!keySecret }
 }
 /** A password encrypted by Windows (base64); encryption not there — refused (a password is never kept in the clear). */
 function encrypt(password: string): string {

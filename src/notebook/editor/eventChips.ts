@@ -74,6 +74,9 @@ export class EventChip extends WidgetType {
   ) {
     super()
   }
+  get saysText(): string {
+    return this.text
+  }
   eq(o: EventChip): boolean {
     return o.stamp === this.stamp && o.text === this.text && JSON.stringify(o.link) === JSON.stringify(this.link)
   }
@@ -89,7 +92,7 @@ export class EventChip extends WidgetType {
       return e
     }
     const ic = document.createElement('span')
-    ic.className = 'cm-ev-ic'
+    ic.className = 'cm-ev-ic tw:text-data'
     box.append(ic)
     const l = this.link
     const path = view.state.facet(editorHost).notePath()
@@ -142,7 +145,7 @@ export class EventChip extends WidgetType {
     if (e.created) box.append(part('cm-ev-c', `созд. ${shortDate(e.created)}`, `Создано ${new Date(e.created).toLocaleString('ru-RU')}`))
     // its attributes: each value's letters in its attribute's colour
     for (const c of attrChips(attrDefs.value, e.attrs)) {
-      const a = part('cm-ev-a', c.short, `${c.name}: ${c.value}`)
+      const a = part('cm-ev-a tw:text-on-data', c.short, `${c.name}: ${c.value}`)
       a.style.setProperty('--attr', c.color)
       box.append(a)
     }

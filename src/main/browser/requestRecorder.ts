@@ -11,6 +11,8 @@ interface Pending {
   started: number
   hasPostData?: boolean
 }
+/** How a request ended: its size, or what went wrong. */
+type RecEnd = Pick<RecFull, 'size' | 'error'>
 
 /**
  * The recording of the requests the pages send: it listens to them over the DevTools protocol — only XHR / fetch
@@ -106,19 +108,23 @@ export class RequestRecorder {
       item.mimeType = r.mimeType
       this.changed()
     },
-    'Network.loadingFinished': (tab, id, p) => this.ended(tab, id, p, true, (item) => (item.size = Number(p.encodedDataLength ?? 0))),
-    'Network.loadingFailed': (tab, id, p) => this.ended(tab, id, p, false, (item) => (item.error = String(p.errorText ?? 'ошибка'))),
+    'Network.loadingFinished': (tab, id, p) => this.ended(tab, id, p, { size: Number(p.encodedDataLength ?? 0) }),
+    'Network.loadingFailed': (tab, id, p) => this.ended(tab, id, p, { error: String(p.errorText ?? 'ошибка') }),
   }
-  /** A request listed done (`loaded`) or failed: its time, what `fill` says; its bodies taken (the sent one — only when it loaded). */
-  private ended(tab: Tab, id: string, p: Record<string, unknown>, loaded: boolean, fill: (item: RecFull) => void): void {
+  /**
+   * A request listed done (its size) or failed (its error): its bodies taken (the sent one — only when it loaded), and
+   * only then its end told — the window reads an opened request again when its line in the list changes.
+   */
+  private ended(tab: Tab, id: string, p: Record<string, unknown>, end: RecEnd): void {
     const pend = this.pending.get(id)
     if (!pend) return
-    const item = pend.item
     this.pending.delete(id)
-    item.ms = Date.now() - pend.started
-    fill(item)
-    void this.takeBodies(tab, String(p.requestId), item, pend.hasPostData && loaded)
-    this.changed()
+    const ms = Date.now() - pend.started
+    const told = () => {
+      Object.assign(pend.item, end, { ms })
+      this.changed()
+    }
+    void this.takeBodies(tab, String(p.requestId), pend.item, end, pend.hasPostData && end.error === undefined).then(told, told)
   }
   /** A request sent: listed if it is one recorded (XHR / fetch, a document if asked; http only). */
   private onRequest(tab: Tab, id: string, p: Record<string, unknown>): void {
@@ -153,7 +159,7 @@ export class RequestRecorder {
     this.changed()
   }
   /** The body sent (when the event did not carry it) and the answer's text (JSON, text — not files). */
-  private async takeBodies(tab: Tab, reqId: string, item: RecFull, needPost?: boolean): Promise<void> {
+  private async takeBodies(tab: Tab, reqId: string, item: RecFull, end: RecEnd, needPost?: boolean): Promise<void> {
     const d = tab.view.webContents.debugger
     if (!d.isAttached()) return
     try {
@@ -161,8 +167,8 @@ export class RequestRecorder {
     } catch {
       // a file upload — not kept
     }
-    if (item.error || !/json|text|xml|javascript|html|graphql|x-www-form-urlencoded/i.test(item.mimeType ?? '')) return
-    if ((item.size ?? 0) > MAX_BODY * 4) return
+    if (end.error !== undefined || !/json|text|xml|javascript|html|graphql|x-www-form-urlencoded/i.test(item.mimeType ?? '')) return
+    if ((end.size ?? 0) > MAX_BODY * 4) return
     try {
       const r = (await d.sendCommand('Network.getResponseBody', { requestId: reqId })) as { body: string; base64Encoded: boolean }
       const text = r.base64Encoded ? Buffer.from(r.body, 'base64').toString('utf8') : r.body

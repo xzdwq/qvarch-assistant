@@ -27,7 +27,7 @@ export const httpOps = {
     pickHttp(req.id)
     const out = await window.qa.httpRun(req, doc)
     results.set(req.id, out)
-    await withHttpDoc((d) => takeRunVars(d.vars, out.vars), true)
+    if (Object.keys(out.vars).length) await withHttpDoc((d) => takeRunVars(d.vars, out.vars), true)
     return httpRunText(out)
   },
 } satisfies Record<string, (a: Record<string, unknown>) => Promise<string>>

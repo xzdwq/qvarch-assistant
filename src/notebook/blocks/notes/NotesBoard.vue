@@ -46,7 +46,7 @@ const facts = (n: QueryNote) =>
     <div
       v-for="l in lanes"
       :key="l.value"
-      class="tw:flex tw:flex-col tw:flex-none tw:gap-6 tw:w-220 tw:max-h-520 tw:p-6 tw:rounded-r3 tw:bg-white/4 tw:[&.over]:bg-accent/10 tw:[&.over]:outline tw:[&.over]:outline-accent-line"
+      class="tw:flex tw:flex-col tw:flex-none tw:gap-6 tw:w-220 tw:max-h-520 tw:p-6 tw:rounded-r3 tw:bg-wash/4 tw:[&.over]:bg-accent/10 tw:[&.over]:outline tw:[&.over]:outline-accent-line"
       :class="{ over: over === l.value }"
       @dragover="enter($event, l.value)"
       @dragleave="over === l.value && (over = undefined)"
@@ -56,7 +56,7 @@ const facts = (n: QueryNote) =>
         <span class="tw:min-w-0 tw:truncate tw:text-text tw:text-[12px] tw:font-semibold" :class="{ 'tw:text-muted tw:font-normal': !l.value }">{{ l.value || 'Без значения' }}</span>
         <span class="tw:flex-none tw:text-muted tw:font-data tw:text-[11px]">{{ l.notes.length }}</span>
         <span class="tw:flex-1"></span>
-        <button class="tw:inline-flex tw:items-center tw:justify-center tw:w-20 tw:h-20 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:bg-hover tw:hover:text-text" :title="`Новая заметка: ${group} = ${l.value || 'пусто'}`" @mousedown.prevent @click="emit('add', l.value)"><Icon name="plus" :size="12" /></button>
+        <button class="nb-edit tw:inline-flex tw:items-center tw:justify-center tw:w-20 tw:h-20 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:bg-hover tw:hover:text-text" :title="`Новая заметка: ${group} = ${l.value || 'пусто'}`" @mousedown.prevent @click="emit('add', l.value)"><Icon name="plus" :size="12" /></button>
       </div>
       <div class="tw:flex tw:flex-col tw:gap-6 tw:min-h-30 tw:overflow-y-auto">
         <a

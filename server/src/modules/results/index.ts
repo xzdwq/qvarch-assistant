@@ -74,6 +74,9 @@ export const resultsModule: ModuleFactory = (ctx) => {
       const keys = Object.keys(changes ?? {}).filter(isResultKey)
       const answer: ResultsPutReply = { accepted: {}, current: {} }
       await ctx.db.tx(async (sql) => {
+        // one send of a document at a time: a revision is seen only after every lower one (a reader asks "since" the
+        // highest it has seen), and two sends of the same keys never wait for each other
+        await sql.rows(`select pg_advisory_xact_lock(hashtext('results'), hashtext($1))`, [doc])
         for (const k of keys) {
           const r = await take(sql, doc, k, changes[k], device)
           if (r !== undefined) answer.accepted[k] = r

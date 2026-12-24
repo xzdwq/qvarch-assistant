@@ -8,7 +8,7 @@ import { Db } from '../src/db'
 import { startTransport, type Transport } from '../src/hub'
 import { MODULES } from '../src/modules'
 import * as Y from 'yjs'
-import { startPg } from './pg'
+import { TestPg } from '../../tests/testPg'
 
 /**
  * The server as the app meets it: a real PostgreSQL (embedded, its own folder and port), the server's modules, the
@@ -23,22 +23,25 @@ async function until(cond: () => boolean | Promise<boolean>, ms = 5000): Promise
   }
 }
 
-let pg: Awaited<ReturnType<typeof startPg>>
+const pg = new TestPg()
 let db: Db
 let server: Transport
 const config = (over: Partial<ServerConfig> = {}): ServerConfig => ({ port: 0, databaseUrl: '', accessCode: '', version: 'test', mediaSecret: '', ...over })
 
 beforeAll(async () => {
-  pg = await startPg()
+  await pg.start()
   db = new Db(pg.url)
   server = await startTransport(config({ databaseUrl: pg.url }), db, MODULES)
   // (a database started while the whole run loads the machine may take a while)
 }, 120_000)
 afterAll(async () => {
-  await server?.close()
-  await db?.close()
-  await pg?.stop()
-})
+  try {
+    await server?.close()
+    await db?.close()
+  } finally {
+    await pg.stop()
+  }
+}, 120_000)
 
 /** An app connected: its states and the events it got. */
 function app(name: string, keys: DeviceKeys = makeKeys(), code = '', port = server.port) {

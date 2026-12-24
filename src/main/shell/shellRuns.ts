@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process'
+import { execFile, execFileSync } from 'node:child_process'
 import { existsSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -52,6 +52,20 @@ function shellTools(): ShellTools {
 /** A local process and everything under it killed (a run that did not end by itself: stopped, timed out, its window gone). */
 const killTree = (pid: number) => void execFile('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true }, () => undefined)
 
+/**
+ * The same for every run at once, waited for: the app is quitting, and what it only starts now (a taskkill too) dies
+ * with it. All in one call — it looks the trees up while their roots still live.
+ */
+function killTreesNow(pids: Iterable<number>, waitMs: number): void {
+  const roots = [...pids].flatMap((pid) => ['/PID', String(pid)])
+  if (!roots.length) return
+  try {
+    execFileSync('taskkill', [...roots, '/T', '/F'], { windowsHide: true, stdio: 'ignore', timeout: waitMs })
+  } catch {
+    // one of them ended by itself meanwhile (the others are killed all the same), or the computer is too busy: the quit goes on
+  }
+}
+
 /** A server run going on: how to stop it (asked during its connection — kept until it is up). */
 interface RemoteRun {
   stop: (why: string) => void
@@ -66,6 +80,8 @@ interface RemoteRun {
  */
 export class ShellRuns {
   private readonly remote = new Map<string, RemoteRun>()
+  /** The shells of the runs going on here (their process ids). */
+  private readonly localPids = new Set<number>()
 
   constructor(
     private readonly local: ProcessSupervisor<ShellRunResult>,
@@ -73,6 +89,8 @@ export class ShellRuns {
     private readonly sendOut: (to: WebContents, runId: string, stream: 'out' | 'err', chunk: string) => void,
     /** A terminal run waits for the person's answer (what it asked), or goes on ('') — the window, the AI learn it. */
     private readonly sendWait: (to: WebContents, runId: string, prompt: string) => void,
+    /** How long the quit waits for the local runs' processes to be killed, at most (ms). */
+    private readonly quitWaitMs = 3000,
   ) {}
 
   async run(runId: string, job: ShellJob, owner: WebContents): Promise<ShellRunResult> {
@@ -120,7 +138,10 @@ export class ShellRuns {
       owner,
       onMessage: (raw, run) =>
         handleMessage<ShellWorkerMessage>(raw, {
-          pid: (m) => void (pid = m.pid),
+          pid: (m) => {
+            pid = m.pid
+            this.localPids.add(pid)
+          },
           out: (m) => feed(m.stream, m.chunk),
           end: (m) => {
             byItself = true
@@ -131,6 +152,7 @@ export class ShellRuns {
       exitError: (c) => (c ? `Процесс оболочки завершился (код ${c})` : 'Процесс оболочки завершился'),
     })
     // stopped, timed out, run again, its window closed, its worker gone: what the shell started dies with it
+    if (pid) this.localPids.delete(pid)
     if (!byItself && pid) killTree(pid)
     return r
   }
@@ -227,6 +249,7 @@ export class ShellRuns {
   /** Every run stopped (the app closing): the local ones, the ones on servers. */
   stopAll(reason: string): void {
     this.local.stopAll(reason)
+    killTreesNow(this.localPids, this.quitWaitMs)
     for (const r of [...this.remote.values()]) r.stop(reason)
   }
 

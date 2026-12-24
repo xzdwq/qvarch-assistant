@@ -5,7 +5,7 @@
 }
 .led.run {
   background: var(--up);
-  box-shadow: 0 0 6px rgba(0, 230, 118, 0.6);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--up) 60%, transparent);
 }
 .led.alert {
   animation: StatusBar-blink-fast 0.36s steps(2) infinite;

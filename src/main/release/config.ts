@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { readJsonFile, writeJsonAtomic } from '../fsAtomic'
+import { readJsonOrThrow, writeJsonAtomic } from '../fsAtomic'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
@@ -35,7 +35,7 @@ export const DEFAULT_CONFIG: ReleaseConfig = {
 }
 
 export function readProjects(): ProjectProfile[] {
-  const list = readJsonFile<{ projects?: ProjectProfile[] }>(projectsFile())?.projects ?? []
+  const list = readJsonOrThrow<{ projects?: ProjectProfile[] }>(projectsFile())?.projects ?? []
   return list.map((p) => ({
     ...DEFAULT_CONFIG,
     ...p,
@@ -47,7 +47,7 @@ export function readProjects(): ProjectProfile[] {
 }
 
 export async function saveProjects(projects: ProjectProfile[]): Promise<void> {
-  writeJson(projectsFile(), { ...readJsonFile<object>(projectsFile()), projects })
+  writeJson(projectsFile(), { ...readJsonOrThrow<object>(projectsFile()), projects })
 }
 
 /** Saves one profile (a new one gets an id); a name and a repository path are required. */
@@ -77,11 +77,11 @@ export function saveProject(p: Partial<ProjectProfile>): ProjectProfile {
   const i = list.findIndex((x) => x.id === profile.id)
   if (i >= 0) list[i] = profile
   else list.push(profile)
-  writeJson(projectsFile(), { ...readJsonFile<object>(projectsFile()), projects: list })
+  writeJson(projectsFile(), { ...readJsonOrThrow<object>(projectsFile()), projects: list })
   return profile
 }
 export function deleteProject(id: string): void {
-  writeJson(projectsFile(), { ...readJsonFile<object>(projectsFile()), projects: readProjects().filter((p) => p.id !== id) })
+  writeJson(projectsFile(), { ...readJsonOrThrow<object>(projectsFile()), projects: readProjects().filter((p) => p.id !== id) })
 }
 
 /** The VS Code user settings files: the default one and every profile's (the extension's settings may live in a profile). */
@@ -125,10 +125,10 @@ export function importVscodeProjects(): number {
 /** workspaceState of the extension: one JSON file with a key per repository. */
 export const releaseState = {
   get<T>(key: string): T | undefined {
-    return readJsonFile<Record<string, T>>(stateFile())?.[key]
+    return readJsonOrThrow<Record<string, T>>(stateFile())?.[key]
   },
   update(key: string, value: unknown): Promise<void> {
-    const all = readJsonFile<Record<string, unknown>>(stateFile()) ?? {}
+    const all = readJsonOrThrow<Record<string, unknown>>(stateFile()) ?? {}
     if (value === undefined) delete all[key]
     else all[key] = value
     writeJson(stateFile(), all)

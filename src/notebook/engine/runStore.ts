@@ -2,7 +2,7 @@ import { markRaw, reactive, toRaw } from 'vue'
 import type { ValueSource } from '../domain/blockInfo'
 import { jsonClone, type Values } from '../domain/values'
 import { runApi } from './runApi'
-import { runMoved } from './runKeys'
+import { forgetKeys, moveKeys, runMoved } from './runKeys'
 import type { CtxItem, LoopRun, NoteRun } from './runTypes'
 
 /**
@@ -13,11 +13,28 @@ const notes = reactive(new Map<string, NoteRun>())
 /** Each note's runs file read (or found missing): resolved then. */
 const loading = new Map<string, Promise<NoteRun>>()
 
+/**
+ * What each note's runs go by in the main process: its path when they were first asked for. It stays when the note is
+ * renamed (a run going on is stopped, run again by the same id) and is no other note's: a new note that took the old
+ * path of a renamed one gets another.
+ */
+const homes = new WeakMap<NoteRun, string>()
+function freeHome(path: string): string {
+  // (read past Vue: who asks for one note's runs does not follow all of them)
+  const taken = new Set([...toRaw(notes).values()].map((n) => homes.get(toRaw(n))))
+  let home = path
+  for (let i = 2; taken.has(home); i++) home = `${path}~${i}`
+  return home
+}
+export const homeOfRun = (n: NoteRun): string => homes.get(toRaw(n))!
+
 /** A note's runs (made, and loaded from its runs file, on first use). */
 export function noteRun(path: string): NoteRun {
   let n = notes.get(path)
   if (!n) {
-    notes.set(path, { ctx: {}, runs: {}, loops: {}, loaded: false })
+    const made: NoteRun = { ctx: {}, runs: {}, loops: {}, loaded: false }
+    homes.set(made, freeHome(path))
+    notes.set(path, made)
     const into = notes.get(path)!
     n = into
     loading.set(
@@ -47,7 +64,8 @@ export function pathOfRun(n: NoteRun, startPath: string): string {
   for (const [p, x] of notes) if (toRaw(x) === raw) return p
   return GONE + startPath
 }
-const isGone = (path: string) => path.startsWith(GONE)
+/** The path is a deleted note's (pathOfRun). */
+export const isGone = (path: string) => path.startsWith(GONE)
 /** The runs file read into a note's runs: what was going on when the app closed failed; what a run already wrote wins. */
 async function loadSavedRuns(path: string, into: NoteRun): Promise<void> {
   try {
@@ -182,11 +200,14 @@ function writeRuns(path: string): Promise<void> {
   const n = notes.get(path)
   if (!n || isGone(path)) return Promise.resolve()
   let json: string
+  // (the raw objects: read through Vue's proxies a big note's runs take the window seconds)
+  const { ctx, runs, loops, sync } = toRaw(n)
   try {
-    json = JSON.stringify({ ctx: n.ctx, runs: n.runs, loops: n.loops, sync: n.sync })
+    json = JSON.stringify({ ctx, runs, loops, sync })
     if (json.length > RUNS_BUDGET) {
+      // (trimmed through Vue: the loops shown follow)
       for (const l of Object.values(n.loops)) trimLoop(l, PASSES_KEPT)
-      json = JSON.stringify({ ctx: n.ctx, runs: n.runs, loops: n.loops, sync: n.sync })
+      json = JSON.stringify({ ctx, runs, loops, sync })
     }
   } catch {
     return Promise.resolve()
@@ -217,6 +238,7 @@ export function forgetRuns(path: string): void {
     if (isUnder(path, p)) {
       notes.delete(p)
       loading.delete(p)
+      forgetKeys(p)
     }
   for (const p of [...saveTimers.keys()])
     if (isUnder(path, p)) {
@@ -233,6 +255,7 @@ export function moveRuns(from: string, to: string): void {
       loading.set(to + p.slice(from.length), loading.get(p)!)
       notes.delete(p)
       loading.delete(p)
+      moveKeys(p, to + p.slice(from.length))
     }
   for (const p of [...saveTimers.keys()])
     if (isUnder(from, p)) {

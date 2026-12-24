@@ -38,10 +38,14 @@ export async function openNotePage(o: { note: string; name: string; url?: string
   const network = parseNetwork(o.network)
   // (a run meant for a slow network must not pass quietly on a fast one)
   if (network)
-    await applyNetwork(wc, network).catch((e) => {
-      win.destroy()
+    try {
+      // (a window never loaded has no page process yet: the protocol's commands would wait for it forever)
+      await wc.loadURL('about:blank')
+      await applyNetwork(wc, network)
+    } catch (e) {
+      if (!win.isDestroyed()) win.destroy()
       throw new Error(`Не удалось ограничить сеть страницы сценария: ${e instanceof Error ? e.message : String(e)}`)
-    })
+    }
   // (a page that fails to load is still a page: the scenario sees it and says so)
   await wc.loadURL(at ?? 'about:blank').catch(() => undefined)
   return {

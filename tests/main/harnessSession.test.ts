@@ -30,6 +30,13 @@ const turn = (base: string, tools: RemoteTool[], extra: Partial<Parameters<typeo
   harnessTurn({ baseUrl: base, key: 'k', headers: { 'X-Profile': 'p' }, system: 'S', prompt: 'P', sessionHeader: 'X-Session', sessionId: 'qvarch-r-p', toolEvent: 'h.tool', signal: new AbortController().signal, onTool: (t) => tools.push(t), ...extra })
 
 describe('harnessTurn', () => {
+  it('stopped mid-stream: what it had said stays', async () => {
+    const chunk = (s: string) => `data: ${JSON.stringify({ choices: [{ delta: { content: s } }] })}\n\n`
+    const { base } = await harness(200, 'text/event-stream', [chunk('Нач'), chunk('ало'), ...Array.from({ length: 200 }, () => ': wait\n\n')])
+    const ac = new AbortController()
+    setTimeout(() => ac.abort(), 150)
+    expect(await turn(base, [], { signal: ac.signal })).toEqual({ text: 'Начало' })
+  })
   it('streams the answer, its tools paired, asked with the session and headers', async () => {
     const chunk = (s: string) => `data: ${JSON.stringify({ choices: [{ delta: { content: s } }] })}\n\n`
     const { base, asked } = await harness(200, 'text/event-stream', [

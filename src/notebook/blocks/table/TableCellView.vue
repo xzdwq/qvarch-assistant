@@ -53,19 +53,19 @@ function applyDate(v: DateValue, fmt: string): void {
   <input v-if="look() === 'check'" type="checkbox" class="tw:align-[-2px] tw:cursor-pointer" :checked="isChecked(text)" @pointerdown.stop @click.stop="emit('toggle')" />
   <span v-else-if="look() === 'date'" class="tw:inline-flex tw:items-center tw:gap-4 tw:w-full tw:min-w-0 tw:align-middle">
     <span class="tw:flex-1 tw:min-w-0 tw:truncate">{{ text.trim() ? dateText(text) : ' ' }}</span>
-    <button ref="calBtn" type="button" class="tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-18 tw:h-18 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:text-accent-fg tw:[&.on]:text-accent-fg" :class="{ on: calOpen }" title="Выбрать в календаре" @pointerdown.stop @mousedown.prevent @click.stop="calOpen = !calOpen"><Icon name="calendar" :size="12" /></button>
+    <button ref="calBtn" type="button" class="nb-edit tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-18 tw:h-18 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:text-accent-fg tw:[&.on]:text-accent-fg" :class="{ on: calOpen }" title="Выбрать в календаре" @pointerdown.stop @mousedown.prevent @click.stop="calOpen = !calOpen"><Icon name="calendar" :size="12" /></button>
     <DateTimePop v-model:open="calOpen" :anchor="calBtn" :value="dateCell(text)" @apply="(v) => emit('set', dateCellText(v))" />
   </span>
   <template v-else-if="!text.trim()">&nbsp;</template>
   <span v-else-if="look() === 'chip'" class="tw:inline-block tw:max-w-full tw:px-7 tw:rounded-[9px] tw:truncate tw:align-middle tw:text-[0.92em] tw:leading-[1.6] tw:[background:color-mix(in_srgb,var(--c)_22%,transparent)] tw:[color:color-mix(in_srgb,var(--c)_70%,var(--text))]" :style="{ '--c': `var(--option-${optionTone(text, TONES)})` }">{{ text }}</span>
   <span v-else-if="look() === 'progress' && progressOf(text) !== undefined" class="tw:inline-flex tw:items-center tw:gap-6 tw:w-full tw:min-w-60 tw:align-middle" :title="`${Math.round(progressOf(text)!)}%`">
-    <span class="tw:relative tw:flex-1 tw:h-6 tw:rounded-full tw:bg-white/8 tw:overflow-hidden"><span class="tw:absolute tw:inset-y-0 tw:left-0 tw:rounded-full tw:bg-accent" :style="{ width: `${progressOf(text)}%` }"></span></span>
+    <span class="tw:relative tw:flex-1 tw:h-6 tw:rounded-full tw:bg-wash/8 tw:overflow-hidden"><span class="tw:absolute tw:inset-y-0 tw:left-0 tw:rounded-full tw:bg-accent" :style="{ width: `${progressOf(text)}%` }"></span></span>
     <span class="tw:flex-none tw:font-data tw:text-[0.85em] tw:text-muted">{{ Math.round(progressOf(text)!) }}%</span>
   </span>
   <Markdown v-else-if="look() === 'note'" inline :text="noteCellMd(text)" />
   <template v-else>
     <Markdown inline :text="text" />
-    <button v-for="(d, i) in textDates" :key="`${i}:${d.at}`" type="button" class="tw:inline-flex tw:items-center tw:justify-center tw:w-18 tw:h-18 tw:ml-2 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:align-[-3px] tw:hover:text-accent-fg tw:[&.on]:text-accent-fg" :class="{ on: datePick?.i === i }" :title="`${text.slice(d.at, d.at + d.len)} — выбрать дату, время и формат`" @pointerdown.stop @mousedown.prevent @click.stop="toggleDate(i, $event)"><Icon name="calendar" :size="12" /></button>
+    <button v-for="(d, i) in textDates" :key="`${i}:${d.at}`" type="button" class="nb-edit tw:inline-flex tw:items-center tw:justify-center tw:w-18 tw:h-18 tw:ml-2 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:align-[-3px] tw:hover:text-accent-fg tw:[&.on]:text-accent-fg" :class="{ on: datePick?.i === i }" :title="`${text.slice(d.at, d.at + d.len)} — выбрать дату, время и формат`" @pointerdown.stop @mousedown.prevent @click.stop="toggleDate(i, $event)"><Icon name="calendar" :size="12" /></button>
     <DateTimePop v-if="datePick && textDates[datePick.i]" v-model:open="datePickOpen" :anchor="datePick.anchor" :value="textDates[datePick.i].value" :format="textDates[datePick.i].fmt" formats @apply="applyDate" />
   </template>
 </template>

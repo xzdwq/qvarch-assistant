@@ -1,3 +1,5 @@
+import { interpolate, interpolateJson, type Values } from '../../domain/values'
+
 /**
  * The request block's text — the .http format of JetBrains / VS Code REST Client: `METHOD URL`, the query laid out
  * under it, headers, a blank line, the body — and its answer as the note's context keeps it.
@@ -28,6 +30,13 @@ export function parseHttpText(text: string): HttpText {
   }
   const body = lines.slice(i + 1).join('\n').replace(/\s+$/, '')
   return { method, url, headers, body }
+}
+/** A body is JSON: its type says so, or no type is given and it starts as one. */
+const isJsonBody = (body: string, contentType: string) => /json/i.test(contentType) || (!contentType && /^\s*[[{]/.test(body))
+/** The body filled with the note's values: in a JSON one a value inside a string is escaped, any other body takes it as it is. */
+export function fillBody(template: string, contentType: string, ctx: Values): ReturnType<typeof interpolate> & { json: boolean } {
+  const plain = interpolate(template, ctx)
+  return isJsonBody(plain.text, contentType) ? { ...interpolateJson(template, ctx), json: true } : { ...plain, json: false }
 }
 /** The answer as the context keeps it: { status, ok, statusText, headers (lower case), body (JSON parsed), time, size, url }. */
 export function publishedAnswer(r: { status: number; statusText: string; headers: Array<[string, string]>; body: string; time: number; size: number; url: string }): Record<string, unknown> {

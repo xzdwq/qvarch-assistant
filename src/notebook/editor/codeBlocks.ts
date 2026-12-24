@@ -105,7 +105,7 @@ export class CodeBarWidget extends WidgetType {
               },
             )
           },
-          { className: 'cm-lp-copy' },
+          { className: 'cm-lp-copy nb-edit' },
         ),
       )
     }

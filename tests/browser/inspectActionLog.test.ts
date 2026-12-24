@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ActionLog, coveredTime, groupSummary } from '../../src/shared/browser/inspect/actionLog'
+import { MAX_GROUPS } from '../../src/shared/browser/inspect/constants'
 import type { InspectReq } from '../../src/shared/browser/inspect/types'
 
 const req = (id: string, start: number, type = 'XHR'): InspectReq => ({ id, method: 'GET', url: `https://a.test/${id}`, type, start })
@@ -62,6 +63,15 @@ describe('the inspector log of acts', () => {
     expect(g.shift).toBeCloseTo(0.05)
     expect(log.takeChanged()).toHaveLength(1)
     expect(log.takeChanged()).toHaveLength(0)
+  })
+  it('a group let go takes its endless animations with it (nothing of it stays in memory)', () => {
+    const log = new ActionLog()
+    for (let i = 0; i < MAX_GROUPS + 50; i++) {
+      log.act({ kind: 'click', label: `${i}`, at: i * 10_000 })
+      log.anim({ id: `a${i}`, kind: 'animation', name: 'spin', target: 'i', props: [], cost: 'composite', at: i * 10_000 + 1, infinite: true })
+    }
+    expect(log.groups()).toHaveLength(MAX_GROUPS)
+    expect((log as unknown as { byAnim: Map<string, unknown> }).byAnim.size).toBe(MAX_GROUPS)
   })
   it('a group never gathers past its limit; overlaps are counted once', () => {
     const log = new ActionLog()

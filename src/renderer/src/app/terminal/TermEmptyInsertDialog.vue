@@ -7,7 +7,7 @@ const { emptyAsk, emptyGo } = useTermView().runner
 </script>
 
 <template>
-      <div v-if="emptyAsk" class="tq-back tw:fixed tw:inset-0 tw:z-1500 tw:flex tw:justify-center tw:items-start tw:pt-[12vh] tw:bg-black/55" @mousedown.self="emptyAsk = undefined">
+      <div v-if="emptyAsk" class="tq-back tw:fixed tw:inset-0 tw:z-1500 tw:flex tw:justify-center tw:items-start tw:pt-[12vh] tw:bg-scrim" @mousedown.self="emptyAsk = undefined">
         <div class="tq wide tw:flex tw:flex-col tw:gap-10 tw:pt-14 tw:pr-16 tw:pb-16 tw:pl-16 tw:border tw:border-border-2 tw:rounded-r3 tw:bg-panel tw:[box-shadow:var(--shadow-pop-edge)] tw:w-[min(620px,calc(100vw-32px))]" tabindex="-1" @keydown.esc="emptyAsk = undefined">
           <div class="cap">{{ emptyAsk.preset.name }} — пустая подстановка</div>
           <p class="etext tw:m-0 tw:text-text-2 tw:text-[12.5px] tw:leading-[1.5]">

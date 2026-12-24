@@ -6,6 +6,7 @@ import { remoteError } from '../../../shared/remoteError'
 import { RECORDED_SET, type TestFile, type TestFileSet } from '@shared/testFiles'
 import { DEFECTS, emptySpec, guessColumn, isExpectation, type CellType, type XSpec } from '@shared/excelGen'
 import Icon from '@renderer/components/Icon.vue'
+import { onReadonlyStart } from '@nb/ui/blockReadonly'
 import GenPicker from './GenPicker.vue'
 import { useSharedFiles } from './useSharedFiles'
 
@@ -116,10 +117,16 @@ watch(
   [spec, defects],
   () => {
     clearTimeout(saveTimer)
-    saveTimer = setTimeout(() => save({ gen: plain(spec.value), defects: [...defects.value] }), 500)
+    saveTimer = setTimeout(keepSpec, 500)
   },
   { deep: true },
 )
+function keepSpec(): void {
+  clearTimeout(saveTimer)
+  saveTimer = undefined
+  save({ gen: plain(spec.value), defects: [...defects.value] })
+}
+onReadonlyStart(() => saveTimer && keepSpec())
 const addCol = () => spec.value.columns.push({ title: `Колонка ${spec.value.columns.length + 1}`, expr: 'gen.words(2)', type: 'auto', required: false, unique: false })
 const fromTemplate = () =>
   act(async () => {
@@ -150,20 +157,20 @@ const counts = computed(() => ({ ok: files.value.filter((f) => f.expect === 'ok'
   <div class="tf tw:flex tw:flex-col tw:gap-8 tw:py-10 tw:px-12 tw:border tw:border-border-2 tw:rounded-r3 tw:bg-panel tw:text-[12.5px] tw:[&.over]:border-accent tw:[&.over]:bg-accent/8" :class="{ over }" @dragover.prevent="over = true" @dragleave="over = false" @drop.prevent="onDrop">
     <div class="tf-head tw:flex tw:flex-wrap tw:items-center tw:gap-8">
       <FoldHead icon="folder" kind="Тестовые файлы" :fold="fold" />
-      <select class="tw:h-26 tw:py-0 tw:px-6 tw:border tw:border-border tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit]" :value="set" title="Набор файлов" @change="write(($event.target as HTMLSelectElement).value)">
+      <select class="tw:h-26 tw:py-0 tw:px-6 tw:border tw:border-line-field tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit]" :value="set" title="Набор файлов" @change="write(($event.target as HTMLSelectElement).value)">
         <option v-if="!sets.some((s) => s.name === set)" :value="set">{{ set }} · 0</option>
         <option v-for="s in sets" :key="s.name" :value="s.name">{{ s.name }} · {{ s.count }}</option>
       </select>
       <template v-if="newSet !== undefined">
-        <input v-model="newSet" class="nm tw:h-26 tw:py-0 tw:px-6 tw:border tw:border-border tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit] tw:w-200" placeholder="Название набора" spellcheck="false" @keydown.enter.prevent="createSet" @keydown.esc.prevent="newSet = undefined" />
+        <input v-model="newSet" class="nm tw:h-26 tw:py-0 tw:px-6 tw:border tw:border-line-field tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit] tw:w-200" placeholder="Название набора" spellcheck="false" @keydown.enter.prevent="createSet" @keydown.esc.prevent="newSet = undefined" />
         <button class="primary sm tw:inline-flex tw:items-center tw:gap-5 tw:h-26 tw:py-0 tw:px-10 tw:whitespace-nowrap" @click="createSet">Создать</button>
       </template>
-      <button v-else class="lnk tw:inline-flex tw:items-center tw:gap-4 tw:p-0 tw:border-0 tw:[background:none] tw:text-accent tw:whitespace-nowrap tw:hover:enabled:bg-hover tw:hover:enabled:border-border-3" title="Новый набор файлов (например, «Импорт: ошибки»)" @click="newSet = ''"><Icon name="folderPlus" :size="12" />новый набор</button>
+      <button v-else class="nb-edit lnk tw:inline-flex tw:items-center tw:gap-4 tw:p-0 tw:border-0 tw:[background:none] tw:text-accent tw:whitespace-nowrap tw:hover:enabled:bg-hover tw:hover:enabled:border-border-3" title="Новый набор файлов (например, «Импорт: ошибки»)" @click="newSet = ''"><Icon name="folderPlus" :size="12" />новый набор</button>
       <span class="grow tw:flex-1"></span>
       <span class="muted cnt tw:text-muted tw:whitespace-nowrap">{{ files.length }} {{ files.length === 1 ? 'файл' : 'файлов' }}<template v-if="counts.ok || counts.bad"> · принять {{ counts.ok }} · отклонить {{ counts.bad }}</template></span>
-      <button class="sm tw:inline-flex tw:items-center tw:gap-5 tw:h-26 tw:py-0 tw:px-10 tw:whitespace-nowrap tw:[&.on]:border-accent" :class="{ on: genOpen }" title="Сделать Excel / CSV: корректный файл и файлы с типовыми ошибками" @click="genOpen = !genOpen"><Icon name="table" :size="12" />Сгенерировать</button>
-      <button class="primary sm tw:inline-flex tw:items-center tw:gap-5 tw:h-26 tw:py-0 tw:px-10 tw:whitespace-nowrap" title="Выбрать файлы на диске — они скопируются в набор" @click="pick"><Icon name="plus" :size="12" />Добавить файлы</button>
-      <button v-if="set !== RECORDED_SET" class="ib tw:inline-grid tw:place-items-center tw:w-26 tw:h-26 tw:p-0 tw:border-0 tw:rounded-[5px] tw:bg-transparent tw:text-text-2 tw:hover:not-[&.warn]:bg-hover tw:hover:not-[&.warn]:text-text tw:[&.warn]:bg-stop/18 tw:[&.warn]:text-down-fg tw:hover:enabled:border-border-3" :class="{ warn: sure }" :title="sure ? 'Нажмите ещё раз — набор и его файлы будут удалены' : 'Удалить набор'" @click="removeSet"><Icon name="trash" :size="13" /></button>
+      <button class="nb-edit sm tw:inline-flex tw:items-center tw:gap-5 tw:h-26 tw:py-0 tw:px-10 tw:whitespace-nowrap tw:[&.on]:border-accent" :class="{ on: genOpen }" title="Сделать Excel / CSV: корректный файл и файлы с типовыми ошибками" @click="genOpen = !genOpen"><Icon name="table" :size="12" />Сгенерировать</button>
+      <button class="nb-edit primary sm tw:inline-flex tw:items-center tw:gap-5 tw:h-26 tw:py-0 tw:px-10 tw:whitespace-nowrap" title="Выбрать файлы на диске — они скопируются в набор" @click="pick"><Icon name="plus" :size="12" />Добавить файлы</button>
+      <button v-if="set !== RECORDED_SET" class="nb-edit ib tw:inline-grid tw:place-items-center tw:w-26 tw:h-26 tw:p-0 tw:border-0 tw:rounded-[5px] tw:bg-transparent tw:text-text-2 tw:hover:not-[&.warn]:bg-hover tw:hover:not-[&.warn]:text-text tw:[&.warn]:bg-stop/18 tw:[&.warn]:text-down-fg tw:hover:enabled:border-border-3" :class="{ warn: sure }" :title="sure ? 'Нажмите ещё раз — набор и его файлы будут удалены' : 'Удалить набор'" @click="removeSet"><Icon name="trash" :size="13" /></button>
     </div>
     <template v-if="!fold || fold.open">
     <p v-if="err" class="er tw:m-0 tw:text-down-fg">{{ err }}</p>
@@ -171,12 +178,12 @@ const counts = computed(() => ({ ok: files.value.filter((f) => f.expect === 'ok'
     <!-- the generator: columns, rows, faults → files into this set -->
     <div v-if="genOpen" class="gen tw:flex tw:flex-col tw:gap-8 tw:p-10 tw:border tw:border-border-2 tw:rounded-[6px] tw:bg-bg">
       <div class="gen-row tw:flex tw:flex-wrap tw:items-center tw:gap-y-6 tw:gap-x-12">
-        <label class="tw:inline-flex tw:items-center tw:gap-5 tw:text-text-2 tw:whitespace-nowrap">Имя файлов <input v-model="spec.name" class="nm tw:h-26 tw:py-0 tw:px-6 tw:border tw:border-border tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit] tw:w-200" spellcheck="false" /></label>
-        <label class="tw:inline-flex tw:items-center tw:gap-5 tw:text-text-2 tw:whitespace-nowrap">Строк <input v-model.number="spec.rows" class="n tw:h-26 tw:py-0 tw:px-6 tw:border tw:border-border tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit] tw:w-76" type="number" min="1" max="100000" /></label>
+        <label class="tw:inline-flex tw:items-center tw:gap-5 tw:text-text-2 tw:whitespace-nowrap">Имя файлов <input v-model="spec.name" class="nm tw:h-26 tw:py-0 tw:px-6 tw:border tw:border-line-field tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit] tw:w-200" spellcheck="false" /></label>
+        <label class="tw:inline-flex tw:items-center tw:gap-5 tw:text-text-2 tw:whitespace-nowrap">Строк <input v-model.number="spec.rows" class="n tw:h-26 tw:py-0 tw:px-6 tw:border tw:border-line-field tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit] tw:w-76" type="number" min="1" max="100000" /></label>
         <label class="tw:inline-flex tw:items-center tw:gap-5 tw:text-text-2 tw:whitespace-nowrap">Формат
-          <select class="tw:h-26 tw:py-0 tw:px-6 tw:border tw:border-border tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit]" v-model="spec.format"><option value="xlsx">Excel (.xlsx)</option><option value="csv">CSV (;)</option></select>
+          <select class="tw:h-26 tw:py-0 tw:px-6 tw:border tw:border-line-field tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit]" v-model="spec.format"><option value="xlsx">Excel (.xlsx)</option><option value="csv">CSV (;)</option></select>
         </label>
-        <label class="tw:inline-flex tw:items-center tw:gap-5 tw:text-text-2 tw:whitespace-nowrap" v-if="spec.format === 'xlsx'">Лист <input v-model="spec.sheet" class="sh tw:h-26 tw:py-0 tw:px-6 tw:border tw:border-border tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit] tw:w-110" spellcheck="false" /></label>
+        <label class="tw:inline-flex tw:items-center tw:gap-5 tw:text-text-2 tw:whitespace-nowrap" v-if="spec.format === 'xlsx'">Лист <input v-model="spec.sheet" class="sh tw:h-26 tw:py-0 tw:px-6 tw:border tw:border-line-field tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit] tw:w-110" spellcheck="false" /></label>
         <span class="grow tw:flex-1"></span>
         <button class="sm tw:inline-flex tw:items-center tw:gap-5 tw:h-26 tw:py-0 tw:px-10 tw:whitespace-nowrap" title="Взять колонки из своего файла (шаблона импорта): заголовки и значения первых строк — по ним подберутся генераторы" @click="fromTemplate"><Icon name="upload" :size="12" />Из шаблона…</button>
       </div>
@@ -194,14 +201,14 @@ const counts = computed(() => ({ ok: files.value.filter((f) => f.expect === 'ok'
         </thead>
         <tbody>
           <tr v-for="(c, i) in spec.columns" :key="i">
-            <td class="tw:py-3 tw:px-5 tw:border-b tw:border-b-border tw:text-left tw:align-middle"><input v-model="c.title" class="ct tw:h-26 tw:py-0 tw:px-6 tw:border tw:border-border tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit] tw:w-150" spellcheck="false" /></td>
+            <td class="tw:py-3 tw:px-5 tw:border-b tw:border-b-border tw:text-left tw:align-middle"><input v-model="c.title" class="ct tw:h-26 tw:py-0 tw:px-6 tw:border tw:border-line-field tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit] tw:w-150" spellcheck="false" /></td>
             <td class="tw:py-3 tw:px-5 tw:border-b tw:border-b-border tw:text-left tw:align-middle"><GenPicker :expr="c.expr" compact @update="(e) => (c.expr = e)" /></td>
             <td class="tw:py-3 tw:px-5 tw:border-b tw:border-b-border tw:text-left tw:align-middle">
-              <select class="tw:h-26 tw:py-0 tw:px-6 tw:border tw:border-border tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit]" v-model="c.type"><option v-for="t in TYPES" :key="t[0]" :value="t[0]">{{ t[1] }}</option></select>
+              <select class="tw:h-26 tw:py-0 tw:px-6 tw:border tw:border-line-field tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit]" v-model="c.type"><option v-for="t in TYPES" :key="t[0]" :value="t[0]">{{ t[1] }}</option></select>
             </td>
             <td class="ck tw:py-3 tw:px-5 tw:border-b tw:border-b-border tw:align-middle tw:text-center"><input class="tw:h-26 tw:py-0 tw:px-6 tw:border tw:border-border tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit]" v-model="c.required" type="checkbox" /></td>
             <td class="ck tw:py-3 tw:px-5 tw:border-b tw:border-b-border tw:align-middle tw:text-center"><input class="tw:h-26 tw:py-0 tw:px-6 tw:border tw:border-border tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit]" v-model="c.unique" type="checkbox" /></td>
-            <td class="tw:py-3 tw:px-5 tw:border-b tw:border-b-border tw:text-left tw:align-middle"><input :value="c.maxLen ?? ''" class="n tw:h-26 tw:py-0 tw:px-6 tw:border tw:border-border tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit] tw:w-76" type="number" min="1" placeholder="—" @change="c.maxLen = Number(($event.target as HTMLInputElement).value) || undefined" /></td>
+            <td class="tw:py-3 tw:px-5 tw:border-b tw:border-b-border tw:text-left tw:align-middle"><input :value="c.maxLen ?? ''" class="n tw:h-26 tw:py-0 tw:px-6 tw:border tw:border-line-field tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit] tw:w-76" type="number" min="1" placeholder="—" @change="c.maxLen = Number(($event.target as HTMLInputElement).value) || undefined" /></td>
             <td class="tw:py-3 tw:px-5 tw:border-b tw:border-b-border tw:text-left tw:align-middle"><button class="ib tw:inline-grid tw:place-items-center tw:w-26 tw:h-26 tw:p-0 tw:border-0 tw:rounded-[5px] tw:bg-transparent tw:text-text-2 tw:hover:bg-hover tw:hover:text-text tw:hover:enabled:border-border-3" title="Убрать колонку" @click="spec.columns.splice(i, 1)"><Icon name="x" :size="12" /></button></td>
           </tr>
         </tbody>
@@ -242,21 +249,21 @@ const counts = computed(() => ({ ok: files.value.filter((f) => f.expect === 'ok'
       <tbody>
         <tr v-for="f in files" :key="f.name">
           <td class="nmc tw:py-3 tw:px-6 tw:border-b tw:border-b-border tw:text-left">
-            <input v-if="renaming === f.name" class="nm tw:h-26 tw:py-0 tw:px-6 tw:border tw:border-border tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit] tw:w-200" :value="f.name" spellcheck="false" @keydown.enter.prevent="rename(f, ($event.target as HTMLInputElement).value)" @keydown.esc.prevent="renaming = undefined" @blur="rename(f, ($event.target as HTMLInputElement).value)" />
+            <input v-if="renaming === f.name" class="nm tw:h-26 tw:py-0 tw:px-6 tw:border tw:border-line-field tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit] tw:w-200" :value="f.name" spellcheck="false" @keydown.enter.prevent="rename(f, ($event.target as HTMLInputElement).value)" @keydown.esc.prevent="renaming = undefined" @blur="rename(f, ($event.target as HTMLInputElement).value)" />
             <a class="tw:text-text tw:wrap-anywhere" v-else href="#" title="Открыть (двойной клик — переименовать)" @click.prevent="open(f)" @dblclick.prevent="renaming = f.name">{{ f.name }}</a>
           </td>
           <td class="sz tw:py-3 tw:px-6 tw:border-b tw:border-b-border tw:text-left tw:text-muted tw:font-data tw:text-[11.5px] tw:whitespace-nowrap">{{ size(f.size) }}</td>
           <td class="tw:py-3 tw:px-6 tw:border-b tw:border-b-border tw:text-left">
-            <select class="tw:h-26 tw:py-0 tw:px-6 tw:border tw:border-border tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit] tw:[&.ok]:not-[&.bad]:text-up-fg tw:[&.bad]:text-warn-fg" :value="f.expect ?? ''" :class="f.expect" @change="setExpect(f, ($event.target as HTMLSelectElement).value)">
+            <select class="tw:h-26 tw:py-0 tw:px-6 tw:border tw:border-line-field tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit] tw:[&.ok]:not-[&.bad]:text-up-fg tw:[&.bad]:text-warn-fg" :value="f.expect ?? ''" :class="f.expect" @change="setExpect(f, ($event.target as HTMLSelectElement).value)">
               <option value="">—</option>
               <option value="ok">принять</option>
               <option value="bad">отклонить</option>
             </select>
           </td>
-          <td class="tw:py-3 tw:px-6 tw:border-b tw:border-b-border tw:text-left"><input class="note tw:h-26 tw:py-0 tw:px-6 tw:border tw:border-border tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit] tw:w-full tw:min-w-140" :value="f.note ?? ''" placeholder="что в файле, чего ждём" spellcheck="false" @change="setNote(f, ($event.target as HTMLInputElement).value)" /></td>
+          <td class="tw:py-3 tw:px-6 tw:border-b tw:border-b-border tw:text-left"><input class="note tw:h-26 tw:py-0 tw:px-6 tw:border tw:border-line-field tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit] tw:w-full tw:min-w-140" :value="f.note ?? ''" placeholder="что в файле, чего ждём" spellcheck="false" @change="setNote(f, ($event.target as HTMLInputElement).value)" /></td>
           <td class="acts tw:py-3 tw:px-6 tw:border-b tw:border-b-border tw:text-left tw:w-60 tw:whitespace-nowrap">
             <button class="ib tw:inline-grid tw:place-items-center tw:w-26 tw:h-26 tw:p-0 tw:border-0 tw:rounded-[5px] tw:bg-transparent tw:text-text-2 tw:hover:bg-hover tw:hover:text-text tw:hover:enabled:border-border-3" title="Показать в папке" @click="reveal(f)"><Icon name="folderOpen" :size="13" /></button>
-            <button class="ib tw:inline-grid tw:place-items-center tw:w-26 tw:h-26 tw:p-0 tw:border-0 tw:rounded-[5px] tw:bg-transparent tw:text-text-2 tw:hover:bg-hover tw:hover:text-text tw:hover:enabled:border-border-3" title="Удалить из набора" @click="remove(f)"><Icon name="trash" :size="13" /></button>
+            <button class="nb-edit ib tw:inline-grid tw:place-items-center tw:w-26 tw:h-26 tw:p-0 tw:border-0 tw:rounded-[5px] tw:bg-transparent tw:text-text-2 tw:hover:bg-hover tw:hover:text-text tw:hover:enabled:border-border-3" title="Удалить из набора" @click="remove(f)"><Icon name="trash" :size="13" /></button>
           </td>
         </tr>
       </tbody>

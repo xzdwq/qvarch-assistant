@@ -3,6 +3,7 @@ import { DEFAULT_HARNESS, REVIEWER_SELF, type HarnessSettings } from '@shared/ag
 import { advance, type HarnessEvent } from '@shared/agent/harness/machine'
 import { isHarnessGoing } from '@shared/agent/harness/docSignals'
 import { milestoneOf } from '@shared/agent/harness/milestones'
+import { RoomJobs, type RoomJob } from '@shared/agent/harness/roomJobs'
 import { newRun, type CheckResult, type HarnessNext, type HarnessRun, type TurnMode } from '@shared/agent/harness/model'
 import { HARNESS_ASK, harnessSystem } from '@shared/agent/harness/prompt'
 import type { HarnessGuide, PlanGuides } from '@shared/agent/harness/guides'
@@ -44,20 +45,19 @@ function apply(room: string, ev: HarnessEvent): void {
   if (say) void postMessage(room, { text: say, agent: { id: run.agent, name: run.agentName } }).catch(() => undefined)
   act(room, next)
 }
+type Work = Extract<HarnessNext, { kind: 'turn' | 'checks' }>
+/** The work of the runs by rooms: a stopped or closed run's turn may end later — a new run hears nothing of it. */
+const jobs = new RoomJobs<Work, HarnessEvent>({
+  start: (room, next, job) => (next.kind === 'turn' ? turn(room, next.mode, job) : checks(room, next, job)),
+  ended: apply,
+  changed: (rooms) => (busy.value = new Set(rooms)),
+})
 function act(room: string, next: HarnessNext | { kind: 'none' }): void {
-  if ((next.kind !== 'turn' && next.kind !== 'checks') || busy.value.has(room)) return
-  busy.value = new Set(busy.value).add(room)
-  const job: Promise<HarnessEvent> = next.kind === 'turn' ? turn(room, next.mode) : checks(room, next)
-  void job.then((ev) => {
-    const b = new Set(busy.value)
-    b.delete(room)
-    busy.value = b
-    apply(room, ev)
-  })
+  if (next.kind === 'turn' || next.kind === 'checks') jobs.run(room, next)
 }
 
 /** A turn of the run's agent (the review — of the reviewer, reading only): what it gave the harness. */
-async function turn(roomId: string, mode: TurnMode): Promise<HarnessEvent> {
+async function turn(roomId: string, mode: TurnMode, job: RoomJob): Promise<HarnessEvent> {
   try {
     const run = runs.value.get(roomId)!
     const room = roomOf(roomId)
@@ -66,11 +66,14 @@ async function turn(roomId: string, mode: TurnMode): Promise<HarnessEvent> {
     const reviewer = mode === 'review' && run.reviewer !== REVIEWER_SELF ? agentProfiles.value.find((p) => p.id === run.reviewer) : undefined
     const agent = reviewer ? agentIdOfProfile(reviewer) : run.agent
     const path = await noteOfRoom(room)
+    if (job.stale) return { kind: 'turn', stopped: true }
     // (the note the work is in: the app's signals open it)
     if (path && run.doc !== path) keep({ ...runs.value.get(roomId)!, doc: path })
     const docText = path ? await noteTextOf(path).catch(() => undefined) : undefined
     // (the instructions as they are now: the person may have changed them since the plan)
     const guides = await loadGuides()
+    // (stopped while the turn was being prepared: it is not started)
+    if (job.stale) return { kind: 'turn', stopped: true }
     const told = harnessSystem({ run, mode, now: Date.now(), guides, docRules: docRulesOf(docText) })
     const heard = run.hints.length
     const message: ChatMessage = { room: roomId, seq: room.lastSeq + 0.5, id: `harness:${crypto.randomUUID()}`, author: { id: chatMe.value, name: 'Harness' }, text: HARNESS_ASK[mode], at: Date.now() }
@@ -83,11 +86,11 @@ async function turn(roomId: string, mode: TurnMode): Promise<HarnessEvent> {
   }
 }
 /** The run's criteria asked checked (anything failing on the way — every one of them failed with it). */
-async function checks(roomId: string, ask: Extract<HarnessNext, { kind: 'checks' }>): Promise<HarnessEvent> {
+async function checks(roomId: string, ask: Extract<HarnessNext, { kind: 'checks' }>, job: RoomJob): Promise<HarnessEvent> {
   const run = runs.value.get(roomId)!
   try {
     // (a block waiting for the person's input — sudo's password: the run is told, the check goes on once they typed)
-    return { kind: 'checked', ...(await runHarnessChecks(roomId, run.criteria, ask, (what) => apply(roomId, { kind: 'input', ...(what ? { what } : {}) }))) }
+    return { kind: 'checked', ...(await runHarnessChecks(roomId, run.criteria, ask, (what) => job.stale || apply(roomId, { kind: 'input', ...(what ? { what } : {}) }))) }
   } catch (e) {
     const error = e instanceof Error ? e.message : String(e)
     const results = new Map<number, CheckResult>(run.criteria.filter((c) => c.check && ask.ids.includes(c.id)).map((c) => [c.id, { ok: false, at: Date.now(), error }]))
@@ -114,6 +117,8 @@ export function startHarness(roomId: string, text: string): string | undefined {
   if (isRunning(harnessRunOf(roomId)) || harnessRunOf(roomId)?.phase === 'confirm') return 'Harness уже работает в этом чате — остановите его или напишите подсказку'
   // (the chat's own settings, when set in it: two chats of one note may do different work)
   const s = roomSettings.value[roomId] ?? harnessSettings.value
+  // (the run before may still be finishing its turn: this one starts after it, hearing nothing of it)
+  jobs.drop(roomId)
   keep(newRun({ id: crypto.randomUUID(), room: roomId, agent: agent.id, agentName: agent.name, profile: profile.id, reviewer: s.reviewer, goal, limits: s.limits, confirmPlan: s.confirmPlan }, Date.now()))
   // (the goal said in the chat: the run takes it — the agent is not called by it as by a message)
   sendMessage(roomId, goal)
@@ -145,9 +150,11 @@ export function stopHarness(room: string): void {
   apply(room, { kind: 'stop' })
   stopHarnessChecks(room)
   if (busy.value.has(room)) stopAgentIn(room)
+  jobs.drop(room)
 }
 /** A finished run taken off the chat. */
 export function closeHarness(room: string): void {
+  jobs.drop(room)
   const r = new Map(runs.value)
   r.delete(room)
   runs.value = r

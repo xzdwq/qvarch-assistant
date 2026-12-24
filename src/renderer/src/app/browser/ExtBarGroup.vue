@@ -15,7 +15,7 @@ const name = computed(() => props.ext?.name ?? 'Расширение')
 /** Something to fold: several buttons, or one with the page's button beside it. */
 const foldable = computed(() => !!props.ext && props.controls.length + (props.ext.keepOpen ? 1 : 0) > 1)
 const folded = computed(() => foldable.value && !!props.ext?.folded)
-const small = 'tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:h-24 tw:min-w-16 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-dim tw:hover:bg-white/10 tw:hover:text-text'
+const small = 'tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:h-24 tw:min-w-16 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-dim tw:hover:bg-wash/10 tw:hover:text-text'
 </script>
 
 <template>

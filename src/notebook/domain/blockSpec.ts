@@ -66,6 +66,8 @@ export interface BlockSpec<K extends BlockKind = BlockKind> {
   estimateHeight(src: string): number
   /** It runs: a step of «Выполнить всё» and of a loop's pass (its runner is in the run engine). */
   runnable?: boolean
+  /** Its text as it is seen, for a copy of the note in the reading mode; none given — a fenced block's body, else nothing. */
+  shownText?(src: string): string
   /** A runnable kind's short name on the tree's chips (see RunnableBlockSpec). */
   chip?: string
   /** The menu offers «Изменить как Markdown» (false: a line of its own with nothing to edit). */

@@ -1,14 +1,14 @@
 import { computed, shallowRef, watch } from 'vue'
 import { agentsCalled, chainAfter, reactionCall, reactionKey, type Caller } from '@shared/agent/trigger'
 import type { DeviceInfo } from '@shared/transport/protocol'
-import type { TraceLine } from '@shared/agent/agentLoop'
+import { STOPPED, type TraceLine } from '@shared/agent/agentLoop'
 import type { TurnAnswer } from '@shared/agent/turn'
 import type { HarnessTold } from '@shared/agent/harness/model'
 import { ATTACH_MAX, attachBytes, authorName, CHAT_TEXT_MAX, mentionable, mentionsIn, replyOf, type ChatAttach, type ChatMessage, type ChatRoom } from '@shared/transport/chat'
 import { docTurnOf } from '@shared/agent/docAi'
 import { notesWritten } from '@shared/agent/touches'
 import { leftOverText } from '@shared/agent/openTurn'
-import { joinsTurn, roomWorking, type AgentAtWork, type AgentStepNote } from '@shared/agent/steer'
+import { joinsTurn, missedSteers, roomWorking, type AgentAtWork, type AgentStepNote } from '@shared/agent/steer'
 import { addDocTurn } from '@nb/workspace/docAiStore'
 import { useTransport } from './transport'
 import { isRecord, readStored, writeStored } from './storedRef'
@@ -22,7 +22,9 @@ import { resolveWiki } from '@shared/vault'
 import { docPaths } from '@nb/workspace/sharedDocs'
 import { files } from './notebook'
 import { bindWritten } from './agent/roomDocs'
-import { chatMe, chatRooms, isHeld, messagesOf, onReactionPut, onRoomMessage, talkOf, postMessage, roomOf, showRoom, tellAgentWorking } from './chat'
+import { answeredBefore, chatMe, chatOnline, chatRooms, isHeld, keepRefused, loadSince, onReactionPut, onRoomMessage, talkOf, postMessage, roomOf, tellAgentWorking } from './chat'
+import type { LocalPost } from '@shared/transport/localChat'
+import { missedCalls, nextHandled } from '@shared/agent/missedCalls'
 import { forkChat, renameChat } from './chatActions'
 import { forkReportText, forkTaskText } from '@shared/agent/forkWork'
 import { questionTitle, wantsTitle } from '@shared/agent/chatTitle'
@@ -71,9 +73,19 @@ const without = <T>(m: ReadonlyMap<string, T>, key: string) => {
   n.delete(key)
   return n
 }
-/** The last message written to a turn going on, by the turn (it did not reach the model — its own turn answers it). */
-const steered = new Map<string, Job>()
-const queues = new Map<string, { running: boolean; jobs: Job[] }>()
+/**
+ * What was written to a turn going on, in order, by the turn (the ones its model never read are answered by a turn of
+ * their own); none in a place — a fork's report: told in the chat already, it asks for no answer.
+ */
+const steered = new Map<string, Array<Job | undefined>>()
+const steeredInto = (turn: string, job?: Job) => void steered.set(turn, [...(steered.get(turn) ?? []), job])
+/** An agent's line in a chat: the job done now (`stopped` — by the person, maybe before its turn began), the ones waiting. */
+interface Queue {
+  now?: { job: Job; stopped?: boolean }
+  jobs: Job[]
+}
+const queues = new Map<string, Queue>()
+const stoppedAnswer = (): TurnAnswer => ({ text: '', trace: [], error: STOPPED, stopped: true })
 /**
  * Messages already looked at, by the writer's own id (a message comes as the answer to a send and as an event; one
  * written with no server — first as waiting, then as the server's).
@@ -83,9 +95,11 @@ const seenKey = (m: ChatMessage) => m.clientId ?? m.id
 const TYPING_EVERY = 2500
 
 function consider(m: ChatMessage): void {
+  // (seen as waiting, now with the server's number: the mark goes by the number)
+  const mark = nextHandled(handled[m.room], m.seq)
+  if (mark !== undefined) handle(m.room, mark)
   if (seen.has(seenKey(m))) return
   seen.add(seenKey(m))
-  handle(m.room, m.seq)
   const room = roomOf(m.room)
   if (!room) return
   const taken = harnessTakes?.(m, room)
@@ -117,14 +131,14 @@ function considerReaction(m: ChatMessage, emoji: string, by: DeviceInfo): void {
 async function steerOrEnqueue(agent: string, job: Job): Promise<void> {
   const w = workIn(job.room.id).find((x) => joinsTurn(x, { agent, caller: job.caller }))
   if (w && (await window.qa.agentSteer(w.turn, authorName(job.message), job.message.text).catch(() => false))) {
-    steered.set(w.turn, job)
+    steeredInto(w.turn, job)
     return
   }
   enqueue(agent, job)
 }
 
 // ---------- the calls missed while the app was closed or offline ----------
-/** Each room's last message the agents looked at (kept over a restart). */
+/** Each room's last message the agents looked at with nothing left out before it (kept over a restart). */
 const HANDLED_KEY = 'qa.agents.handled'
 const handled = readStored(HANDLED_KEY, {} as Record<string, number>, (v): v is Record<string, number> => isRecord(v))
 /** A call older than this is not answered late (the talk went on without it). */
@@ -145,24 +159,41 @@ function forgetGoneRooms(rooms: readonly ChatRoom[]): void {
 }
 /**
  * The rooms with one's agents caught up: calls that came while the app was away — each agent answers once per room,
- * the latest call (with all the talk since in its context). A room met first — from now on only.
+ * the latest call (with all the talk since in its context). A room met first, or with none of one's agents — from now
+ * on only.
  */
-async function catchUp(rooms: readonly ChatRoom[]): Promise<void> {
+function catchUp(rooms: readonly ChatRoom[]): void {
   forgetGoneRooms(rooms)
   for (const r of rooms) {
-    if (isHeld(r.id) || !myAgentsIn(r).length) continue
-    const from = handled[r.id]
-    if (from === undefined) handle(r.id, r.lastSeq)
-    if (from === undefined || r.lastSeq <= from) continue
-    handle(r.id, r.lastSeq)
-    await showRoom(r.id).catch(() => undefined)
-    const late = new Map<string, Job>()
-    for (const m of messagesOf(r.id)) {
-      if (m.seq <= from || seen.has(seenKey(m)) || Date.now() - m.at > LATE_MAX) continue
-      seen.add(seenKey(m))
-      for (const c of agentsCalled(m, r, chatMe.value)) late.set(c.agent, { room: r, message: m, caller: c.caller })
+    if (isHeld(r.id)) continue
+    if (handled[r.id] === undefined || !myAgentsIn(r).length) handle(r.id, r.lastSeq)
+    else if (r.lastSeq > handled[r.id]) void catchUpRoom(r.id)
+  }
+}
+/** The rooms being caught up now (each once at a time). */
+const catching = new Set<string>()
+/**
+ * What a room got after its mark, read from the server and looked at; the mark moves only then — a failure leaves it,
+ * the next connection (or the room's next change) tries again.
+ */
+async function catchUpRoom(id: string): Promise<void> {
+  if (catching.has(id)) return
+  catching.add(id)
+  try {
+    for (let room = roomOf(id); room && chatOnline.value && room.lastSeq > handled[id]; room = roomOf(id)) {
+      const from = handled[id]
+      const upto = room.lastSeq
+      const notBefore = Date.now() - LATE_MAX
+      const list = await loadSince(id, from, notBefore)
+      const late = missedCalls(list, { room, me: chatMe.value, from, notBefore, seen: (m) => seen.has(seenKey(m)), talk: talkOf(id) })
+      for (const m of list) if (m.seq > from) seen.add(seenKey(m))
+      handle(id, Math.max(upto, list.at(-1)?.seq ?? 0))
+      for (const [agent, call] of late) enqueue(agent, { room, ...call })
     }
-    for (const [agent, job] of late) enqueue(agent, job)
+  } catch {
+    // (no connection, no answer: the mark is where it was)
+  } finally {
+    catching.delete(id)
   }
 }
 /**
@@ -171,24 +202,22 @@ async function catchUp(rooms: readonly ChatRoom[]): Promise<void> {
  */
 function enqueue(agent: string, job: Job): void {
   const key = `${agent}\u0000${job.room.id}`
-  const q = queues.get(key) ?? { running: false, jobs: [] }
+  const q: Queue = queues.get(key) ?? { jobs: [] }
   queues.set(key, q)
   q.jobs.push(job)
-  if (!q.running) void drain(agent, q)
+  if (!q.now) void drain(agent, q)
 }
-async function drain(agent: string, q: { running: boolean; jobs: Job[] }): Promise<void> {
-  q.running = true
-  try {
-    for (let job = q.jobs.shift(); job; job = q.jobs.shift()) {
-      const j = job
-      await runTurn(agent, j).catch((e: unknown) => j.harness?.done({ text: '', trace: [], error: e instanceof Error ? e.message : String(e) }))
-    }
-  } finally {
-    q.running = false
+async function drain(agent: string, q: Queue): Promise<void> {
+  for (let job = q.jobs.shift(); job; job = q.jobs.shift()) {
+    const now = { job }
+    q.now = now
+    await runTurn(agent, now).catch((e: unknown) => now.job.harness?.done({ text: '', trace: [], error: e instanceof Error ? e.message : String(e) }))
   }
+  q.now = undefined
 }
 
-async function runTurn(agent: string, job: Job): Promise<void> {
+async function runTurn(agent: string, now: NonNullable<Queue['now']>): Promise<void> {
+  const { job } = now
   await loadAgents()
   const profile = profileOfAgentId(agent)
   // (the profile deleted in the settings: the agent stays in chats until taken out, it does not answer)
@@ -208,7 +237,9 @@ async function runTurn(agent: string, job: Job): Promise<void> {
     // (the document's hidden values known to the main process before the model is given it)
     if (docPath) await noteRunsLoaded(docPath)
     await refreshHidden()
-    answer = await window.qa.agentRun(job.harness ? { ...req, harness: { ...job.harness.told, ...(job.harness.checks?.length ? { checks: job.harness.checks } : {}) } } : req)
+    // (stopped while it was being prepared: the main process knows no such turn yet — it is not started)
+    if (now.stopped) answer = stoppedAnswer()
+    else answer = await window.qa.agentRun(job.harness ? { ...req, harness: { ...job.harness.told, ...(job.harness.checks?.length ? { checks: job.harness.checks } : {}) } } : req)
   } catch (e) {
     answer = { text: '', trace: [], error: e instanceof Error ? e.message : String(e) }
   } finally {
@@ -216,10 +247,11 @@ async function runTurn(agent: string, job: Job): Promise<void> {
     agentWork.value = without(agentWork.value, turn)
     if (agentSteps.value.has(turn)) agentSteps.value = without(agentSteps.value, turn)
   }
-  // a message written meanwhile that its model never read — answered by a turn of its own, after this one
-  const late = steered.get(turn)
+  // messages written meanwhile that its model never read — answered by a turn of their own, after this one: called by
+  // the last of them, the others in its context (stopped by the person — dropped, as the ones waiting in line)
+  const late = missedSteers(steered.get(turn) ?? [], answer.steerMissed).findLast((j) => !!j)
   steered.delete(turn)
-  if (late && answer.steerMissed) enqueue(agent, late)
+  if (late && !answer.stopped) enqueue(agent, late)
   const wrote = takeTurnWrites(turn)
   const name = nameIn(room.id, agent, profile.name)
   // the turn into the journal of its document and of every note it made or changed (what the people see of the AI's
@@ -277,8 +309,10 @@ async function post(agent: { id: string; name: string }, room: ChatRoom, asked: 
   const attach = traceAttach(a.trace)
   // (the message comes back to the listeners: another agent it mentions is called then)
   // (an answer to the message that called it — as people answer in a chat)
-  await postMessage(room.id, { text, agent, chain: chainAfter(asked), reply: replyOf(asked), ...(mentions.length ? { mentions } : {}), ...(attach ? { attach } : {}) })
+  await postKept(room.id, { text, agent, chain: chainAfter(asked), reply: replyOf(asked), ...(mentions.length ? { mentions } : {}), ...(attach ? { attach } : {}) })
 }
+/** An agent's message posted; refused by the server — kept in the room with why (the work behind it is not lost). */
+const postKept = (room: string, p: LocalPost): Promise<unknown> => postMessage(room, p).catch((e: unknown) => keepRefused(room, p, e))
 /** The steps as an attachment (the last ones dropped to fit). */
 function traceAttach(trace: TraceLine[]): ChatAttach | undefined {
   for (let n = trace.length; n > 0; n--) {
@@ -295,10 +329,11 @@ function traceAttach(trace: TraceLine[]): ChatAttach | undefined {
 export function stopAgentIn(room: string): void {
   for (const w of workIn(room)) window.qa.agentStop(w.turn)
   for (const q of queues.values()) {
+    if (q.now?.job.room.id === room) q.now.stopped = true
     const gone = q.jobs.filter((j) => j.room.id === room)
     if (!gone.length) continue
     q.jobs = q.jobs.filter((j) => j.room.id !== room)
-    for (const j of gone) j.harness?.done({ text: '', trace: [], error: 'Остановлено', stopped: true })
+    for (const j of gone) j.harness?.done(stoppedAnswer())
   }
 }
 /**
@@ -319,9 +354,9 @@ export async function sendToFork(o: { room: string; agent: string; task: string;
 }
 /** A fork's result in the chat it was sent from; the agent's turn there still going — given to it as well. */
 async function reportFork(room: string, agent: string, name: string, text: string): Promise<void> {
-  await postMessage(room, { text, agent: { id: agent, name } }).catch(() => undefined)
+  await postKept(room, { text, agent: { id: agent, name } })
   const w = workIn(room).find((x) => x.agent === agent)
-  if (w) await window.qa.agentSteer(w.turn, name, text).catch(() => false)
+  if (w && (await window.qa.agentSteer(w.turn, name, text).catch(() => false))) steeredInto(w.turn)
 }
 /** Whether one of this device's agents is in a room. */
 const myAgentsIn = (room: ChatRoom) => (room.agents ?? []).filter((a) => a.owner === chatMe.value)
@@ -346,10 +381,12 @@ export function startAgents(): void {
     if (!agentWork.value.has(s.turn)) return
     agentSteps.value = new Map(agentSteps.value).set(s.turn, s)
   })
+  // (questions of the last run still waiting to go, their answers after them: not answered again once they are sent)
+  for (const o of answeredBefore()) seen.add(o.clientId)
   onRoomMessage(consider)
   onReactionPut(considerReaction)
   watch(chatRooms, (rooms) => {
-    void catchUp(rooms)
+    catchUp(rooms)
     // (one's agents in line with the profiles: a deleted one's never hangs in a chat; profiles unread — nothing done)
     void tidyAgentsIn(rooms).catch(() => undefined)
   })

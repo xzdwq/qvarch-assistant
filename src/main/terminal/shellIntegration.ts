@@ -4,25 +4,44 @@
  * accepted command line. Both come in the output as OSC 633 sequences, which the terminal does not draw.
  */
 
-/** The prompt's mark: `ESC ] 633 ; QV ; <fields> BEL`. */
-export const PROMPT_MARK = /\x1b\]633;QV;([^\x07]*)\x07/g
-/** The prompt mark's start (where the command's output ends). */
-export const PROMPT_MARK_START = '\x1b]633;QV;'
+/** The prompt mark's start (where the command's output ends): `ESC ] 633 ; QV ; <fields> BEL`. */
+const PROMPT_MARK_START = '\x1b]633;QV;'
 /** Any of the app's marks starts so (one may be split between two chunks). */
-export const MARK_START = '\x1b]633;Q'
+const MARK_START = '\x1b]633;Q'
+/** A mark not ended after this much is none (a program printed its start by itself). */
+const MARK_MAX = 1_000_000
 /**
  * The command line was accepted — what follows is the command's output (not the echo of the typing): `ESC ] 633 ;
  * QC [; <the line, UTF-8 base64>] BEL`.
  */
-const COMMAND_ACCEPTED = /\x1b\]633;QC(?:;([A-Za-z0-9+/=]*))?\x07/g
+const COMMAND_ACCEPTED = /\x1b\]633;QC(?:;([A-Za-z0-9+/=]*))?\x07/
+/** Either mark: the prompt's fields, or the accepted line. */
+const ANY_MARK = /\x1b\]633;(?:(QV);([^\x07]*)|QC(?:;([A-Za-z0-9+/=]*))?)\x07/g
 
-/** The last accepted-line mark of a piece of output: where the command's output starts, and the line typed (if told). */
-export function lastAcceptedMark(text: string): { end: number; line?: string } | undefined {
-  let last: RegExpMatchArray | undefined
-  for (const m of text.matchAll(COMMAND_ACCEPTED)) last = m
-  if (!last || last.index === undefined) return undefined
-  const end = last.index + last[0].length
-  return last[1] ? { end, line: Buffer.from(last[1], 'base64').toString('utf8') } : { end }
+/** A mark in a piece of output (from `at` to `end`): the prompt is back, or a line was accepted (what it was, if told). */
+export type ShellMark = { at: number; end: number } & ({ kind: 'prompt'; prompt: PromptMark } | { kind: 'accepted'; line?: string })
+
+/** The marks of a piece of output in the order they came: a prompt and the next line accepted may be in one piece. */
+export function shellMarks(text: string): ShellMark[] {
+  return [...text.matchAll(ANY_MARK)].map((m) => {
+    const place = { at: m.index, end: m.index + m[0].length }
+    if (m[1]) return { ...place, kind: 'prompt', prompt: parsePromptMark(m[2]) }
+    return { ...place, kind: 'accepted', ...(m[3] ? { line: Buffer.from(m[3], 'base64').toString('utf8') } : {}) }
+  })
+}
+
+/** Output not coming for this long — a command whose end nothing tells is taken as over (ms). */
+const QUIET_MS = 2000
+/**
+ * Whether a command typed into a shell is over, by what was printed since: the prompt back after its line was accepted.
+ * No line accepted yet (a shell still starting, one without the marks — a server's) — once it printed something and
+ * went quiet.
+ */
+export function commandOver(raw: string, busy: boolean, quietMs: number): boolean {
+  if (busy) return false
+  const marks = shellMarks(raw)
+  if (marks.some((m) => m.kind === 'accepted')) return marks.at(-1)!.kind === 'prompt'
+  return !!raw && quietMs >= QUIET_MS
 }
 /**
  * What a command printed, out of the shell's output since it was typed: from its line accepted (the echo of the
@@ -30,7 +49,7 @@ export function lastAcceptedMark(text: string): { end: number; line?: string } |
  * yet: the command still runs — to the end). A shell that tells no marks (a server's) — all of it.
  */
 export function commandOutput(raw: string): string {
-  const accepted = new RegExp(COMMAND_ACCEPTED.source).exec(raw)
+  const accepted = COMMAND_ACCEPTED.exec(raw)
   if (!accepted) return raw
   const from = accepted.index + accepted[0].length
   const end = raw.indexOf(PROMPT_MARK_START, from)
@@ -55,7 +74,7 @@ function global:prompt {
   $qvH = (Get-History -Count 1).Id
   $p = $executionContext.SessionState.Path.CurrentLocation.ProviderPath
   $t = foreach ($c in 'node','npm','pnpm') { (Get-Command $c -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source }
-  $m = "$([char]27)]633;QV;$p|$($t -join '|')|$qvH|$([int]$qvOk)|$qvCode$([char]7)"
+  $m = "$([char]27)]633;QV;$p|$($t -join '|')|$qvH|$([int]$qvOk)|$qvCode|$([int][bool]$global:__qvRead)$([char]7)"
   if (-not $qvOk) { Write-Error 'qv' -ErrorAction Ignore }
   $o = & $global:__qvOrig
   "$m$o"
@@ -115,22 +134,20 @@ export interface PromptMark {
   ok?: string
   /** `$LASTEXITCODE` as text. */
   code?: string
+  /** '1' — this shell reports its accepted lines (PSReadLine is there). */
+  reports?: string
 }
-/** A prompt mark's fields (`cwd|node|npm|pnpm|history|ok|code`). */
+/** A prompt mark's fields (`cwd|node|npm|pnpm|history|ok|code|reports`). */
 export function parsePromptMark(fields: string): PromptMark {
-  const [cwd, node, npm, pnpm, historyId, ok, code] = fields.split('|')
-  return { cwd, tools: [node, npm, pnpm], historyId, ok, code }
+  const [cwd, node, npm, pnpm, historyId, ok, code, reports] = fields.split('|')
+  return { cwd, tools: [node, npm, pnpm], historyId, ok, code, reports }
 }
-/** The last prompt mark in a piece of output, if any. */
-export function lastPromptMark(text: string): PromptMark | undefined {
-  let last: string | undefined
-  for (const m of text.matchAll(PROMPT_MARK)) last = m[1]
-  return last === undefined ? undefined : parsePromptMark(last)
-}
-/** The unfinished mark at the end of a chunk (it continues in the next one), or ''. */
+/** The unfinished mark at the end of a chunk (it continues in the next one; cut anywhere, its very start too), or ''. */
 export function openMarkTail(text: string): string {
   const open = text.lastIndexOf(MARK_START)
-  return open >= 0 && text.indexOf('\x07', open) < 0 ? text.slice(open) : ''
+  if (open >= 0 && text.indexOf('\x07', open) < 0) return text.length - open > MARK_MAX ? '' : text.slice(open)
+  const esc = text.lastIndexOf('\x1b')
+  return esc >= 0 && MARK_START.startsWith(text.slice(esc)) ? text.slice(esc) : ''
 }
 /**
  * How a command ended, by its prompt mark: the exit code of a failure, or undefined (fine, or stopped with Ctrl+C —

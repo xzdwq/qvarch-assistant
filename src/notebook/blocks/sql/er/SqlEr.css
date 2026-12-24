@@ -28,7 +28,7 @@
   box-shadow: none;
 }
 .er-flow :deep(.vue-flow__node-table.selected) {
-  outline: 1.5px solid var(--accent);
+  outline: 1.5px solid var(--accent-edge);
   border-radius: 8px;
 }
 /* a column's ends: there for the lines, not seen */

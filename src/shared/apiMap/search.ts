@@ -1,5 +1,6 @@
 import type { ApiEndpoint } from './model'
 import { apiPath, isIdSeg } from './endpoint'
+import { decoded } from './internal'
 
 // ---------- the search ----------
 /** What an endpoint is found by: its method, path, operation, site, query keys, pages, answers, fields, its Swagger words. */
@@ -18,7 +19,7 @@ export function searchWords(q: string): string[] {
     .filter(Boolean)
     .map((w) => {
       if (/^https?:\/\//i.test(w)) return apiPath(w).path.toLowerCase()
-      if (w.includes('/')) return w.split('?')[0].split('/').map((s) => (s && isIdSeg(decodeURIComponent(s)) ? ':id' : s)).join('/').toLowerCase()
+      if (w.includes('/')) return w.split('?')[0].split('/').map((s) => (s && isIdSeg(decoded(s)) ? ':id' : s)).join('/').toLowerCase()
       return w.toLowerCase()
     })
 }

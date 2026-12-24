@@ -45,15 +45,14 @@ function useHttpSide() {
   return { sideW, sideHidden, varsOpen, setOpen, dragSide }
 }
 
-/** Everything the HTTP section's parts share: the collection, the runs, the side panel, the open tab, the guide. */
+/** Everything the HTTP section's parts share: the collection, the runs, the side panel, the open tab. */
 function createHttpView() {
   const collection = useHttpCollection()
   const runner = useHttpRunner(collection)
   const side = useHttpSide()
   /** The request's open tab (kept while other nodes are selected). */
   const tab = ref<RequestTab>('params')
-  const helpOpen = ref(false)
-  return { collection, runner, side, tab, helpOpen }
+  return { collection, runner, side, tab }
 }
 export type HttpView = ReturnType<typeof createHttpView>
 const HTTP_VIEW: InjectionKey<HttpView> = Symbol('httpView')

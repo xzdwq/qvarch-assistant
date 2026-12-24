@@ -145,13 +145,13 @@ watch(
 
     <!-- the kind first, right above the text -->
     <div v-if="!readonly" class="kinds tw:flex tw:flex-wrap tw:gap-4" role="radiogroup" aria-label="Вид занятости">
-      <button class="tw:inline-flex tw:items-center tw:justify-center tw:gap-6 tw:min-w-30 tw:h-28 tw:py-0 tw:px-8 tw:rounded-[4px] tw:border tw:border-border tw:bg-transparent tw:text-(--kc,var(--muted)) tw:text-[12px] tw:[transition:background_0.15s,color_0.15s] tw:hover:[&:not(.on)]:bg-hover tw:[&.on]:text-text-hi tw:[&.on]:font-semibold"
+      <button class="tw:inline-flex tw:items-center tw:justify-center tw:gap-6 tw:min-w-30 tw:h-28 tw:py-0 tw:px-8 tw:rounded-[4px] tw:border tw:border-border tw:bg-transparent tw:text-data tw:text-[12px] tw:[transition:background_0.15s,color_0.15s] tw:hover:[&:not(.on)]:bg-hover tw:[&.on]:text-on-data tw:[&.on]:font-semibold"
         v-for="k in shown"
         :key="k.id"
         role="radio"
         :aria-checked="kind === k.id"
         :class="{ on: kind === k.id }"
-        :style="kind === k.id ? { background: k.color, borderColor: k.color } : { '--kc': k.color }"
+        :style="{ '--c': k.color, ...(kind === k.id ? { background: 'var(--c)', borderColor: 'var(--c)' } : {}) }"
         :title="k.label"
         @click="kind = k.id"
       >
@@ -177,7 +177,7 @@ watch(
       v-else
       ref="area"
       v-model="label"
-      class="ta tw:box-border tw:w-full tw:min-h-64 tw:max-h-420 tw:py-8 tw:px-10 tw:rounded-[4px] tw:border tw:border-border tw:bg-field tw:text-text tw:[font-style:inherit] tw:[font-variant:inherit] tw:[font-weight:inherit] tw:font-stretch-[inherit] tw:font-[inherit] tw:[&&]:text-[13px] tw:[&&]:leading-[1.45] tw:resize-y tw:outline-none tw:focus:border-accent"
+      class="ta tw:box-border tw:w-full tw:min-h-64 tw:max-h-420 tw:py-8 tw:px-10 tw:rounded-[4px] tw:border tw:border-line-field tw:bg-field tw:text-text tw:[font-style:inherit] tw:[font-variant:inherit] tw:[font-weight:inherit] tw:font-stretch-[inherit] tw:font-[inherit] tw:[&&]:text-[13px] tw:[&&]:leading-[1.45] tw:resize-y tw:outline-none tw:focus:border-accent"
       rows="3"
       spellcheck="false"
       title="Первая строка"

@@ -10,7 +10,8 @@ import type { LinkCard, LinkCardData } from '@shared/notebook/linkCards'
 import Icon from '@renderer/components/Icon.vue'
 import { issueOf } from '@renderer/lib/noteEvents'
 import { linkInApp, openUrl } from '@renderer/lib/links'
-import { jiraHint, openHint, opensLink } from '../editor/linkClick'
+import { openHint } from '@shared/notebook/linkActions'
+import { jiraHint, opensLink } from '../editor/linkClick'
 import { issueStatusClass, type RefCardAsk } from '../editor/eventChips'
 
 const props = defineProps<{
@@ -18,7 +19,15 @@ const props = defineProps<{
   notePath: string
   /** Its text shown to edit (a plain click in a note's editor; none — a click opens it). */
   edit?: () => void
+  /** The note is in the reading mode now (a plain click opens the page). */
+  reading?: () => boolean
 }>()
+/** The card's hint, said when it is pointed at (the reading mode may have changed since it was drawn). */
+const hint = ref('')
+function sayHint(): void {
+  const c = props.card
+  hint.value = !props.edit ? c.url : c.kind === 'jira' ? jiraHint(c.key, true) : openHint(c.url, !!props.reading?.())
+}
 const root = ref<HTMLElement>()
 const issue = computed(() => (props.card.kind === 'jira' ? issueOf(props.card.key) : undefined))
 const page = ref<LinkCardData>()
@@ -64,8 +73,9 @@ function go(e: MouseEvent): void {
   <span
     ref="root"
     class="tw:inline-flex tw:items-center tw:gap-10 tw:w-full tw:max-w-600 tw:min-w-0 tw:my-2 tw:py-7 tw:px-10 tw:border tw:border-border tw:rounded-[8px] tw:bg-panel tw:align-middle tw:cursor-pointer tw:select-none tw:hover:border-accent-line tw:[contain:inline-size]"
-    :title="!edit ? card.url : card.kind === 'jira' ? jiraHint(card.key, true) : openHint(card.url)"
+    :title="hint"
     data-link
+    @mouseenter="sayHint"
     @mousedown.prevent
     @click="go"
   >

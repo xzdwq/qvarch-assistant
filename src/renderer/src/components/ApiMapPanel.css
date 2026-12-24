@@ -3,7 +3,7 @@
 /* the view: the traffic's map / the site's Swagger */
 /* the clear asked once more — in words, red */
 .ib.warn {
-  background: rgb(239 68 68 / 0.18);
+  background: color-mix(in srgb, var(--stop) 18%, transparent);
   color: var(--down-fg);
 }
 .lnk.on {
@@ -11,7 +11,7 @@
 }
 /* the row's actions — one height */
 .m.post {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .m.put,
 .m.patch {

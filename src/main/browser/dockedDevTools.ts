@@ -1,5 +1,6 @@
 import { WebContentsView } from 'electron'
 import { DEVTOOLS_ZOOM } from '../../shared/browser/zoom'
+import type { WindowLook } from '../../shared/theme'
 import type { BrowserHost, Tab } from './tab'
 import { pagesSandboxed } from './processOptions'
 
@@ -15,7 +16,31 @@ export class DockedDevTools {
     private host: BrowserHost,
     /** Their zoom level, remembered between runs (one for every tab's tools). */
     private zoom: { level(): number; set(level: number): void },
+    /** The app's look now: the tools are in its scheme. */
+    private look: () => WindowLook,
   ) {}
+
+  /** The app's theme changed: every open tools' view follows. */
+  applyLook(): void {
+    for (const t of this.host.tabs.values()) if (t.dev) this.paint(t.dev)
+  }
+  /**
+   * The tools drawn in the app's scheme. They take the system's one (their «System preference»), and the app's own
+   * cannot be given to the whole process — the sites would be told of it: only the tools' page is told, by the protocol.
+   */
+  private paint(dev: WebContentsView): void {
+    const wc = dev.webContents
+    if (wc.isDestroyed()) return
+    const { scheme, bg } = this.look()
+    dev.setBackgroundColor(bg)
+    try {
+      if (!wc.debugger.isAttached()) wc.debugger.attach('1.3')
+    } catch {
+      // (held by someone else — they stay as the system says)
+      return
+    }
+    void wc.debugger.sendCommand('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] }).catch(() => undefined)
+  }
 
   /** The tools zoomed by a step (0 — back to 100 %): remembered, and put on every open tools' view. */
   private zoomBy(step: number): void {
@@ -42,6 +67,7 @@ export class DockedDevTools {
     // the wheel and the keys go through it, each load of the tools gets it back
     dev.webContents.on('zoom-changed', (_e, dir) => this.zoomBy(dir === 'in' ? DEVTOOLS_ZOOM.step : -DEVTOOLS_ZOOM.step))
     dev.webContents.on('did-finish-load', () => dev.webContents.setZoomLevel(this.zoom.level()))
+    dev.webContents.on('dom-ready', () => this.paint(dev))
     dev.webContents.on('before-input-event', (e, i) => {
       if (i.type !== 'keyDown' || !(i.control || i.meta)) return
       const k = i.key.toLowerCase()

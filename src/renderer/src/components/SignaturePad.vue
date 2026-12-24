@@ -226,41 +226,41 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 
 <template>
   <Teleport to="body">
-    <div class="sp-back tw:fixed tw:inset-0 tw:z-1500 tw:flex tw:items-start tw:justify-center tw:pt-80 tw:bg-bg/55" @pointerdown.self="emit('close')">
-      <div class="sp tw:pt-12 tw:pr-14 tw:pb-14 tw:pl-14 tw:rounded-r3 tw:border tw:border-white/10 tw:bg-panel tw:[box-shadow:0_24px_60px_rgba(0,0,0,0.6)] tw:text-text">
+    <div class="sp-back tw:fixed tw:inset-0 tw:z-1500 tw:flex tw:items-start tw:justify-center tw:pt-80 tw:bg-(--tool-scrim)" @pointerdown.self="emit('close')">
+      <div class="sp tw:pt-12 tw:pr-14 tw:pb-14 tw:pl-14 tw:rounded-r3 tw:border tw:border-wash/10 tw:bg-panel tw:[box-shadow:0_24px_60px_rgb(var(--shadow-rgb)/calc(0.6*var(--shadow-k)))] tw:text-text">
         <div class="sph tw:flex tw:items-center tw:gap-10 tw:whitespace-nowrap tw:mb-10 tw:text-[13px]">
           <b>Подпись</b>
-          <span class="tabs tw:inline-flex tw:gap-2 tw:ml-8 tw:p-2 tw:rounded-[4px] tw:bg-white/5">
+          <span class="tabs tw:inline-flex tw:gap-2 tw:ml-8 tw:p-2 tw:rounded-[4px] tw:bg-wash/5">
             <button v-for="m in MODES" :key="m.id" class="tw:inline-flex tw:items-center tw:gap-6 tw:h-26 tw:py-0 tw:px-10 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:text-[12px] tw:[&.on]:bg-accent/22 tw:[&.on]:text-text-hi" :class="{ on: mode === m.id }" @click="mode = m.id">
               <Icon v-if="'icon' in m" :name="m.icon" :size="13" /><span v-else class="tt tw:font-[Georgia,serif] tw:text-[14px] tw:leading-none">T</span>{{ m.label }}
             </button>
           </span>
           <span class="grow tw:flex-1"></span>
-          <button class="x tw:inline-flex tw:p-5 tw:border-0 tw:rounded-[4px] tw:bg-transparent tw:text-muted tw:hover:bg-white/8 tw:hover:enabled:border-border-3" title="Закрыть" @click="emit('close')"><Icon name="x" :size="14" /></button>
+          <button class="x tw:inline-flex tw:p-5 tw:border-0 tw:rounded-[4px] tw:bg-transparent tw:text-muted tw:hover:bg-wash/8 tw:hover:enabled:border-border-3" title="Закрыть" @click="emit('close')"><Icon name="x" :size="14" /></button>
         </div>
 
         <div class="tools tw:flex tw:items-center tw:gap-10 tw:whitespace-nowrap tw:h-30 tw:mb-8">
           <template v-if="mode !== 'image'">
             <span class="cols tw:inline-flex tw:items-center tw:gap-6">
-              <button v-for="c in COLORS" :key="c" class="col tw:relative tw:w-20 tw:h-20 tw:p-0 tw:border-2 tw:border-transparent tw:rounded-[50%] tw:[box-shadow:0_0_0_1px_rgba(255,255,255,0.35)] tw:[&.on]:border-accent-fg tw:hover:enabled:not-[&.on]:border-border-3" :class="{ on: color === c }" :style="{ background: c }" @click="color = c"></button>
-              <label class="col pick tw:relative tw:w-20 tw:h-20 tw:p-0 tw:border-2 tw:border-transparent tw:rounded-[50%] tw:[box-shadow:0_0_0_1px_rgba(255,255,255,0.35)] tw:[&.on]:border-accent-fg tw:overflow-hidden tw:[background:var(--swatch-wheel)] tw:cursor-pointer" :class="{ on: !COLORS.includes(color) }" title="Свой цвет" :style="!COLORS.includes(color) ? { background: color } : undefined">
+              <button v-for="c in COLORS" :key="c" class="col tw:relative tw:w-20 tw:h-20 tw:p-0 tw:border-2 tw:border-transparent tw:rounded-[50%] tw:[box-shadow:0_0_0_1px_color-mix(in_srgb,var(--wash)_35%,transparent)] tw:[&.on]:border-accent-fg tw:hover:enabled:not-[&.on]:border-border-3" :class="{ on: color === c }" :style="{ background: c }" @click="color = c"></button>
+              <label class="col pick tw:relative tw:w-20 tw:h-20 tw:p-0 tw:border-2 tw:border-transparent tw:rounded-[50%] tw:[box-shadow:0_0_0_1px_color-mix(in_srgb,var(--wash)_35%,transparent)] tw:[&.on]:border-accent-fg tw:overflow-hidden tw:[background:var(--swatch-wheel)] tw:cursor-pointer" :class="{ on: !COLORS.includes(color) }" title="Свой цвет" :style="!COLORS.includes(color) ? { background: color } : undefined">
                 <input class="tw:absolute tw:inset-0 tw:opacity-0 tw:cursor-pointer" v-model="color" type="color" />
               </label>
             </span>
-            <label v-if="mode === 'draw'" class="wd" title="Толщина"><input class="tw:w-90 tw:[accent-color:var(--accent)]" v-model.number="width" type="range" min="1" max="6" step="0.2" /></label>
+            <label v-if="mode === 'draw'" class="wd" title="Толщина"><input class="tw:w-90 tw:[accent-color:var(--accent-edge)]" v-model.number="width" type="range" min="1" max="6" step="0.2" /></label>
             <span v-else class="fonts tw:inline-flex tw:gap-4">
-              <button class="tw:h-28 tw:min-w-40 tw:py-0 tw:px-8 tw:border tw:border-transparent tw:rounded-r2 tw:bg-white/6 tw:text-text tw:text-[19px] tw:leading-none tw:[&.on]:border-accent tw:[&.on]:bg-accent/18" v-for="f in FONTS" :key="f.id" :class="{ on: font === f.id }" :style="{ fontFamily: `'${f.id}'` }" :title="f.label" @click="font = f.id">Аа</button>
+              <button class="tw:h-28 tw:min-w-40 tw:py-0 tw:px-8 tw:border tw:border-transparent tw:rounded-r2 tw:bg-wash/6 tw:text-text tw:text-[19px] tw:leading-none tw:[&.on]:border-accent tw:[&.on]:bg-accent/18" v-for="f in FONTS" :key="f.id" :class="{ on: font === f.id }" :style="{ fontFamily: `'${f.id}'` }" :title="f.label" @click="font = f.id">Аа</button>
             </span>
           </template>
           <label v-else class="chk tw:inline-flex tw:items-center tw:gap-6 tw:text-text-2 tw:text-[12.5px]"><input class="tw:[accent-color:var(--accent)]" v-model="knockWhite" type="checkbox" />Убрать белый фон</label>
         </div>
 
-        <div v-if="mode === 'draw'" ref="padBox" class="pad ink tw:block tw:rounded-[4px] tw:bg-text-hi tw:cursor-crosshair tw:touch-none tw:relative" :style="{ width: `${W}px`, height: `${H}px` }">
+        <div v-if="mode === 'draw'" ref="padBox" class="pad ink tw:block tw:rounded-[4px] tw:bg-page tw:cursor-crosshair tw:touch-none tw:relative" :style="{ width: `${W}px`, height: `${H}px` }">
           <canvas class="tw:absolute tw:inset-0 tw:w-full tw:h-full tw:rounded-[4px]" ref="canvas"></canvas>
           <canvas class="tw:absolute tw:inset-0 tw:w-full tw:h-full tw:rounded-[4px]" ref="liveCv" @pointerdown="ink.down" @pointermove="ink.move" @pointerup="ink.up" @pointercancel="ink.up"></canvas>
         </div>
-        <div v-else-if="mode === 'type'" class="pad typed tw:rounded-[4px] tw:bg-text-hi tw:touch-none tw:relative tw:flex tw:items-center tw:cursor-text" :style="{ width: `${W}px`, height: `${H}px` }">
-          <input class="tw:w-full tw:py-0 tw:px-28 tw:border-0 tw:outline-none tw:bg-transparent tw:text-center tw:placeholder:text-text-2"
+        <div v-else-if="mode === 'type'" class="pad typed tw:rounded-[4px] tw:bg-page tw:touch-none tw:relative tw:flex tw:items-center tw:cursor-text" :style="{ width: `${W}px`, height: `${H}px` }">
+          <input class="tw:w-full tw:py-0 tw:px-28 tw:border-0 tw:outline-none tw:bg-transparent tw:text-center tw:placeholder:text-(--page-hint)"
             ref="textIn"
             v-model="text"
             placeholder="Иванов И.И."
@@ -269,7 +269,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
           />
           <span class="line tw:absolute tw:left-28 tw:right-28 tw:bottom-62 tw:h-1 tw:bg-accent tw:pointer-events-none"></span>
         </div>
-        <div v-else class="pad drop tw:rounded-[4px] tw:bg-text-hi tw:touch-none tw:flex tw:items-center tw:justify-center tw:cursor-pointer tw:[&&]:bg-[linear-gradient(45deg,var(--text-hi)_25%,transparent_25%),linear-gradient(-45deg,var(--text-hi)_25%,transparent_25%),linear-gradient(45deg,transparent_75%,var(--text-hi)_75%),linear-gradient(-45deg,transparent_75%,var(--text-hi)_75%)] tw:[&&]:bg-size-[16px_16px] tw:[&&]:bg-position-[0_0,0_8px,8px_-8px,-8px_0]" :style="{ width: `${W}px`, height: `${H}px` }" @dragover.prevent @drop.prevent="onImageDrop" @click="imgIn?.click()">
+        <div v-else class="pad drop tw:rounded-[4px] tw:bg-page tw:touch-none tw:flex tw:items-center tw:justify-center tw:cursor-pointer tw:[&&]:bg-[linear-gradient(45deg,var(--page)_25%,transparent_25%),linear-gradient(-45deg,var(--page)_25%,transparent_25%),linear-gradient(45deg,transparent_75%,var(--page)_75%),linear-gradient(-45deg,transparent_75%,var(--page)_75%)] tw:[&&]:bg-size-[16px_16px] tw:[&&]:bg-position-[0_0,0_8px,8px_-8px,-8px_0]" :style="{ width: `${W}px`, height: `${H}px` }" @dragover.prevent @drop.prevent="onImageDrop" @click="imgIn?.click()">
           <img class="tw:max-w-[92%] tw:max-h-[92%] tw:[&.knock]:mix-blend-multiply" v-if="imgUrl" :src="imgUrl" alt="" :class="{ knock: knockWhite }" />
           <span v-else class="hint tw:inline-flex tw:items-center tw:gap-8 tw:text-dim tw:text-[13px]"><Icon name="upload" :size="20" />Перетащите картинку или нажмите</span>
           <input ref="imgIn" type="file" accept="image/png,image/jpeg,image/webp" hidden @change="openImage(($event.target as HTMLInputElement).files?.[0])" />
@@ -277,7 +277,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 
         <div class="spf tw:flex tw:items-center tw:gap-10 tw:whitespace-nowrap tw:mt-10">
           <span class="grow tw:flex-1"></span>
-          <button class="bt tw:h-32 tw:py-0 tw:px-14 tw:border-0 tw:rounded-[4px] tw:bg-white/8 tw:text-text tw:text-[12.5px] tw:disabled:opacity-45 tw:hover:enabled:bg-hover tw:hover:enabled:border-border-3" :disabled="!ready" @click="clear">Очистить</button>
+          <button class="bt tw:h-32 tw:py-0 tw:px-14 tw:border-0 tw:rounded-[4px] tw:bg-wash/8 tw:text-text tw:text-[12.5px] tw:disabled:opacity-45 tw:hover:enabled:bg-hover tw:hover:enabled:border-border-3" :disabled="!ready" @click="clear">Очистить</button>
           <button class="bt pri tw:h-32 tw:py-0 tw:px-14 tw:border-0 tw:rounded-[4px] tw:text-[12.5px] tw:bg-accent tw:text-on-accent tw:disabled:opacity-45 tw:hover:enabled:border-border-3" :disabled="!ready" @click="save">Сохранить</button>
         </div>
       </div>

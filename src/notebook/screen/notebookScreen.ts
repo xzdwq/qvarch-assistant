@@ -1,4 +1,5 @@
-import { inject, provide, ref, type InjectionKey } from 'vue'
+import { inject, provide, ref, watch, type InjectionKey } from 'vue'
+import { outsideNotice } from '@nb/workspace/outsideCopy'
 import { NoteEditors } from './noteEditors'
 import { curPane } from '@nb/workspace/paneLayout'
 import { useTreeEditing } from './useTreeEditing'
@@ -17,12 +18,14 @@ import { useImagePicker } from './useImagePicker'
 function useToast() {
   const msg = ref('')
   let timer: ReturnType<typeof setTimeout> | undefined
-  function say(t: string): void {
+  function say(t: string, ms = 4000): void {
     msg.value = t
     clearTimeout(timer)
-    timer = setTimeout(() => (msg.value = ''), 4000)
+    timer = setTimeout(() => (msg.value = ''), ms)
   }
-  return { msg, say }
+  // (longer: where the other version of a note is has to be read)
+  watch(outsideNotice, (n) => n && say(n.text, 12_000), { immediate: true })
+  return { msg, say: (t: string) => say(t) }
 }
 
 /**
@@ -45,9 +48,7 @@ function createNotebookScreen() {
   useNotebookKeys({ newNote: () => actions.newNote(), openSearch: () => search.toggleSearch(true), curEditor: () => editors.of(curPane()) })
   /** What a board says about itself (shown in its status line), by path. */
   const boardInfo = ref<Record<string, string>>({})
-  /** «Инструкция» (the notebook's and the testing tools' help) open. */
-  const helpOpen = ref(false)
-  return { toast, editors, editing, actions, transfer, voice, search, tabs, events, vars, menu, images, boardInfo, helpOpen }
+  return { toast, editors, editing, actions, transfer, voice, search, tabs, events, vars, menu, images, boardInfo }
 }
 export type NotebookScreen = ReturnType<typeof createNotebookScreen>
 

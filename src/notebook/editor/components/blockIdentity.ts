@@ -2,6 +2,7 @@ import { Annotation, EditorState, Transaction } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { blockIdFixes, newBlockId, type IdFix } from '@nb/domain/blockIds'
 import { fencedBlocksOf } from '@nb/domain/noteBlocks'
+import { docText } from '@nb/domain/noteParse'
 import { moveRun } from '@nb/engine/runStore'
 import { editorHost } from '../editorHost'
 
@@ -22,8 +23,8 @@ const giveIds = EditorState.transactionFilter.of((tr) => {
   const doc = tr.newDoc
   // the blocks there before (where they start now): theirs are their results
   const old = tr.startState.doc
-  const before = new Set(fencedBlocksOf(old.toString()).map((b) => tr.changes.mapPos(old.line(b.line0).from, 1)))
-  const fixes = blockIdFixes(doc.toString(), newBlockId, (line0) => before.has(doc.line(line0).from))
+  const before = new Set(fencedBlocksOf(docText(old)).map((b) => tr.changes.mapPos(old.line(b.line0).from, 1)))
+  const fixes = blockIdFixes(docText(doc), newBlockId, (line0) => before.has(doc.line(line0).from))
   if (!fixes.length) return tr
   return [tr, { changes: fixes.map((f) => ({ from: doc.line(f.line0).from, to: doc.line(f.line0).to, insert: f.infoLine })), sequential: true, annotations: idsGiven.of(fixes) }]
 })

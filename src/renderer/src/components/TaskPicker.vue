@@ -69,7 +69,7 @@ function pick(i: TaskRef): void {
     </button>
     <Teleport to="body">
     <div v-if="open" :ref="panelRef" class="dd tw:absolute tw:z-60 tw:top-[calc(100%+4px)] tw:right-0 tw:w-440 tw:p-6 tw:rounded-[4px] tw:bg-panel-2 tw:border tw:border-border tw:[box-shadow:var(--shadow-menu)] tw:[&.up]:top-auto tw:[&.up]:bottom-[calc(100%+4px)]" :class="{ up }" :style="style">
-      <input class="tw:w-full tw:box-border tw:mb-4 tw:py-6 tw:px-8 tw:rounded-r2 tw:border tw:border-border tw:bg-black/25 tw:text-text tw:[font-style:inherit] tw:[font-variant:inherit] tw:[font-weight:inherit] tw:font-stretch-[inherit] tw:[line-height:inherit] tw:font-[inherit] tw:[&&]:text-[12px] tw:outline-none"
+      <input class="tw:w-full tw:box-border tw:mb-4 tw:py-6 tw:px-8 tw:rounded-r2 tw:border tw:border-line-field tw:bg-shade/25 tw:text-text tw:[font-style:inherit] tw:[font-variant:inherit] tw:[font-weight:inherit] tw:font-stretch-[inherit] tw:[line-height:inherit] tw:font-[inherit] tw:[&&]:text-[12px] tw:outline-none"
         ref="search"
         v-model="q"
         :placeholder="single ? 'Найти задачу Jira' : 'Найти задачу Jira · можно отметить несколько'"
@@ -78,7 +78,7 @@ function pick(i: TaskRef): void {
       />
       <div class="items tw:overflow-auto" :style="{ maxHeight: `${room}px` }" @scroll.passive="onFindScroll">
         <button v-for="i in list" :key="i.key" class="it tw:flex tw:items-center tw:gap-8 tw:w-full tw:py-5 tw:px-8 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text tw:text-left tw:text-[12px] tw:cursor-pointer tw:hover:not-[&.cur]:bg-info/16 tw:[&.cur]:bg-info/16 tw:hover:enabled:border-border-3" :class="{ cur: chosen(i.key) }" @click="pick(i)">
-          <span v-if="!single" class="cb tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-14 tw:h-14 tw:rounded-r2 tw:border tw:border-white/35 tw:text-text-hi tw:[&.on]:bg-info tw:[&.on]:border-info" :class="{ on: chosen(i.key) }"><Icon v-if="chosen(i.key)" name="check" :size="11" :stroke="3" /></span>
+          <span v-if="!single" class="cb tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-14 tw:h-14 tw:rounded-r2 tw:border tw:border-(--check-edge) tw:text-on-info tw:[&.on]:bg-info tw:[&.on]:border-info" :class="{ on: chosen(i.key) }"><Icon v-if="chosen(i.key)" name="check" :size="11" :stroke="3" /></span>
           <Icon :name="i.own ? 'checkSquare' : 'jira'" :size="11" class="src tw:[&&]:flex-none tw:text-info-fg" :class="{ own: i.own }" />
           <b class="tw:flex-none tw:text-info-fg" :class="{ own: i.own }">{{ i.key }}</b>
           <span class="sum tw:flex-1 tw:min-w-0 tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap">{{ i.summary }}</span>

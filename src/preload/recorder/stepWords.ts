@@ -1,5 +1,5 @@
 import { ICON_CLASS_PREFIXES, UI } from '../../shared/browser/uiKits'
-import { labelOf, ownText, textOf } from './domText'
+import { EDITORS, isEditor, labelOf, ownText, textOf } from './domText'
 import { dialogOf, rowLabelOf } from './fieldLocators'
 import { testIdHolder, testIdOf } from './testIdLocators'
 
@@ -108,6 +108,8 @@ export function whatOf(el: Element): { kind: ElementKind; text: string } {
   }
   const cell = el.closest('td, [role="cell"], [role="gridcell"]')
   if (cell) return { kind: 'cell', text: columnOf(cell) }
+  // (an editor: by its label — its text is what is typed into it)
+  if (isEditor(el)) return { kind: 'field', text: labelOf(el) || aria || title }
   return { kind: 'other', text: aria || textOf(el, 60) || title }
 }
 export const qt = (t: string) => `«${t}»`
@@ -149,5 +151,7 @@ export function fieldWords(el: Element): string {
 export const say = (code: string, words: string) => `${code} // шаг: ${words.replace(/\s+/g, ' ').trim()}`
 
 /** What a click is on: the nearest element one acts on (a kit's button, option, tab, flag, chip — or a native one). */
-const CLICKABLE = `a, input, select, textarea, label, summary, [role="link"], [onclick], [tabindex], ${UI.button}, ${UI.option}, ${UI.tab}, ${UI.check}, ${UI.listField}, ${UI.chip}`
-export const targetOf = (e: Event) => ((e.target as Element)?.closest?.(CLICKABLE) ?? (e.target as Element)) as Element
+const CLICKABLE = `a, input, select, textarea, label, summary, [role="link"], [onclick], [tabindex], ${UI.button}, ${UI.option}, ${UI.tab}, ${UI.check}, ${UI.listField}, ${UI.chip}, ${EDITORS}`
+/** What an event is on, inside a web component too (its `target` says only the component). */
+export const innerOf = (e: Event) => (e.composedPath()[0] ?? e.target) as Element
+export const targetOf = (e: Event) => (e.composedPath().find((n) => n instanceof Element && n.matches(CLICKABLE)) ?? innerOf(e)) as Element

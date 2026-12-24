@@ -54,7 +54,7 @@ const selectedEntry = heldWhileShown(liveEntry)
 
       <PanelLegend />
 
-      <div class="divider tw:h-1 tw:mt-8 tw:-mr-16 tw:mb-12 tw:-ml-16 tw:bg-white/7"></div>
+      <div class="divider tw:h-1 tw:mt-8 tw:-mr-16 tw:mb-12 tw:-ml-16 tw:bg-wash/7"></div>
 
       <Transition name="fade" mode="out-in">
         <!-- a note: new, or opened from its pin -->
@@ -70,7 +70,7 @@ const selectedEntry = heldWhileShown(liveEntry)
       </Transition>
 
       <!-- day list: entries + app tracking -->
-      <div class="divider tw:h-1 tw:mt-8 tw:-mr-16 tw:mb-12 tw:-ml-16 tw:bg-white/7"></div>
+      <div class="divider tw:h-1 tw:mt-8 tw:-mr-16 tw:mb-12 tw:-ml-16 tw:bg-wash/7"></div>
       <DayList />
 
       <IslandMenu />

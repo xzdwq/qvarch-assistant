@@ -170,9 +170,9 @@ const showValue = useFold(() => `${props.path}#${key.value}#value`, false)
 <template>
   <div class="bsh tw:contain-[inline-size] tw:min-w-0 tw:flex tw:flex-col tw:gap-6 tw:pt-8 tw:pr-10 tw:pb-10 tw:pl-10 tw:border tw:border-border tw:[&&]:border-l-3 tw:[&&]:border-l-(--block-code) tw:rounded-[8px] tw:bg-panel">
     <RunHead :settings="settings" :batch="batch" :fold="fold" :report="report" icon="terminal" kind="Оболочка" :name="info.name" :run="run" name-placeholder="вывод" @rename="rename" @run="go" @stop="stop">
-      <MenuButton :label="SHELLS[kind].label" :items="shellItems" title="Оболочка" :width="160" />
-      <MenuButton :label="placeLabel" :icon="info.ssh ? 'monitor' : undefined" :items="placeItems" title="Где выполнить: на этом ПК или на сервере по сохранённой сессии SSH" :width="260" />
-      <MenuButton icon="lock" :items="askItems" :title="`Разрешение на запуск: ${ASK[ask].label} — ${ASK[ask].hint}`" :width="260" />
+      <MenuButton btn-class="nb-still" :label="SHELLS[kind].label" :items="shellItems" title="Оболочка" :width="160" />
+      <MenuButton btn-class="nb-still" :label="placeLabel" :icon="info.ssh ? 'monitor' : undefined" :items="placeItems" title="Где выполнить: на этом ПК или на сервере по сохранённой сессии SSH" :width="260" />
+      <MenuButton btn-class="nb-still" icon="lock" :items="askItems" :title="`Разрешение на запуск: ${ASK[ask].label} — ${ASK[ask].hint}`" :width="260" />
     </RunHead>
     <!-- its server asks for the SSH password: typed here, folded or not (the run waits; «Стоп» or «Отмена» end it) -->
     <ShellPasswordAsk v-if="passwordAsk" :ask="passwordAsk" />
@@ -180,14 +180,14 @@ const showValue = useFold(() => `${props.path}#${key.value}#value`, false)
       <CodeArea v-model="code" :lang="SHELLS[kind].hl" @user-edit="onUserEdit" :run="go" :min-height="40" :placeholder="kind === 'powershell' ? 'Get-PSDrive C | Select-Object Used, Free' : kind === 'cmd' ? 'dir /b' : 'df -h /'" />
       <div class="tw:flex tw:items-center tw:gap-6 tw:min-w-0 tw:text-muted tw:text-[11.5px]">
         <!-- the folder it starts in: typed (a server's path too), picked here; empty — the home folder -->
-        <button v-if="!info.ssh" class="tw:inline-flex tw:flex-none tw:p-3 tw:border-0 tw:rounded-[4px] tw:bg-transparent tw:text-warn tw:hover:bg-hover" title="Выбрать папку запуска" @mousedown.prevent @click="pickCwd"><Icon name="folderOpen" :size="13" /></button>
+        <button v-if="!info.ssh" class="nb-edit tw:inline-flex tw:flex-none tw:p-3 tw:border-0 tw:rounded-[4px] tw:bg-transparent tw:text-warn tw:hover:bg-hover" title="Выбрать папку запуска" @mousedown.prevent @click="pickCwd"><Icon name="folderOpen" :size="13" /></button>
         <Icon v-else name="folderOpen" :size="13" class="tw:flex-none tw:text-warn" />
         <input v-model="cwdDraft" class="tw:flex-[0_1_40%] tw:min-w-60 tw:h-22 tw:font-data tw:text-[11.5px]" spellcheck="false" :placeholder="info.ssh ? '~ — домашняя папка на сервере' : 'домашняя папка'" :title="`Папка, в которой выполняется скрипт${info.ssh ? ' (на сервере)' : ''}; пусто — домашняя`" @blur="commitCwd" @keydown.enter.prevent="commitCwd" />
         <span class="tw:flex-1"></span>
         <!-- the output's order: newest lines on top (a log stream) or as they came -->
         <button class="tw:inline-flex tw:flex-none tw:p-3 tw:border-0 tw:rounded-[4px] tw:bg-transparent tw:text-muted tw:hover:bg-hover tw:hover:text-text" :title="newestFirst ? 'Вывод: новые строки сверху (ошибки — над выводом). Нажмите — по порядку' : 'Вывод: по порядку. Нажмите — новые строки сверху'" @mousedown.prevent @click="newestFirst = !newestFirst"><Icon :name="newestFirst ? 'sortDesc' : 'sortAsc'" :size="13" /></button>
         <!-- a terminal (as ssh -t): sudo may ask for the password, typed below while it runs -->
-        <button v-if="ttyAllowed" class="tw:inline-flex tw:flex-none tw:p-3 tw:border-0 tw:rounded-[4px] tw:bg-transparent tw:text-muted tw:hover:bg-hover tw:hover:text-text tw:[&.on]:text-accent-fg" :class="{ on: tty }" :disabled="ttyBySudo" :title="ttyTitle" @mousedown.prevent @click="patch({ tty: tty ? undefined : true })"><Icon name="keyboard" :size="13" /></button>
+        <button v-if="ttyAllowed" class="nb-still tw:inline-flex tw:flex-none tw:p-3 tw:border-0 tw:rounded-[4px] tw:bg-transparent tw:text-muted tw:hover:bg-hover tw:hover:text-text tw:[&.on]:text-accent-fg" :class="{ on: tty }" :disabled="ttyBySudo" :title="ttyTitle" @mousedown.prevent @click="patch({ tty: tty ? undefined : true })"><Icon name="keyboard" :size="13" /></button>
         <!-- the line filter: shown when one is set or asked for (rarely needed — it takes numbers out for conditions) -->
         <button class="tw:inline-flex tw:flex-none tw:p-3 tw:border-0 tw:rounded-[4px] tw:bg-transparent tw:text-muted tw:hover:bg-hover tw:hover:text-text tw:[&.on]:text-accent-fg" :class="{ on: filterShown }" title="Фильтр строк вывода: оставить только совпавшие строки, их группы — в matches (например, /(\d+)%/ из df -h — число для условия)" @mousedown.prevent @click="filterOpen = !filterOpen"><Icon name="regex" :size="12" /></button>
         <input v-if="filterShown" v-model="matchDraft" class="tw:flex-[0_1_45%] tw:min-w-60 tw:h-22 tw:font-data tw:text-[11.5px] tw:[&.bad]:border-down" :class="{ bad: matchBad }" spellcheck="false" placeholder="/(\d+)%/" title="Регулярное выражение /…/флаги: только совпавшие строки попадают в lines, их группы — в matches" @blur="commitMatch" @keydown.enter.prevent="commitMatch" />
@@ -195,7 +195,7 @@ const showValue = useFold(() => `${props.path}#${key.value}#value`, false)
       <!-- what it prints while it runs; then the run's value (the output's bottom edge dragged — its height) -->
       <template v-if="live !== undefined || value?.stdout || value?.stderr">
         <!-- a terminal run's input: the answer to what it asks (sudo's password), Enter sends it; it waits — said and lit -->
-        <div v-if="live !== undefined && tty" class="tw:flex tw:flex-col tw:gap-4 tw:min-w-0 tw:rounded-[6px] tw:[&.ask]:p-6 tw:[&.ask]:bg-accent/12 tw:[&.ask]:outline-1 tw:[&.ask]:outline-accent/60" :class="{ ask: !!waiting }">
+        <div v-if="live !== undefined && tty" class="nb-live tw:flex tw:flex-col tw:gap-4 tw:min-w-0 tw:rounded-[6px] tw:[&.ask]:p-6 tw:[&.ask]:bg-accent/12 tw:[&.ask]:outline-1 tw:[&.ask]:outline-accent/60" :class="{ ask: !!waiting }">
           <span v-if="waiting" class="tw:min-w-0 tw:truncate tw:text-accent-fg tw:text-[11.5px]" :title="waiting.prompt">Ждёт ввода: <span class="tw:font-data">{{ waiting.prompt }}</span></span>
           <div class="tw:flex tw:items-center tw:gap-6 tw:min-w-0">
             <Icon name="keyboard" :size="13" class="tw:flex-none" :class="waiting ? 'tw:text-accent-fg' : 'tw:text-muted'" />

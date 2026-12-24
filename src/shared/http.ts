@@ -1,4 +1,5 @@
 import { stampedId } from './id'
+import { jsonWriter } from './jsonTemplate'
 
 /**
  * HTTP — a small Postman: requests in folders, variables `{{name}}`, requests and a script run before a request
@@ -16,7 +17,7 @@ export const METHOD_COLOR: Record<HttpMethod, string> = {
   PUT: 'var(--info-fg)',
   PATCH: 'var(--info-fg)',
   DELETE: 'var(--down-fg)',
-  QUERY: 'var(--cyan)',
+  QUERY: 'var(--cyan-text)',
   HEAD: 'var(--muted)',
   OPTIONS: 'var(--muted)',
 }
@@ -112,7 +113,7 @@ export interface HttpRunResult {
   result?: unknown
   hasResult: boolean
   logs: string[]
-  /** The variables after the run (the scripts may have set some). */
+  /** The variables its scripts changed: the new values (the ones left as they were are not here). */
   vars: Record<string, string>
   /** The requests run before this one. */
   chain: HttpRunStep[]
@@ -157,9 +158,19 @@ export function newRequest(name = 'Новый запрос'): HttpRequest {
 }
 export const newFolder = (name = 'Новая папка'): HttpFolder => ({ id: httpId(), type: 'folder', name, open: true, children: [] })
 
-/** `{{name}}` → its value (unknown names stay as they are). */
-export function fill(s: string, vars: Record<string, string>): string {
-  return s.replace(/\{\{\s*([\w.-]+)\s*\}\}/g, (m, k: string) => (k in vars ? vars[k] : m))
+/** A variable's place in a request: `{{name}}`. */
+const VAR_PLACE = /\{\{\s*([\w.-]+)\s*\}\}/g
+/** `{{name}}` → its value (unknown names stay as they are); `write` — how it goes in at its offset (none — as it is). */
+export function fill(s: string, vars: Record<string, string>, write: (value: string, at: number) => string = (v) => v): string {
+  return s.replace(VAR_PLACE, (m, k: string, at: number) => (Object.hasOwn(vars, k) ? write(vars[k], at) : m))
+}
+/** A JSON body filled: a value inside a string is escaped, elsewhere it goes as it is. */
+const fillJson = (s: string, vars: Record<string, string>): string => fill(s, vars, jsonWriter(s, VAR_PLACE))
+/** A JSON body as its shape is checked before the run: every `{{name}}`, known or not, as some value there. */
+export function jsonSample(s: string): string {
+  const write = jsonWriter(s, VAR_PLACE)
+  // (in a string the quotes come escaped: any text there is right)
+  return s.replace(VAR_PLACE, (_m, _k: string, at: number) => write('"x"', at))
 }
 
 /** Every request of a tree, with its folder path. */
@@ -191,12 +202,14 @@ export function toCurl(r: HttpRequest, vars: Record<string, string>, settings?: 
   parts.push(...BODY_MODES[r.body.mode].curl(r.body, vars).map(([flag, arg]) => `${flag} ${q(arg)}`))
   return parts.join(' \\\n  ')
 }
-/** The URL with the on params added (variables filled). */
+/** The URL with the on params added (variables filled) — before its #part, if it has one. */
 export function buildUrl(r: HttpRequest, vars: Record<string, string>): string {
   const base = fill(r.url.trim(), vars)
   const ps = r.params.filter((p) => p.on && p.key).map((p) => `${encodeURIComponent(fill(p.key, vars))}=${encodeURIComponent(fill(p.value, vars))}`)
   if (!ps.length) return base
-  return `${base}${base.includes('?') ? '&' : '?'}${ps.join('&')}`
+  const hashAt = base.indexOf('#')
+  const address = hashAt < 0 ? base : base.slice(0, hashAt)
+  return `${address}${address.includes('?') ? '&' : '?'}${ps.join('&')}${base.slice(address.length)}`
 }
 /** The headers to send: the on rows, the auth, a Content-Type for the body mode (unless set by hand). */
 export function buildHeaders(r: HttpRequest, vars: Record<string, string>, settings?: HttpSettings): Array<[string, string]> {
@@ -237,7 +250,6 @@ interface BodyModeRule {
   /** Its cURL arguments: [flag, value]. */
   curl: (b: HttpBody, vars: Record<string, string>) => Array<[string, string]>
 }
-const textCurl = (b: HttpBody, vars: Record<string, string>): Array<[string, string]> => [['--data-raw', fill(b.text, vars)]]
 export const BODY_MODES: Record<HttpBodyMode, BodyModeRule> = {
   none: { label: 'Нет', isText: false, contentType: () => undefined, encode: () => undefined, curl: () => [] },
   json: {
@@ -245,7 +257,7 @@ export const BODY_MODES: Record<HttpBodyMode, BodyModeRule> = {
     isText: true,
     contentType: () => 'application/json',
     encode: (b, vars) => {
-      const text = fill(b.text, vars)
+      const text = fillJson(b.text, vars)
       try {
         JSON.parse(text || 'null')
       } catch (e) {
@@ -253,9 +265,9 @@ export const BODY_MODES: Record<HttpBodyMode, BodyModeRule> = {
       }
       return text
     },
-    curl: textCurl,
+    curl: (b, vars) => [['--data-raw', fillJson(b.text, vars)]],
   },
-  raw: { label: 'Текст', isText: true, contentType: (b) => b.rawType || undefined, encode: (b, vars) => fill(b.text, vars), curl: textCurl },
+  raw: { label: 'Текст', isText: true, contentType: (b) => b.rawType || undefined, encode: (b, vars) => fill(b.text, vars), curl: (b, vars) => [['--data-raw', fill(b.text, vars)]] },
   urlencoded: {
     label: 'x-www-form-urlencoded',
     isText: false,

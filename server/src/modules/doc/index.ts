@@ -16,6 +16,13 @@ interface Live {
   /** Where each one who has it open is in it (told by them; never kept). */
   cursors: Map<string, { device: DeviceInfo; sel: PeerSel }>
 }
+/** A document's place in memory: from its load on, while it is open or a call works with it. */
+interface Held {
+  loaded: Promise<Live>
+  live?: Live
+  /** Calls working with it now: it stays in memory till they end (else the next one would load it without their edit). */
+  using: number
+}
 const b64 = (u: Uint8Array) => Buffer.from(u).toString('base64')
 
 /**
@@ -26,16 +33,27 @@ const b64 = (u: Uint8Array) => Buffer.from(u).toString('base64')
 export const docModule: ModuleFactory = (ctx) => {
   const store = new DocStore(ctx.db)
   ctx.ports.provide('docs', { init: (sql, doc, update, author) => store.append(doc, update, author, sql).then(() => undefined) })
-  const live = new Map<string, Promise<Live>>()
+  const held = new Map<string, Held>()
 
-  function hold(doc: string, space: string): Promise<Live> {
-    let l = live.get(doc)
-    if (!l) {
-      l = store.load(doc).then(({ y, pending }) => ({ y, space, open: new Set<string>(), since: pending, cursors: new Map() }))
-      live.set(doc, l)
-      l.catch(() => live.delete(doc))
+  /** `fn` with the document in memory (loaded when it is not there). */
+  async function use<T>(doc: string, space: string, fn: (l: Live) => Promise<T>): Promise<T> {
+    let h = held.get(doc)
+    if (!h) {
+      h = { loaded: store.load(doc).then(({ y, pending }) => ({ y, space, open: new Set<string>(), since: pending, cursors: new Map() })), using: 0 }
+      held.set(doc, h)
     }
-    return l
+    h.using++
+    try {
+      h.live = await h.loaded
+      return await fn(h.live)
+    } finally {
+      h.using--
+      release(doc, h)
+    }
+  }
+  /** Nobody has it open and no call works with it — it leaves memory (it is kept). */
+  function release(doc: string, h: Held): void {
+    if (!h.using && !h.live?.open.size && held.get(doc) === h) held.delete(doc)
   }
   async function access(doc: string, s: Session) {
     const r = await ctx.ports.get('spaces').docRole(doc, s.device.id)
@@ -50,17 +68,19 @@ export const docModule: ModuleFactory = (ctx) => {
   }
   /** A device no longer has the document open (the last one gone — it leaves memory). */
   async function close(doc: string, device: string): Promise<void> {
-    const l = await live.get(doc)
-    if (!l || !l.open.delete(device)) return
-    if (!l.open.size) return void live.delete(doc)
+    const h = held.get(doc)
+    const l = await h?.loaded
+    if (!h || !l || !l.open.delete(device)) return
+    release(doc, h)
+    if (!l.open.size) return void l.cursors.clear()
     const had = l.cursors.get(device)
     l.cursors.delete(device)
     if (had) ctx.delivery.send([...l.open], { e: 'doc.cursor', p: { doc, device: had.device, sel: null } })
     await presence(doc, l)
   }
   const closeAll = (pick: (l: Live) => boolean, device: string) => {
-    for (const [doc, p] of live)
-      void p
+    for (const [doc, h] of held)
+      void h.loaded
         .then((l) => {
           if (pick(l)) return close(doc, device)
         })
@@ -76,41 +96,41 @@ export const docModule: ModuleFactory = (ctx) => {
       'doc.open': async (p, s) => {
         const doc = uuid(p, 'doc')
         const { space, role } = await access(doc, s)
-        const l = await hold(doc, space)
         const sv = text(p, 'sv')
-        let update: Uint8Array
-        try {
-          update = Y.encodeStateAsUpdate(l.y, sv ? Buffer.from(sv, 'base64') : undefined)
-        } catch {
-          throw new RpcFail('bad', 'sv: это не вектор состояния')
-        }
-        l.open.add(s.device.id)
-        await presence(doc, l)
-        // the cursors there are: seen at once
-        for (const [id, c] of l.cursors) if (id !== s.device.id) ctx.delivery.send([s.device.id], { e: 'doc.cursor', p: { doc, device: c.device, sel: c.sel } })
-        return { update: b64(update), sv: b64(Y.encodeStateVector(l.y)), role, space }
+        return use(doc, space, async (l) => {
+          let update: Uint8Array
+          try {
+            update = Y.encodeStateAsUpdate(l.y, sv ? Buffer.from(sv, 'base64') : undefined)
+          } catch {
+            throw new RpcFail('bad', 'sv: это не вектор состояния')
+          }
+          l.open.add(s.device.id)
+          await presence(doc, l)
+          // the cursors there are: seen at once
+          for (const [id, c] of l.cursors) if (id !== s.device.id) ctx.delivery.send([s.device.id], { e: 'doc.cursor', p: { doc, device: c.device, sel: c.sel } })
+          return { update: b64(update), sv: b64(Y.encodeStateVector(l.y)), role, space }
+        })
       },
       'doc.update': async (p, s) => {
         const doc = uuid(p, 'doc')
         const { space, role } = await access(doc, s)
         if (!ROLE_RIGHTS[role].edit) throw new RpcFail('denied', 'Только чтение: править документ нельзя')
         const update = yjsUpdate(p, 'update')
-        const l = await hold(doc, space)
-        // into memory first: a merge into the state never drops an update kept but not applied
-        Y.applyUpdate(l.y, update)
-        await store.append(doc, update, s.device.id)
-        ctx.delivery.send([...l.open].filter((d) => d !== s.device.id), { e: 'doc.update', p: { doc, update: b64(update), by: s.device.id } })
-        if (++l.since >= COMPACT_EVERY) {
-          l.since = 0
-          await store.compact(doc, l.y)
-        }
-        // changed by one who has it not open (a folder's note synced): nobody holds it — it leaves memory (it is kept)
-        if (!l.open.size) live.delete(doc)
-        return null
+        // (one who has it not open changes it too — a folder's note synced)
+        return use(doc, space, async (l) => {
+          Y.applyUpdate(l.y, update)
+          await store.append(doc, update, s.device.id)
+          ctx.delivery.send([...l.open].filter((d) => d !== s.device.id), { e: 'doc.update', p: { doc, update: b64(update), by: s.device.id } })
+          if (++l.since >= COMPACT_EVERY) {
+            l.since = 0
+            await store.compact(doc)
+          }
+          return null
+        })
       },
       'doc.cursor': async (p, s) => {
         const doc = uuid(p, 'doc')
-        const l = await live.get(doc)
+        const l = await held.get(doc)?.loaded
         // (not open by this device — nothing to show: it opens it first)
         if (!l?.open.has(s.device.id)) return null
         if (p.sel !== null && !isPeerSel(p.sel)) throw new RpcFail('bad', 'sel: место курсора')

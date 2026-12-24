@@ -41,7 +41,7 @@ const ROW = 'tw:flex tw:flex-none tw:items-center tw:gap-6 tw:h-26 tw:px-6 tw:bo
         <input
           ref="input"
           v-model="text"
-          class="tw:flex-none tw:h-26 tw:px-8 tw:border tw:border-border tw:rounded-r2 tw:bg-field tw:text-text tw:outline-none tw:focus:border-accent"
+          class="tw:flex-none tw:h-26 tw:px-8 tw:border tw:border-line-field tw:rounded-r2 tw:bg-field tw:text-text tw:outline-none tw:focus:border-accent"
           placeholder="Пусто — пустая строка"
           spellcheck="false"
           @change="save"

@@ -20,7 +20,7 @@ const { dragId, startDrag } = useConfigListReorder(config, 'presets', listEl)
           <button class="tw:inline-flex tw:p-5 tw:border-0 tw:bg-transparent tw:text-muted tw:hover:text-accent-fg" title="Новый пресет" @click="addPreset"><Icon name="plus" :size="14" /></button>
         </div>
         <div ref="listEl" class="plist tw:flex-1 tw:min-h-0 tw:overflow-y-auto tw:pt-0 tw:pr-0 tw:pb-4 tw:pl-0">
-          <div v-for="p in cfg.presets" :key="p.id" class="pr tw:group/pr tw:flex tw:items-center tw:min-h-30 tw:pt-0 tw:pr-4 tw:pb-0 tw:pl-2 tw:hover:not-[&.drag]:bg-hover tw:[&.drag]:bg-accent-soft tw:[&.drag]:[outline:1px_solid_var(--accent)]" :class="{ drag: dragId === p.id }">
+          <div v-for="p in cfg.presets" :key="p.id" class="pr tw:group/pr tw:flex tw:items-center tw:min-h-30 tw:pt-0 tw:pr-4 tw:pb-0 tw:pl-2 tw:hover:not-[&.drag]:bg-hover tw:[&.drag]:bg-accent-soft tw:[&.drag]:[outline:1px_solid_var(--accent-edge)]" :class="{ drag: dragId === p.id }">
             <span class="grip tw:inline-flex tw:py-4 tw:px-3 tw:text-dim tw:cursor-grab tw:touch-none" title="Перетащить" @pointerdown="startDrag($event, p.id)"><Icon name="grip" :size="12" /></span>
             <button class="prun tw:group/prun tw:flex-1 tw:min-w-0 tw:flex tw:items-center tw:gap-7 tw:self-stretch tw:py-0 tw:px-4 tw:border-0 tw:bg-transparent tw:text-text tw:text-[12.5px] tw:text-left tw:hover:enabled:bg-hover tw:hover:enabled:border-border-3" :title="p.cmd" @click="runPreset(p)">
               <Icon :name="p.run ? 'play' : 'pencil'" :size="11" class="pi tw:[&&]:flex-none tw:text-up-fg tw:[&.type]:text-warn-fg" :class="{ type: !p.run }" />

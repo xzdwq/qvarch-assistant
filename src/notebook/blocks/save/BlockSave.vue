@@ -74,12 +74,12 @@ const field = 'tw:inline-flex tw:items-center tw:gap-4 tw:text-muted tw:text-[11
         {{ '{' }}{{ '{' }}<SuggestInput class="tw:w-150 tw:h-22 tw:py-0 tw:px-6" :model-value="s.ref" :options="names" placeholder="переменная" @update:model-value="(v: string) => set('ref', v)" />{{ '}' }}{{ '}' }}
       </label>
       <span class="tw:inline-flex tw:flex-none tw:border tw:border-border-2 tw:rounded-[6px] tw:overflow-hidden">
-        <button v-for="f in SAVE_FORMATS" :key="f" :class="[seg, { on: s.format === f }]" :title="FORMAT_HINT[f]" @mousedown.prevent @click="set('format', f)">{{ FORMAT_LABEL[f] }}</button>
+        <button class="nb-still" v-for="f in SAVE_FORMATS" :key="f" :class="[seg, { on: s.format === f }]" :title="FORMAT_HINT[f]" @mousedown.prevent @click="set('format', f)">{{ FORMAT_LABEL[f] }}</button>
       </span>
       <label :class="[field, 'tw:flex-1 tw:min-w-200']" title="Папка для файлов (полный путь). Пусто — папка по умолчанию">
         <Icon name="folder" :size="12" />
         <input class="tw:flex-1 tw:min-w-0 tw:h-22 tw:py-0 tw:px-6" :value="s.dir" :placeholder="defaultDir" spellcheck="false" @change="set('dir', ($event.target as HTMLInputElement).value)" @keydown.enter.prevent="($event.target as HTMLInputElement).blur()" />
-        <button :class="iconBtn" title="Выбрать папку" @click="pickDir"><Icon name="more" :size="12" /></button>
+        <button class="nb-edit" :class="iconBtn" title="Выбрать папку" @click="pickDir"><Icon name="more" :size="12" /></button>
         <button :class="iconBtn" title="Открыть папку" @click="openFolder"><Icon name="external" :size="12" /></button>
       </label>
       <label :class="field" title="Хранить только последние N файлов этой переменной (старые удаляются). Пусто — хранить все">
@@ -89,7 +89,7 @@ const field = 'tw:inline-flex tw:items-center tw:gap-4 tw:text-muted tw:text-[11
       <label :class="field" title="Если прогон остановлен или упал и данные накоплены не полностью">
         неполные
         <span class="tw:inline-flex tw:border tw:border-border-2 tw:rounded-[6px] tw:overflow-hidden">
-          <button v-for="(label, m) in PARTIAL_LABEL" :key="m" :class="[seg, { on: s.partial === m }]" @mousedown.prevent @click="set('partial', m)">{{ label }}</button>
+          <button class="nb-still" v-for="(label, m) in PARTIAL_LABEL" :key="m" :class="[seg, { on: s.partial === m }]" @mousedown.prevent @click="set('partial', m)">{{ label }}</button>
         </span>
       </label>
     </div>

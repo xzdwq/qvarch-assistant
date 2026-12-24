@@ -1,5 +1,5 @@
 import type { DbKind } from './connection'
-import { isPunct, tokens } from './tokens'
+import { isPunct, RUN_COMMENT, tokens } from './tokens'
 
 /** What may be sent: one reading statement, nothing that writes, locks or reaches out of the server. */
 
@@ -28,6 +28,8 @@ export interface Guard {
 export function guardSql(sql: string, kind: DbKind): Guard {
   const toks = tokens(sql, kind)
   if (!toks.length) return { ok: false, why: 'Пустой запрос' }
+  // (whether the server runs what is in it depends on its version: never guessed)
+  if (toks.some((t) => isPunct(t, RUN_COMMENT))) return { ok: false, why: '/*! … */ — сервер выполняет такой комментарий как часть запроса; уберите его или напишите его текст прямо' }
   // one statement (a «;» at its end only)
   const semi = toks.findIndex((t) => isPunct(t, ';'))
   if (semi >= 0 && toks.slice(semi + 1).some((t) => !isPunct(t, ';'))) return { ok: false, why: 'Несколько запросов через «;» — выполняется только один' }

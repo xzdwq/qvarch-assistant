@@ -1,6 +1,7 @@
 import { computed, reactive, shallowRef } from 'vue'
-import type { ITheme } from '@xterm/xterm'
+import type { ITerminalOptions, ITheme } from '@xterm/xterm'
 import type { TermAlert, TermSession } from '@shared/terminal'
+import type { ShownScheme } from '@shared/theme'
 import { cssColor } from './cssColor'
 import { storeLater } from './storedRef'
 
@@ -147,7 +148,7 @@ export function splitTermWith(from: number, id: string, side: 'left' | 'right'):
 const XTERM_COLOR_VARS = {
   background: '--bg',
   foreground: '--text',
-  cursor: '--accent',
+  cursor: '--accent-edge',
   cursorAccent: '--bg',
   selectionBackground: '--ansi-selection',
   black: '--ansi-black',
@@ -168,7 +169,15 @@ const XTERM_COLOR_VARS = {
   brightWhite: '--ansi-bright-white',
 } as const satisfies Partial<Record<keyof ITheme, `--${string}`>>
 
-/** The app's colours for xterm, concrete (read from the theme's variables, so a theme change shows on the next open). */
-export function termTheme(): ITheme {
-  return Object.fromEntries(Object.entries(XTERM_COLOR_VARS).map(([key, cssVar]) => [key, cssColor(cssVar)]))
+/**
+ * The least contrast of the text with what is under it: in the light xterm darkens what a program picked for a dark
+ * screen (the 256 colours, its own rgb ones); in the dark every colour stays as it is.
+ */
+const MIN_CONTRAST = { dark: 1, light: 4.5 } as const satisfies Record<ShownScheme, number>
+
+/** The app's look for xterm: its colours, concrete (read from the theme's variables now), the least contrast of its scheme. */
+export function termLook(): Required<Pick<ITerminalOptions, 'theme' | 'minimumContrastRatio'>> {
+  const theme: ITheme = Object.fromEntries(Object.entries(XTERM_COLOR_VARS).map(([key, cssVar]) => [key, cssColor(cssVar)]))
+  // (the contrast first: xterm forgets the colours it worked out when the theme comes)
+  return { minimumContrastRatio: MIN_CONTRAST[document.documentElement.dataset.scheme === 'light' ? 'light' : 'dark'], theme }
 }

@@ -21,7 +21,7 @@ const height = `${ISLAND_DRAWERS.notice.h - 8}px`
     <div class="tw:flex tw:items-center tw:gap-6 tw:text-[11px] tw:text-warn-fg tw:whitespace-nowrap">
       <Icon name="bell" :size="12" /><b>Напоминания</b>
       <span class="tw:flex-1"></span>
-      <button class="tw:inline-flex tw:items-center tw:justify-center tw:w-22 tw:h-22 tw:p-0 tw:border-0 tw:rounded-full tw:bg-transparent tw:text-muted tw:hover:bg-white/8 tw:hover:text-text" title="Просмотрено (Esc)" @click="notices.close()"><Icon name="x" :size="12" /></button>
+      <button class="tw:inline-flex tw:items-center tw:justify-center tw:w-22 tw:h-22 tw:p-0 tw:border-0 tw:rounded-full tw:bg-transparent tw:text-muted tw:hover:bg-wash/8 tw:hover:text-text" title="Просмотрено (Esc)" @click="notices.close()"><Icon name="x" :size="12" /></button>
     </div>
     <div class="tw:flex-1 tw:min-h-0 tw:overflow-y-auto tw:flex tw:flex-col tw:gap-4">
       <button

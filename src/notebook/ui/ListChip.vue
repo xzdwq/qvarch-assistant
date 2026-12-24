@@ -30,14 +30,14 @@ function openTarget(to: ListItemTarget): void {
   else window.alert(`Заметки нет: ${to.wiki}`)
 }
 const open = () => link.value && openTarget(link.value.to)
-const icon = 'tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-18 tw:h-18 tw:p-0 tw:border-0 tw:rounded-full tw:bg-transparent tw:text-dim tw:hover:bg-white/10 tw:hover:text-text'
+const icon = 'tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-18 tw:h-18 tw:p-0 tw:border-0 tw:rounded-full tw:bg-transparent tw:text-dim tw:hover:bg-wash/10 tw:hover:text-text'
 </script>
 
 <template>
   <span class="tw:inline-flex tw:items-center tw:gap-2 tw:min-w-0 tw:max-w-full tw:h-22 tw:pl-7 tw:rounded-full tw:text-[12px] tw:whitespace-nowrap" :class="[link ? 'tw:bg-accent/12' : 'tw:bg-panel-2', removable || (withChat && room) ? 'tw:pr-2' : 'tw:pr-7']">
     <button v-if="link" type="button" class="tw:min-w-0 tw:truncate tw:p-0 tw:border-0 tw:bg-transparent tw:text-accent-fg tw:hover:underline" :title="hint" data-link @click="open">{{ label }}</button>
     <span v-else class="tw:min-w-0 tw:truncate tw:text-text" :title="item">{{ item }}</span>
-    <button v-if="withChat && room" type="button" :class="icon" title="Вставить этот чат в заметку — под свойствами (уже есть — перейти к нему)" @click="emit('chat', room, label)"><Icon name="chat" :size="10" /></button>
-    <button v-if="removable" type="button" :class="icon" title="Убрать" @click="emit('remove')"><Icon name="x" :size="10" /></button>
+    <button v-if="withChat && room" type="button" class="nb-edit" :class="icon" title="Вставить этот чат в заметку — под свойствами (уже есть — перейти к нему)" @click="emit('chat', room, label)"><Icon name="chat" :size="10" /></button>
+    <button v-if="removable" type="button" class="nb-edit" :class="icon" title="Убрать" @click="emit('remove')"><Icon name="x" :size="10" /></button>
   </span>
 </template>

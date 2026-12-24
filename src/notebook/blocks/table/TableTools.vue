@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import FoldHead from '../../ui/FoldHead.vue'
 import { useBlockFold } from '../../ui/blockFold'
+import { useBlockReadonly } from '../../ui/blockReadonly'
 import { computed, ref, toRef } from 'vue'
 import { summary } from '@nb/domain/values'
 import MenuButton, { type MenuItem } from '@renderer/components/MenuButton.vue'
@@ -24,6 +25,7 @@ type TableVarState = ReturnType<typeof useTableVar>
 const props = defineProps<{ table: TableModel; path?: string; line?: number; tableVar: TableVarState }>()
 /** Folded to its head (the host's fold, kept per block): the chevron at the head's start. */
 const fold = useBlockFold()
+const readonly = useBlockReadonly()
 const emit = defineEmits<{ commit: []; import: [source: ImportSourceId]; board: [c: number | undefined] }>()
 const asJson = defineModel<boolean>('asJson', { required: true })
 const t = toRef(props, 'table')
@@ -49,7 +51,7 @@ async function exportAs(format: TableFileFormat): Promise<void> {
 /** The table's file menu: copied / saved as Excel or CSV — and filled from a file or the clipboard. */
 const fileItems = computed<MenuItem[]>(() => [
   ...rowsExportItems(() => navigator.clipboard.writeText(tableText(t.value)), exportAs),
-  ...IMPORT_SOURCES.map((id) => ({ ...IMPORT_SOURCE_DEFS[id], run: () => emit('import', id) })),
+  ...(readonly.value ? [] : IMPORT_SOURCES).map((id) => ({ ...IMPORT_SOURCE_DEFS[id], run: () => emit('import', id) })),
 ])
 </script>
 
@@ -57,7 +59,7 @@ const fileItems = computed<MenuItem[]>(() => [
   <div class="bt-tools tw:relative tw:z-4 tw:flex tw:flex-wrap tw:items-center tw:gap-6 tw:min-w-0 tw:text-muted tw:text-[12px] tw:whitespace-nowrap" @mousedown.prevent>
     <FoldHead icon="table" kind="Таблица" :fold="fold" />
     <VarNameField v-model="tv.draft.value" :bad="!!(tv.clash.value || tv.error.value)" :title="tv.error.value || nameTitle" @commit="tv.rename(commit)" @cancel="tv.revert" @mousedown.stop />
-    <span class="seg tw:inline-flex tw:flex-none tw:border tw:border-border-2 tw:rounded-[6px] tw:overflow-hidden" title="Тип таблицы">
+    <span class="nb-edit seg tw:inline-flex tw:flex-none tw:border tw:border-border-2 tw:rounded-[6px] tw:overflow-hidden" title="Тип таблицы">
       <button class="tw:h-22 tw:py-0 tw:px-7 tw:border-0 tw:rounded-none tw:bg-transparent tw:text-muted tw:text-[11.5px] tw:[&.on]:bg-accent/20 tw:[&.on]:text-accent-fg" :class="{ on: !table.from && !asking }" title="Обычная таблица: данные — свои" @click="detach">Обычная</button>
       <button class="tw:h-22 tw:py-0 tw:px-7 tw:border-0 tw:rounded-none tw:bg-transparent tw:text-muted tw:text-[11.5px] tw:[&.on]:bg-accent/20 tw:[&.on]:text-accent-fg" :class="{ on: !!table.from || asking }" title="Заполняется из переменной заметки (строки запроса, список из ответа, результат кода); правьте как обычную, «Отделить» — оставить данные себе" @click="((asking = true), (fromDraft = table.from ?? varNames[0] ?? ''))">Из переменной</button>
     </span>
@@ -66,9 +68,9 @@ const fileItems = computed<MenuItem[]>(() => [
     </label>
     <template v-if="table.from">
       <span v-if="!source?.ok" class="warn tw:text-warn-fg">нет значения — выполните блок, который его даёт</span>
-      <button v-else-if="stale" class="pill warn tw:text-warn-fg tw:inline-flex tw:items-center tw:gap-4 tw:h-22 tw:py-0 tw:px-8 tw:border tw:border-current tw:rounded-[11px] tw:bg-transparent tw:text-[11.5px]" title="Значение переменной изменилось, а таблицу правили — заполнить заново (правки пропадут)" @click="fill"><Icon name="refresh" :size="12" />Обновить</button>
+      <button v-else-if="stale" class="nb-edit pill warn tw:text-warn-fg tw:inline-flex tw:items-center tw:gap-4 tw:h-22 tw:py-0 tw:px-8 tw:border tw:border-current tw:rounded-[11px] tw:bg-transparent tw:text-[11.5px]" title="Значение переменной изменилось, а таблицу правили — заполнить заново (правки пропадут)" @click="fill"><Icon name="refresh" :size="12" />Обновить</button>
       <span v-else-if="edited" class="muted tw:text-muted" title="Таблицу правили: при изменении переменной спрошу, обновлять ли">изменена</span>
-      <button class="ib tw:inline-grid tw:flex-none tw:place-items-center tw:w-24 tw:h-24 tw:p-0 tw:border-0 tw:rounded-[5px] tw:bg-transparent tw:text-muted tw:hover:bg-hover tw:hover:text-text" title="Отделить от переменной: таблица остаётся со своими данными" @click="detach"><Icon name="scissors" :size="13" /></button>
+      <button class="nb-edit ib tw:inline-grid tw:flex-none tw:place-items-center tw:w-24 tw:h-24 tw:p-0 tw:border-0 tw:rounded-[5px] tw:bg-transparent tw:text-muted tw:hover:bg-hover tw:hover:text-text" title="Отделить от переменной: таблица остаётся со своими данными" @click="detach"><Icon name="scissors" :size="13" /></button>
     </template>
     <span class="seg tw:inline-flex tw:flex-none tw:border tw:border-border-2 tw:rounded-[6px] tw:overflow-hidden" title="Как показать">
       <button class="tw:h-22 tw:py-0 tw:px-7 tw:border-0 tw:rounded-none tw:bg-transparent tw:text-muted tw:text-[11.5px] tw:[&.on]:bg-accent/20 tw:[&.on]:text-accent-fg" :class="{ on: !asJson && table.board === undefined }" @click="((asJson = false), table.board !== undefined && emit('board', undefined))">Таблица</button>

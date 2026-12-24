@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { isTextual, resType, type HookHit, type HookResType, type HookStatus } from '../../shared/hooks'
-import { extensionsFor } from '../../shared/extensions/model'
+import { extensionsFor, type BrowserExtension } from '../../shared/extensions/model'
 import { ProcessSupervisor, type RunControl } from '../process/processSupervisor'
 import type { ExtensionStore } from './extensionStore'
 
@@ -33,6 +33,8 @@ interface Item {
   size: number
   body: string
 }
+/** An answer as it is known before its body: its address, the protocol's resource type, its MIME type. */
+type AnswerHead = { url: string; cdpType?: string; mime?: string }
 /** The answer being looked into, and how far. */
 type Current = Item & { done: number }
 /** Where the search's news go. */
@@ -75,19 +77,29 @@ export class ResponseSearch {
   }
   /** An extension gone: its answers waiting are dropped. */
   forget(extId: string): void {
-    this.queue = this.queue.filter((q) => q.extId !== extId)
+    this.queue = this.queue.filter((q) => {
+      if (q.extId === extId) this.queuedBytes -= q.size
+      return q.extId !== extId
+    })
     this.status()
   }
 
+  /** The searching extensions of the page an answer fits: its kind, its address. */
+  private wantedBy(pageUrl: string, r: AnswerHead): BrowserExtension[] {
+    const type = resType(r.cdpType, r.mime)
+    if (this.st.paused || !isTextual(r.mime ?? '', type)) return []
+    return extensionsFor(this.store.list(), pageUrl).filter(({ search: s }) => s.on && !!s.query && s.types.includes(type) && (!s.urlHas || r.url.includes(s.urlHas)))
+  }
+  /** Some extension looks into such an answer: its body is worth taking from the page (a video, a font — never). */
+  wants(pageUrl: string, r: AnswerHead): boolean {
+    return this.wantedBy(pageUrl, r).length > 0
+  }
   /** An answer came (its body taken already): queued for every searching extension of the page whose types it fits. */
-  offer(pageUrl: string, r: { url: string; method: string; cdpType?: string; mime?: string; status?: number; body: string; base64: boolean }): void {
+  offer(pageUrl: string, r: AnswerHead & { method: string; status?: number; body: string; base64: boolean }): void {
     if (this.st.paused || r.base64) return
     const type = resType(r.cdpType, r.mime)
-    if (!isTextual(r.mime ?? '', type)) return
-    for (const x of extensionsFor(this.store.list(), pageUrl)) {
+    for (const x of this.wantedBy(pageUrl, r)) {
       const s = x.search
-      if (!s.on || !s.query || !s.types.includes(type)) continue
-      if (s.urlHas && !r.url.includes(s.urlHas)) continue
       const size = r.body.length
       if (size > s.maxMb * 1024 * 1024) {
         this.st.skipped++

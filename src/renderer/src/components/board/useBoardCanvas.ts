@@ -5,6 +5,7 @@ import type { BoardPainter } from './paint/boardPainter'
 import { MM_H, MM_W, paintMinimap } from './paint/minimap'
 import { paintLiveLayer } from './paint/paintLive'
 import { pointIn } from '../../lib/cssZoom'
+import { themeVersion } from '../../lib/themeSignal'
 
 /** The sheet's canvas elements (template refs of the board). */
 export interface SheetCanvases {
@@ -65,6 +66,9 @@ export function useBoardCanvas(b: BoardCtx, painter: BoardPainter, preview: bool
       b.frames.schedule()
     },
   )
+
+  // another theme: the selection and the minimap's frame are of the accent (the paper and the drawing stay as they are)
+  watch(themeVersion, () => b.frames.schedule())
 
   /** The sheet resized: the canvases follow; the first time — the remembered view (or the whole board). */
   function resize(): void {

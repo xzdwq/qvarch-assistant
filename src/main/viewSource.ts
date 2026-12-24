@@ -3,6 +3,7 @@
  * goes black). The source is fetched with the site's cookies and drawn as a page: line numbers, HTML coloured,
  * the links of href / src open their own source, «Переносить строки» works.
  */
+import type { ShownScheme } from '../shared/contrast'
 import { escapeHtml } from '../shared/html'
 
 export const SOURCE_SCHEME = 'qa-source'
@@ -72,7 +73,17 @@ function paint(src: string, base: string, html: boolean): string[] {
   return out.join('').split('\n')
 }
 
-export async function sourcePage(target: string, fetcher: (url: string) => Promise<Response>): Promise<Response> {
+/** The page's colours by the app's scheme when it is opened (no app CSS there). */
+const SOURCE_COLORS: Record<ShownScheme, string> = {
+  dark: `--src-bg:#0d1117;--src-fg:#c9d1d9;--src-bar-bg:#161b22;--src-bar-line:#30363d;--src-bar-fg:#adb7c6;--src-muted:#6e7681;
+    --src-line-no:#566173;--src-gutter-line:#21262d;
+    --src-tag:#7ee787;--src-attr-name:#79c0ff;--src-attr-value:#a5d6ff;--src-punct:#6e7681;--src-comment:#8b949e;--src-doctype:#d2a8ff`,
+  light: `--src-bg:#ffffff;--src-fg:#1f2328;--src-bar-bg:#f4f6f9;--src-bar-line:#d3dae3;--src-bar-fg:#344155;--src-muted:#59636e;
+    --src-line-no:#5f6b7c;--src-gutter-line:#d3dae3;
+    --src-tag:#116329;--src-attr-name:#0550ae;--src-attr-value:#0a3069;--src-punct:#59636e;--src-comment:#59636e;--src-doctype:#6639ba`,
+}
+
+export async function sourcePage(target: string, fetcher: (url: string) => Promise<Response>, scheme: ShownScheme = 'dark'): Promise<Response> {
   let text: string
   let type = ''
   try {
@@ -87,10 +98,8 @@ export async function sourcePage(target: string, fetcher: (url: string) => Promi
   const lines = paint(text, target, html)
   const rows = lines.map((l, i) => `<tr><td class="n">${i + 1}</td><td class="l">${l || ' '}</td></tr>`).join('')
   const page = `<!doctype html><html><head><meta charset="utf-8"><title>view-source:${escapeHtml(target)}</title><style>
-  :root{color-scheme:dark;
-    --src-bg:#0d1117;--src-fg:#c9d1d9;--src-bar-bg:#161b22;--src-bar-line:#30363d;--src-bar-fg:#adb7c6;--src-muted:#6e7681;
-    --src-line-no:#566173;--src-gutter-line:#21262d;
-    --src-tag:#7ee787;--src-attr-name:#79c0ff;--src-attr-value:#a5d6ff;--src-punct:#6e7681;--src-comment:#8b949e;--src-doctype:#d2a8ff}
+  :root{color-scheme:${scheme};
+    ${SOURCE_COLORS[scheme]}}
   body{margin:0;background:var(--src-bg);color:var(--src-fg);font:12.5px/1.55 "Cascadia Mono","JetBrains Mono",Consolas,monospace}
   .bar{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:16px;padding:6px 14px;background:var(--src-bar-bg);border-bottom:1px solid var(--src-bar-line);font:12.5px "Segoe UI",sans-serif;color:var(--src-bar-fg)}
   .bar label{display:inline-flex;align-items:center;gap:6px;cursor:pointer;user-select:none}

@@ -72,7 +72,7 @@ function onMove(e: MouseEvent): void {
       </g>
       <g v-for="l in layers" :key="l.key">
         <polygon :points="l.area" :style="{ fill: l.color }" class="fa tw:opacity-[0.28]" />
-        <polyline :points="l.line" :style="{ stroke: l.color }" class="ln tw:fill-none tw:stroke-[1.5] tw:[stroke-linejoin:round]" />
+        <polyline :points="l.line" :style="{ '--c': l.color }" class="ln tw:text-data tw:stroke-current tw:fill-none tw:stroke-[1.5] tw:[stroke-linejoin:round]" />
       </g>
       <template v-for="(lb, i) in labels" :key="i">
         <text v-if="i % every === 0" :x="x(i)" :y="height - 4" class="xl tw:[fill:var(--dim)] tw:font-data tw:text-[10px] tw:[text-anchor:middle]">{{ lb }}</text>

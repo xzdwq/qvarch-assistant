@@ -1,3 +1,4 @@
+import { remindAfterEdit } from './repeat'
 import { dayEnd, dayStart, firstFreeLane } from './timeline'
 import type { DayData, Entry, KindDef, Ms } from './types'
 import { isKind } from './tracker/constants'
@@ -68,11 +69,67 @@ export function describe(e: OutlookEvent): string | undefined {
   return parts.length ? parts.join(' · ') : undefined
 }
 
+/** An event's part on a day (none — undefined). */
+function partOn(day: string, ev: OutlookEvent): { start: Ms; end: Ms } | undefined {
+  const start = Math.max(ev.start, dayStart(day))
+  const end = Math.min(ev.end, dayEnd(day))
+  return end > start ? { start, end } : undefined
+}
+/** What stays of a meeting's id when it is moved (the local Outlook's id: the meeting, then `|` its start). */
+const meetingOf = (id: string) => id.split('|')[0]
+const isEdited = (x: Entry) => sig(x.start, x.end, x.label) !== x.outlook!.sig
+
+/**
+ * Meetings moved in Outlook (another time — another id, or another day): their blocks move with them and keep what
+ * the person gave them — the task, the attributes, the reminder. A block without its event and an event without its
+ * block are the same meeting when no other pair of it is possible: on one day (one of a repeated meeting moved), or
+ * in the whole window for a meeting that comes there once.
+ */
+function moveMeetings(days: readonly DayData[], events: readonly OutlookEvent[], now: Ms): Set<string> {
+  interface Place { d: DayData; meeting: string }
+  const lost: Array<Place & { x: Entry }> = []
+  const fresh: Array<Place & { ev: OutlookEvent }> = []
+  for (const d of days) {
+    const here = events.filter((ev) => wanted(ev) && partOn(d.day, ev))
+    for (const x of d.entries) if (x.outlook && !isEdited(x) && !here.some((ev) => ev.id === x.outlook!.id)) lost.push({ d, meeting: meetingOf(x.outlook.id), x })
+    for (const ev of here) if (!d.outlookDismissed?.includes(ev.id) && !d.entries.some((x) => x.outlook?.id === ev.id)) fresh.push({ d, meeting: meetingOf(ev.id), ev })
+  }
+  const comesOnce = (meeting: string) => events.filter((ev) => wanted(ev) && meetingOf(ev.id) === meeting).length === 1
+  const changed = new Set<string>()
+  const pair = (same: (a: Place, b: Place) => boolean) => {
+    for (const from of [...lost]) {
+      const to = fresh.filter((f) => same(from, f))
+      if (to.length !== 1 || lost.filter((l) => same(l, to[0])).length !== 1) continue
+      const { d, ev } = to[0]
+      lost.splice(lost.indexOf(from), 1)
+      fresh.splice(fresh.indexOf(to[0]), 1)
+      from.d.entries = from.d.entries.filter((x) => x !== from.x)
+      const { start, end } = partOn(d.day, ev)!
+      const moved: Entry = { ...from.x, start, end, lane: firstFreeLane(d.entries, start, end), outlook: { ...from.x.outlook!, id: ev.id } }
+      if (moved.remind) moved.remind = remindAfterEdit(moved.remind, start, undefined, now)
+      // the rest (the title, the description…) — as of any block that follows its event
+      moved.outlook!.sig = sig(start, end, moved.label)
+      d.entries.push(moved)
+      changed.add(from.d.day).add(d.day)
+    }
+  }
+  pair((a, b) => a.meeting === b.meeting && a.d === b.d)
+  pair((a, b) => a.meeting === b.meeting && comesOnce(a.meeting))
+  return changed
+}
+
+/** Brings the days of the synced window in line with Outlook (`events` — every event of it); the days changed. */
+export function syncMeetings(days: readonly DayData[], events: OutlookEvent[], kinds: KindDef[], newId: () => string, now: Ms = Date.now()): Set<string> {
+  const changed = moveMeetings(days, events, now)
+  for (const d of days) if (applyMeetings(d, events, kinds, newId, now)) changed.add(d.day)
+  return changed
+}
+
 /**
  * Brings one day's meeting blocks in line with Outlook (`events` — every event of the synced window).
  * Returns true when the day changed.
  */
-export function applyMeetings(d: DayData, events: OutlookEvent[], kinds: KindDef[], newId: () => string): boolean {
+export function applyMeetings(d: DayData, events: OutlookEvent[], kinds: KindDef[], newId: () => string, now: Ms = Date.now()): boolean {
   const from = dayStart(d.day)
   const to = dayEnd(d.day)
   const dismissed = new Set(d.outlookDismissed ?? [])
@@ -95,6 +152,7 @@ export function applyMeetings(d: DayData, events: OutlookEvent[], kinds: KindDef
         existing.label = label
         existing.description = describe(ev)
         existing.outlook = meta
+        if (existing.remind) existing.remind = remindAfterEdit(existing.remind, start, undefined, now)
         changed = true
       }
       continue
@@ -115,7 +173,6 @@ export function applyMeetings(d: DayData, events: OutlookEvent[], kinds: KindDef
   }
   // gone from Outlook (deleted / cancelled / declined): an untouched block goes too
   const before = d.entries.length
-  const edited = (x: Entry) => sig(x.start, x.end, x.label) !== x.outlook!.sig
-  d.entries = d.entries.filter((x) => !x.outlook || seen.has(x.outlook.id) || edited(x))
+  d.entries = d.entries.filter((x) => !x.outlook || seen.has(x.outlook.id) || isEdited(x))
   return changed || d.entries.length !== before
 }

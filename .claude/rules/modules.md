@@ -7,6 +7,7 @@
 | Что | Модуль | Сборщик | Страж |
 |---|---|---|---|
 | Раздел окна | `renderer/src/app/<id>/section.ts` (`section`) + `view.ts` (`view`) | `app/sectionModules.ts`, `app/sectionViews.ts` | `tests/agent/appModules.test.ts` |
+| Часть «Инструкции» раздела (меню «Ещё» в шапке; своих кнопок справки у разделов нет) | `app/<id>/guide.ts` (`guide`: `order`, главы) | `app/sectionGuides.ts` | типы |
 | Инструмент «Инструментов» | `app/tools/<id>/tool.ts` (`tool`) + `view.ts` | `app/tools/benchTools.ts` | то же |
 | Вкладка «Моей работы» | `app/work/tabs/<id>/tab.ts` (`tab`) + `view.ts` (`view` + `bind`) | `work/workTabs.ts`, `work/workTabViews.ts` | `tests/agent/appModules.test.ts` |
 | Вкладка панели терминала | `app/terminal/sideTabs/<id>/tab.ts` (`tab`) + `view.ts` (`list`, `badge`) | `terminal/termSideTabs.ts`, `terminal/termSideTabViews.ts` | `tests/agent/appModules.test.ts` |

@@ -4,8 +4,8 @@
  * members and their roles, who is in it now; leave it (the owner — close it for everyone). A code from someone else —
  * joined right here (its note comes into «Общие»).
  */
-import { computed, ref } from 'vue'
-import { INVITE_ROLES, ROLE_LABEL, ROLE_RIGHTS, showInvite, type SpaceRole } from '@shared/transport/space'
+import { computed, ref, watch } from 'vue'
+import { INVITE_ROLES, inviteRevoked, ROLE_LABEL, ROLE_RIGHTS, showInvite, type SpaceRole } from '@shared/transport/space'
 import { remoteError } from '@shared/remoteError'
 import Icon from '@renderer/components/Icon.vue'
 import Popover from '@renderer/components/Popover.vue'
@@ -52,9 +52,18 @@ async function act(fn: () => Promise<unknown>): Promise<void> {
 const share = () => act(() => shareNote(props.path, noteName(props.path)))
 
 const inviteRole = ref<SpaceRole>('editor')
-const code = ref('')
+/** The invitation made here last: shown while its space is open and the code still lets in. */
+const made = ref<{ space: string; role: SpaceRole; code: string }>()
+const code = computed(() => (made.value && made.value.space === space.value?.id ? made.value.code : ''))
+watch(space, (now, was) => {
+  if (made.value && (!now || now.id !== was?.id || inviteRevoked(made.value.role, was.members, now.members))) made.value = undefined
+})
 const { shown: copied, flash } = useFlash(1500)
-const invite = () => act(async () => (code.value = (await serverCall('space.invite', { space: space.value!.id, role: inviteRole.value })).code))
+const invite = () =>
+  act(async () => {
+    const [id, role] = [space.value!.id, inviteRole.value]
+    made.value = { space: id, role, code: (await serverCall('space.invite', { space: id, role })).code }
+  })
 async function copyCode(): Promise<void> {
   await navigator.clipboard.writeText(showInvite(code.value))
   flash(true)
@@ -81,7 +90,7 @@ const join = () =>
 <template>
   <span ref="btn" class="tw:inline-flex">
     <button
-      class="tw:relative tw:inline-flex tw:items-center tw:justify-center tw:gap-3 tw:min-w-28 tw:h-28 tw:px-5 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:bg-white/7 tw:hover:text-text tw:[&.on]:text-accent-fg"
+      class="tw:relative tw:inline-flex tw:items-center tw:justify-center tw:gap-3 tw:min-w-28 tw:h-28 tw:px-5 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:bg-wash/7 tw:hover:text-text tw:[&.on]:text-accent-fg"
       :class="{ on: !!doc }"
       :title="doc ? 'Совместная работа: участники, приглашение' : 'Поделиться заметкой'"
       @click="open = !open"
@@ -105,7 +114,7 @@ const join = () =>
         <!-- the members: one grid — a dot, the name, the role (a list or a word) in one column, «убрать» -->
         <div v-if="space" class="tw:grid tw:grid-cols-[8px_minmax(0,1fr)_128px_26px] tw:items-center tw:gap-x-8 tw:gap-y-6">
           <template v-for="m in space.members" :key="m.id">
-            <span class="tw:w-7 tw:h-7 tw:rounded-[50%]" :class="here(m.id) ? 'tw:bg-up' : 'tw:bg-white/14'" :title="here(m.id) ? 'Сейчас в документе' : 'Не в документе'"></span>
+            <span class="tw:w-7 tw:h-7 tw:rounded-[50%]" :class="here(m.id) ? 'tw:bg-up' : 'tw:bg-wash/14'" :title="here(m.id) ? 'Сейчас в документе' : 'Не в документе'"></span>
             <span class="tw:flex tw:items-center tw:gap-6 tw:min-w-0">
               <i class="tw:flex-none tw:w-3 tw:h-12 tw:rounded-[2px]" :style="{ background: peerColor(slots.get(m.id) ?? 0) }" title="Цвет участника: его курсор и строки, которые он менял последним"></i>
               <span class="tw:truncate tw:text-text">{{ m.name }}<template v-if="m.id === me"> (вы)</template></span>

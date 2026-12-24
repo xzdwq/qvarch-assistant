@@ -169,17 +169,17 @@ watch(
       </button>
     </div>
     <div v-if="mode !== 'text' && !hasAudio" class="recrow tw:flex tw:items-center tw:gap-12 tw:min-h-56">
-      <button class="recbtn tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-44 tw:h-44 tw:rounded-[50%] tw:border tw:border-down/50 tw:bg-down/12 tw:text-down-fg tw:[&.on]:bg-down tw:[&.on]:text-text-hi tw:hover:enabled:not-[&.on]:bg-hover tw:hover:enabled:border-border-3" :class="{ on: !!rec }" :title="rec ? 'Остановить и сохранить' : mode === 'call' ? 'Записать звонок' : 'Записать голос'" @click="toggleRec">
+      <button class="recbtn tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-44 tw:h-44 tw:rounded-[50%] tw:border tw:border-down/50 tw:bg-down/12 tw:text-down-fg tw:[&.on]:bg-down tw:[&.on]:text-on-down tw:hover:enabled:not-[&.on]:bg-hover tw:hover:enabled:border-border-3" :class="{ on: !!rec }" :title="rec ? 'Остановить и сохранить' : mode === 'call' ? 'Записать звонок' : 'Записать голос'" @click="toggleRec">
         <Icon :name="rec ? 'stop' : mode === 'call' ? 'phone' : 'mic'" :size="16" />
       </button>
       <template v-if="rec">
-        <span class="meter tw:flex-1 tw:h-6 tw:rounded-r2 tw:bg-white/8 tw:overflow-hidden"><span class="tw:block tw:h-full tw:[background:linear-gradient(90deg,var(--up),var(--warn),var(--down))]" :style="{ width: `${level * 100}%` }"></span></span>
+        <span class="meter tw:flex-1 tw:h-6 tw:rounded-r2 tw:bg-wash/8 tw:overflow-hidden"><span class="tw:block tw:h-full tw:[background:linear-gradient(90deg,var(--up),var(--warn),var(--down))]" :style="{ width: `${level * 100}%` }"></span></span>
         <b class="rt tw:tabular-nums tw:font-data">{{ fmtSec(sec) }}</b>
       </template>
       <span v-else class="muted small tw:text-[11px]">{{ mode === 'call' ? 'Звук собеседников и микрофон. Предупредите участников о записи.' : 'Нажмите и говорите — расшифровка локально' }}</span>
       <span v-if="recError" class="err tw:text-down-fg tw:text-[11px]">{{ recError }}</span>
     </div>
-    <textarea class="tw:min-h-72 tw:resize-y tw:py-6 tw:px-8 tw:rounded-[4px] tw:border tw:border-warn/25 tw:bg-black/20 tw:text-text tw:[font-style:inherit] tw:[font-variant:inherit] tw:[font-weight:inherit] tw:font-stretch-[inherit] tw:font-[inherit] tw:[&&]:text-[13px] tw:[&&]:leading-[1.45] tw:outline-none tw:group-[.compact]/ned:min-h-56 tw:group-[.compact]/ned:resize-none tw:[&&]:group-[.compact]/ned:text-[12px] tw:focus:border-warn/55" v-if="mode === 'text' || hasAudio" ref="area" v-model="text" placeholder="Мысль, договорённость, ссылка… Поддерживается Markdown: **жирный**, - список, [ссылка](https://…)" spellcheck="false" @keydown.stop="onKey"></textarea>
+    <textarea class="tw:min-h-72 tw:resize-y tw:py-6 tw:px-8 tw:rounded-[4px] tw:border tw:border-warn/25 tw:bg-shade/20 tw:text-text tw:[font-style:inherit] tw:[font-variant:inherit] tw:[font-weight:inherit] tw:font-stretch-[inherit] tw:font-[inherit] tw:[&&]:text-[13px] tw:[&&]:leading-[1.45] tw:outline-none tw:group-[.compact]/ned:min-h-56 tw:group-[.compact]/ned:resize-none tw:[&&]:group-[.compact]/ned:text-[12px] tw:focus:border-warn/55" v-if="mode === 'text' || hasAudio" ref="area" v-model="text" placeholder="Мысль, договорённость, ссылка… Поддерживается Markdown: **жирный**, - список, [ссылка](https://…)" spellcheck="false" @keydown.stop="onKey"></textarea>
   </div>
 </template>
 

@@ -1,6 +1,6 @@
 import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { VaultGraph } from '../../src/main/vault/vaultGraph'
 import { testDir } from '../testTemp'
 
@@ -10,10 +10,13 @@ function notebook() {
   const root = join(data, 'vault')
   const files = new Set<string>()
   const graph = new VaultGraph(data, { abs: (rel) => join(root, rel), files: () => [...files] })
-  const write = (rel: string, text: string) => {
+  const put = (rel: string, text: string) => {
     mkdirSync(dirname(join(root, rel)), { recursive: true })
     writeFileSync(join(root, rel), text)
     files.add(rel)
+  }
+  const write = (rel: string, text: string) => {
+    put(rel, text)
     graph.touched(rel)
   }
   const move = (from: string, to: string) => {
@@ -28,7 +31,7 @@ function notebook() {
     files.delete(rel)
     graph.removed(rel)
   }
-  return { graph, write, move, remove }
+  return { graph, put, write, move, remove }
 }
 
 describe('the notebook’s graph', () => {
@@ -55,6 +58,23 @@ describe('the notebook’s graph', () => {
     const { related } = n.graph.related('a.md')
     expect(related.map((r) => r.path).sort()).toEqual(['b.md', 'c.md'])
     expect(related.find((r) => r.path === 'b.md')?.reasons[0]).toMatchObject({ kind: 'table', label: 'orders', type: 'writes' })
+  })
+
+  it('a note saved right after the start does not cancel the start’s check of the others', () => {
+    vi.useFakeTimers()
+    try {
+      const n = notebook()
+      close = () => n.graph.close()
+      // (there before the start, not told of)
+      n.put('old.md', '#старый')
+      n.graph.start()
+      vi.advanceTimersByTime(1000)
+      n.write('new.md', '#новый')
+      vi.advanceTimersByTime(30_000)
+      expect(n.graph.tags().map((t) => t.name).sort()).toEqual(['новый', 'старый'])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('a rename moves the rows (nothing read again); a delete drops them', () => {

@@ -1,6 +1,32 @@
 import { describe, expect, it } from 'vitest'
 import { httpBlocks, httpRequestText, namesIn, requestName } from '../src/shared/httpBlock'
-import { parseHttpText } from '../src/notebook/blocks/http/httpText'
+import { fillBody, parseHttpText } from '../src/notebook/blocks/http/httpText'
+
+describe('a request body filled with the note’s values', () => {
+  const nasty = 'он сказал "да"\\нет\nвторая\tстрока'
+  const ctx = { t: nasty, n: 5, nil: null, list: [1, 2], o: { a: 'x"y' }, u: { name: 'A"B' }, h: { 'content-type': 'a"b' } }
+  const read = (body: string, type = 'application/json') => JSON.parse(fillBody(body, type, ctx).text)
+  it('JSON: a value inside a string — escaped (quotes, a backslash, a line break), Cyrillic as it is', () => {
+    expect(read('{"q":"{{t}}"}')).toEqual({ q: nasty })
+    expect(fillBody('{"q":"{{t}}"}', '', ctx).text).toBe('{"q":"он сказал \\"да\\"\\\\нет\\nвторая\\tстрока"}')
+  })
+  it('a part of a string, several in one, a number, null, an object’s text, a loop’s value', () => {
+    expect(read('{"id":"id-{{n}}","two":"{{t}} / {{ u.name }}","nil":"{{nil}}","o":"{{o}}"}')).toEqual({ id: 'id-5', two: `${nasty} / A"B`, nil: '', o: '{"a":"x\\"y"}' })
+  })
+  it('outside quotes — as it was: a number, a list, an object', () => {
+    expect(fillBody('{"n":{{n}},"l":{{list}},"o":{{o}}}', '', ctx).text).toBe('{"n":5,"l":[1,2],"o":{"a":"x\\"y"}}')
+    expect(fillBody('{{o}}', 'application/json', ctx).text).toBe('{"a":"x\\"y"}')
+  })
+  it('the string’s own escapes and a path with quotes do not confuse what is inside', () => {
+    expect(read('{"a":"\\"{{u.name}}\\"","n":{{n}},"b":"c:\\\\","c":"{{t}}"}')).toEqual({ a: '"A"B"', n: 5, b: 'c:\\', c: nasty })
+    expect(read('{"h":"{{h["content-type"]}}","q":"{{t}}","n":{{n}}}')).toEqual({ h: 'a"b', q: nasty, n: 5 })
+  })
+  it('not JSON — as it was; a name without a value stays and is told once', () => {
+    expect(fillBody('q="{{t}}"', 'text/plain', ctx)).toMatchObject({ text: `q="${nasty}"`, json: false })
+    expect(fillBody('{"q":"{{t}}"}', 'text/plain', ctx)).toMatchObject({ text: `{"q":"${nasty}"}`, json: false })
+    expect(fillBody('{"q":"{{none}}"}', '', ctx)).toMatchObject({ text: '{"q":"{{none}}"}', missing: ['none'], json: true })
+  })
+})
 
 describe('a request of the site as a block of the notebook', () => {
   it('the query a parameter a line, the body laid out, its type, the login', () => {
@@ -39,6 +65,11 @@ describe('a request of the site as a block of the notebook', () => {
     expect(new URL(p.url).searchParams.get('page')).toBe('2')
     expect(p.headers).toEqual([['X-CSRF-Token', 'k']])
     expect(p.body).toBe('')
+  })
+  it('a plus in a value stays a plus (a phone, a time zone), a space — a space', () => {
+    const p = parseHttpText(httpRequestText({ method: 'GET', url: 'https://x.test/a?phone=%2B7900&q=a+b' }))
+    expect(new URL(p.url).searchParams.get('phone')).toBe('+7900')
+    expect(new URL(p.url).searchParams.get('q')).toBe('a b')
   })
   it("the note's {{ values }} in the address kept whole (a path parameter, a query value)", () => {
     const t = httpRequestText({ method: 'GET', url: 'https://x.test/api/items/{{id}}/rows?limit=10&owner={{user.id}}' })

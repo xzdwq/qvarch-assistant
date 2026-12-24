@@ -21,7 +21,7 @@ function set(id: string, value: string): void {
 <template>
   <div class="tw:grid tw:grid-cols-[auto_auto_minmax(130px,1fr)] tw:items-center tw:gap-x-8 tw:gap-y-6 tw:text-[12.5px]">
     <template v-for="d in offered" :key="d.id">
-      <i class="tw:inline-flex tw:items-center tw:justify-center tw:min-w-30 tw:h-20 tw:px-4 tw:rounded-r1 tw:not-italic tw:font-data tw:text-[10px] tw:font-bold tw:text-text-hi" :style="{ background: d.color }">{{ d.short }}</i>
+      <i class="tw:inline-flex tw:items-center tw:justify-center tw:min-w-30 tw:h-20 tw:px-4 tw:rounded-r1 tw:not-italic tw:font-data tw:text-[10px] tw:font-bold tw:text-on-data" :style="{ '--c': d.color, background: 'var(--c)' }">{{ d.short }}</i>
       <span class="tw:whitespace-nowrap tw:[&.off]:text-muted" :class="{ off: !d.active }" :title="d.active ? '' : 'Выключен: остаётся у этого события, новым не предлагается'">{{ d.name }}</span>
       <select class="tw:h-30 tw:min-w-0 tw:text-[12px]" :value="attrs[d.id] ?? ''" @change="set(d.id, ($event.target as HTMLSelectElement).value)">
         <option value="">—</option>

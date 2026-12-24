@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Bookmark, BrowserTab } from '../../src/shared/browser'
-import { bookmarkPath, findBookmark, folderTreeRows, flatBookmarks, insertBookmark, parentOfBookmark, withoutBookmarks, withTabIcons } from '../../src/shared/browser/bookmarkTree'
+import { bookmarkPath, changeBookmark, findBookmark, folderTreeRows, flatBookmarks, insertBookmark, parentOfBookmark, withoutBookmarks, withTabIcons } from '../../src/shared/browser/bookmarkTree'
 
 /** A bar: a page, a folder (a page, a folder inside it with a page), another page. */
 const tree = (): Bookmark[] => [
@@ -36,6 +36,17 @@ describe('the bookmarks tree', () => {
     expect(ids(insertBookmark(tree(), undefined, x, 1))).toEqual(['a', 'x', ['f', ['b', ['g', ['c']]]], 'd'])
     expect(ids(insertBookmark(tree(), 'g', x, 0))).toEqual(['a', ['f', ['b', ['g', ['x', 'c']]]], 'd'])
     expect(ids(insertBookmark(tree(), 'f', x, 99))).toEqual(['a', ['f', ['b', ['g', ['c']], 'x']], 'd'])
+  })
+  it('changed: keeps its place in its list; another folder — to its end; a new one — added', () => {
+    const f = { ...findBookmark(tree(), (b) => b.id === 'f')!, title: 'F2' }
+    const renamed = changeBookmark(tree(), f)
+    expect(ids(renamed)).toEqual(ids(tree()))
+    expect(renamed[1].title).toBe('F2')
+    const b: Bookmark = { id: 'b', title: 'B2', url: 'https://b.test/' }
+    expect(ids(changeBookmark(tree(), b, 'f'))).toEqual(ids(tree()))
+    expect(ids(changeBookmark(tree(), b, 'g'))).toEqual(['a', ['f', [['g', ['c', 'b']]]], 'd'])
+    expect(ids(changeBookmark(tree(), b))).toEqual(['a', ['f', [['g', ['c']]]], 'd', 'b'])
+    expect(ids(changeBookmark(tree(), { ...b, id: 'x' }, 'f'))).toEqual(['a', ['f', ['b', ['g', ['c']], 'x']], 'd'])
   })
   it('its folders as a tree (shut ones hide theirs, a moved folder never into itself); its pages flat', () => {
     expect(folderTreeRows(tree(), new Set())).toEqual([

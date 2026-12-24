@@ -1,4 +1,5 @@
 import { ref, shallowRef, type Ref, type ShallowRef } from 'vue'
+import { dayKey } from '@shared/timeline'
 import type { Ms, PublicSettings } from '@shared/types'
 import { AUDIO_NOTE_LOOK, type AudioNoteKind } from '@shared/tracker/constants'
 import { startRecording, transcribeNote, type Recording } from '../lib/recorder'
@@ -11,13 +12,12 @@ const fmtRec = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec
  * panel closed; stopping saves it as an audio note and, when switched on, transcribes it locally.
  */
 export function useQuickRecording(o: {
-  today: Ref<string>
   settings: ShallowRef<PublicSettings | undefined>
-  note: Ref<{ id: string; text: string } | undefined>
+  note: Ref<{ id: string; at: Ms; text: string } | undefined>
   qMsg: Ref<string>
   noteHasAudio: Ref<boolean>
 }) {
-  const { today, settings, note, qMsg, noteHasAudio } = o
+  const { settings, note, qMsg, noteHasAudio } = o
   const recording = shallowRef<{ kind: AudioNoteKind; rec: Recording; at: Ms; id: string }>()
   const recLevel = ref(0)
   const recSec = ref(0)
@@ -28,7 +28,10 @@ export function useQuickRecording(o: {
     qMsg.value = ''
     try {
       const rec = await startRecording(kind)
-      recording.value = { kind, rec, at: Date.now(), id: kind === 'voice' && note.value ? note.value.id : crypto.randomUUID() }
+      const at = Date.now()
+      // (a note opened before midnight belongs to its own day: the recording gets a note of its own)
+      const joined = kind === 'voice' && note.value && dayKey(note.value.at) === dayKey(at) ? note.value : undefined
+      recording.value = { kind, rec, at, id: joined?.id ?? crypto.randomUUID() }
       recSec.value = 0
       recTimer = setInterval(() => {
         recLevel.value = recording.value?.rec.level() ?? 0
@@ -50,14 +53,16 @@ export function useQuickRecording(o: {
       return
     }
     const text = r.kind === 'voice' ? (note.value?.text ?? '') : ''
-    const saved = await window.qa.saveAudioNote(today.value, { id: r.id, at: r.at, durationSec, kind: r.kind, text }, new Uint8Array(await blob.arrayBuffer()))
+    // the day it was started on (it may be stopped past midnight)
+    const day = dayKey(r.at)
+    const saved = await window.qa.saveAudioNote(day, { id: r.id, at: r.at, durationSec, kind: r.kind, text }, new Uint8Array(await blob.arrayBuffer()))
     if (r.kind === 'voice' && note.value?.id === r.id) noteHasAudio.value = true
     qMsg.value = `${AUDIO_NOTE_LOOK[r.kind].label} сохранена`
     if (settings.value?.voice.enabled && settings.value?.voice.autoTranscribe && saved.audio) {
       const vs = await window.qa.voiceState()
       if (vs.modelReady) {
         qMsg.value += ' · расшифровка…'
-        transcribeNote(today.value, saved.id, saved.audio.file)
+        transcribeNote(day, saved.id, saved.audio.file)
           .then(() => (qMsg.value = qMsg.value.replace(' · расшифровка…', ' · расшифровано')))
           .catch((e: Error) => (qMsg.value = e.message))
       }

@@ -18,6 +18,7 @@ import {
   type CheckSettings,
 } from '../shared/check'
 import type { PageFinding } from '../shared/checkPage'
+import type { ApiCall } from '../shared/apiMap'
 import type { ApiMapStore } from './apiMap'
 
 const MAX = 500
@@ -170,6 +171,14 @@ export class CheckWatch {
     const f = this.flights.get(tabId)?.get(id)
     if (f) Object.assign(f, { status, mime, resHeaders })
   }
+  /** A call into «Карта API»: the map failing on it costs the map that call, never the check its finding. */
+  private toMap(c: ApiCall): void {
+    try {
+      this.map?.add(c)
+    } catch (e) {
+      console.error('[check] the API map did not take a call', e)
+    }
+  }
   /** Done: judged when its bodies are known (`bodies` asks the protocol for them, as needed). */
   async finished(tabId: string, page: string, id: string, failed: string | undefined, bodies: (needPost: boolean, needRes: boolean) => Promise<{ post?: string; res?: string }>): Promise<void> {
     const m = this.flights.get(tabId)
@@ -180,7 +189,7 @@ export class CheckWatch {
     if (failed) {
       // a page left / a request cancelled — not a fault
       if (/ERR_ABORTED|canceled|cancelled/i.test(failed)) return
-      if (!isPageLoad(f)) this.map?.add({ method: f.method, url: f.url, page, status: 0, ms, at: f.start, reqBody: f.postData, contentType: f.reqType, reqHeaders: f.reqHeaders })
+      if (!isPageLoad(f)) this.toMap({ method: f.method, url: f.url, page, status: 0, ms, at: f.start, reqBody: f.postData, contentType: f.reqType, reqHeaders: f.reqHeaders })
       return this.add('netfail', tabId, page, normUrl(f.url), `Запрос не дошёл: ${reqLine(f)} (${failed})`, { detail: failed, req: { method: f.method, url: f.url, ms, ...keepBody(f.postData) } })
     }
     const status = f.status ?? 0
@@ -196,7 +205,7 @@ export class CheckWatch {
     const post = f.postData ?? b.post
     const req: CheckReq = { method: f.method, url: f.url, status, ms, ...keepBody(post), resBody: b.res?.slice(0, BODY), contentType: f.reqType }
     const nu = normUrl(f.url)
-    if (forMap) this.map!.add({ method: f.method, url: f.url, page, status, ms, at: f.start, reqBody: post, resBody: b.res, contentType: f.reqType, reqHeaders: f.reqHeaders, resHeaders: f.resHeaders })
+    if (forMap) this.toMap({ method: f.method, url: f.url, page, status, ms, at: f.start, reqBody: post, resBody: b.res, contentType: f.reqType, reqHeaders: f.reqHeaders, resHeaders: f.resHeaders })
     // a spinner found waiting for this very request: it answered now — how long it took in the end, and with what
     for (const p of this.list)
       if (p.kind === 'loading' && p.tabId === tabId && !p.note && p.req && p.req.status === undefined && p.req.method === f.method && p.req.url === f.url) {

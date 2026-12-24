@@ -27,6 +27,10 @@ describe('a note made ready to leave the app', () => {
     expect(exportMarkdown('см. [[План|план]] и [[План#Итоги]]', src)).toBe('см. план и План › Итоги')
     expect(exportMarkdown('```md\n[[План]]\n![[План]]\n```', src)).toBe('```md\n[[План]]\n![[План]]\n```')
   })
+  it('a picture shown at a width keeps it', () => {
+    expect(exportMarkdown('до\n![[.images/a.png|300]]\nпосле', src)).toBe('до\n\n<img src="data:image/png;base64,AA" alt="" width="300">\n\nпосле')
+    expect(exportMarkdown('![[.images/b.png|300]]', src)).toBe('*(нет картинки .images/b.png)*')
+  })
   it('the page: its title escaped', () => {
     expect(exportPage('<a & b>', '<p>x</p>')).toContain('<title>&lt;a &amp; b&gt;</title>')
   })

@@ -38,39 +38,46 @@ export async function startRecording(kind: AudioNoteKind): Promise<Recording> {
   const analyser = ctx.createAnalyser()
   analyser.fftSize = 512
   const streams: MediaStream[] = []
-
-  const mic = await openMic(kind === 'voice')
-  streams.push(mic)
-  ctx.createMediaStreamSource(mic).connect(dest)
-  ctx.createMediaStreamSource(mic).connect(analyser)
-
-  if (kind === 'call') {
-    const sys = await navigator.mediaDevices.getDisplayMedia({ audio: true, video: true })
-    for (const v of sys.getVideoTracks()) {
-      v.stop()
-      sys.removeTrack(v)
-    }
-    if (!sys.getAudioTracks().length) {
-      for (const s of streams) s.getTracks().forEach((t) => t.stop())
-      throw new Error('Системный звук недоступен — записывается только микрофон')
-    }
-    streams.push(sys)
-    const src = ctx.createMediaStreamSource(sys)
-    src.connect(dest)
-    src.connect(analyser)
-  }
-
-  const rec = new MediaRecorder(dest.stream, { mimeType: 'audio/webm;codecs=opus', audioBitsPerSecond: 32_000 })
   const chunks: Blob[] = []
-  rec.ondataavailable = (e) => e.data.size && chunks.push(e.data)
-  const started = performance.now()
-  rec.start(1000)
-  const buf = new Uint8Array(analyser.fftSize)
-
+  /** The microphone, the system sound and the audio engine let go. */
   const release = () => {
     for (const s of streams) s.getTracks().forEach((t) => t.stop())
     void ctx.close()
   }
+
+  /** The sources connected, the recorder made and started. */
+  async function begin(): Promise<MediaRecorder> {
+    const mic = await openMic(kind === 'voice')
+    streams.push(mic)
+    ctx.createMediaStreamSource(mic).connect(dest)
+    ctx.createMediaStreamSource(mic).connect(analyser)
+
+    if (kind === 'call') {
+      const sys = await navigator.mediaDevices.getDisplayMedia({ audio: true, video: true })
+      streams.push(sys)
+      for (const v of sys.getVideoTracks()) {
+        v.stop()
+        sys.removeTrack(v)
+      }
+      if (!sys.getAudioTracks().length) throw new Error('Системный звук недоступен — записывается только микрофон')
+      const src = ctx.createMediaStreamSource(sys)
+      src.connect(dest)
+      src.connect(analyser)
+    }
+
+    const rec = new MediaRecorder(dest.stream, { mimeType: 'audio/webm;codecs=opus', audioBitsPerSecond: 32_000 })
+    rec.ondataavailable = (e) => e.data.size && chunks.push(e.data)
+    rec.start(1000)
+    return rec
+  }
+  // refused halfway (no microphone, no screen capture): what is open already must not stay on
+  const rec = await begin().catch((e) => {
+    release()
+    throw e
+  })
+  const started = performance.now()
+  const buf = new Uint8Array(analyser.fftSize)
+
   return {
     level() {
       analyser.getByteTimeDomainData(buf)
@@ -97,7 +104,10 @@ export async function startRecording(kind: AudioNoteKind): Promise<Recording> {
 
 /** Any audio blob → 16 kHz mono 16-bit WAV (what whisper.cpp reads). */
 export async function toWav16k(blob: Blob): Promise<Uint8Array> {
-  const src = await new AudioContext().decodeAudioData(await blob.arrayBuffer())
+  const bytes = await blob.arrayBuffer()
+  // (closed at once: the browser allows only a few audio engines)
+  const ctx = new AudioContext()
+  const src = await ctx.decodeAudioData(bytes).finally(() => void ctx.close())
   const rate = 16_000
   const off = new OfflineAudioContext(1, Math.max(1, Math.ceil(src.duration * rate)), rate)
   const node = off.createBufferSource()

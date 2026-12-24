@@ -47,7 +47,7 @@ const pct = (ms: number) => (groupSum.value ? Math.round((ms / groupSum.value) *
     <div class="ch tw:flex tw:items-center tw:gap-8 tw:mb-8">
       <span class="ct tw:text-[11px] tw:font-data tw:font-semibold tw:tracking-[0.08em] tw:uppercase tw:text-text-2">Разбивка</span>
       <span class="sp tw:flex-1"></span>
-      <div class="seg sm tw:inline-flex tw:p-2 tw:rounded-[4px] tw:bg-white/4 tw:border tw:border-border">
+      <div class="seg sm tw:inline-flex tw:p-2 tw:rounded-[4px] tw:bg-wash/4 tw:border tw:border-border">
         <button class="tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:whitespace-nowrap tw:hover:not-[&.on]:text-text tw:[&.on]:bg-accent/25 tw:[&.on]:text-text-hi tw:h-22 tw:py-0 tw:px-8 tw:text-[11.5px]" v-for="g in GROUPS" :key="g.id" :class="{ on: st.group === g.id }" :title="g.title" @click="st.group = g.id">{{ g.label }}</button>
       </div>
     </div>
@@ -57,29 +57,29 @@ const pct = (ms: number) => (groupSum.value ? Math.round((ms / groupSum.value) *
     </div>
     <div class="tbl tw:flex tw:flex-col">
       <template v-for="g in groups" :key="g.key">
-        <button class="gr tw:group/gr tw:flex tw:items-center tw:gap-8 tw:p-6 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text tw:text-[12.5px] tw:text-left tw:hover:bg-white/4 tw:hover:enabled:border-border-3" :class="{ open: openKeys.has(g.key) }" @click="flip(g.key)">
+        <button class="gr tw:group/gr tw:flex tw:items-center tw:gap-8 tw:p-6 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text tw:text-[12.5px] tw:text-left tw:hover:bg-wash/4 tw:hover:enabled:border-border-3" :class="{ open: openKeys.has(g.key) }" @click="flip(g.key)">
           <Icon name="chevronRight" :size="12" class="tw tw:[&&]:flex-none tw:text-muted tw:[transition:transform_0.15s] tw:group-[.open]/gr:[transform:rotate(90deg)]" />
           <i class="dot tw:flex-none tw:w-9 tw:h-9 tw:rounded-r2" :style="{ background: groupName(g.key, st.group).color }"></i>
           <span class="gn tw:flex-[1_1_200px] tw:min-w-0 tw:flex tw:items-baseline tw:gap-8 tw:overflow-hidden"><b class="tw:flex-none tw:font-semibold tw:whitespace-nowrap">{{ groupName(g.key, st.group).name }}</b><small class="tw:min-w-0 tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap tw:text-muted tw:text-[11.5px]" v-if="groupName(g.key, st.group).sub">{{ groupName(g.key, st.group).sub }}</small></span>
           <span class="gc tw:flex-none tw:w-28 tw:text-muted tw:text-[11px] tw:text-right tw:tabular-nums tw:font-data tw:max-[760px]:hidden">{{ g.count }}</span>
-          <span class="gb tw:flex-[0_1_180px] tw:h-6 tw:rounded-r2 tw:bg-white/5 tw:overflow-hidden tw:max-[760px]:hidden"><i class="tw:block tw:h-full tw:rounded-r2" :style="{ width: `${(g.ms / maxGroup) * 100}%`, background: groupName(g.key, st.group).color }"></i></span>
+          <span class="gb tw:flex-[0_1_180px] tw:h-6 tw:rounded-r2 tw:bg-wash/5 tw:overflow-hidden tw:max-[760px]:hidden"><i class="tw:block tw:h-full tw:rounded-r2" :style="{ width: `${(g.ms / maxGroup) * 100}%`, background: groupName(g.key, st.group).color }"></i></span>
           <b class="gh tw:flex-none tw:w-64 tw:text-right tw:tabular-nums tw:font-data">{{ formatDuration(g.ms) }}</b>
           <span class="gp tw:flex-none tw:w-36 tw:text-muted tw:text-[11px] tw:text-right tw:tabular-nums tw:font-data">{{ pct(g.ms) }}%</span>
         </button>
         <template v-if="openKeys.has(g.key)">
           <template v-for="s in groupItems(g.items, subBy)" :key="`${g.key}/${s.key}`">
-            <button class="gr sub tw:group/gr tw:flex tw:items-center tw:gap-8 tw:p-6 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text tw:text-left tw:hover:bg-white/4 tw:[&&]:pl-26 tw:text-[12px] tw:hover:enabled:border-border-3" :class="{ open: openKeys.has(`${g.key}/${s.key}`) }" @click="flip(`${g.key}/${s.key}`)">
+            <button class="gr sub tw:group/gr tw:flex tw:items-center tw:gap-8 tw:p-6 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text tw:text-left tw:hover:bg-wash/4 tw:[&&]:pl-26 tw:text-[12px] tw:hover:enabled:border-border-3" :class="{ open: openKeys.has(`${g.key}/${s.key}`) }" @click="flip(`${g.key}/${s.key}`)">
               <Icon name="chevronRight" :size="11" class="tw tw:[&&]:flex-none tw:text-muted tw:[transition:transform_0.15s] tw:group-[.open]/gr:[transform:rotate(90deg)]" />
               <i class="dot tw:flex-none tw:w-9 tw:h-9 tw:rounded-r2" :style="{ background: groupName(s.key, subBy).color }"></i>
               <span class="gn tw:flex-[1_1_200px] tw:min-w-0 tw:flex tw:items-baseline tw:gap-8 tw:overflow-hidden"><b class="tw:flex-none tw:font-semibold tw:whitespace-nowrap">{{ groupName(s.key, subBy).name }}</b><small class="tw:min-w-0 tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap tw:text-muted tw:text-[11.5px]" v-if="groupName(s.key, subBy).sub">{{ groupName(s.key, subBy).sub }}</small></span>
               <span class="gc tw:flex-none tw:w-28 tw:text-muted tw:text-[11px] tw:text-right tw:tabular-nums tw:font-data tw:max-[760px]:hidden">{{ s.count }}</span>
-              <span class="gb tw:flex-[0_1_180px] tw:h-6 tw:rounded-r2 tw:bg-white/5 tw:overflow-hidden tw:max-[760px]:hidden"><i class="tw:block tw:h-full tw:rounded-r2" :style="{ width: `${(s.ms / maxGroup) * 100}%`, background: groupName(s.key, subBy).color }"></i></span>
+              <span class="gb tw:flex-[0_1_180px] tw:h-6 tw:rounded-r2 tw:bg-wash/5 tw:overflow-hidden tw:max-[760px]:hidden"><i class="tw:block tw:h-full tw:rounded-r2" :style="{ width: `${(s.ms / maxGroup) * 100}%`, background: groupName(s.key, subBy).color }"></i></span>
               <b class="gh tw:flex-none tw:w-64 tw:text-right tw:tabular-nums tw:font-data">{{ formatDuration(s.ms) }}</b>
               <span class="gp tw:flex-none tw:w-36 tw:text-muted tw:text-[11px] tw:text-right tw:tabular-nums tw:font-data">{{ pct(s.ms) }}%</span>
             </button>
             <template v-if="openKeys.has(`${g.key}/${s.key}`)">
-              <button v-for="i in [...s.items].sort((a, b) => a.e.start - b.e.start)" :key="i.e.id" class="er tw:flex tw:items-center tw:gap-8 tw:pt-4 tw:pr-6 tw:pb-4 tw:pl-50 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text-2 tw:text-[11.5px] tw:text-left tw:hover:bg-white/4 tw:hover:enabled:border-border-3" @click="emit('go', i.day, i.e.id)">
-                <span class="eic tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-16 tw:h-16 tw:rounded-r2 tw:text-text-hi" :style="{ background: kindColor(i.e.kind) }"><Icon :name="entryIcon(i.e)" :size="10" :stroke="2.4" /></span>
+              <button v-for="i in [...s.items].sort((a, b) => a.e.start - b.e.start)" :key="i.e.id" class="er tw:flex tw:items-center tw:gap-8 tw:pt-4 tw:pr-6 tw:pb-4 tw:pl-50 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text-2 tw:text-[11.5px] tw:text-left tw:hover:bg-wash/4 tw:hover:enabled:border-border-3" @click="emit('go', i.day, i.e.id)">
+                <span class="eic tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-16 tw:h-16 tw:rounded-r2 tw:text-on-data" :style="{ '--c': kindColor(i.e.kind), background: 'var(--c)' }"><Icon :name="entryIcon(i.e)" :size="10" :stroke="2.4" /></span>
                 <span class="ed tw:flex-none tw:text-muted tw:tabular-nums tw:font-data tw:w-48">{{ fmt(i.day, { day: 'numeric', month: 'short' }) }}</span>
                 <span class="et tw:flex-none tw:text-muted tw:tabular-nums tw:font-data">{{ formatHM(i.e.start) }}–{{ formatHM(i.e.end) }}</span>
                 <span class="el tw:flex-1 tw:min-w-0 tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap">{{ i.e.label }}</span>

@@ -1,6 +1,6 @@
 import type { Remind, RepeatRule } from './repeat'
 import type { OutlookSource } from './outlook'
-import type { Contrast } from './contrast'
+import type { Contrast, Scheme } from './contrast'
 import type { AudioNoteKind } from './tracker/constants'
 import type { AttrDef, EntryAttrs } from './tracker/attributes'
 import type { LoggedSource } from './tracker/activity'
@@ -188,8 +188,8 @@ export interface UiPrefs {
    * left); after a manual move it comes back in idleSec; the scale — kept as it is or a set span (min).
    */
   timeline: { follow: boolean; stepSec: number; leftPx: number; idleSec: number; zoom: 'keep' | 'fixed'; spanMin: number; countdown: 'any' | 'outlook' }
-  /** The look: contrast, the accent colour, the panels' corners (px), numbers in the mono face. */
-  theme: { contrast: Contrast; accent: string; radius: number; mono: boolean }
+  /** The look: the scheme (dark, light, as Windows), contrast, the accent colour, the panels' corners (px), numbers in the mono face. */
+  theme: { scheme: Scheme; contrast: Contrast; accent: string; radius: number; mono: boolean }
   /**
    * The main menu: the bar's sections in the user's order (hidden ones are not shown); `tools` — what stands in
    * «Инструменты», in its order (the sections moved there and its own tools — shared/places).

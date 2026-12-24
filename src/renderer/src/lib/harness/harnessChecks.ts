@@ -63,6 +63,8 @@ export async function runHarnessChecks(
         results.set(c.id, standing)
         continue
       }
+      // (stopped while the note was read: the block is not started)
+      if (g.stopped) continue
       Object.assign(g, { path, text, item })
       const run = runItemWhereItStands(path, text, item, { by: 'ai', at: Date.now(), harness: true }, ask.recheck ? [...ask.recheck] : undefined).catch(() => false)
       // the check's block may wait for the person (sudo's password in its terminal): said, and the check waits for its

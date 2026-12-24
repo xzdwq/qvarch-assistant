@@ -1,12 +1,12 @@
-import { reactive, ref, watch } from 'vue'
+import { markRaw, reactive, ref, watch } from 'vue'
 import type { TermSession } from '@shared/terminal'
 import { isDirEntry, type RemoteEntry, type RemoteListing } from '@shared/ssh/remoteFiles'
-import { joinRemote, parentRemote } from '@shared/ssh/remotePath'
-import { needsPassword } from '@shared/ssh/api'
+import { entryPath, isEntryName, parentRemote } from '@shared/ssh/remotePath'
+import { sameAddress } from '@shared/ssh/sessions'
 import { remoteError } from '@shared/remoteError'
 import { lineClearKey } from '@shared/terminal'
 import { shellQuote } from '@shared/ssh/remoteShell'
-import { ensureConnected, useSshSessions, useSshTransfers } from '../../lib/ssh'
+import { useSshSessions, useSshTransfers, withConnected } from '../../lib/ssh'
 import type { TermShells } from './useTermShells'
 import type { SftpEditor } from './useSftpEditor'
 
@@ -58,28 +58,31 @@ export function useSftpPanels(shells: TermShells, editor: SftpEditor) {
     }
   })
 
-  /** A call to the server, connected first (a password asked when needed) and tried once more after that. */
-  async function withConnection<T>(ex: Explorer, fn: () => Promise<T>): Promise<T | undefined> {
+  /**
+   * A call to the server, connected again when the connection broke (a password asked when needed); a failure is said
+   * under the list (`live` — unless the answer is no longer waited for).
+   */
+  async function withConnection<T>(ex: Explorer, fn: () => Promise<T>, live = () => true): Promise<T | undefined> {
     ex.error = ''
     try {
-      return await fn()
+      return await withConnected(ex.sessionId, fn)
     } catch (e) {
-      const msg = remoteError(e)
-      if (!needsPassword(msg)) {
-        ex.error = msg
-        return undefined
-      }
-    }
-    try {
-      if (!(await ensureConnected(ex.sessionId))) return undefined
-      return await fn()
-    } catch (e) {
-      ex.error = remoteError(e)
+      if (live()) ex.error = remoteError(e)
       return undefined
     }
   }
+  /** What each explorer is busy with, numbered: only the latest shows its answer and ends the loading. */
+  const turns = new Map<string, number>()
+  function newTurn(ex: Explorer): () => boolean {
+    const my = (turns.get(ex.tabId) ?? 0) + 1
+    turns.set(ex.tabId, my)
+    ex.loading = true
+    return () => turns.get(ex.tabId) === my
+  }
+  /** The terminal's folder waiting for the listing on its way (tab → timer). */
+  const following = new Map<string, ReturnType<typeof setTimeout>>()
 
-  /** The explorer of an SSH tab (made at its first showing — then it opens its folder). */
+  /** The explorer of an SSH tab (made at its first showing; its folder is opened by `begin`). */
   function explorerOf(s: TermSession): Explorer | undefined {
     if (!s.ssh) return undefined
     let ex = explorers.get(s.id)
@@ -87,27 +90,35 @@ export function useSftpPanels(shells: TermShells, editor: SftpEditor) {
       const own = !!sshSessions.value.find((x) => x.id === s.ssh!.id)?.startDir
       ex = reactive<Explorer>({ tabId: s.id, sessionId: s.ssh.id, path: '', loading: false, error: '', selected: new Set(), sync: true, lead: own })
       explorers.set(s.id, ex)
-      void start(ex)
     }
     return ex
   }
+  /** Its first folder opened (once: a failed opening is tried again by the person). */
+  function begin(ex: Explorer): void {
+    if (!ex.path && !ex.loading && !ex.error) void start(ex)
+  }
   async function start(ex: Explorer, by: MovedBy = 'start'): Promise<void> {
-    ex.loading = true
-    const dir = await withConnection(ex, () => window.qa.ssh('startDir', ex.sessionId))
+    const live = newTurn(ex)
+    const dir = await withConnection(ex, () => window.qa.ssh('startDir', ex.sessionId), live)
+    if (!live()) return
     ex.loading = false
     if (dir) await go(ex, dir, by)
   }
   /**
    * Into a folder (its listing replaces the one shown only when it came — a failed one leaves it). The same folder
-   * read again keeps what is picked and the name being typed; moved by the person — the terminal follows.
+   * read again keeps what is picked and the name being typed; moved by the person — the terminal follows. An answer
+   * that comes after a later move is dropped.
    */
   async function go(ex: Explorer, path: string, by: MovedBy = 'person'): Promise<void> {
-    ex.loading = true
-    const l = await withConnection(ex, () => window.qa.ssh('list', ex.sessionId, path))
+    if (by === 'person') clearTimeout(following.get(ex.tabId))
+    const live = newTurn(ex)
+    const l = await withConnection(ex, () => window.qa.ssh('list', ex.sessionId, path), live)
+    if (!live()) return
     ex.loading = false
     if (!l) return
     const same = l.path === ex.path
-    ex.listing = l
+    // (thousands of entries, replaced as a whole: not watched one by one)
+    ex.listing = markRaw(l)
     ex.path = l.path
     if (same) ex.selected = new Set(l.entries.filter((e) => ex.selected.has(e.path)).map((e) => e.path))
     else {
@@ -131,9 +142,10 @@ export function useSftpPanels(shells: TermShells, editor: SftpEditor) {
    * have changed it). Opened at the session's own folder — the terminal is taken there the first time instead.
    */
   function followTerminal(ex: Explorer, cwd: string): void {
+    clearTimeout(following.get(ex.tabId))
     if (!ex.sync || !cwd) return
-    // (a listing on its way: the folder is followed once it came)
-    if (ex.loading) return void setTimeout(() => followTerminal(ex, cwd), 300)
+    // (a listing on its way: the latest folder is followed once it came)
+    if (ex.loading) return void following.set(ex.tabId, setTimeout(() => followTerminal(ex, cwd), 300))
     if (ex.lead && ex.path) {
       ex.lead = false
       return tellTerminal(ex)
@@ -225,8 +237,8 @@ export function useSftpPanels(shells: TermShells, editor: SftpEditor) {
     const n = ex.naming
     const name = n?.value.trim()
     ex.naming = undefined
-    if (!n || !name || /[/\\]/.test(name) || name === n.entry?.name) return
-    const to = joinRemote(ex.path, name)
+    if (!n || !name || !isEntryName(name) || name.includes('\\') || name === n.entry?.name) return
+    const to = entryPath(ex.path, name)
     const ok = await withConnection(ex, () => (n.kind === 'mkdir' ? window.qa.ssh('mkdir', ex.sessionId, to) : window.qa.ssh('rename', ex.sessionId, n.entry!.path, to)).then(() => true))
     if (ok) await refresh(ex)
   }
@@ -234,13 +246,35 @@ export function useSftpPanels(shells: TermShells, editor: SftpEditor) {
     if (!list.length) return
     const what = list.length === 1 ? `«${list[0].name}»${list[0].kind === 'dir' ? ' со всем содержимым' : ''}` : `${list.length} элементов (папки — со всем содержимым)`
     if (!confirm(`Удалить на сервере ${what}?`)) return
-    for (const e of list) if ((await withConnection(ex, () => window.qa.ssh('remove', ex.sessionId, e.path).then(() => true))) !== true) break
+    // (a big folder takes its time: shown as loading)
+    newTurn(ex)
+    let failed = ''
+    for (const e of list) {
+      if (await withConnection(ex, () => window.qa.ssh('remove', ex.sessionId, e.path).then(() => true))) continue
+      failed = ex.error
+      break
+    }
     await refresh(ex)
+    // why it stopped stays under the list read again
+    if (failed) ex.error = failed
   }
 
-  /** A tab closed: its explorer forgotten. */
+  // a session's address changed: what its explorers show is another server's
+  watch(sshSessions, (now, was) => {
+    for (const ex of explorers.values()) {
+      const [a, b] = [was, now].map((l) => l.find((s) => s.id === ex.sessionId))
+      if (!a || !b || sameAddress(a, b)) continue
+      newTurn(ex)
+      Object.assign(ex, { path: '', listing: undefined, selected: new Set(), naming: undefined, loading: false, error: 'Адрес сессии изменён — обновите список' })
+    }
+  })
+
+  /** A tab's panel gone: its explorer forgotten when the tab is closed (moved to the other pane — kept). */
   function forget(tabId: string): void {
-    explorers.delete(tabId)
+    if (shells.byId(tabId)) return
+    clearTimeout(following.get(tabId))
+    clearTimeout(refreshSoon.get(tabId))
+    for (const kept of [following, refreshSoon, turns, explorers]) kept.delete(tabId)
   }
-  return { explorers, width, hidden, explorerOf, go, refresh, up, home, followTerminal, setSync, open, openInWindows, edit, picked, select, download, upload, pickUpload, drop, startNaming, finishNaming, remove, forget }
+  return { explorers, width, hidden, explorerOf, begin, go, refresh, up, home, followTerminal, setSync, open, openInWindows, edit, picked, select, download, upload, pickUpload, drop, startNaming, finishNaming, remove, forget }
 }

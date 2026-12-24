@@ -2,7 +2,7 @@ import type { McpTool } from '../mcp'
 import { listingText } from '../../shared/agent/places'
 import { findInPlace, listPlace, pathInRoots, readPlaceText } from './placeFiles'
 import { toolDoc } from '../../shared/agent/spec/toolDoc'
-import { OFFSET } from '../tools/toolArgs'
+import { OFFSET, offsetArg } from '../tools/toolArgs'
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '')
 
@@ -33,7 +33,7 @@ export function placeTools(roots: readonly string[]): McpTool[] {
       areas: ['core'],
       description: toolDoc({ does: 'Прочитать текстовый файл из папки чата по частям (двоичные и очень большие не читаются)', returns: 'часть текста и откуда читать дальше', rules: ['places.read'] }),
       inputSchema: { type: 'object', properties: { path: { type: 'string' }, offset: OFFSET }, required: ['path'] },
-      run: async (a) => readPlaceText(await pathInRoots(str(a.path), roots), typeof a.offset === 'number' ? a.offset : 0),
+      run: async (a) => readPlaceText(await pathInRoots(str(a.path), roots), offsetArg(a.offset)),
     },
     {
       name: 'fs_find',

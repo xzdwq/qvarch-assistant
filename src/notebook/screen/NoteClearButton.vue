@@ -38,7 +38,7 @@ async function clearDoc(): Promise<void> {
 
 <template>
   <button
-    class="tb tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:enabled:bg-white/7 tw:hover:enabled:text-down-fg tw:disabled:opacity-35"
+    class="tb tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:enabled:bg-wash/7 tw:hover:enabled:text-down-fg tw:disabled:opacity-35"
     :disabled="running"
     :title="running ? 'Очистить документ — после окончания «Выполнить всё»' : 'Очистить документ: весь текст и метаданные (результаты блоков, снимки, память ИИ)'"
     @click="clearDoc"

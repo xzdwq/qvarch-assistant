@@ -1,7 +1,8 @@
 import { selectorOf, UI } from '../../shared/browser/uiKits'
 import { cssLocator } from './cssPath'
-import { countRole, countText, labelOf, nameOf, q, reSrc, roleOf, textOf, visible } from './domText'
-import { fieldLocator, rowFieldLocator, rowLocator, scopeOf } from './fieldLocators'
+import { countRole, countText, EDITORS, isEditor, labelOf, nameOf, q, reSrc, roleOf, textOf, visible } from './domText'
+import { dialogScope, fieldLocator, rowFieldLocator, rowLocator, scopeOf } from './fieldLocators'
+import { shadowHost, shadowLocator } from './shadowLocators'
 import { anchoredLocator, testIdHolder, testIdLocator } from './testIdLocators'
 
 /** The locator for an element, as code: the steadiest way to find it again, tried in order. */
@@ -11,6 +12,7 @@ import { anchoredLocator, testIdHolder, testIdLocator } from './testIdLocators'
  * input itself; the check of the option picked follows what it points at.
  */
 export function listFieldLocator(el: Element): { loc: string; onField: boolean } {
+  if (shadowHost(el)) return { loc: locatorFor(el), onField: false }
   // its test id first: the field holding it (clicked — its list opens), or the input itself
   const h = testIdHolder(el)
   const tid = h && testIdLocator(h.holder)
@@ -21,10 +23,22 @@ export function listFieldLocator(el: Element): { loc: string; onField: boolean }
 /** The locator for an element, as code (never fails: the last resort is its CSS path). */
 export function locatorFor(el: Element): string {
   try {
-    return locatorOf(el)
+    return shadowLocator(el) ?? locatorOf(el)
   } catch {
     return cssLocator(el)
   }
+}
+/**
+ * An editor (contenteditable) with no test id, no role and label: by its record, else as what it is — by its number
+ * among the editors when several. Never by its text or its classes: typing changes them.
+ */
+function editorLocator(el: Element): string {
+  const label = labelOf(el)
+  if (label && document.querySelectorAll(`[aria-label="${CSS.escape(label)}"]`).length === 1) return `page.getByLabel(${q(label)}, { exact: true })`
+  const scope = dialogScope(el)
+  const all = [...(scope?.root ?? document).querySelectorAll(EDITORS)]
+  const base = `${scope?.code ?? 'page'}.locator(${q(EDITORS)})`
+  return all.length > 1 ? (anchoredLocator(el) ?? `${base}.nth(${all.indexOf(el)})`) : base
 }
 function locatorOf(el: Element): string {
   const tid = testIdLocator(el)
@@ -37,6 +51,7 @@ function locatorOf(el: Element): string {
       if (countRole(role, name, true) === 1) return `page.getByRole(${q(role)}, { name: ${q(name)}, exact: true })`
     }
   }
+  if (isEditor(el)) return editorLocator(el)
   if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
     const ph = el.placeholder?.trim()
     if (ph && document.querySelectorAll(`[placeholder="${CSS.escape(ph)}"]`).length === 1) return `page.getByPlaceholder(${q(ph)})`

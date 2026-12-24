@@ -22,6 +22,14 @@ export function runMoved(path: string, from: string, to: string): void {
 export const keyNow = (path: string, key: string): string => moved.get(path)?.to.get(key) ?? key
 /** The key a run kept under `key` started with (its process goes by it). */
 export const keyStarted = (path: string, key: string): string => moved.get(path)?.from.get(key) ?? key
+/** A note renamed: its moved keys go with it (a new note under the old name has none of them). */
+export function moveKeys(from: string, to: string): void {
+  const m = moved.get(from)
+  moved.delete(from)
+  if (m) moved.set(to, m)
+}
+/** A note deleted: its moved keys forgotten. */
+export const forgetKeys = (path: string): void => void moved.delete(path)
 /** The run started under `key` is over: where it went is its key from now on. */
 export function runSettled(path: string, key: string): void {
   const m = moved.get(path)

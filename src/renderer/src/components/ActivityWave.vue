@@ -78,8 +78,8 @@ const level = computed(() => {
   <svg class="wave tw:group/wave tw:block tw:w-full tw:h-full tw:overflow-visible tw:filter-[drop-shadow(0_0_calc(2px+var(--lv)*4px)_rgb(var(--accent-rgb)/calc(0.45+var(--lv)*0.4)))] tw:[&.day]:filter-[drop-shadow(0_0_3px_rgb(var(--accent-rgb)/0.55))]" :class="mode" :viewBox="`0 0 100 ${H}`" preserveAspectRatio="none" :style="{ '--lv': level }">
     <defs>
       <linearGradient :id="`wg-${mode}`" gradientUnits="userSpaceOnUse" x1="0" x2="100" y1="0" y2="0">
-        <stop offset="0" style="stop-color: var(--accent); stop-opacity: 0.3" />
-        <stop offset="0.6" style="stop-color: var(--accent-hi)" />
+        <stop offset="0" style="stop-color: var(--accent-edge); stop-opacity: 0.3" />
+        <stop offset="0.6" style="stop-color: var(--wave-mid)" />
         <stop offset="1" style="stop-color: var(--accent-fg)" />
       </linearGradient>
     </defs>

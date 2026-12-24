@@ -1,7 +1,74 @@
-/* Colours of the shared components (pickers, dialogs, helpers). */
+/* Colours by their part in any screen (washes, words on a fill, paper) and of the shared components (pickers, dialogs, helpers). */
 :root {
   /* a dialog / picker floating over the page (the date range, the series question) */
   --shadow-dialog: 0 18px 44px rgba(0, 0, 0, 0.6);
   /* the code editor's line under the caret */
   --code-active-line: rgba(255, 255, 255, 0.03);
+  /* what an empty code field says */
+  --code-placeholder: #888888;
+
+  /* laid over a surface at a few percent (`bg-wash/7`): lifts it a step — lighter in the dark, darker in the light */
+  --wash: #fff;
+  /* the other way: a sunken place, the hours off (`bg-shade/20`) */
+  --shade: #000;
+  /* over the whole screen under a dialog; a lighter one, the page still read through it */
+  --scrim: rgb(0 0 0 / 0.55);
+  --scrim-soft: rgb(0 0 0 / 0.45);
+  /* white / black over a coloured fill or a picture, in both schemes: a block's handles, a chip pressed (`bg-veil/40`) */
+  --veil: #fff;
+  --veil-dark: #000;
+  /* a switch turned off and its knob */
+  --track: rgb(255 255 255 / 0.14);
+  --knob: var(--text-hi);
+  /* the edge of a box to tick in a list */
+  --check-edge: color-mix(in srgb, var(--wash) 35%, transparent);
+  /* a sheet of paper (a signature's, a PDF's) and the words on it; what a site is drawn on */
+  --page: var(--text-hi);
+  --page-ink: var(--panel);
+  --site-canvas: #fff;
+  /* a shadow's colour and how much of its strength is left (`rgb(var(--shadow-rgb) / calc(0.5 * var(--shadow-k)))`) */
+  --shadow-rgb: 0 0 0;
+  --shadow-k: 1;
+
+  /* words on a fill of a signal's colour, on any solid one, on a chip of a bright colour */
+  --on-down: var(--text-hi);
+  --on-info: var(--text-hi);
+  --on-up: var(--text-hi);
+  --on-warn: var(--bg);
+  --on-solid: #fff;
+  --on-chip: #000;
+  /* words on the accent: a button's, a mark's */
+  --on-accent-btn: #fff;
+  --on-accent-mark: var(--text-hi);
+  /* how light a colour of the user's data (a kind's, a tag's) may be as a word (`text-data`): 1 — as it is */
+  --data-cap: 1;
+}
+
+/* the light scheme */
+:root[data-scheme='light'] {
+  --shadow-dialog: 0 18px 44px rgb(15 23 42 / 0.24);
+  --code-active-line: rgb(11 21 36 / 0.04);
+  --code-placeholder: var(--dim);
+  --wash: #0b1524;
+  --shade: #5b6b82;
+  --scrim: rgb(15 23 42 / 0.38);
+  --scrim-soft: rgb(15 23 42 / 0.3);
+  --track: #808d9f;
+  --knob: #fff;
+  --check-edge: var(--line-control);
+  --page: #fff;
+  --page-ink: #17212f;
+  --shadow-rgb: 15 23 42;
+  --shadow-k: 0.35;
+  --on-down: #fff;
+  --on-info: #fff;
+  --on-up: #0b1524;
+  --on-warn: #0b1524;
+  --on-accent-btn: var(--on-accent);
+  --on-accent-mark: var(--on-accent);
+  --data-cap: 0.48;
+}
+
+:root[data-scheme='light'][data-contrast='high'] {
+  --data-cap: 0.42;
 }

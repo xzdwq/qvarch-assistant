@@ -29,7 +29,7 @@ async function toggleFrame(): Promise<void> {
 }
 watch(
   () => props.tabId,
-  (id) => id && !inspectViews.value[id] && void loadInspect(id),
+  (id) => id && void loadInspect(id),
   { immediate: true },
 )
 /** The monitor's last reading in a line (its folded head). */
@@ -45,14 +45,14 @@ async function copyReport(): Promise<void> {
   await navigator.clipboard.writeText(await window.qa.browser('inspectReport', props.tabId))
   copiedHere('отчёт инспектора')
 }
-const BTN = 'tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-26 tw:h-26 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:enabled:bg-white/7 tw:hover:enabled:text-text tw:disabled:opacity-35'
+const BTN = 'tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-26 tw:h-26 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:enabled:bg-wash/7 tw:hover:enabled:text-text tw:disabled:opacity-35'
 </script>
 
 <template>
   <div class="tw:flex tw:flex-col tw:min-h-0 tw:min-w-0">
     <div class="tw:flex tw:items-center tw:gap-4 tw:h-34 tw:px-8 tw:border-b tw:border-b-border tw:min-w-0">
-      <button class="tw:inline-flex tw:items-center tw:gap-6 tw:h-26 tw:px-8 tw:border-0 tw:rounded-r2 tw:text-[12px] tw:whitespace-nowrap tw:bg-transparent tw:text-muted tw:hover:bg-white/7 tw:[&.on]:bg-accent/18 tw:[&.on]:text-text-hi" :class="{ on }" :disabled="!tabId" :title="on ? 'Выключить инспектор на этой вкладке' : 'Включить: журнал действий, разбор сайта, меню элемента'" @click="toggle">
-        <i class="tw:w-7 tw:h-7 tw:rounded-[50%] tw:bg-dim tw:[.on_&]:bg-accent"></i>{{ on ? 'Включён' : 'Выключен' }}
+      <button class="tw:inline-flex tw:items-center tw:gap-6 tw:h-26 tw:px-8 tw:border-0 tw:rounded-r2 tw:text-[12px] tw:whitespace-nowrap tw:bg-transparent tw:text-muted tw:hover:bg-wash/7 tw:[&.on]:bg-accent/18 tw:[&.on]:text-text-hi" :class="{ on }" :disabled="!tabId" :title="on ? 'Выключить инспектор на этой вкладке' : 'Включить: журнал действий, разбор сайта, меню элемента'" @click="toggle">
+        <i class="tw:w-7 tw:h-7 tw:rounded-[50%] tw:bg-dim tw:[.on_&]:bg-(--accent-edge)"></i>{{ on ? 'Включён' : 'Выключен' }}
       </button>
       <span v-if="inspectNotice" class="tw:min-w-0 tw:truncate tw:text-[11.5px] tw:text-up-fg tw:[&.err]:text-down-fg" :class="{ err: inspectNotice.error }" :title="inspectNotice.text">{{ inspectNotice.text }}</span>
       <span class="tw:flex-1"></span>
@@ -78,7 +78,7 @@ const BTN = 'tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-
       <InspectSection v-if="view" id="monitor" title="Производительность" :note="lastLoad">
         <PerfMonitor :samples="view.monitor" :groups="view.groups" />
       </InspectSection>
-      <TimelineSection v-if="view" :groups="view.groups" :monitor="view.monitor" :page-url="tab?.url ?? ''" />
+      <TimelineSection v-if="tabId && view" :tab-id="tabId" :groups="view.groups" :monitor="view.monitor" :page-url="tab?.url ?? ''" />
       <InspectLog v-if="tabId && view" :tab-id="tabId" :groups="view.groups" />
       <AnimationsSection v-if="tabId && view" :tab-id="tabId" :anims="view.anims" />
     </div>

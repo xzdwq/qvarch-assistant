@@ -15,7 +15,7 @@
 }
 /* the period label opens the calendar */
 button.pl.now :deep(svg) {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 button.pl :deep(svg) {
   color: var(--muted);

@@ -3,7 +3,7 @@ import { moduleAreaTitles } from '../mcpTools'
 import { DOC_MEMORY_MAX } from '../../shared/agent/docAi'
 import type { AgentProfile } from '../../shared/agent/profiles'
 import { mayUse, turnScope, type TurnRequest } from '../../shared/agent/turn'
-import { clipText } from '../../shared/agent/clip'
+import { modelMask } from './modelMask'
 import { NOTE_PATH, OFFSET, offsetArg } from '../tools/toolArgs'
 import { toolDoc } from '../../shared/agent/spec/toolDoc'
 import { filterForScope, inArea, TOOL_AREAS } from '../../shared/agent/toolPolicy'
@@ -60,7 +60,6 @@ const str = (v: unknown, name: string, max = 200_000): string => {
   return v.slice(0, max)
 }
 const noteTitle = (path: string) => (path.split('/').pop() ?? path).replace(/\.md$/i, '')
-const cut = (s: string) => clipText(s)
 
 export function turnTools(c: TurnToolsCtx): McpTool[] {
   const docPath = () => c.turnDoc.path
@@ -68,8 +67,9 @@ export function turnTools(c: TurnToolsCtx): McpTool[] {
   let memoryBase = c.req.memory?.memory?.at ?? 0
   const read = (path: string) => c.ui<string>('read', { path })
 
-  /** What a link points to, read (a note, a part of it, a shared note, a task, an event, a file, a web address — from `offset`). */
+  /** What a link points to, read (a note, a part of it, a shared note, a task, an event, a file, a web address) — each from `offset`. */
   async function openLink(raw: string, offset: number): Promise<string> {
+    const cut = (s: string) => modelMask.part(s, offset)
     const known = c.req.links.find((l) => l.raw === raw || l.raw.includes(raw))
     const l = linkRefOf(known?.raw ?? raw)
     switch (l.kind) {
@@ -88,11 +88,11 @@ export function turnTools(c: TurnToolsCtx): McpTool[] {
         // (read as jira_issue reads it: whole, with the people by roles and the comments — any task, not only the note's)
         const ref = parseNoteLink(l.target)
         const issueTool = c.base.find((t) => t.name === 'jira_issue')
-        if (ref?.kind === 'jira' && issueTool) return issueTool.run({ key: ref.key })
-        return known?.full ?? known?.says ?? 'Нет данных'
+        if (ref?.kind === 'jira' && issueTool) return issueTool.run({ key: ref.key, offset })
+        return cut(known?.full ?? known?.says ?? 'Нет данных')
       }
       case 'event':
-        return known?.full ?? known?.says ?? 'Нет данных о событии — события дня: work_today (day)'
+        return cut(known?.full ?? known?.says ?? 'Нет данных о событии — события дня: work_today (day)')
       case 'file':
         return `Файл ${l.target} (содержимое файлов-картинок и записей не читается)`
       case 'chat':
@@ -100,7 +100,7 @@ export function turnTools(c: TurnToolsCtx): McpTool[] {
         return c.req.caller === 'owner' ? cut(await c.ui<string>('chatRead', { url: l.target })) : 'Чужие чаты владельца по чужой просьбе не читаются'
       case 'web':
         // (read through the owner's browser profile — their sign-ins: for the owner's own turns only)
-        return c.req.caller === 'owner' ? clipText(await readWebText(l.target), offset) : `Внешняя ссылка ${l.target}: адреса читаются только по просьбе владельца`
+        return c.req.caller === 'owner' ? cut(await readWebText(l.target)) : `Внешняя ссылка ${l.target}: адреса читаются только по просьбе владельца`
     }
   }
 
@@ -123,7 +123,7 @@ export function turnTools(c: TurnToolsCtx): McpTool[] {
       inputSchema: { type: 'object', properties: { offset: OFFSET } },
       run: async (a) => {
         const path = docPath()
-        return path ? clipText(noteForAgent(await read(path)), offsetArg(a.offset)) : 'Чат без документа'
+        return path ? modelMask.part(noteForAgent(await read(path)), offsetArg(a.offset)) : 'Чат без документа'
       },
     },
     {
@@ -151,13 +151,13 @@ export function turnTools(c: TurnToolsCtx): McpTool[] {
       touches: () => [{ kind: 'chat', op: 'read', ref: '', label: 'история чата' }],
       access: 'read',
       description: toolDoc({ does: 'Более ранние сообщения обсуждения — не вошедшие в контекст', returns: 'сообщения «Имя: текст»' }),
-      inputSchema: { type: 'object', properties: { count: { type: 'number', description: 'Сколько (по умолчанию 50)' }, skip: { type: 'number', description: 'Сколько последних пропустить' } } },
+      inputSchema: { type: 'object', properties: { count: { type: 'number', description: 'Сколько (по умолчанию 50)' }, skip: { type: 'number', description: 'Сколько последних пропустить' }, offset: OFFSET } },
       run: async (a) => {
         const before = c.req.messages.slice(0, c.req.question)
         const skip = Math.max(0, Number(a.skip) || 0)
         const count = Math.min(200, Math.max(1, Number(a.count) || 50))
         const part = before.slice(Math.max(0, before.length - skip - count), before.length - skip)
-        return part.length ? cut(part.map((m) => `${m.name}: ${m.text}${m.attach ? `\n  ${m.attach}` : ''}`).join('\n')) : 'Раньше сообщений нет'
+        return part.length ? modelMask.part(part.map((m) => `${m.name}: ${m.text}${m.attach ? `\n  ${m.attach}` : ''}`).join('\n'), offsetArg(a.offset)) : 'Раньше сообщений нет'
       },
     },
     {

@@ -13,9 +13,13 @@ const list = computed(() => {
   const mine = all.value.filter((t) => t.sessionId === props.sessionId)
   return [...mine.filter((t) => !transferEnded(t)), ...mine.filter(transferEnded).reverse()]
 })
+/** At most this many lines are drawn (a folder of thousands of files waits in the queue). */
+const ROWS_MAX = 200
+const rows = computed(() => list.value.slice(0, ROWS_MAX))
 const going = computed(() => list.value.filter((t) => !transferEnded(t)).length)
-const cancel = (id?: string) => void window.qa.ssh('cancel', id)
-const clearEnded = () => void window.qa.ssh('clearEnded')
+/** One stopped, or every one of this session (another server's go on). */
+const cancel = (id?: string) => void window.qa.ssh('cancel', id, props.sessionId)
+const clearEnded = () => void window.qa.ssh('clearEnded', props.sessionId)
 /** A download's file shown in Windows' Explorer (still coming — its folder). */
 const reveal = (id: string) => void window.qa.ssh('reveal', id)
 const pct = (t: Transfer) => (t.size ? Math.min(100, Math.round((t.done / t.size) * 100)) : t.state === 'done' ? 100 : 0)
@@ -26,6 +30,7 @@ const STATE: Record<Transfer['state'], { label: string; cls: string }> = {
   done: { label: 'готово', cls: 'tw:text-up-fg' },
   failed: { label: 'ошибка', cls: 'tw:text-down-fg' },
   cancelled: { label: 'отменено', cls: 'tw:text-muted' },
+  skipped: { label: 'пропущено', cls: 'tw:text-warn-fg' },
 }
 </script>
 
@@ -38,7 +43,7 @@ const STATE: Record<Transfer['state'], { label: string; cls: string }> = {
     </div>
     <div class="tw:min-h-0 tw:overflow-y-auto">
       <div
-        v-for="t in list"
+        v-for="t in rows"
         :key="t.id"
         class="tw:group/tr tw:flex tw:flex-col tw:gap-2 tw:py-3 tw:px-8 tw:text-[11.5px] tw:[&.down]:cursor-pointer tw:[&.down]:hover:bg-hover"
         :class="{ down: t.dir === 'down' }"
@@ -54,8 +59,9 @@ const STATE: Record<Transfer['state'], { label: string; cls: string }> = {
           <button v-if="!transferEnded(t)" class="tw:flex-none tw:hidden tw:group-hover/tr:inline-flex tw:p-2 tw:border-0 tw:bg-transparent tw:text-muted tw:hover:text-down-fg" title="Отменить" @click.stop="cancel(t.id)"><Icon name="x" :size="10" /></button>
         </div>
         <div v-if="t.state === 'running'" class="tw:h-3 tw:rounded-full tw:bg-border tw:overflow-hidden"><div class="tw:h-full tw:bg-accent" :style="{ width: `${pct(t)}%` }"></div></div>
-        <div v-if="t.error" class="tw:truncate tw:text-down-fg">{{ t.error }}</div>
+        <div v-if="t.error" class="tw:truncate" :class="STATE[t.state].cls">{{ t.error }}</div>
       </div>
+      <p v-if="list.length > rows.length" class="tw:m-0 tw:py-4 tw:px-8 tw:text-muted tw:text-[11.5px]">…и ещё {{ list.length - rows.length }}</p>
     </div>
   </div>
 </template>

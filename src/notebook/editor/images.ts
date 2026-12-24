@@ -1,7 +1,7 @@
 import { h, render } from 'vue'
 import { EditorView, WidgetType } from '@codemirror/view'
 import ImageLightbox from '../ui/ImageLightbox.vue'
-import { imageEmbed } from '@shared/vault'
+import { imageEmbed, imageEmbedOf, type ImageEmbed } from '@shared/vault'
 import { draggedImageUrl, hasImages, takeImages } from '@nb/workspace/noteMedia'
 import { followImage } from '@nb/workspace/mediaFollow'
 import { mediaWaitText } from '@shared/transport/space'
@@ -21,11 +21,12 @@ function showFullSize(src: string): void {
   render(h(ImageLightbox, { src, onClose: close }), host)
 }
 /** The line of a picture removed (and a blank line it leaves doubled). */
-function removeLineOf(v: EditorView, text: string): void {
+function removeLineOf(v: EditorView, pic: ImageEmbed): void {
   const d = v.state.doc
   for (let n = 1; n <= d.lines; n++) {
     const l = d.line(n)
-    if (l.text.trim() !== text) continue
+    const here = imageEmbedOf(l.text)
+    if (!here || here.rel !== pic.rel || here.width !== pic.width) continue
     let from = l.from
     let to = Math.min(d.length, l.to + 1)
     // no double blank line left behind
@@ -41,17 +42,17 @@ function removeLineOf(v: EditorView, text: string): void {
 /** A picture's follow (until it is here) stopped when its view is gone. */
 const stops = new WeakMap<HTMLElement, () => void>()
 
-/** A picture of the note: as wide as the note at most (smaller ones — their own size). */
+/** A picture of the note: at its line's width, else its own size — as wide as the note at most. */
 export class ImageWidget extends WidgetType {
   constructor(
-    readonly rel: string,
+    readonly pic: ImageEmbed,
     /** Under its line's raw text (the cursor is on it). */
     readonly under: boolean,
   ) {
     super()
   }
   eq(o: ImageWidget): boolean {
-    return o.rel === this.rel && o.under === this.under
+    return o.pic.rel === this.pic.rel && o.pic.width === this.pic.width && o.under === this.under
   }
   toDOM(v: EditorView): HTMLElement {
     const box = document.createElement('span')
@@ -59,6 +60,7 @@ export class ImageWidget extends WidgetType {
     const img = document.createElement('img')
     img.alt = ''
     img.draggable = false
+    if (this.pic.width) img.style.width = `${this.pic.width}px`
     img.onload = () => v.requestMeasure()
     img.onclick = () => img.src && showFullSize(img.src)
     // (inline blocks: a block in a line would get CodeMirror's empty line boxes around it)
@@ -67,7 +69,7 @@ export class ImageWidget extends WidgetType {
     const missing = document.createElement('span')
     missing.textContent = 'Изображение не найдено'
     // not here (yet): said so — and why (a shared note's picture: what its sync said); it comes — it is shown
-    const stop = followImage(this.rel, {
+    const stop = followImage(this.pic.rel, {
       shown: (u) => {
         img.src = u
         box.classList.remove('missing')
@@ -77,7 +79,7 @@ export class ImageWidget extends WidgetType {
       missing: (wait) => {
         missing.textContent = wait ? `Изображение ${mediaWaitText(wait)}` : 'Изображение не найдено'
         box.classList.add('missing')
-        box.title = this.rel
+        box.title = this.pic.rel
         inner.hidden = true
         box.append(missing)
       },
@@ -87,7 +89,7 @@ export class ImageWidget extends WidgetType {
     bar.className = 'cm-img-bar'
     bar.append(
       widgetButton(ICON_EXPAND, 'Открыть в полный размер', () => img.src && showFullSize(img.src), { isolate: true }),
-      widgetButton(ICON_TRASH, 'Убрать изображение из заметки (Ctrl+Z — вернуть)', () => removeLineOf(v, imageEmbed(this.rel)), { isolate: true }),
+      widgetButton(ICON_TRASH, 'Убрать изображение из заметки (Ctrl+Z — вернуть)', () => removeLineOf(v, this.pic), { isolate: true, className: 'nb-edit' }),
     )
     inner.append(img, bar)
     box.append(inner)
@@ -105,7 +107,7 @@ export class ImageWidget extends WidgetType {
 export function insertImages(v: EditorView, rels: string[], pos = v.state.selection.main.head): void {
   if (!rels.length) return
   const line = v.state.doc.lineAt(Math.min(pos, v.state.doc.length))
-  const body = rels.map(imageEmbed).join('\n')
+  const body = rels.map((rel) => imageEmbed(rel)).join('\n')
   const at = line.length ? line.to : line.from
   const ins = (line.length ? '\n' : '') + body + '\n'
   v.dispatch({ changes: { from: at, insert: ins }, selection: { anchor: at + ins.length }, scrollIntoView: true })
@@ -117,7 +119,7 @@ export const imagePasteAndDrop = EditorView.domEventHandlers({
   paste(e, v) {
     const dt = e.clipboardData
     // text goes as text (a table copied from Excel carries a picture of itself too)
-    if (!dt || dt.getData('text/plain').trim() || !hasImages(dt)) return false
+    if (v.state.readOnly || !dt || dt.getData('text/plain').trim() || !hasImages(dt)) return false
     e.preventDefault()
     const at = v.state.selection.main.head
     const warn = v.state.facet(editorHost).warn
@@ -136,6 +138,8 @@ export const imagePasteAndDrop = EditorView.domEventHandlers({
     const uri = hasImages(dt) ? undefined : draggedImageUrl(dt)
     if (!dt || (!hasImages(dt) && !uri)) return false
     e.preventDefault()
+    // (only read: the file is not taken — nor opened by the window)
+    if (v.state.readOnly) return true
     const pos = v.posAtCoords({ x: e.clientX, y: e.clientY }) ?? v.state.selection.main.head
     const warn = v.state.facet(editorHost).warn
     void takeImages({ files: [...dt.files], uri }, warn).then((rels) => insertImages(v, rels, pos))

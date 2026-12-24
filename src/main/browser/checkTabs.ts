@@ -126,6 +126,9 @@ export class CheckTabs {
     'Runtime.executionContextCreated': (tab, _page, p) => {
       if (p.context?.name === CHECK_WORLD) (tab.checkCtx ??= new Set()).add(Number(p.context.id))
     },
+    // (a page gone — its contexts with it: the next page's may get the same numbers)
+    'Runtime.executionContextDestroyed': (tab, _page, p) => void tab.checkCtx?.delete(Number(p.executionContextId)),
+    'Runtime.executionContextsCleared': (tab) => void tab.checkCtx?.clear(),
     'Runtime.bindingCalled': (tab, page, p) => {
       if (p.name !== CHECK_BINDING) return
       try {

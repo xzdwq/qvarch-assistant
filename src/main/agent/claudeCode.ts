@@ -1,5 +1,5 @@
 import { execFile, spawn } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rm, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { withEnv } from '../../shared/agent/agentEnv'
@@ -8,6 +8,7 @@ import { claudeCodeUsage, type TurnUsage } from '../../shared/agent/usage'
 import { CLAUDE_MISSING, commandOf, findClaude, viaShell } from './claudePath'
 import { claudeFlags, type ClaudeFlag } from './claudeFlags'
 import { ClaudeStream, type StreamTool } from '../../shared/agent/claudeStream'
+import { STOPPED } from '../../shared/agent/agentLoop'
 
 /**
  * An agent's turn by Claude Code (`claude -p`): the person's own Claude Code (its sign-in, its model), our tools over
@@ -84,8 +85,8 @@ export async function claudeCodeTurn(t: ClaudeTurn): Promise<ClaudeTurnOut> {
   return new Promise<ClaudeTurnOut>((ok, fail) => {
     // stopped before it started: nothing is run (an 'abort' already gone would never reach the listener)
     if (t.signal.aborted) {
-      rmSync(dir, { recursive: true, force: true })
-      return fail(new Error('Остановлено'))
+      dropDir(dir)
+      return fail(new Error(STOPPED))
     }
     const shell = viaShell(bin)
     // (its CLAUDE.md read in every folder of the chat, not only where it works: the projects' rules)
@@ -99,7 +100,7 @@ export async function claudeCodeTurn(t: ClaudeTurn): Promise<ClaudeTurnOut> {
     const done = (e?: Error, got?: ClaudeTurnOut) => {
       clearTimeout(timer)
       t.signal.removeEventListener('abort', stop)
-      rmSync(dir, { recursive: true, force: true })
+      dropDir(dir)
       if (e) fail(e)
       else ok(got ?? { text: '' })
     }
@@ -119,7 +120,8 @@ export async function claudeCodeTurn(t: ClaudeTurn): Promise<ClaudeTurnOut> {
     p.on('error', (e) => (void findClaude(true), done(new Error(e.message))))
     p.on('close', (code) => {
       told(stream.end())
-      if (t.signal.aborted) return done(new Error('Остановлено'))
+      // (stopped: what it had said stays — the turn's owner sees by the signal that it was stopped)
+      if (t.signal.aborted) return done(undefined, { text: stream.said })
       if (timedOut) return done(new Error(`Claude Code не ответил за ${Math.round(TURN_MS / 60_000)} мин — ход остановлен`))
       const r = stream.result
       if (r && typeof r.result === 'string') {
@@ -129,9 +131,13 @@ export async function claudeCodeTurn(t: ClaudeTurn): Promise<ClaudeTurnOut> {
       }
       done(new Error((err.trim() || tail.trim() || `Claude Code завершился с кодом ${code}`).slice(0, 600)))
     })
+    // (it ended before it read the prompt: its exit says why — a broken pipe unheard would take the app down)
+    p.stdin.on('error', () => undefined)
     p.stdin.end(t.prompt, 'utf8')
   })
 }
+/** A turn's files taken away (Windows may hold the folder a moment after the process: tried again, never thrown). */
+const dropDir = (dir: string): void => rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }, () => undefined)
 /** The process and its children ended (the shell runs claude as a child). */
 function killTree(pid?: number): void {
   if (!pid) return
@@ -163,6 +169,8 @@ export class ClaudePlainSession {
   constructor(private readonly t: { system: string; prompt: string; model?: string; env?: Record<string, string> }) {}
   async step(signal: AbortSignal): Promise<{ text: string; calls: [] }> {
     const out = await claudeCodeTurn({ ...this.t, signal })
+    // (half a summary or half a name is none)
+    if (signal.aborted) throw new Error(STOPPED)
     return { text: out.text, calls: [] }
   }
   answer(): void {

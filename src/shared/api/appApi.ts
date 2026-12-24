@@ -2,6 +2,8 @@ import type { PublicSettings, Selection, SettingsPatch } from '../types'
 import type { Dock } from '../island'
 import type { IslandChatOp, IslandChatState } from '../islandChat'
 import type { IslandNotice } from '../islandNotice'
+import type { ThemeRoot } from '../theme'
+import type { AppInfo } from '../appInfo'
 
 export interface IslandLayout {
   /** Island sits in the lower half of the screen → content grows upward. */
@@ -20,6 +22,10 @@ export interface QaAppApi {
   getSelection(): Promise<Selection | null>
   setSelection(sel: Selection | null): void
 
+  /** The theme for the window's root, at once: the preload puts it there before the first paint (no flash of another theme). */
+  themeNow(): ThemeRoot
+  /** «Свойства»: the versions it is built of, the system, its files. */
+  appInfo(): Promise<AppInfo>
   getSettings(): Promise<PublicSettings>
   updateSettings(patch: SettingsPatch): Promise<PublicSettings>
   /** Settings changed (in any window). */

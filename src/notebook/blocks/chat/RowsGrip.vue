@@ -30,7 +30,7 @@ function onDown(e: PointerEvent): void {
 </script>
 
 <template>
-  <div class="tw:group/grip tw:flex tw:flex-none tw:items-center tw:justify-center tw:h-8 tw:cursor-ns-resize tw:select-none tw:touch-none" title="Потяните — выше или ниже" @pointerdown.prevent="onDown">
+  <div class="nb-edit tw:group/grip tw:flex tw:flex-none tw:items-center tw:justify-center tw:h-8 tw:cursor-ns-resize tw:select-none tw:touch-none" title="Потяните — выше или ниже" @pointerdown.prevent="onDown">
     <span class="tw:w-36 tw:h-3 tw:rounded-[2px] tw:bg-border-2 tw:group-hover/grip:bg-accent"></span>
   </div>
 </template>

@@ -175,6 +175,11 @@ async function runMysql(c: DbConn, text: string, values: unknown[], mode: SqlMod
   if (signal?.aborted) throw new SqlError('Запрос остановлен')
   const conn = await connect(c)
   conn.on('error', () => undefined)
+  // (stopped while connecting: nothing sent, the connection closed)
+  if (signal?.aborted) {
+    conn.destroy()
+    throw new SqlError('Запрос остановлен')
+  }
   const thread = conn.threadId
   // stopped / too many rows: the query killed on the server from a second connection, this one dropped
   const kill = async () => {
@@ -265,7 +270,9 @@ async function runSqlite(c: DbConn, text: string, values: unknown[], mode: SqlMo
         // no ANALYZE in SQLite: the query run (its rows counted), its time measured
         const t0 = performance.now()
         let n = 0
-        for (const _ of db.prepare(text).iterate(...vals)) if (++n > 1_000_000) break
+        const all = db.prepare(text)
+        all.setReadBigInts(true)
+        for (const _ of all.iterate(...vals)) if (++n > 1_000_000) break
         plan.executionMs = performance.now() - t0
         plan.analyzed = true
         plan.root.act = { rows: n, ms: plan.executionMs, loops: 1 }
@@ -273,6 +280,8 @@ async function runSqlite(c: DbConn, text: string, values: unknown[], mode: SqlMo
       return { server, plan, planRaw: rows.map((r) => `${r.id}\t${r.parent}\t${r.detail}`).join('\n') }
     }
     const st = db.prepare(text)
+    // (an integer past 2^53 fails the whole query otherwise; `cell` makes them numbers again, a big one — its text)
+    st.setReadBigInts(true)
     const cols = (st as unknown as { columns?: () => Array<{ name: string; type: string | null }> }).columns?.()
     ;(st as unknown as { setReturnArrays?: (on: boolean) => void }).setReturnArrays?.(true)
     const t0 = performance.now()

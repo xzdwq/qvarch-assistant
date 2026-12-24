@@ -1,3 +1,4 @@
+import { embedTarget } from '../mediaEmbed'
 import { noteLinkUrl, parseNoteLink } from '../noteEvents'
 
 /**
@@ -90,7 +91,7 @@ export function placeLine(text: string, place: string): number | undefined {
 /** How each kind of link is written (an AI agent is told so: a link written so opens as the app opens it). */
 export const LINK_GUIDE: Record<LinkKind, string> = {
   note: '[[Имя заметки]] или [[папка/Имя]]; на место в ней — [[Имя#Раздел]]; показать заметку или её раздел внутри другой — ![[Имя]] / ![[Имя#Раздел]] отдельной строкой',
-  file: '![[.images/картинка.png]] — показать файл в заметке',
+  file: '![[.images/картинка.png]] — показать файл в заметке; картинку шириной 300 px — ![[.images/картинка.png|300]]',
   jira: `[KEY-1 Название задачи](${noteLinkUrl({ kind: 'jira', key: 'KEY-1' })}) — задача Jira: у всех читателей раскрывается карточкой с описанием`,
   event: `[Название](${noteLinkUrl({ kind: 'event', day: 'YYYY-MM-DD', id: 'id' })}) — событие «Моей работы» (ссылку дают work_today / work_period)`,
   doc: '[Название](qvarch://doc/<id>) — общая заметка (ссылку даёт share_to_chat)',
@@ -111,7 +112,7 @@ function markdownLink(raw: string, label: string, url: string): NoteLinkRef | un
 
 /** Each way a link is written: its pattern (global) and what a match points to (none — not a link after all). */
 const LINK_FORMS: ReadonlyArray<{ re: RegExp; read: (m: RegExpMatchArray) => NoteLinkRef | undefined }> = [
-  { re: /!\[\[([^\]\n]+)\]\]/g, read: (m) => ({ kind: 'file', raw: m[0], target: m[1].trim() }) },
+  { re: /!\[\[([^\]\n]+)\]\]/g, read: (m) => ({ kind: 'file', raw: m[0], target: embedTarget(m[1]) }) },
   {
     re: /(?<!!)\[\[([^\]\n]+)\]\]/g,
     read: (m) => {

@@ -36,7 +36,7 @@ function onMenu(e: MouseEvent): void {
 
 <template>
   <button
-    class="extb tw:relative tw:inline-flex tw:flex-none tw:items-center tw:gap-4 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:whitespace-nowrap tw:hover:bg-white/10 tw:hover:text-text tw:[&.on]:text-accent-fg tw:[&.on]:bg-accent/18"
+    class="extb tw:relative tw:inline-flex tw:flex-none tw:items-center tw:gap-4 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:whitespace-nowrap tw:hover:bg-wash/10 tw:hover:text-text tw:[&.on]:text-accent-fg tw:[&.on]:bg-accent/18"
     :class="[small ? 'tw:h-18 tw:min-w-18 tw:justify-center tw:text-[11px]' : 'tw:h-24 tw:min-w-24 tw:justify-center tw:text-[12px] tw:[&.txt]:px-6', { on: control.active, txt: !!control.text }]"
     :title="tip"
     @click.stop="clickControl(control, tabId)"
@@ -46,7 +46,7 @@ function onMenu(e: MouseEvent): void {
   >
     <Icon v-if="control.icon && hasIcon(control.icon)" :name="control.icon" :size="small ? 11 : 13" />
     <!-- its value's level, under it -->
-    <span v-if="valued" class="tw:absolute tw:left-3 tw:right-3 tw:bottom-1 tw:h-2 tw:rounded-full tw:bg-text/15 tw:overflow-hidden tw:pointer-events-none"><span class="tw:block tw:h-full tw:bg-accent" :style="{ width: `${control.value}%` }"></span></span>
+    <span v-if="valued" class="tw:absolute tw:left-3 tw:right-3 tw:bottom-1 tw:h-2 tw:rounded-full tw:bg-text/15 tw:overflow-hidden tw:pointer-events-none"><span class="tw:block tw:h-full tw:bg-(--accent-edge)" :style="{ width: `${control.value}%` }"></span></span>
     <span v-if="control.text && !small" class="tw:max-w-200 tw:overflow-hidden tw:text-ellipsis">{{ control.text }}</span>
     <span v-else-if="control.text && !(control.icon && hasIcon(control.icon))" class="tw:max-w-60 tw:overflow-hidden tw:text-ellipsis">{{ control.text }}</span>
   </button>

@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { darkScheme } from '../lib/themeSignal'
 import { MODE_FRAMES, paintFrame, resolvePreset, type OrbState } from 'thinking-orbs/engine'
 
 /**
- * Thinking orb (thinking-orbs, MIT) — the framework-free engine drawn on a canvas. Light ink for the
- * dark island, optionally tinted. The `size` preset (64/32/20) is a tuned design; `px` is the CSS size
+ * Thinking orb (thinking-orbs, MIT) — the framework-free engine drawn on a canvas. Light ink on the
+ * dark scheme, dark on the light one, optionally tinted. The `size` preset (64/32/20) is a tuned design; `px` is the CSS size
  * it is drawn at (the frame is scaled to it).
  */
 const props = withDefaults(defineProps<{ state: OrbState; size?: 64 | 32 | 20; px?: number; speed?: number; tint?: string }>(), {
@@ -34,12 +35,13 @@ function start(): void {
   const { mode, speed, opts } = resolvePreset(props.state, props.size)
   const frameFn = MODE_FRAMES[mode]
   const tint = parseTint(props.tint)
+  const dark = darkScheme()
   const k = (css / props.size) * dpr
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const draw = (t: number) => {
     ctx.setTransform(k, 0, 0, k, 0, 0)
     ctx.clearRect(0, 0, props.size, props.size)
-    paintFrame(ctx, frameFn(props.size, t, opts), true, tint)
+    paintFrame(ctx, frameFn(props.size, t, opts), dark, tint)
   }
   if (reduced) return draw(0.6)
   // ~30 fps is plenty for a 40px orb on an always-on-top window — half the work of every frame
@@ -55,7 +57,7 @@ function start(): void {
 }
 
 onMounted(start)
-watch(() => [props.state, props.size, props.px, props.speed, props.tint], start)
+watch(() => [props.state, props.size, props.px, props.speed, props.tint, darkScheme()], start)
 onBeforeUnmount(() => cancelAnimationFrame(raf))
 </script>
 

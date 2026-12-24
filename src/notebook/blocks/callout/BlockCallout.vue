@@ -5,6 +5,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useDrawnText } from '../../ui/useDrawnText'
 import { CALLOUTS, calloutMd, parseCallout, type CalloutModel } from './model'
 import Icon from '@renderer/components/Icon.vue'
+import { onReadonlyStart } from '@nb/ui/blockReadonly'
 import Markdown from '@renderer/components/Markdown.vue'
 
 /** A callout: a coloured box (заметка, информация, совет, готово, внимание, опасно) with a title and text. */
@@ -24,7 +25,9 @@ watch(
 let timer: ReturnType<typeof setTimeout> | undefined
 function save(now = false): void {
   clearTimeout(timer)
+  timer = undefined
   const go = () => {
+    timer = undefined
     const md = calloutMd(c.value)
     if (md === mine) return
     mine = md
@@ -33,6 +36,7 @@ function save(now = false): void {
   if (now) go()
   else timer = setTimeout(go, 250)
 }
+onReadonlyStart(() => timer && save(true))
 const def = computed(() => CALLOUTS.find((x) => x.id === c.value.type) ?? CALLOUTS[0])
 const open = ref(false)
 const bodyEl = ref<HTMLTextAreaElement>()
@@ -78,7 +82,7 @@ function onBodyKey(e: KeyboardEvent): void {
   <div class="co tw:flex tw:flex-col tw:gap-2 tw:pt-8 tw:pr-12 tw:pb-10 tw:pl-12 tw:border tw:border-[color-mix(in_srgb,var(--c)_35%,transparent)] tw:[&&]:border-l-4 tw:[&&]:border-l-(--c) tw:rounded-[8px] tw:bg-[color-mix(in_srgb,var(--c)_8%,transparent)]" :style="{ '--c': def.color }">
     <div class="co-h tw:flex tw:items-center tw:gap-8">
       <FoldHead icon="flag" kind="Выноска" :fold="fold" />
-      <button class="co-ic tw:inline-flex tw:items-center tw:justify-center tw:w-26 tw:h-26 tw:p-0 tw:border-0 tw:rounded-[6px] tw:bg-[color-mix(in_srgb,var(--c)_18%,transparent)] tw:text-(--c) tw:hover:enabled:bg-hover tw:hover:enabled:border-border-3" :title="`${def.title} — сменить вид`" @mousedown.prevent @click="open = !open"><Icon :name="def.icon" :size="15" /></button>
+      <button class="nb-still co-ic tw:inline-flex tw:items-center tw:justify-center tw:w-26 tw:h-26 tw:p-0 tw:border-0 tw:rounded-[6px] tw:bg-[color-mix(in_srgb,var(--c)_18%,transparent)] tw:text-(--c) tw:hover:enabled:bg-hover tw:hover:enabled:border-border-3" :title="`${def.title} — сменить вид`" @mousedown.prevent @click="open = !open"><Icon :name="def.icon" :size="15" /></button>
       <input ref="titleEl" v-model="c.title" class="co-t tw:flex-1 tw:min-w-0 tw:h-28 tw:py-0 tw:px-2 tw:border-0 tw:bg-transparent tw:text-(--c) tw:[font-style:inherit] tw:[font-variant:inherit] tw:font-stretch-[inherit] tw:[font-size:inherit] tw:[line-height:inherit] tw:font-[inherit] tw:[&&]:font-semibold tw:outline-none tw:placeholder:text-[color-mix(in_srgb,var(--c)_70%,transparent)]" :placeholder="def.title" spellcheck="false" @input="save()" @blur="save(true)" @keydown="onTitleKey" />
     </div>
     <template v-if="!fold || fold.open">

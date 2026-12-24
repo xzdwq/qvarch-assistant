@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { findLoops } from '@nb/domain/loop'
+import { noteParseOf } from '@nb/domain/noteParse'
 import { doc } from '@nb/workspace/noteDocs'
 import Icon from '@renderer/components/Icon.vue'
 
 /** A loop's end: a line closing its band (the loop it ends — by its name). */
 const props = defineProps<{ path: string; line: number }>()
-const loop = computed(() => findLoops(doc(props.path).text.split('\n')).find((l) => l.end === props.line))
+const loop = computed(() => noteParseOf(doc(props.path).text).loops.find((l) => l.end === props.line))
 </script>
 
 <template>

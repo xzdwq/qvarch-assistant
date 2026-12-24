@@ -24,6 +24,9 @@
   --mcp-ok: #4ade80;
   --mcp-bad: #f87171;
 
+  /* the picked icon in a kind's icon grid (settings), on the accent */
+  --on-accent-pick: var(--text);
+
   /* the colours offered for a new terminal reaction (in turn; a picked one is kept in the reaction) */
   --new-watch-1: #ff3d3d;
   --new-watch-2: #ff9100;
@@ -45,4 +48,26 @@
   --new-kind-8: #a855f7;
   --new-kind-9: #ef4444;
   --new-kind-10: #94a3b8;
+}
+
+/* the light scheme (--new-watch-*, --new-kind-* are kept in the user's data: the same in both) */
+:root[data-scheme='light'] {
+  --ansi-black: #1b2739;
+  --ansi-red: #a63935;
+  --ansi-bright-red: #974542;
+  --ansi-green: #006d34;
+  --ansi-bright-green: #226b3a;
+  --ansi-yellow: #7c5721;
+  --ansi-bright-yellow: #6f5b34;
+  --ansi-blue: #2b5cae;
+  --ansi-bright-blue: #445f8b;
+  --ansi-magenta: #715286;
+  --ansi-bright-magenta: #705380;
+  --ansi-cyan: #066878;
+  --ansi-bright-cyan: #36656a;
+  /* (with commas: xterm does not take a see-through colour written with spaces) */
+  --ansi-selection: rgba(255, 107, 0, 0.25);
+  --on-accent-pick: var(--on-accent);
+  --mcp-ok: #1f6b3b;
+  --mcp-bad: #9a4343;
 }

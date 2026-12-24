@@ -55,13 +55,12 @@ export const spaceModule: ModuleFactory = (ctx: ServerContext) => {
     ctx.delivery.send([device], { e: 'space.gone', p: { space } })
     ctx.bus.emit('space.left', { space, device })
   }
-  /** A member taken out of the space and its chats at once; whether it was one (the owner never is). */
-  const removeMember = (space: string, device: string) =>
-    ctx.db.tx(async (sql) => {
-      if (!(await store.remove(sql, space, device))) return false
-      await rooms().leaveSpace(sql, space, device)
-      return true
-    })
+  /** A member taken out of the space and its chats (in one transaction); whether it was one (the owner never is). */
+  async function takeOut(sql: Sql, space: string, device: string): Promise<boolean> {
+    if (!(await store.remove(sql, space, device))) return false
+    await rooms().leaveSpace(sql, space, device)
+    return true
+  }
   /** The space of a document an editor changes (a refusal otherwise). */
   async function docSpaceIn(doc: string, s: Session): Promise<string> {
     const space = await store.docSpace(doc)
@@ -143,8 +142,10 @@ export const spaceModule: ModuleFactory = (ctx: ServerContext) => {
       'space.setRole': async (p, s) => {
         const space = uuid(p, 'space')
         await roleIn(space, s, 'manage')
-        if (!isSpaceRole(p.role) || p.role === 'owner') throw new RpcFail('bad', 'Эту роль дать нельзя')
-        if (!(await store.setRole(space, text(p, 'device'), p.role))) throw new RpcFail('missing', 'Участник не найден')
+        const role = p.role
+        if (!isSpaceRole(role) || role === 'owner') throw new RpcFail('bad', 'Эту роль дать нельзя')
+        const device = text(p, 'device')
+        if (!(await ctx.db.tx((sql) => store.setRole(sql, space, device, role)))) throw new RpcFail('missing', 'Участник не найден')
         await changed(space)
         return mustSpace(space, s.device.id)
       },
@@ -152,7 +153,11 @@ export const spaceModule: ModuleFactory = (ctx: ServerContext) => {
         const space = uuid(p, 'space')
         await roleIn(space, s, 'manage')
         const device = text(p, 'device')
-        if (!(await removeMember(space, device))) throw new RpcFail('missing', 'Участник не найден')
+        // the space's invitations go with it: a code the removed one knows must not bring it back
+        await ctx.db.tx(async (sql) => {
+          await store.revokeInvites(sql, space)
+          if (!(await takeOut(sql, space, device))) throw new RpcFail('missing', 'Участник не найден')
+        })
         gone(space, device)
         await changed(space)
         return mustSpace(space, s.device.id)
@@ -170,7 +175,7 @@ export const spaceModule: ModuleFactory = (ctx: ServerContext) => {
           for (const m of members) gone(space, m)
           return null
         }
-        if (await removeMember(space, s.device.id)) {
+        if (await ctx.db.tx((sql) => takeOut(sql, space, s.device.id))) {
           gone(space, s.device.id)
           await changed(space)
         }

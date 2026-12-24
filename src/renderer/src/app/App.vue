@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import ImageMenu from '../components/ImageMenu.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import type { AppCommand } from '@shared/api'
+import { TITLEBAR_HEIGHT } from '@shared/theme'
 import type { PublicSettings } from '@shared/types'
 import Icon from '../components/Icon.vue'
 import ZoomChip from '../components/ZoomChip.vue'
@@ -35,7 +35,6 @@ import { startAppLinks } from '../lib/appLinks'
 import { startSharedFolders } from '@nb/workspace/sharedFolders'
 import { startSharedRunResults } from '@nb/workspace/sharedRunResults'
 import { startSharedAttachments } from '@nb/workspace/sharedAttachments'
-import Popover from '../components/Popover.vue'
 import { lazyView } from '../lib/lazyView'
 import { provideAgentPanel } from './agent/agentPanelContext'
 import { chatAttention } from '../lib/agent/chatStatus'
@@ -79,6 +78,7 @@ startSharedAttachments()
 import { isKept, onScreen, openDay, openHttp, openPlace, orderedViews, scrollsAsPage, setMenu, showForRun, view } from '../lib/views'
 import { focusArea, split, splitHost } from '../lib/appSplit'
 import { splitAcross } from '@shared/appSplit'
+import MoreMenu from './shell/MoreMenu.vue'
 import PlainSection from './shell/PlainSection.vue'
 import SectionNav from './shell/SectionNav.vue'
 import SplitPane from './shell/SplitPane.vue'
@@ -86,7 +86,6 @@ import { placeOf } from '@shared/places'
 // the kept sections and the one terminal, loaded when first shown
 const [NotebookView, ToolsView, TerminalView, BrowserView] = (['notebook', 'tools', 'terminal', 'browser'] as const).map((id) => viewOf(id).view)
 const settings = ref<PublicSettings>()
-const menuOpen = ref(false)
 
 /** Opened from somewhere (a reminder, the island) — that section, not the menu's first one. */
 let navigated = false
@@ -115,14 +114,6 @@ const off = window.qa.onNavigate((nav) => {
   } else openPlace(nav.view)
 })
 onBeforeUnmount(off)
-
-/** The «Ещё» menu's button (the menu — a popover by it). */
-const menuBtn = ref<HTMLElement>()
-
-function run(cmd: AppCommand): void {
-  menuOpen.value = false
-  window.qa.command(cmd)
-}
 
 /** The browser too: once opened it stays (its pages live in the main process; hidden in other sections). */
 const brOpened = ref(false)
@@ -183,12 +174,12 @@ async function reloadApp(): Promise<void> {
 
 <template>
   <div class="shell tw:flex tw:flex-col tw:h-screen tw:bg-shell">
-    <header class="titlebar tw:relative tw:z-50 tw:flex-none tw:h-38 tw:flex tw:items-stretch tw:gap-4 tw:pt-0 tw:pr-140 tw:pb-0 tw:pl-0 tw:bg-shell tw:select-none tw:@container">
+    <header class="titlebar tw:relative tw:z-50 tw:flex-none tw:flex tw:items-stretch tw:gap-4 tw:pt-0 tw:pr-140 tw:pb-0 tw:pl-0 tw:bg-shell tw:select-none tw:@container" :style="{ height: `${TITLEBAR_HEIGHT}px` }">
       <div class="tside tw:flex-[1_0_auto] tw:min-w-0 tw:flex tw:items-center tw:gap-4">
       <button type="button" class="brand nodrag tw:relative tw:cursor-default tw:flex tw:items-center tw:gap-7 tw:pt-0 tw:pr-14 tw:pb-0 tw:pl-12 tw:border-0 tw:border-r tw:border-r-border tw:bg-transparent tw:text-accent tw:hover:bg-hover tw:[&.on]:bg-accent-soft" :class="{ on: agentPanel.open.value }" :title="brandTitle" aria-label="Чат и агент" @click="agentPanel.toggle()">
         <Icon name="qlogo" :size="17" :stroke="3.8" />
         <!-- the agents waiting for the person (a count); at work — said by the status bar only -->
-        <b v-if="chatAttention.waiting" class="tw:absolute tw:top-4 tw:left-22 tw:min-w-14 tw:h-14 tw:px-3 tw:rounded-[7px] tw:bg-warn tw:text-bg tw:text-[9.5px] tw:leading-14 tw:text-center tw:font-bold">{{ chatAttention.waiting }}</b>
+        <b v-if="chatAttention.waiting" class="tw:absolute tw:top-4 tw:left-22 tw:min-w-14 tw:h-14 tw:px-3 tw:rounded-[7px] tw:bg-warn tw:text-on-warn tw:text-[9.5px] tw:leading-14 tw:text-center tw:font-bold">{{ chatAttention.waiting }}</b>
         <b class="tw:font-data tw:text-[11.5px] tw:font-bold tw:tracking-[0.14em] tw:text-text-hi tw:@max-[980px]:hidden">QVARCH</b>
       </button>
 
@@ -204,18 +195,7 @@ async function reloadApp(): Promise<void> {
       <button class="ico nodrag tw:cursor-default tw:inline-flex tw:items-center tw:gap-6 tw:bg-transparent tw:border tw:border-transparent tw:rounded-r2 tw:text-[12.5px] tw:text-muted tw:hover:enabled:bg-hover tw:hover:enabled:border-transparent tw:hover:enabled:text-text tw:p-0 tw:w-28 tw:h-28 tw:justify-center tw:[&.on]:bg-accent-soft tw:[&.on]:text-accent-fg" :class="{ on: view === 'settings' }" title="Настройки" aria-label="Настройки" @click="openPlace('settings')">
         <Icon name="settings" :size="16" />
       </button>
-      <div class="menu nodrag tw:relative">
-        <button ref="menuBtn" class="ico tw:cursor-default tw:inline-flex tw:items-center tw:gap-6 tw:bg-transparent tw:border tw:border-transparent tw:rounded-r2 tw:text-[12.5px] tw:text-muted tw:hover:enabled:bg-hover tw:hover:enabled:border-transparent tw:hover:enabled:text-text tw:p-0 tw:w-28 tw:h-28 tw:justify-center tw:[&.on]:bg-accent-soft tw:[&.on]:text-accent-fg" :class="{ on: menuOpen }" title="Ещё" aria-label="Ещё" @click="menuOpen = !menuOpen"><Icon name="more" :size="16" /></button>
-        <Popover v-model:open="menuOpen" :anchor="menuBtn" :width="280" :chrome="0" transition="pop" class="dropdown tb-menu tw:p-4 tw:overflow-y-auto tw:bg-pop tw:border tw:border-border-2 tw:rounded-r3 tw:shadow-pop tw:flex tw:flex-col">
-            <button class="tw:cursor-default tw:inline-flex tw:flex-none tw:items-center tw:gap-6 tw:bg-transparent tw:border tw:border-transparent tw:text-[12.5px] tw:text-left tw:text-text-2 tw:py-6 tw:px-10 tw:rounded-r2 tw:hover:enabled:bg-hover tw:hover:enabled:border-transparent tw:hover:enabled:text-text" @click="run('island-toggle')"><Icon name="layers" :size="14" />Показать / скрыть island</button>
-            <button class="tw:cursor-default tw:inline-flex tw:flex-none tw:items-center tw:gap-6 tw:bg-transparent tw:border tw:border-transparent tw:text-[12.5px] tw:text-left tw:text-text-2 tw:py-6 tw:px-10 tw:rounded-r2 tw:hover:enabled:bg-hover tw:hover:enabled:border-transparent tw:hover:enabled:text-text" @click="run('island-reset')"><Icon name="move" :size="14" />Вернуть island наверх по центру</button>
-            <div class="sep tw:h-1 tw:my-4 tw:mx-6 tw:bg-border"></div>
-            <button class="tw:cursor-default tw:inline-flex tw:flex-none tw:items-center tw:gap-6 tw:bg-transparent tw:border tw:border-transparent tw:text-[12.5px] tw:text-left tw:text-text-2 tw:py-6 tw:px-10 tw:rounded-r2 tw:hover:enabled:bg-hover tw:hover:enabled:border-transparent tw:hover:enabled:text-text" @click="run('open-data-folder')"><Icon name="external" :size="14" />Открыть папку с данными</button>
-            <button class="tw:cursor-default tw:inline-flex tw:flex-none tw:items-center tw:gap-6 tw:bg-transparent tw:border tw:border-transparent tw:text-[12.5px] tw:text-left tw:text-text-2 tw:py-6 tw:px-10 tw:rounded-r2 tw:hover:enabled:bg-hover tw:hover:enabled:border-transparent tw:hover:enabled:text-text" @click="run('devtools')"><Icon name="code" :size="14" />Инструменты разработчика</button>
-            <div class="sep tw:h-1 tw:my-4 tw:mx-6 tw:bg-border"></div>
-            <button class="tw:cursor-default tw:inline-flex tw:flex-none tw:items-center tw:gap-6 tw:bg-transparent tw:border tw:border-transparent tw:text-[12.5px] tw:text-left tw:text-text-2 tw:py-6 tw:px-10 tw:rounded-r2 tw:hover:enabled:bg-hover tw:hover:enabled:border-transparent tw:hover:enabled:text-text" @click="run('quit')"><Icon name="x" :size="14" />Выход <span class="muted">(трекинг остановится)</span></button>
-        </Popover>
-      </div>
+      <MoreMenu class="nodrag" />
       </div>
     </header>
 

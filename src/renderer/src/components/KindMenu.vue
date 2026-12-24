@@ -29,7 +29,7 @@ const { panelRef, style } = usePopover(() => ({ x: props.x, y: props.y }), { pla
   <div :ref="panelRef" class="kmenu tw:fixed tw:z-5000 tw:min-w-190 tw:p-5 tw:flex tw:flex-col tw:bg-panel-2 tw:border tw:border-border tw:rounded-[4px] tw:[box-shadow:var(--shadow-menu)] tw:animate-[KindMenu-pop_0.12s_cubic-bezier(0.32,0.72,0,1)]" :style="style" @contextmenu.prevent>
     <div v-if="title" class="ttl tw:pt-4 tw:pr-8 tw:pb-6 tw:pl-8 tw:text-[11px] tw:text-muted">{{ title }}</div>
     <button class="tw:flex tw:items-center tw:gap-8 tw:border-0 tw:bg-transparent tw:text-left tw:py-5 tw:px-8 tw:rounded-r2 tw:text-[13px] tw:hover:not-[&.cur]:bg-hover tw:[&.cur]:bg-accent/18 tw:hover:enabled:border-border-3" v-for="k in noKinds ? [] : kinds.filter((x) => !x.hidden || x.id === current)" :key="k.id" :class="{ cur: k.id === current }" @click="emit('pick', k.id)">
-      <span class="ic tw:inline-flex tw:items-center tw:justify-center tw:w-20 tw:h-20 tw:rounded-r2 tw:text-text-hi" :style="{ background: k.color }"><Icon :name="k.icon" :size="12" :stroke="2.2" /></span>
+      <span class="ic tw:inline-flex tw:items-center tw:justify-center tw:w-20 tw:h-20 tw:rounded-r2 tw:text-on-data" :style="{ '--c': k.color, background: 'var(--c)' }"><Icon :name="k.icon" :size="12" :stroke="2.2" /></span>
       {{ k.label }}
     </button>
     <slot />

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { draftDirty } from '@shared/extensions/draft'
 import { sitesMatch, type BrowserExtension } from '@shared/extensions/model'
 import Icon from '../../../components/Icon.vue'
-import { extensions, extStates, followExtensions, searchStatus } from '../../../lib/extensions'
+import { extDrafts, extensions, extStates, followExtensions, searchStatus } from '../../../lib/extensions'
 import ExtensionEditor from './ExtensionEditor.vue'
 import ExtSearchStatus from './ExtSearchStatus.vue'
 import { EXT_UI } from './extUi'
@@ -30,6 +31,7 @@ const searching = computed(() => extensions.value.some((x) => x.on && x.search.o
 function tags(x: BrowserExtension): Array<{ text: string; live?: boolean; bad?: boolean }> {
   const st = extStates.value[x.id]
   return [
+    ...(draftDirty(extDrafts[x.id], x) ? [{ text: 'не сохранено', bad: true }] : []),
     ...(x.css.trim() ? [{ text: 'CSS' }] : []),
     ...(x.js.trim() ? [{ text: 'JS' }] : []),
     ...(x.background.trim() ? [{ text: st?.state === 'failed' ? 'фон упал' : 'фон', live: st?.state === 'running', bad: st?.state === 'failed' || st?.blocking }] : []),

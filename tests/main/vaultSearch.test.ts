@@ -37,6 +37,12 @@ describe('vault search', () => {
     expect(l.text.startsWith('…')).toBe(true)
     expect(l.text.slice(l.at, l.at + l.len)).toBe('needle')
   })
+  it('more found than shown: the best are kept, wherever they are in the tree', () => {
+    const many = [...Array.from({ length: 80 }, (_, i) => node(`n${i}.md`)), node('needle.md')]
+    const hits = searchNotes(many, () => 'a needle here', 'needle', 60)
+    expect(hits).toHaveLength(60)
+    expect(hits[0].path).toBe('needle.md')
+  })
   it('an empty query finds nothing; unreadable notes are skipped', () => {
     expect(searchNotes(tree, read, '  ')).toEqual([])
     expect(searchNotes(tree, read, 'broken')).toEqual([])

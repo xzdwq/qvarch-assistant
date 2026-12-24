@@ -7,7 +7,7 @@ import { computed, ref, watch } from 'vue'
 import { ACCESS_WHAT, ACCESS_WHO, accessDiff, flipBit, hasBit, modeOf, octalText } from '@shared/ssh/remoteAccess'
 import type { RemoteProps } from '@shared/ssh/remoteProps'
 import { remoteError } from '@shared/remoteError'
-import { withSudo } from '../../lib/ssh'
+import { withConnected, withSudo } from '../../lib/ssh'
 import MenuButton, { type MenuItem } from '../../components/MenuButton.vue'
 
 const props = defineProps<{ sessionId: string; info: RemoteProps }>()
@@ -59,8 +59,8 @@ async function apply(sudo: boolean): Promise<void> {
   const c = change.value
   const path = props.info.path
   try {
-    const call = () => window.qa.ssh('setAccess', props.sessionId, path, c, sudo)
-    const r = sudo ? await withSudo(props.sessionId, `Изменить права и владельца ${path}`, () => call().then(() => true)) : await call().then(() => true)
+    const call = () => window.qa.ssh('setAccess', props.sessionId, path, c, sudo).then(() => true)
+    const r = await withConnected(props.sessionId, async () => (sudo ? await withSudo(props.sessionId, `Изменить права и владельца ${path}`, call) : await call()))
     if (!r) return
     done.value = sudo ? 'Изменено (sudo)' : 'Изменено'
     emit('changed')

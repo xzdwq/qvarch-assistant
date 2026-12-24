@@ -43,7 +43,7 @@ const { tabMenu } = view.strip
 
       <div :ref="(el) => (panesEl = el as HTMLElement)" class="npanes tw:relative tw:flex-1 tw:min-w-0 tw:min-h-0 tw:flex">
         <template v-for="(p, pi) in bLayout.panes" :key="p.id">
-          <div v-if="pi" class="psplit tw:flex-none tw:w-5 tw:my-0 tw:-mx-2 tw:py-0 tw:px-2 tw:bg-border tw:[&&]:bg-clip-content tw:cursor-col-resize tw:z-2 tw:hover:bg-accent/85" title="Потяните — ширина" @pointerdown.prevent="onSplitResize"></div>
+          <div v-if="pi" class="psplit tw:flex-none tw:w-5 tw:my-0 tw:-mx-2 tw:py-0 tw:px-2 tw:bg-border tw:[&&]:bg-clip-content tw:cursor-col-resize tw:z-2 tw:hover:bg-(--accent-edge)/85" title="Потяните — ширина" @pointerdown.prevent="onSplitResize"></div>
           <BrowserPane :p="p" :pi="pi" />
         </template>
       </div>

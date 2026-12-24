@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { remindAt } from '../../shared/repeat'
+import { remindAfterEdit } from '../../shared/repeat'
 import { dayEnd, dayKey, mergeEntries, pinLanes, putEntry } from '../../shared/timeline'
 import type { Note } from '../../shared/types'
 import type { AppContext } from '../app/appContext'
@@ -50,7 +50,7 @@ export function registerTrackerIpc(app: AppContext, series: Series): void {
   handle('setRemind', (_e, day, id, remind) => {
     const e = store.day(day).entries.find((x) => x.id === id)
     if (!e) return
-    if (remind) e.remind = { before: remind.before, at: remind.at }
+    if (remind) e.remind = remindAfterEdit({ before: remind.before, at: remind.at }, e.start, e.remind, Date.now())
     else delete e.remind
     // (the person's touch: an AI draft is theirs now)
     delete e.aiDraft
@@ -62,9 +62,10 @@ export function registerTrackerIpc(app: AppContext, series: Series): void {
     const d = store.day(day)
     const prev = d.notes.find((n) => n.id === input.id)
     const note: Note = { ...prev, id: input.id, at: input.at, text: input.text, updatedAt: Date.now() }
-    // undefined — the reminder stays as it was; null — removed; a new time — it will fire again
+    // undefined — the reminder stays as it was; null — removed; its moment ahead again — it will fire again
+    const remind = input.remind ? { at: input.remind.at, before: input.remind.before } : note.remind
     if (input.remind === null) delete note.remind
-    else if (input.remind) note.remind = remindAt(input.remind, note.at) === remindAt(prev?.remind, note.at) && prev?.remind ? prev.remind : { at: input.remind.at, before: input.remind.before }
+    else if (remind) note.remind = remindAfterEdit(remind, note.at, prev?.remind, Date.now())
     d.notes = [...d.notes.filter((n) => n.id !== note.id), note]
     changed(day)
     return note

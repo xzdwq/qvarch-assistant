@@ -2,6 +2,8 @@ import { onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { EditorView, ViewPlugin } from '@codemirror/view'
 import { canComment, newComment } from '@nb/workspace/noteComments'
 import { editorHost } from '../editorHost'
+import { isReading } from '../readingMode'
+import { shownSelection } from '../shownText'
 import { runEdit, selectionToCode } from '../formatting'
 import { setHeading, toggleLines, toggleMark } from '../toolbar/formatEdits'
 import { copyLink, editLink, linkTargetAt, openLinkHere, type LinkTarget } from './linkMenu'
@@ -14,13 +16,15 @@ import { copyLink, editLink, linkTargetAt, openLinkHere, type LinkTarget } from 
  */
 export type ContextAction = 'cut' | 'copy' | 'paste' | 'all' | 'event' | 'comment' | 'code' | 'bold' | 'heading' | 'list' | 'linkCopy' | 'linkEdit' | 'linkHere'
 
-/** Open: where it was asked for, whether there is a selection, whether it may be commented (a shared note); on a link — it, and whether the note may be typed in. */
+/** Open: where it was asked for, whether there is a selection, whether it may be commented (a shared note); on a link — it. */
 export interface ContextMenuOpen {
   x: number
   y: number
   sel: boolean
   comment: boolean
-  link?: LinkTarget & { readonly: boolean }
+  /** The note is only read: what edits it is not offered. */
+  readonly: boolean
+  link?: LinkTarget
 }
 
 export function useEditorContextMenu(getView: () => EditorView | undefined, toEvent: (text: string, at: { from: number; to: number }) => void) {
@@ -32,7 +36,7 @@ export function useEditorContextMenu(getView: () => EditorView | undefined, toEv
       const link = linkTargetAt(v, e.target)
       if (!link) return
       e.preventDefault()
-      open.value = { x: e.clientX, y: e.clientY, sel: false, comment: false, link: { ...link, readonly: v.state.readOnly } }
+      open.value = { x: e.clientX, y: e.clientY, sel: false, comment: false, readonly: v.state.readOnly, link }
     }
     v.contentDOM.addEventListener('contextmenu', onMenu)
     return { destroy: () => v.contentDOM.removeEventListener('contextmenu', onMenu) }
@@ -46,7 +50,7 @@ export function useEditorContextMenu(getView: () => EditorView | undefined, toEv
       const r = v.state.selection.main
       if (at != null && (r.empty || at < r.from || at > r.to)) v.dispatch({ selection: { anchor: at } })
       v.focus()
-      open.value = { x: e.clientX, y: e.clientY, sel: !v.state.selection.main.empty, comment: canComment(v.state.facet(editorHost).notePath()) }
+      open.value = { x: e.clientX, y: e.clientY, sel: !v.state.selection.main.empty, comment: canComment(v.state.facet(editorHost).notePath()), readonly: v.state.readOnly }
       return true
     },
   })
@@ -60,11 +64,11 @@ export function useEditorContextMenu(getView: () => EditorView | undefined, toEv
   /** An action carried out; the menu closes, the focus goes back to the text. */
   function act(what: ContextAction): void {
     const v = getView()
-    const link = open.value?.link
+    const { link, readonly } = open.value ?? {}
     close()
     if (!v) return
     const r = v.state.selection.main
-    const text = v.state.sliceDoc(r.from, r.to)
+    const text = isReading(v) ? shownSelection(v) : v.state.sliceDoc(r.from, r.to)
     switch (what) {
       case 'copy':
         void navigator.clipboard.writeText(text)
@@ -106,10 +110,10 @@ export function useEditorContextMenu(getView: () => EditorView | undefined, toEv
         if (link) copyLink(link)
         break
       case 'linkEdit':
-        if (link && !link.readonly) editLink(v, link)
+        if (link && !readonly) editLink(v, link)
         break
       case 'linkHere':
-        if (link && !link.readonly) openLinkHere(v, link)
+        if (link && !readonly) openLinkHere(v, link)
         break
     }
     v.focus()

@@ -1,6 +1,7 @@
 import { reactive } from 'vue'
 import type { SortMode } from '@shared/vaultTree'
 import { doc, save } from './noteDocs'
+import { isBoard } from '@shared/whiteboard'
 import { isViewTab } from './viewTabs'
 import { storeLater } from '@renderer/lib/storedRef'
 import { PANEL_SIDES, ROW_SIDES, sideOr, type PanelSide, type RowSide } from '@shared/panelSides'
@@ -9,9 +10,11 @@ import { PANEL_SIDES, ROW_SIDES, sideOr, type PanelSide, type RowSide } from '@s
  * The notebook's panes and tabs, and the screen's layout (the side's width and tab, the tree's open folders and
  * order, the text's scale) — remembered between runs.
  */
+/** How a tab shows its note: edited, or only read (the reading mode). */
+export const TAB_MODES = ['edit', 'read'] as const
 export interface Tab {
   path: string
-  mode: 'edit' | 'read'
+  mode: (typeof TAB_MODES)[number]
 }
 export interface Pane {
   id: string
@@ -64,6 +67,14 @@ function readLayout(): Layout {
 export const layout = reactive<Layout>(readLayout())
 storeLater(KEY, layout)
 export const curPane = () => layout.panes[layout.cur] ?? layout.panes[0]
+const tabOf = (p: Pane | undefined, path: string | undefined) => p?.tabs.find((t) => t.path === path)
+/** A note of a pane is in the reading mode (its tab's own: the same note in the other pane — its own way). */
+export const isReadingTab = (p: Pane | undefined, path = p?.active): boolean => tabOf(p, path)?.mode === 'read'
+/** The pane's active note: read ↔ edited (a board, a view — nothing). */
+export function toggleReading(p: Pane | undefined): void {
+  const t = tabOf(p, p?.active)
+  if (t && !isBoard(t.path) && !isViewTab(t.path)) t.mode = t.mode === 'read' ? 'edit' : 'read'
+}
 const activePath = () => curPane()?.active
 const newPaneId = () => `p${Date.now()}`
 
@@ -119,7 +130,7 @@ export function toggleSplit(): void {
     return
   }
   const path = activePath()
-  layout.panes.push({ id: newPaneId(), tabs: path ? [{ path, mode: 'edit' }] : [], active: path })
+  layout.panes.push({ id: newPaneId(), tabs: path ? [{ path, mode: tabOf(curPane(), path)?.mode ?? 'edit' }] : [], active: path })
   layout.cur = 1
 }
 /** The second pane put at a side: the window split there (the active note in it), or the split moved there. */

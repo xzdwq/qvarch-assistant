@@ -83,6 +83,8 @@ export class PageActions {
     const t = id ? this.browser.tabs.get(id) : [...this.browser.tabs.values()].sort((a, b) => b.seen - a.seen)[0]
     if (!t) throw new Error(id ? `Нет вкладки ${id} — список: browser_tabs` : 'Во встроенном браузере нет вкладок — открой адрес (browser_go)')
     this.browser.wake(t)
+    // (worked in: it does not fall asleep between the agent's actions — nor becomes the one the person looked at last)
+    t.usedAt = Date.now()
     return t
   }
   /** Its page settled (loads done), up to a few seconds. */
@@ -156,6 +158,8 @@ export class PageActions {
       return await work(s)
     } finally {
       await s.close()
+      // (a long wait over: the rest is counted from its end)
+      t.usedAt = Date.now()
     }
   }
   /**

@@ -188,14 +188,15 @@ function onReview(run: HarnessRun, rep: HarnessReport | undefined, now: number):
 const REVIEW_RETURNS = 1
 
 function onTurn(run: HarnessRun, ev: Extract<HarnessEvent, { kind: 'turn' }>, now: number): HarnessMove {
-  const heard = { ...run, hints: run.hints.slice(ev.heard ?? 0) }
-  if (ev.stopped) return ended(heard, 'stopped', now)
+  // (a turn stopped or failed did nothing about the person's words: the next one is told them again)
+  if (ev.stopped) return ended(run, 'stopped', now)
   if (ev.error) {
     const turnErrors = run.turnErrors + 1
-    if (turnErrors >= run.limits.turnErrors) return ended({ ...heard, turnErrors }, 'errors', now, ev.error.slice(0, 1000))
-    const r = logged({ ...heard, turnErrors }, `Ошибка хода: ${ev.error.slice(0, 1000)} — повтор`, 'fail', now)
+    if (turnErrors >= run.limits.turnErrors) return ended({ ...run, turnErrors }, 'errors', now, ev.error.slice(0, 1000))
+    const r = logged({ ...run, turnErrors },`Ошибка хода: ${ev.error.slice(0, 1000)} — повтор`, 'fail', now)
     return { run: r, next: { kind: 'turn', mode: run.phase === 'plan' ? 'plan' : run.phase === 'review' ? 'review' : r.fix ? 'fix' : 'work' } }
   }
+  const heard = { ...run, hints: run.hints.slice(ev.heard ?? 0) }
   switch (run.phase) {
     case 'plan':
       return ev.harness?.plan ? onPlan(heard, ev.harness.plan, now) : onSilent(heard, now)

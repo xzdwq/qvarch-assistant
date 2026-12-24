@@ -24,7 +24,7 @@ function answer(ok: boolean): void {
 
 <template>
   <Teleport to="body">
-    <div v-if="sudoAsk" class="tq-back tw:fixed tw:inset-0 tw:z-1600 tw:flex tw:justify-center tw:items-start tw:pt-[14vh] tw:bg-black/55" @mousedown.self="answer(false)">
+    <div v-if="sudoAsk" class="tq-back tw:fixed tw:inset-0 tw:z-1600 tw:flex tw:justify-center tw:items-start tw:pt-[14vh] tw:bg-scrim" @mousedown.self="answer(false)">
       <form class="tq tw:flex tw:flex-col tw:gap-10 tw:pt-14 tw:pr-16 tw:pb-16 tw:pl-16 tw:border tw:border-border-2 tw:rounded-r3 tw:bg-panel tw:[box-shadow:var(--shadow-pop-edge)] tw:w-[min(440px,calc(100vw-32px))]" @submit.prevent="answer(true)" @keydown.esc.stop="answer(false)">
         <div class="cap tw:truncate">sudo<template v-if="sudoAsk.session"> · {{ sudoAsk.session.user }}@{{ sudoAsk.session.host }}</template></div>
         <p class="tw:m-0 tw:text-text-2 tw:text-[12px] tw:wrap-anywhere">{{ sudoAsk.what }} — от имени root.</p>

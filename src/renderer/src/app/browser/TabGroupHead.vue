@@ -23,7 +23,7 @@ const label = computed(() => groupLabel(props.group))
 <template>
   <div
     class="sitem tw:flex tw:items-center tw:cursor-pointer tw:select-none tw:[&.drop]:outline-2 tw:[&.drop]:outline-accent tw:[&.drop]:-outline-offset-2"
-    :class="[open ? 'tw:flex-none tw:self-center tw:h-22 tw:px-8 tw:mx-2 tw:rounded-r2 tw:bg-(--tg) tw:text-bg tw:text-[11.5px] tw:font-semibold tw:max-w-140' : 'tw:flex-[0_1_200px] tw:w-200 tw:min-w-90 tw:gap-7 tw:h-30 tw:pr-6 tw:pl-8 tw:rounded-[6px_6px_0_0] tw:text-muted tw:text-[12px] tw:shadow-[inset_3px_0_0_var(--tg),inset_0_-2px_0_var(--tg)] tw:hover:bg-white/4 tw:hover:text-text', { drop: groupDrop?.group === group.id }]"
+    :class="[open ? 'tw:flex-none tw:self-center tw:h-22 tw:px-8 tw:mx-2 tw:rounded-r2 tw:bg-(--tg) tw:text-bg tw:text-[11.5px] tw:font-semibold tw:max-w-140' : 'tw:flex-[0_1_200px] tw:w-200 tw:min-w-90 tw:gap-7 tw:h-30 tw:pr-6 tw:pl-8 tw:rounded-[6px_6px_0_0] tw:text-muted tw:text-[12px] tw:shadow-[inset_3px_0_0_var(--tg),inset_0_-2px_0_var(--tg)] tw:hover:bg-wash/4 tw:hover:text-text', { drop: groupDrop?.group === group.id }]"
     :style="{ '--tg': `var(--tab-group-${group.color})` }"
     :data-group="group.id"
     v-bind="{ [OWN_MENU]: '' }"

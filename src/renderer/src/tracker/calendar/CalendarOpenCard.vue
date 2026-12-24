@@ -30,7 +30,7 @@ const { els, panel, isOff, toNum, fmt, cap, panelEntry, isToday, nowMs, panelDay
         @range="onDraftRange"
       >
       </EntryEditor>
-      <div v-if="panelEntry && (panelEntry.task || panelEntry.outlook)" class="sinfo tw:flex tw:flex-col tw:gap-4 tw:py-8 tw:px-10 tw:rounded-[4px] tw:bg-white/3 tw:text-[12px]">
+      <div v-if="panelEntry && (panelEntry.task || panelEntry.outlook)" class="sinfo tw:flex tw:flex-col tw:gap-4 tw:py-8 tw:px-10 tw:rounded-[4px] tw:bg-wash/3 tw:text-[12px]">
         <div v-if="panelEntry.task" class="srow tw:flex tw:items-center tw:gap-6 tw:min-w-0">
           <Icon :name="panelEntry.task.key.startsWith('Q-') ? 'checkSquare' : 'jira'" :size="12" />
           <b>{{ panelEntry.task.key }}</b>

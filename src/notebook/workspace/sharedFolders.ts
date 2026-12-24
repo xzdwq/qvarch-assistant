@@ -7,7 +7,7 @@ import { toB64 } from '@shared/transport/sharedText'
 import { docTitleOf, ROLE_RIGHTS, type Space } from '@shared/transport/space'
 import { serverCall, serverOnline } from '@renderer/lib/transport'
 import { onServerEvents } from '@renderer/lib/serverEvents'
-import { docs, setText } from './noteDocs'
+import { docs, forgetUnder, setText } from './noteDocs'
 import { closeEverywhere } from './paneLayout'
 import { adopt, SHARED_FOLDER, spaces, track, untrack } from './sharedDocs'
 import { fetchText, joinDoc } from './sharedJoin'
@@ -94,6 +94,8 @@ const STEPS: { [K in FolderStep['do']]: (s: Extract<FolderStep, { do: K }>, dir:
   deleteLocal: async (s, dir, _sp, known) => {
     const path = inDir(dir, s.path)
     closeEverywhere(path)
+    // (its document too: kept, it would write the deleted note again)
+    forgetUnder(path)
     await window.qa.vaultDelete(path)
     delete known[s.doc]
     untrack(s.doc)

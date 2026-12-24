@@ -1,3 +1,4 @@
+import { embedTarget } from '../mediaEmbed'
 import type { DeviceInfo } from './protocol'
 
 /**
@@ -18,6 +19,18 @@ export const ROLE_RIGHTS: Record<SpaceRole, { edit: boolean; chat: boolean; mana
 export const ROLE_LABEL: Record<SpaceRole, string> = { owner: 'Владелец', editor: 'Редактор', commenter: 'Комментатор', reader: 'Читатель' }
 /** The roles an invitation may give (the owner is one). */
 export const INVITE_ROLES: readonly SpaceRole[] = ['editor', 'commenter', 'reader']
+
+/** The roles higher than this one. */
+export const rolesAbove = (role: SpaceRole): SpaceRole[] => SPACE_ROLES.slice(0, SPACE_ROLES.indexOf(role))
+/**
+ * Whether an invitation with this role made before the members changed so may be revoked now: a member removed revokes
+ * every one, a role lowered — those above it. One leaving by itself looks the same as one removed: taken as revoked.
+ */
+export const inviteRevoked = (role: SpaceRole, was: readonly Pick<SpaceMember, 'id' | 'role'>[], now: readonly Pick<SpaceMember, 'id' | 'role'>[]): boolean =>
+  was.some((m) => {
+    const cur = now.find((x) => x.id === m.id)
+    return !cur || (rolesAbove(cur.role).includes(m.role) && rolesAbove(cur.role).includes(role))
+  })
 
 /** What is shared: one note, or a folder of them. */
 export const SPACE_KINDS = ['doc', 'folder'] as const
@@ -126,10 +139,13 @@ export function mediaWhy(r: MediaReport, rel: string): string | undefined {
 export const TEST_FILE_REL = /^\.files\/[^/\\.][^/\\]{0,119}\/[^/\\.][^/\\]{0,199}$/
 /** A file a space keeps for its notes: a picture, a recording, a test file. */
 export const isSpaceFile = (rel: string): boolean => MEDIA_REL.test(rel) || TEST_FILE_REL.test(rel)
-/** The media files a text embeds (`![[.images/…]]`, `![[.audio/…]]`), each once. */
+/** The media files a text embeds (`![[.images/…]]`, `![[.images/…|300]]`, `![[.audio/…]]`), each once. */
 export function mediaRefs(text: string): string[] {
   const out = new Set<string>()
-  for (const m of text.matchAll(/!\[\[([^\]\n]+)\]\]/g)) if (MEDIA_REL.test(m[1])) out.add(m[1])
+  for (const m of text.matchAll(/!\[\[([^\]\n]+)\]\]/g)) {
+    const rel = embedTarget(m[1])
+    if (MEDIA_REL.test(rel)) out.add(rel)
+  }
   return [...out]
 }
 

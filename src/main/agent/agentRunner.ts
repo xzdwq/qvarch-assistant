@@ -1,4 +1,4 @@
-import { runAgentLoop, type ModelSession, type ModelTrace, type ToolSpec, type TraceLine } from '../../shared/agent/agentLoop'
+import { runAgentLoop, STOPPED, type ModelSession, type ModelTrace, type ToolSpec, type TraceLine } from '../../shared/agent/agentLoop'
 import type { HistoryCompact } from './historyCompact'
 import { buildPack, type Pack, type PackInput } from '../../shared/agent/contextPack'
 import { appContextText, sectionNow, type AppContextSnapshot } from '../../shared/agent/appContext'
@@ -7,7 +7,7 @@ import type { ToolAccessMode } from '../../shared/agent/spec/rules'
 import { ruleAreas } from '../../shared/agent/spec/compile'
 import { sectionArea } from '../../shared/agent/spec/areas'
 import { sectionsSaid } from '../../renderer/src/app/sectionModules'
-import { clipText } from '../../shared/agent/clip'
+import { callerOf } from './toolCaller'
 import { TurnPlace } from './turnPlace'
 import { withApproval } from './approval'
 import type { ApprovalAnswer, ApprovalRequest } from '../../shared/agent/approval'
@@ -36,7 +36,7 @@ import { CLAUDE_CODE_RULES, type AgentRuleFile } from '../../shared/agent/placeR
 import { modelMask } from './modelMask'
 import { guidesReadTool, HarnessTurn, harnessGuarded } from './harnessTools'
 import type { OpenTurns } from './openTurns'
-import { steerText, takeSteer, type AgentStepNote } from '../../shared/agent/steer'
+import { SteerQueue, steerText, type AgentStepNote } from '../../shared/agent/steer'
 import { guideCatalog, type HarnessGuide } from '../../shared/agent/harness/guides'
 import { appAreaData } from '../tools/areaData'
 import { existingNote, notePathOf, plannedNote } from '../../shared/agent/notePaths'
@@ -92,13 +92,6 @@ interface ProtocolRunner {
 /** The pack as the model reads it: the notes' hidden values masked in the note, the discussion, the rules. */
 const masked = (p: Pack): Pack => ({ ...p, system: modelMask.text(p.system), prompt: modelMask.text(p.prompt) })
 const specs = (tools: McpTool[]): ToolSpec[] => tools.map((t) => ({ name: t.name, description: t.description, schema: t.inputSchema }))
-/** The loop's tool call: the tool by its name (an unknown one — said to the model). */
-const callerOf = (tools: McpTool[]) => async (c: { name: string; input: Record<string, unknown> }) => {
-  const t = tools.find((x) => x.name === c.name)
-  if (!t) throw new Error(`Нет инструмента ${c.name}`)
-  // (a long result read in parts: the model is never given more than its share at once)
-  return clipText(await t.run(c.input))
-}
 /** The turn's tools, each call's touches kept (whatever runs them: the loop, Claude Code through MCP). */
 function touchedBy(into: Touch[], doc: () => string, tools: McpTool[]): McpTool[] {
   let step = 0
@@ -238,7 +231,7 @@ const RUNNERS: Record<AgentProtocol, ProtocolRunner> = {
 export class AgentRunner {
   private readonly turns = new Map<string, AbortController>()
   /** The messages written to a turn going on (only turns whose loop takes news have a queue). */
-  private readonly steers = new Map<string, string[]>()
+  private readonly steers = new Map<string, SteerQueue>()
   constructor(
     private readonly app: AppContext,
     private readonly host: McpHost,
@@ -261,7 +254,7 @@ export class AgentRunner {
     this.turns.get(req.turn)?.abort()
     this.turns.set(req.turn, ac)
     this.open?.begin({ turn: req.turn, room: req.room, agent: req.agent, agentName: req.agentName, at: Date.now() })
-    const steers: string[] = []
+    const steers = new SteerQueue()
     if (runner.takesNews) this.steers.set(req.turn, steers)
     const trace: TraceLine[] = []
     /** What the turn's calls touched (their arguments whole — the journal's graph is drawn from them). */
@@ -279,7 +272,7 @@ export class AgentRunner {
       this.app.activityLog?.add('agent', `${req.agentName}: ${asked.length > 100 ? `${asked.slice(0, 100)}…` : asked}`, req.doc?.path, t0)
       // (no more news taken from here: one written now is answered by a turn of its own)
       this.steers.delete(req.turn)
-      return { ...a, trace, ...(touches.length ? { touches: touches.slice(0, TOUCHES_MAX) } : {}), steps, ...(steers.length ? { steerMissed: true } : {}) }
+      return { ...a, trace, ...(touches.length ? { touches: touches.slice(0, TOUCHES_MAX) } : {}), steps, ...(steers.missed ? { steerMissed: steers.missed } : {}) }
     }
     try {
       // an agent writes in the background (the note one is in never switches), its lines marked as its
@@ -340,11 +333,18 @@ export class AgentRunner {
       const pack = masked(buildPack({ agentName: req.agentName, owner: req.owner, instructions: profile.instructions, doc: req.doc, links: req.links, folder: req.folder, ...(req.chatDocs ? { chatDocs: req.chatDocs } : {}), places, ...(placeRules ? { placeRules } : {}), ...talk, budget, access: runner.access, areas: turnAreas(runner.access, req, tools), areaData: appAreaData(tools), ...(req.memory ? { memory: req.memory } : {}), ...(req.harness ? { harness: { mode: req.harness.mode, text: req.harness.text, workRules: req.harness.workRules } } : {}), ...appPack(req, this.guides()) }))
       given = { system: pack.system, prompt: pack.prompt }
       traj.given(pack, Date.now() - t0, req.messages[req.question]?.text ?? '', { memory: !!req.memory?.memory, links: req.links.length, messages: req.messages.length, places, rules: placeRules?.files.map((f) => f.file) })
-      const out = await runner.turn({ profile, key: this.store.key(profile.id), pack, tools, places, signal: ac.signal, onTrace: (t) => void trace.push(t), onModel: (m) => traj.model(m), onRemoteTool: (t) => traj.remote(t), clock: traj.clock, session: `qvarch-${req.room}-${profile.id}`, beforeAnswer: async () => [takeSteer(steers), await place.news()].filter(Boolean).join('\n\n') || undefined, toolsNow: place.toolsNow(tools) }, this.host)
+      const onModel = (m: ModelTrace) => {
+        // (it answered: what it was told with the results before is read)
+        steers.read()
+        traj.model(m)
+      }
+      const out = await runner.turn({ profile, key: this.store.key(profile.id), pack, tools, places, signal: ac.signal, onTrace: (t) => void trace.push(t), onModel, onRemoteTool: (t) => traj.remote(t), clock: traj.clock, session: `qvarch-${req.room}-${profile.id}`, beforeAnswer: async () => [steers.take(), await place.news()].filter(Boolean).join('\n\n') || undefined, toolsNow: place.toolsNow(tools) }, this.host)
       const said = harness ? harness.ended(out.text) : { text: out.text }
+      // (stopped by the person: whatever way its provider ended, the turn is a stopped one — with what it had said)
+      if (ac.signal.aborted) return answer({ text: said.text, note: STOPPED, error: STOPPED, stopped: true, ...(out.usage ? { usage: out.usage } : {}) })
       return answer({ text: said.text, ...(out.note ? { note: out.note } : {}), ...(said.harness ? { harness: said.harness } : {}), ...(out.usage ? { usage: out.usage } : {}) })
     } catch (e) {
-      if (ac.signal.aborted) return answer({ text: '', error: 'Остановлено', stopped: true })
+      if (ac.signal.aborted) return answer({ text: '', error: STOPPED, stopped: true })
       return answer({ text: '', error: runner.error(e) ?? (e instanceof Error ? e.message : String(e)) })
     } finally {
       if (this.turns.get(req.turn) === ac) {
@@ -380,7 +380,7 @@ export class AgentRunner {
   steer(turn: string, name: string, text: string): boolean {
     const q = this.steers.get(turn)
     if (!q || !text.trim()) return false
-    q.push(steerText(name, text))
+    q.add(steerText(name, text))
     return true
   }
   stop(turn: string): void {

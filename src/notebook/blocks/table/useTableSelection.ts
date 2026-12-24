@@ -26,7 +26,7 @@ function shownOffset(el: HTMLElement, x: number, y: number): number | undefined 
  * Cells chosen — dragged over, or Shift+click from the cell typed in last: merged (a merged cell typed in —
  * unmerged), copied as Excel takes them (Ctrl+C, the right-click menu), emptied. Esc or a click elsewhere — none.
  */
-export function useTableSelection(t: Ref<TableModel>, save: (now?: boolean) => void, root: Ref<HTMLElement | undefined>, cells: CellFocus) {
+export function useTableSelection(t: Ref<TableModel>, save: (now?: boolean) => void, root: Ref<HTMLElement | undefined>, cells: CellFocus, readonly: Readonly<Ref<boolean>>) {
   const sel = ref<CellRange>()
   let downAt: { r: number; c: number; caret?: number } | undefined
   /** The cell typed in last — Shift+click chooses from it. */
@@ -36,7 +36,8 @@ export function useTableSelection(t: Ref<TableModel>, save: (now?: boolean) => v
   const blurField = () => (document.activeElement as HTMLElement | null)?.blur()
 
   function cellDown(e: PointerEvent, r: number, c: number): void {
-    if (e.button !== 0) return
+    // (a note only read: its text is selected as any other)
+    if (e.button !== 0 || readonly.value) return
     // Ctrl+click on a link in the cell: the link's click opens it (the cell is not edited)
     if ((e.ctrlKey || e.metaKey) && (e.target as HTMLElement).closest('a')) return
     if (e.shiftKey && lastCell && lastCell.r >= 0) {

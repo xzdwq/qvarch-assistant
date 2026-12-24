@@ -60,7 +60,7 @@ const evMax = computed(() => Math.max(1, ...events.value.map((e) => e.ms)))
       <div class="ch tw:flex tw:items-center tw:gap-8 tw:mb-8">
         <span class="ct tw:text-[11px] tw:font-data tw:font-semibold tw:tracking-[0.08em] tw:uppercase tw:text-text-2">Топ событий</span>
         <span class="sp tw:flex-1"></span>
-        <div class="seg sm tw:inline-flex tw:p-2 tw:rounded-[4px] tw:bg-white/4 tw:border tw:border-border">
+        <div class="seg sm tw:inline-flex tw:p-2 tw:rounded-[4px] tw:bg-wash/4 tw:border tw:border-border">
           <button class="tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:whitespace-nowrap tw:hover:not-[&.on]:text-text tw:[&.on]:bg-accent/25 tw:[&.on]:text-text-hi tw:h-22 tw:py-0 tw:px-8 tw:text-[11.5px]" :class="{ on: evSort === 'ms' }" @click="evSort = 'ms'">Время</button>
           <button class="tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:whitespace-nowrap tw:hover:not-[&.on]:text-text tw:[&.on]:bg-accent/25 tw:[&.on]:text-text-hi tw:h-22 tw:py-0 tw:px-8 tw:text-[11.5px]" :class="{ on: evSort === 'count' }" @click="evSort = 'count'">Раз</button>
           <button class="tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:whitespace-nowrap tw:hover:not-[&.on]:text-text tw:[&.on]:bg-accent/25 tw:[&.on]:text-text-hi tw:h-22 tw:py-0 tw:px-8 tw:text-[11.5px]" :class="{ on: evSort === 'avg' }" @click="evSort = 'avg'">Среднее</button>

@@ -41,7 +41,7 @@ export function useChronologyRail(rowsEl: Ref<HTMLElement | undefined>, collapse
     const rowEls = [...el.querySelectorAll<HTMLElement>(':scope > .trow')]
     const centers = rowEls.map((r) => r.offsetTop + r.offsetHeight / 2)
     railH.value = el.scrollHeight
-    railSvg.value = drawRail(rail.value, rows.value, centers, el.scrollHeight, colors.colorFor)
+    railSvg.value = drawRail(rail.value, rows.value, centers, el.scrollHeight, colors.lineFor)
   }
   watch([rows, () => rs.contextCollapsed, () => rs.expandedConflicts.size, collapsed], () => void nextTick(drawNow), { flush: 'post' })
   useRedrawOnResize(rowsEl, drawNow)

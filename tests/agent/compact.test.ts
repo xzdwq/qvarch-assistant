@@ -22,6 +22,13 @@ describe('compactSplit', () => {
     expect(s.keep.at(-1)).toEqual(m[59])
     expect(compactSplit(m, 59, 50_000, 47)).toBeUndefined()
   })
+  it('long latest messages over a small budget: not a model call each turn for the one that slid out', () => {
+    const m = msgs(40, 2000)
+    // (all but one of the older ones summed up already)
+    const upto = 39 - COMPACT_KEEP_RECENT - 1
+    expect(compactSplit(m, 39, 20_000, upto)).toBeUndefined()
+    expect(compactSplit(m, 39, 20_000, upto - 10)?.summarize).toHaveLength(11)
+  })
   it('messages after the question are not counted nor kept', () => {
     const m = msgs(60, 2000)
     const s = compactSplit(m, 40, 50_000)!

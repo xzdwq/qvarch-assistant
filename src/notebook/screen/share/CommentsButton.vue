@@ -72,7 +72,7 @@ const lastLine = (c: NoteComment) => (c.room.last ? `${c.room.last.author.name}:
 <template>
   <span v-if="shared" ref="btn" class="tw:inline-flex">
     <button
-      class="tw:inline-flex tw:items-center tw:justify-center tw:gap-3 tw:min-w-28 tw:h-28 tw:px-5 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:bg-white/7 tw:hover:text-text tw:[&.on]:text-accent-fg"
+      class="tw:inline-flex tw:items-center tw:justify-center tw:gap-3 tw:min-w-28 tw:h-28 tw:px-5 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:bg-wash/7 tw:hover:text-text tw:[&.on]:text-accent-fg"
       :class="{ on: openCount > 0 }"
       :title="openCount ? `Комментарии: открытых ${openCount}` : 'Комментарии (выделите текст → правая кнопка → «Комментировать»)'"
       @click="open = !open"
@@ -118,7 +118,7 @@ const lastLine = (c: NoteComment) => (c.room.last ? `${c.room.last.author.name}:
           <button v-for="c in shown" :key="c.room.id" class="tw:flex tw:flex-col tw:items-stretch tw:gap-3 tw:h-auto tw:py-6 tw:px-8 tw:text-left tw:border-0 tw:rounded-r2 tw:bg-transparent tw:hover:bg-hover" @click="openComment(path, c.room.id)">
             <span class="tw:flex tw:items-center tw:gap-6 tw:min-w-0">
               <span class="tw:flex-1 tw:min-w-0 tw:truncate tw:leading-[1.5] tw:text-text-2 tw:italic" :class="{ 'tw:line-through': c.at?.gone }">«{{ c.room.anchor?.quote }}»</span>
-              <b v-if="unreadOf(c.room)" class="tw:min-w-18 tw:h-18 tw:px-5 tw:rounded-[9px] tw:bg-accent tw:text-white tw:text-[11px] tw:leading-[18px] tw:text-center">{{ unreadOf(c.room) }}</b>
+              <b v-if="unreadOf(c.room)" class="tw:min-w-18 tw:h-18 tw:px-5 tw:rounded-[9px] tw:bg-accent tw:text-on-accent-btn tw:text-[11px] tw:leading-[18px] tw:text-center">{{ unreadOf(c.room) }}</b>
             </span>
             <span class="tw:truncate tw:text-text">{{ lastLine(c) }}</span>
           </button>

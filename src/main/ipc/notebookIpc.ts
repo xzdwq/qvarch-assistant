@@ -32,6 +32,11 @@ export function registerNotebookIpc(app: AppContext): void {
     app.activityLog?.add('note', noteName(str(p)), str(p))
     return r
   })
+  handle('vaultSave', (_e, p, text, was) => {
+    const other = vault.save(str(p), str(text), str(was))
+    if (other === undefined) app.activityLog?.add('note', noteName(str(p)), str(p))
+    return other
+  })
   handle('vaultCreate', (_e, dir, kind, name, text) => vault.create(str(dir), toVaultEntryKind(kind), name ? str(name) : undefined, text ? str(text) : ''))
   handle('vaultMove', (_e, from, toDir, name) => vault.move(str(from), str(toDir), name === undefined ? undefined : str(name)))
   handle('vaultDelete', (_e, p) => vault.remove(str(p)))

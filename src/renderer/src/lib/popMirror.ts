@@ -2,6 +2,7 @@ import { onBeforeUnmount, watch, type Ref } from 'vue'
 import { POP_WRAP, popBox, type PopFrame, type PopInput, type PopPath, type PopStyles } from '@shared/popLayer'
 import { POP_MIRROR } from './browser'
 import { applyFieldEdit, applyKey } from './popFields'
+import { themeVersion } from './themeSignal'
 
 /**
  * The window's side of the layer above the browser's pages (shared/popLayer): the popovers over a page are sent to
@@ -68,6 +69,8 @@ export function usePopMirror(over: Readonly<Ref<HTMLElement[]>>) {
     },
     { immediate: true },
   )
+  // (the theme is on the window's root, outside the popovers: an open one is sent again with the new colours)
+  watch(themeVersion, schedule)
   window.addEventListener('input', onChange, true)
   window.addEventListener('change', onChange, true)
   window.addEventListener('scroll', onChange, true)

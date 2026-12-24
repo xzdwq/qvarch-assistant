@@ -5,7 +5,8 @@
 
 export const TRANSFER_DIRS = ['up', 'down'] as const
 export type TransferDir = (typeof TRANSFER_DIRS)[number]
-export const TRANSFER_STATES = ['queued', 'running', 'done', 'failed', 'cancelled'] as const
+/** (`skipped` — left out on purpose, its `error` says why: links inside a folder.) */
+export const TRANSFER_STATES = ['queued', 'running', 'done', 'failed', 'cancelled', 'skipped'] as const
 export type TransferState = (typeof TRANSFER_STATES)[number]
 /** How many files go at once. */
 export const TRANSFER_PARALLEL = 3
@@ -27,13 +28,27 @@ export interface Transfer {
   endedAt?: number
 }
 
-const ENDED: ReadonlySet<TransferState> = new Set(['done', 'failed', 'cancelled'])
+const ENDED: ReadonlySet<TransferState> = new Set(['done', 'failed', 'cancelled', 'skipped'])
 export const transferEnded = (t: Pick<Transfer, 'state'>) => ENDED.has(t.state)
 
-/** The queued ones to start now: as many as there are free places, oldest first. */
+/** The place a transfer writes to: a server's path as it is, a Windows' one whatever its letters' case. */
+const targetOf = (t: Transfer) => (t.dir === 'up' ? `up ${t.sessionId} ${t.to}` : `down ${t.to.toLowerCase()}`)
+
+/**
+ * The queued ones to start now: as many as there are free places, oldest first; one that writes where another is
+ * writing waits for it.
+ */
 export function transfersToStart(list: readonly Transfer[], parallel = TRANSFER_PARALLEL): Transfer[] {
-  const free = parallel - list.filter((t) => t.state === 'running').length
-  return free > 0 ? list.filter((t) => t.state === 'queued').slice(0, free) : []
+  const running = list.filter((t) => t.state === 'running')
+  const taken = new Set(running.map(targetOf))
+  const start: Transfer[] = []
+  for (const t of list) {
+    if (running.length + start.length >= parallel) break
+    if (t.state !== 'queued' || taken.has(targetOf(t))) continue
+    taken.add(targetOf(t))
+    start.push(t)
+  }
+  return start
 }
 
 /** A transfer's speed, bytes a second (none while it has not started or moved nothing). */
@@ -51,5 +66,14 @@ export function trimEnded(list: readonly Transfer[], keep = 200): Transfer[] {
   return list.filter((t) => !drop.has(t.id))
 }
 
-/** The temporary name a file is written under until it arrives whole. */
-export const partName = (path: string) => `${path}.part`
+/** How often the list goes to the window (ms): a long one — less often (it goes whole). */
+export const tellEvery = (length: number) => Math.min(2000, Math.max(200, length / 5))
+
+/** The temporary name a file is written under until it arrives whole: the transfer's own — never another's file. */
+export const partName = (path: string, transferId: string) => `${path}.${transferId.slice(0, 8)}.part`
+
+/** Links found inside a folder, as the list says them (a few by name). */
+export function skippedLinksText(names: readonly string[]): string {
+  const shown = names.slice(0, 3).join(', ')
+  return `Ссылки внутри папки не переданы (${names.length}): ${shown}${names.length > 3 ? '…' : ''}`
+}

@@ -186,6 +186,15 @@ export class Vault {
     this.changing(() => this.files.write(rel, text))
     this.graph.touched(rel)
   }
+  /**
+   * An edited note saved over the text it was made from (`was`). The file has another one (changed outside a moment
+   * ago) — nothing is written, that text is returned: the two are to be brought together first.
+   */
+  save(rel: string, text: string, was: string): string | undefined {
+    const other = this.files.changedSince(rel, was)
+    if (other === undefined) this.write(rel, text)
+    return other
+  }
 
   /** A new note / board / folder in `dir` with a free name ("Без названия", "Без названия 2", …). Returns its path. */
   create(dir: string, kind: VaultEntryKind, name?: string, text = ''): string {
@@ -261,8 +270,7 @@ export class Vault {
     this.files.forgetUnder(rel)
     this.remapMeta(rel)
     this.graph.removed(rel)
-    for (const a of gone) this.deleteAudio(a)
-    for (const i of pics) this.deleteImage(i)
+    await this.media.trashUnused(gone, pics)
   }
 
   /** A note's / folder's full path on the computer. */

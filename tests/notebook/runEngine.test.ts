@@ -1,3 +1,4 @@
+import { computed } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { QaApi } from '../../src/shared/api'
 import type { HttpRunResult } from '../../src/shared/http'
@@ -206,6 +207,63 @@ describe('run engine: «Выполнить всё»', () => {
     expect(E.noteRun(to).runs.x.state).toBe('ok')
     expect(E.noteRun(to).ctx.x.value).toBe(5)
     expect(loadedNoteRun(from)).toBeUndefined()
+  })
+  it('renamed while it runs: «Стоп» under the new name stops its process, the next block does not start', async () => {
+    const from = fresh()
+    const to = fresh()
+    await loaded(from)
+    let release!: () => void
+    h.runCode = async () => {
+      await new Promise<void>((r) => (release = r))
+      return { ok: true, value: 1, hasValue: true, logs: [], ms: 1 }
+    }
+    const run = E.runAll(from, note(fence('js run name=x', 'slow'), fence('js run name=y', 'next')))
+    await new Promise((r) => setTimeout(r, 5))
+    E.moveRuns(from, to)
+    E.stopRunAll(to)
+    expect(qa.runCodeStop).toHaveBeenCalledWith(`${from}#x`)
+    release()
+    await run
+    expect(qa.runCode).toHaveBeenCalledTimes(1)
+    expect(E.noteRun(to).all?.error).toBe('Остановлено')
+    expect(loadedNoteRun(from)).toBeUndefined()
+  })
+  it('a new note at the old path while the renamed one still runs: runs of their own, a stop of one leaves the other', async () => {
+    const from = fresh()
+    const to = fresh()
+    await loaded(from)
+    const release: Array<() => void> = []
+    h.runCode = async () => {
+      await new Promise<void>((r) => release.push(r))
+      return { ok: true, value: release.length, hasValue: true, logs: [], ms: 1 }
+    }
+    const text = note(fence('js run name=x', 'slow'))
+    const old = E.runAll(from, text)
+    await new Promise((r) => setTimeout(r, 5))
+    E.moveRuns(from, to)
+    await loaded(from)
+    const made = E.runAll(from, text)
+    await new Promise((r) => setTimeout(r, 5))
+    // (not one id — the main process would take the second for the first run again)
+    const ids = qa.runCode.mock.calls.map((c) => c[0])
+    expect(new Set(ids).size).toBe(2)
+    E.stopRunAll(from)
+    expect(qa.runCodeStop.mock.calls).toEqual([[ids[1]]])
+    release.forEach((r) => r())
+    await Promise.all([old, made])
+    expect(E.noteRun(to).all).toBeUndefined()
+    expect(E.noteRun(to).runs.x.state).toBe('ok')
+  })
+  it('a scenario run again gets what it gave before as plain data (another process takes it)', async () => {
+    const path = fresh()
+    await loaded(path)
+    h.runPw = async () => ({ ok: true, value: [{ v: 1, r: { ok: true } }], hasValue: true, logs: [], ms: 2, steps: [], files: [] })
+    const text = note(fence('ts playwright name=shot', 'x'))
+    await E.runAll(path, text)
+    await E.runAll(path, text)
+    const job = qa.runPw.mock.calls[1][1]
+    expect(() => structuredClone(job)).not.toThrow()
+    expect(JSON.stringify(job)).toContain('"v":1')
   })
 })
 
@@ -497,6 +555,50 @@ describe('run engine: loops', () => {
     await E.runAll(path2, TEXT)
     expect(E.noteRun(path2).loops.passes.state).toBe('error')
     expect(E.noteRun(path2).all?.error).toBe('head failed')
+  })
+})
+
+describe('run engine: a loop’s pass shown on the note’s blocks', () => {
+  it('a block that did not run in the pass shows nothing; the screen follows the pass picked', async () => {
+    const path = fresh()
+    await loaded(path)
+    const text = note(['<!-- qa:loop name=p -->'], fence('js loop', 'x'), fence('js run name=a', 'a'), fence('js run name=b', 'b'), ['<!-- /qa:loop -->'])
+    h.loopPasses = () => [{ i: 1 }, { i: 2 }]
+    // (the second pass fails at its first block: the other one never runs in it)
+    h.runCode = async (_id, job) => (job.ctx.i === 2 ? { ok: false, error: 'boom', logs: [], ms: 1 } : { ok: true, value: job.code, hasValue: true, logs: [], ms: 1 })
+    const n = E.noteRun(path)
+    const seen = computed(() => `${n.runs.a?.state ?? '-'} ${n.runs.b?.state ?? '-'}`)
+    expect(seen.value).toBe('- -')
+    await E.runAll(path, text)
+    expect(seen.value).toBe('error -')
+    engine.pickPass(path, 'p', 0)
+    expect(seen.value).toBe('ok ok')
+    engine.pickPass(path, 'p', undefined)
+    expect(seen.value).toBe('error -')
+  })
+  it('a loop read from the disk: its passes shown the same way', async () => {
+    const path = fresh()
+    const pass = (n: number, runs: object) => ({ n, vars: {}, state: 'ok', at: 1, values: {}, runs })
+    h.runLoad = async () => JSON.stringify({ ctx: {}, runs: { b: { state: 'ok', at: 1 } }, loops: { p: { state: 'ok', at: 1, passes: [pass(1, { a: { state: 'ok', at: 1 } }), pass(2, { b: { state: 'ok', at: 1 } })] } } })
+    await loaded(path)
+    h.runLoad = async () => undefined
+    engine.pickPass(path, 'p', 0)
+    expect(Object.keys(E.noteRun(path).runs)).toEqual(['a'])
+  })
+  it('over the file’s budget: the old passes let their runs go — here and in the file', async () => {
+    const path = fresh()
+    const n = await loaded(path)
+    const big = 'x'.repeat(250_000)
+    n.loops.p = { state: 'ok', at: 1, passes: Array.from({ length: 60 }, (_, i) => ({ n: i + 1, vars: {}, state: 'ok' as const, at: 1, values: {}, runs: { a: { state: 'ok' as const, at: 1, value: big } } })) }
+    const kept = computed(() => n.loops.p.passes.filter((p) => p.runs).length)
+    expect(kept.value).toBe(60)
+    engine.clearValue(path, 'none')
+    engine.pickPass(path, 'p', undefined)
+    await E.flushRuns()
+    expect(kept.value).toBe(50)
+    const saved = JSON.parse(qa.runSave.mock.calls.find((c) => c[0] === path)![1]) as { loops: { p: { trimmed: number; passes: Array<{ runs?: object }> } } }
+    expect(saved.loops.p.passes.filter((p) => p.runs)).toHaveLength(50)
+    expect(saved.loops.p.trimmed).toBe(10)
   })
 })
 

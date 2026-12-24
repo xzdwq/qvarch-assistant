@@ -43,7 +43,7 @@ const open = ref(false)
 <template>
   <span class="tw:inline-flex tw:items-center tw:min-w-0 tw:w-full tw:h-24 tw:border tw:border-transparent tw:rounded-r2 tw:hover:bg-hover tw:focus-within:border-accent-line tw:focus-within:bg-field">
     <input v-model="draft" class="tw:flex-1 tw:min-w-0 tw:h-full tw:px-6 tw:border-0 tw:bg-transparent tw:text-text tw:text-[12.5px] tw:outline-none" :placeholder="placeholder ?? 'дд.мм.гггг'" @keydown.enter.prevent="($event.target as HTMLElement).blur()" @keydown.esc.stop="((draft = shown(modelValue)), ($event.target as HTMLElement).blur())" @blur="commit" />
-    <button ref="btn" type="button" class="tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-22 tw:h-22 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:text-accent-fg tw:[&.on]:text-accent-fg" :class="{ on: open }" title="Выбрать в календаре" @mousedown.prevent @click="open = !open"><Icon name="calendar" :size="13" /></button>
+    <button ref="btn" type="button" class="nb-edit tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-22 tw:h-22 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:text-accent-fg tw:[&.on]:text-accent-fg" :class="{ on: open }" title="Выбрать в календаре" @mousedown.prevent @click="open = !open"><Icon name="calendar" :size="13" /></button>
     <DateTimePop v-model:open="open" :anchor="btn" :value="value" @apply="(v) => emit('update:modelValue', stored(v))" />
   </span>
 </template>

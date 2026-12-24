@@ -64,7 +64,7 @@ const icon = 'tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w
       <button :class="icon" title="Убрать критерий" @click="d.criteria.splice(i, 1)"><Icon name="x" :size="10" /></button>
     </div>
     <button class="tw:self-start tw:inline-flex tw:items-center tw:gap-4 tw:h-20 tw:px-6 tw:text-[11.5px]" @click="d.criteria.push('')"><Icon name="plus" :size="10" />критерий</button>
-    <textarea v-model="d.remarks" rows="2" class="tw:min-h-44 tw:py-4 tw:px-8 tw:border tw:border-border-2 tw:rounded-[6px] tw:bg-bg tw:text-text tw:text-[12px] tw:resize-y" placeholder="Замечания к плану (что учесть, что не делать)"></textarea>
+    <textarea v-model="d.remarks" rows="2" class="tw:min-h-44 tw:py-4 tw:px-8 tw:border tw:border-line-control tw:rounded-[6px] tw:bg-bg tw:text-text tw:text-[12px] tw:resize-y" placeholder="Замечания к плану (что учесть, что не делать)"></textarea>
     <div class="tw:flex tw:items-center tw:gap-6">
       <span v-if="dirty" class="tw:text-muted tw:text-[11.5px]">{{ forAgent ? '«Начать»: ИИ учтёт инструкции и замечания, ваши правки сохранятся — и сразу в работу' : '«Начать» примет план с вашими правками' }}</span>
       <button v-if="dirty" class="tw:h-24 tw:px-8 tw:text-[12px]" title="Отменить правки" @click="Object.assign(d, fromRun())">Отменить правки</button>

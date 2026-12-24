@@ -5,6 +5,7 @@ import { runnableSpec } from '../blocks/specs'
 import type { RunEnv } from './runEnv'
 import { runItem } from './runItem'
 import { isLoopItem, itemError, itemName, type RunItem } from './runItems'
+import { isGone } from './runStore'
 import { takeRunWaited } from './runWaits'
 
 /**
@@ -35,6 +36,8 @@ export async function runJournaled(item: RunItem, env: RunEnv, noteText: string,
   takeRunWaited(notePath, item.key)
   const ok = await runItem(item, env, noteText, opts)
   const waited = takeRunWaited(notePath, item.key)
-  if (host) host.record(notePath, docRunOf({ at, ms: Date.now() - at, who: runWhoOf(trigger, host.person()), block: itemLabel(item), line: item.line, all: opts.all, ok, error: ok ? undefined : itemError(item, env), waited }))
+  // (renamed meanwhile — the journal of the note it is now)
+  const now = env.notePath
+  if (host) host.record(isGone(now) ? notePath : now, docRunOf({ at, ms: Date.now() - at, who: runWhoOf(trigger, host.person()), block: itemLabel(item), line: item.line, all: opts.all, ok, error: ok ? undefined : itemError(item, env), waited }))
   return ok
 }

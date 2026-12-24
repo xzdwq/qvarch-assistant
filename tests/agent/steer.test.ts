@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { STEER_MAX, agentStatusText, joinsTurn, steerText, takeSteer, roomWorking } from '../../src/shared/agent/steer'
+import { STEER_MAX, SteerQueue, agentStatusText, joinsTurn, missedSteers, steerText, roomWorking } from '../../src/shared/agent/steer'
+import { CHAT_TEXT_MAX } from '../../src/shared/transport/chat'
 
 describe('joinsTurn', () => {
   it('the same agent called by the same caller joins the turn going on', () => {
@@ -28,14 +29,36 @@ describe('messages to a turn going on', () => {
   it('a message as the model reads it', () => {
     expect(steerText('Виктор', 'лучше на втором сайте')).toBe('Новое сообщение от Виктор: лучше на втором сайте')
   })
-  it('a long one cut', () => {
-    expect(steerText('A', 'x'.repeat(STEER_MAX + 50)).length).toBeLessThanOrEqual(STEER_MAX + 'Новое сообщение от A: '.length + 1)
+  it('the longest message a chat takes arrives whole; a longer one is cut and says so', () => {
+    const longest = 'x'.repeat(CHAT_TEXT_MAX)
+    expect(steerText('A', longest)).toBe(`Новое сообщение от A: ${longest}`)
+    expect(steerText('A', `${longest}yy`)).toContain(`показано ${STEER_MAX} из ${CHAT_TEXT_MAX + 2}`)
   })
-  it('taken all at once, in order, the queue emptied; none — undefined', () => {
-    const q = ['Новое сообщение от A: 1', 'Новое сообщение от B: 2']
-    expect(takeSteer(q)).toBe('Новое сообщение от A: 1\nНовое сообщение от B: 2')
-    expect(q).toEqual([])
-    expect(takeSteer(q)).toBeUndefined()
+  it('taken all at once, in order; none — undefined', () => {
+    const q = new SteerQueue()
+    q.add('Новое сообщение от A: 1')
+    q.add('Новое сообщение от B: 2')
+    expect(q.take()).toBe('Новое сообщение от A: 1\nНовое сообщение от B: 2')
+    expect(q.take()).toBeUndefined()
+  })
+  it('told is not read: missed until the model answers after it', () => {
+    const q = new SteerQueue()
+    q.add('1')
+    expect(q.missed).toBe(1)
+    q.take()
+    expect(q.missed).toBe(1)
+    q.add('2')
+    expect(q.missed).toBe(2)
+    q.read()
+    expect(q.missed).toBe(1)
+    q.take()
+    q.read()
+    expect(q.missed).toBe(0)
+  })
+  it('the missed ones are the last written', () => {
+    expect(missedSteers(['a', 'b', 'c'], 2)).toEqual(['b', 'c'])
+    expect(missedSteers(['a'], 0)).toEqual([])
+    expect(missedSteers(['a'])).toEqual([])
   })
 })
 

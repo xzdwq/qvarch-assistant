@@ -8,6 +8,7 @@ import { checkSteps, pwRec, stopPwRec, watchPwRec } from '../lib/pwrec'
 import type { VaultNode } from '@shared/vault'
 import { bLayout, checkProblems, checkState, placeTab, tabs } from '../lib/browser'
 import { openNote } from '../lib/mentions'
+import { bugBusy as busy, bugDraft as bug, bugPicked as picked } from './checkBugDraft'
 import Icon from './Icon.vue'
 
 /**
@@ -38,18 +39,21 @@ watch(open, (id) => {
   const p = checkProblems.value.find((x) => x.id === id)
   bodyTab.value = p?.req?.resBody ? 'res' : 'req'
 })
-const picked = ref(new Set<string>())
 function pick(id: string): void {
   const n = new Set(picked.value)
   if (n.has(id)) n.delete(id)
   else n.add(id)
   picked.value = n
 }
-// a finding forgotten — not picked any more
-watch(checkProblems, (l) => {
-  const ids = new Set(l.map((p) => p.id))
-  if ([...picked.value].some((id) => !ids.has(id))) picked.value = new Set([...picked.value].filter((id) => ids.has(id)))
-})
+// a finding forgotten (while the panel was away too) — not picked any more
+watch(
+  checkProblems,
+  (l) => {
+    const ids = new Set(l.map((p) => p.id))
+    if ([...picked.value].some((id) => !ids.has(id))) picked.value = new Set([...picked.value].filter((id) => ids.has(id)))
+  },
+  { immediate: true },
+)
 
 const time = (t: number) => clockText(t, { seconds: true })
 const where = (u: string) => {
@@ -96,8 +100,6 @@ async function recordSteps(): Promise<void> {
 }
 
 // ---------- a bug note from the picked ----------
-const bug = ref<{ title: string; steps: string; expected: string; actual: string; folder: string; shot: boolean; openAfter: boolean }>()
-const busy = ref(false)
 const made = ref<{ path: string; name: string }>()
 const pickedList = computed(() => checkProblems.value.filter((p) => picked.value.has(p.id)))
 function startBug(): void {
@@ -159,7 +161,7 @@ async function makeBug(): Promise<void> {
   <div class="ck tw:flex tw:flex-col tw:min-h-0 tw:gap-8 tw:p-10 tw:text-[12.5px]">
     <!-- on / off -->
     <div class="ck-top tw:group/ck-top tw:flex tw:items-center tw:gap-10 tw:py-8 tw:px-10 tw:border tw:border-border tw:rounded-r3 tw:bg-panel-2 tw:[&.on]:border-accent/50" :class="{ on: st.on }">
-      <button class="ck-sw tw:relative tw:flex-none tw:w-36 tw:h-20 tw:p-0 tw:border-0 tw:rounded-[10px] tw:bg-panel-3 tw:group-[.on]/ck-top:bg-accent tw:hover:enabled:not-group-[.on]/ck-top:bg-hover tw:hover:enabled:border-border-3" role="switch" :aria-checked="st.on" :title="st.on ? 'Выключить слежение' : 'Включить слежение'" @click="set({ on: !st.on })"><i class="tw:absolute tw:top-3 tw:left-3 tw:w-14 tw:h-14 tw:rounded-[50%] tw:bg-muted tw:[transition:left_0.15s] tw:group-[.on]/ck-top:left-19 tw:group-[.on]/ck-top:bg-white"></i></button>
+      <button class="ck-sw tw:relative tw:flex-none tw:w-36 tw:h-20 tw:p-0 tw:border-0 tw:rounded-[10px] tw:bg-panel-3 tw:group-[.on]/ck-top:bg-accent tw:hover:enabled:not-group-[.on]/ck-top:bg-hover tw:hover:enabled:border-border-3" role="switch" :aria-checked="st.on" :title="st.on ? 'Выключить слежение' : 'Включить слежение'" @click="set({ on: !st.on })"><i class="tw:absolute tw:top-3 tw:left-3 tw:w-14 tw:h-14 tw:rounded-[50%] tw:bg-muted tw:[transition:left_0.15s] tw:group-[.on]/ck-top:left-19 tw:group-[.on]/ck-top:bg-on-accent-btn"></i></button>
       <div class="ck-st tw:flex tw:flex-1 tw:flex-col tw:min-w-0">
         <b class="tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap">{{ st.on ? 'Слежу за вкладками' : 'Слежение выключено' }}</b>
         <small class="tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap tw:text-muted tw:text-[11px]">{{ st.on ? 'Работайте как обычно — найденное появится ниже' : 'Включите — и ошибки сети, страницы и консоли будут ловиться сами' }}</small>
@@ -267,9 +269,9 @@ async function makeBug(): Promise<void> {
     <div v-if="bug" class="ck-form tw:flex tw:flex-col tw:gap-6 tw:p-10 tw:border tw:border-accent/50 tw:rounded-r3 tw:bg-panel-2">
       <div class="ck-fh tw:flex tw:items-center tw:gap-6"><Icon name="note" :size="14" /><b>Запись в журнал</b><span class="grow tw:flex-1"></span><button class="ib tw:inline-flex tw:items-center tw:justify-center tw:w-26 tw:h-26 tw:p-0 tw:border-0 tw:bg-transparent tw:text-muted tw:hover:enabled:text-text tw:hover:enabled:bg-hover tw:hover:enabled:border-border-3" @click="bug = undefined"><Icon name="x" :size="13" /></button></div>
       <label class="tw:flex tw:flex-col tw:gap-3 tw:text-text-2 tw:text-[11.5px]">Название<input class="tw:[&:not([type='checkbox'])]:py-5 tw:[&:not([type='checkbox'])]:px-8 tw:[&:not([type='checkbox'])]:border tw:[&:not([type='checkbox'])]:border-border tw:[&:not([type='checkbox'])]:rounded-[4px] tw:[&:not([type='checkbox'])]:bg-field tw:[&:not([type='checkbox'])]:text-text tw:[&:not([type='checkbox'])]:[font-style:inherit] tw:[&:not([type='checkbox'])]:[font-variant:inherit] tw:[&:not([type='checkbox'])]:[font-weight:inherit] tw:[&:not([type='checkbox'])]:font-stretch-[inherit] tw:[&:not([type='checkbox'])]:[line-height:inherit] tw:[&:not([type='checkbox'])]:font-[inherit] tw:[&&]:[&:not([type='checkbox'])]:text-[12.5px] tw:[&:not([type='checkbox'])]:resize-y" v-model="bug.title" spellcheck="false" /></label>
-      <label class="tw:flex tw:flex-col tw:gap-3 tw:text-text-2 tw:text-[11.5px]">Шаги<textarea class="tw:py-5 tw:px-8 tw:border tw:border-border tw:rounded-[4px] tw:bg-field tw:text-text tw:[font-style:inherit] tw:[font-variant:inherit] tw:[font-weight:inherit] tw:font-stretch-[inherit] tw:[line-height:inherit] tw:font-[inherit] tw:[&&]:text-[12.5px] tw:resize-y" v-model="bug.steps" rows="3"></textarea></label>
-      <label class="tw:flex tw:flex-col tw:gap-3 tw:text-text-2 tw:text-[11.5px]">Ожидаемый результат <small>необязательно</small><textarea class="tw:py-5 tw:px-8 tw:border tw:border-border tw:rounded-[4px] tw:bg-field tw:text-text tw:[font-style:inherit] tw:[font-variant:inherit] tw:[font-weight:inherit] tw:font-stretch-[inherit] tw:[line-height:inherit] tw:font-[inherit] tw:[&&]:text-[12.5px] tw:resize-y" v-model="bug.expected" rows="2" placeholder="Что должно было произойти"></textarea></label>
-      <label class="tw:flex tw:flex-col tw:gap-3 tw:text-text-2 tw:text-[11.5px]">Фактический результат <small>необязательно</small><textarea class="tw:py-5 tw:px-8 tw:border tw:border-border tw:rounded-[4px] tw:bg-field tw:text-text tw:[font-style:inherit] tw:[font-variant:inherit] tw:[font-weight:inherit] tw:font-stretch-[inherit] tw:[line-height:inherit] tw:font-[inherit] tw:[&&]:text-[12.5px] tw:resize-y" v-model="bug.actual" rows="3"></textarea></label>
+      <label class="tw:flex tw:flex-col tw:gap-3 tw:text-text-2 tw:text-[11.5px]">Шаги<textarea class="tw:py-5 tw:px-8 tw:border tw:border-line-field tw:rounded-[4px] tw:bg-field tw:text-text tw:[font-style:inherit] tw:[font-variant:inherit] tw:[font-weight:inherit] tw:font-stretch-[inherit] tw:[line-height:inherit] tw:font-[inherit] tw:[&&]:text-[12.5px] tw:resize-y" v-model="bug.steps" rows="3"></textarea></label>
+      <label class="tw:flex tw:flex-col tw:gap-3 tw:text-text-2 tw:text-[11.5px]">Ожидаемый результат <small>необязательно</small><textarea class="tw:py-5 tw:px-8 tw:border tw:border-line-field tw:rounded-[4px] tw:bg-field tw:text-text tw:[font-style:inherit] tw:[font-variant:inherit] tw:[font-weight:inherit] tw:font-stretch-[inherit] tw:[line-height:inherit] tw:font-[inherit] tw:[&&]:text-[12.5px] tw:resize-y" v-model="bug.expected" rows="2" placeholder="Что должно было произойти"></textarea></label>
+      <label class="tw:flex tw:flex-col tw:gap-3 tw:text-text-2 tw:text-[11.5px]">Фактический результат <small>необязательно</small><textarea class="tw:py-5 tw:px-8 tw:border tw:border-line-field tw:rounded-[4px] tw:bg-field tw:text-text tw:[font-style:inherit] tw:[font-variant:inherit] tw:[font-weight:inherit] tw:font-stretch-[inherit] tw:[line-height:inherit] tw:font-[inherit] tw:[&&]:text-[12.5px] tw:resize-y" v-model="bug.actual" rows="3"></textarea></label>
       <div class="ck-fr tw:flex tw:items-end tw:flex-wrap tw:gap-10">
         <label class="ck-fold tw:flex tw:flex-1 tw:flex-col tw:gap-3 tw:min-w-120 tw:text-text-2 tw:text-[11.5px]">Папка<input class="tw:[&:not([type='checkbox'])]:py-5 tw:[&:not([type='checkbox'])]:px-8 tw:[&:not([type='checkbox'])]:border tw:[&:not([type='checkbox'])]:border-border tw:[&:not([type='checkbox'])]:rounded-[4px] tw:[&:not([type='checkbox'])]:bg-field tw:[&:not([type='checkbox'])]:text-text tw:[&:not([type='checkbox'])]:[font-style:inherit] tw:[&:not([type='checkbox'])]:[font-variant:inherit] tw:[&:not([type='checkbox'])]:[font-weight:inherit] tw:[&:not([type='checkbox'])]:font-stretch-[inherit] tw:[&:not([type='checkbox'])]:[line-height:inherit] tw:[&:not([type='checkbox'])]:font-[inherit] tw:[&&]:[&:not([type='checkbox'])]:text-[12.5px] tw:[&:not([type='checkbox'])]:resize-y" v-model="bug.folder" spellcheck="false" /></label>
         <label class="chk tw:inline-flex tw:items-center tw:gap-5"><input class="tw:[&:not([type='checkbox'])]:py-5 tw:[&:not([type='checkbox'])]:px-8 tw:[&:not([type='checkbox'])]:border tw:[&:not([type='checkbox'])]:border-border tw:[&:not([type='checkbox'])]:rounded-[4px] tw:[&:not([type='checkbox'])]:bg-field tw:[&:not([type='checkbox'])]:text-text tw:[&:not([type='checkbox'])]:[font-style:inherit] tw:[&:not([type='checkbox'])]:[font-variant:inherit] tw:[&:not([type='checkbox'])]:[font-weight:inherit] tw:[&:not([type='checkbox'])]:font-stretch-[inherit] tw:[&:not([type='checkbox'])]:[line-height:inherit] tw:[&:not([type='checkbox'])]:font-[inherit] tw:[&&]:[&:not([type='checkbox'])]:text-[12.5px] tw:[&:not([type='checkbox'])]:resize-y" v-model="bug.shot" type="checkbox" />Скриншот страницы</label>

@@ -1,4 +1,4 @@
-/* NotebookHelp: what its template cannot carry as utilities (scoped). */
+/* AppGuide: what its template cannot carry as utilities (scoped). */
 
 .hl-body :deep(p) {
   margin: 8px 0;

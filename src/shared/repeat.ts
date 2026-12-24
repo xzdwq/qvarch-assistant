@@ -45,5 +45,24 @@ export function remindAt(r: Remind | undefined, start: Ms): Ms | undefined {
   if (r.at !== undefined) return r.at
   return start - (r.before ?? 0) * 60_000
 }
-export const REMIND_BEFORE = [0, 5, 10, 15, 30, 60]
+/**
+ * The reminder of a thing edited or moved (`prev` — the one it had): one already shown stays shown — an edit of the
+ * text does not bring it back; with its moment ahead again (moved to tomorrow) it goes off once more.
+ */
+export function remindAfterEdit(next: Remind, start: Ms, prev: Remind | undefined, now: Ms): Remind {
+  const { fired, ...r } = next
+  return (fired || prev?.fired) && remindAt(r, start)! <= now ? { ...r, fired: true } : r
+}
+/** The earliest reminder of a day not shown yet; none — undefined. */
+export function nextRemindAt(d: { entries: ReadonlyArray<{ start: Ms; remind?: Remind }>; notes?: ReadonlyArray<{ at: Ms; remind?: Remind }> }): Ms | undefined {
+  let min: Ms | undefined
+  const look = (r: Remind | undefined, start: Ms) => {
+    const at = r?.fired ? undefined : remindAt(r, start)
+    if (at !== undefined && (min === undefined || at < min)) min = at
+  }
+  for (const e of d.entries) look(e.remind, e.start)
+  for (const n of d.notes ?? []) look(n.remind, n.at)
+  return min
+}
+export const REMIND_BEFORE =[0, 5, 10, 15, 30, 60]
 export const beforeLabel = (m: number) => (m === 0 ? 'в начале' : m < 60 ? `за ${m} мин` : `за ${m / 60} ч`)

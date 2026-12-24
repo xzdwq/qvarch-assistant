@@ -44,7 +44,7 @@ const ROW = 'tw:flex tw:flex-none tw:items-center tw:gap-6 tw:h-26 tw:px-6 tw:bo
 <template>
   <button
     ref="btn"
-    class="tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-24 tw:h-24 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:cursor-pointer tw:hover:bg-white/8 tw:hover:text-text tw:[&.on]:bg-accent/22 tw:[&.on]:text-accent-fg"
+    class="tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-24 tw:h-24 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:cursor-pointer tw:hover:bg-wash/8 tw:hover:text-text tw:[&.on]:bg-accent/22 tw:[&.on]:text-accent-fg"
     :class="{ on: open }"
     title="Добавить в шаблон: строку, слово, пустую строку, компонент"
     @mousedown.prevent
@@ -56,7 +56,7 @@ const ROW = 'tw:flex tw:flex-none tw:items-center tw:gap-6 tw:h-26 tw:px-6 tw:bo
     <input
       ref="input"
       v-model="text"
-      class="tw:flex-none tw:h-26 tw:px-8 tw:border tw:border-border tw:rounded-r2 tw:bg-field tw:text-text tw:outline-none tw:focus:border-accent"
+      class="tw:flex-none tw:h-26 tw:px-8 tw:border tw:border-line-field tw:rounded-r2 tw:bg-field tw:text-text tw:outline-none tw:focus:border-accent"
       placeholder="Текст: Enter — строка, Ctrl+Enter — слово"
       spellcheck="false"
       @keydown="onKey"

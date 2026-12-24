@@ -34,7 +34,7 @@ function flip(): void {
       </template>
     </div>
     <div v-if="open" class="cfbody tw:@container">
-      <div v-if="s.analysisPending" class="mut tw:text-muted tw:text-[12px]"><span class="ld tw:inline-block tw:flex-none tw:w-10 tw:h-10 tw:mr-6 tw:[vertical-align:-1px] tw:rounded-[50%] tw:border-2 tw:border-white/18 tw:[&&]:border-t-current tw:animate-[Shared-spin_0.8s_linear_infinite]"></span>Загружаем причину конфликта…</div>
+      <div v-if="s.analysisPending" class="mut tw:text-muted tw:text-[12px]"><span class="ld tw:inline-block tw:flex-none tw:w-10 tw:h-10 tw:mr-6 tw:[vertical-align:-1px] tw:rounded-[50%] tw:border-2 tw:border-wash/18 tw:[&&]:border-t-current tw:animate-[Shared-spin_0.8s_linear_infinite]"></span>Загружаем причину конфликта…</div>
       <template v-else>
         <template v-for="(h, hi) in s.hunks" :key="hi">
           <div class="hunk tw:flex tw:flex-wrap tw:gap-8 tw:pt-2 tw:pr-0 tw:pb-2 tw:pl-8 tw:@max-[420px]:[.hunk+&]:mt-6 tw:@max-[420px]:[.hunk+&]:pt-6 tw:@max-[420px]:[.hunk+&]:border-t tw:@max-[420px]:[.hunk+&]:[border-top-style:dashed] tw:@max-[420px]:[.hunk+&]:border-t-border">
@@ -53,9 +53,9 @@ function flip(): void {
               </div>
             </div>
           </div>
-          <div v-if="h.sameContent" class="div ok tw:pt-2 tw:pr-0 tw:pb-2 tw:pl-8 tw:text-[11px] tw:text-(--c-green)">✓ Различий по сути нет (пробелы/пустые строки не в счёт) — конфликт из-за контекста слияния. Можно принять любую сторону.</div>
+          <div v-if="h.sameContent" class="div ok tw:pt-2 tw:pr-0 tw:pb-2 tw:pl-8 tw:text-[11px] tw:text-up">✓ Различий по сути нет (пробелы/пустые строки не в счёт) — конфликт из-за контекста слияния. Можно принять любую сторону.</div>
         </template>
-        <div v-if="s.sha && s.taskDivergence" class="div tw:pt-2 tw:pr-0 tw:pb-2 tw:pl-8 tw:text-[11px] tw:[&.ok]:not-[&.warn]:text-(--c-green) tw:[&.warn]:text-(--c-orange)" :class="s.taskDivergence.contentMatch === 'different' ? 'warn' : 'ok'">
+        <div v-if="s.sha && s.taskDivergence" class="div tw:pt-2 tw:pr-0 tw:pb-2 tw:pl-8 tw:text-[11px] tw:[&.ok]:not-[&.warn]:text-up tw:[&.warn]:text-(--release-caution)" :class="s.taskDivergence.contentMatch === 'different' ? 'warn' : 'ok'">
           <template v-if="s.taskDivergence.contentMatch === 'different'">⚠ Задача {{ s.taskDivergence.taskKey }} также реализована на dev отдельным коммитом (</template>
           <template v-else>✓ Похоже, задача {{ s.taskDivergence.taskKey }} уже реализована на dev отдельным коммитом (</template>
           <a class="tw:text-(--link) tw:cursor-pointer tw:underline" @click="openLink(s.taskDivergence.otherCommitUrl)">{{ shortSha(s.taskDivergence.otherSha) }}</a> «{{ s.taskDivergence.otherSubject }}» · {{ s.taskDivergence.otherAuthorName }} · {{ formatDateTime(s.taskDivergence.otherAuthorDate) }})

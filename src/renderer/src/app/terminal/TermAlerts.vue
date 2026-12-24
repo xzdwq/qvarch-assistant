@@ -22,7 +22,7 @@ const dismiss = (id?: string) => void window.qa.termDismiss(id)
           <i class="abar tw:flex-none tw:self-stretch tw:w-4 tw:rounded-[var(--r2)_0_0_var(--r2)] tw:[background:var(--c)] tw:animate-[Shared-blink-25_0.36s_steps(2)_infinite]"></i>
           <span class="atime tw:flex-none tw:text-text-2 tw:font-data tw:tabular-nums">{{ hms(a.at) }}</span>
           <button class="aterm tw:flex-none tw:py-1 tw:px-6 tw:border tw:border-border-2 tw:rounded-r1 tw:bg-panel-2 tw:text-text tw:font-data tw:text-[11px] tw:hover:border-accent tw:hover:text-accent-fg tw:hover:enabled:bg-hover" title="Показать эту оболочку" @click="reveal(a.sid)">{{ a.title }}</button>
-          <b class="aname tw:flex-none tw:text-(--c) tw:font-semibold">{{ a.name }}</b>
+          <b class="aname tw:flex-none tw:text-data tw:font-semibold">{{ a.name }}</b>
           <span v-if="a.count > 1" class="acount tw:flex-none tw:text-text-2 tw:font-data" :title="`Совпадений: ${a.count}, последнее в ${hms(a.last)}`">×{{ a.count }}</span>
           <span class="aline tw:flex-1 tw:min-w-0 tw:overflow-hidden tw:text-ellipsis tw:text-text-2 tw:font-data tw:text-[11.5px]">{{ a.line }}</span>
           <button class="ax tw:flex-none tw:inline-flex tw:p-4 tw:border-0 tw:bg-transparent tw:text-muted tw:hover:text-text-hi tw:hover:enabled:bg-hover tw:hover:enabled:border-border-3" title="Закрыть уведомление" @click="dismiss(a.id)"><Icon name="x" :size="12" /></button>

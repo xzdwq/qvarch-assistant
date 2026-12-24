@@ -1,16 +1,20 @@
-import { BODY_MODES, buildUrl, findNode, httpId, METHOD_COLOR, toCurl, type HttpDoc, type HttpFolder, type HttpKV, type HttpMethod, type HttpNode, type HttpRequest, type HttpSettings } from './http'
+import { BODY_MODES, buildUrl, findNode, httpId, jsonSample, METHOD_COLOR, toCurl, type HttpDoc, type HttpFolder, type HttpKV, type HttpMethod, type HttpNode, type HttpRequest, type HttpSettings } from './http'
 
 // ---------- the tree ----------
 
+/** A variable's row: the one requests take the value from (of several that are on — the last), else one switched off. */
+const varRow = <T extends HttpKV>(rows: T[], key: string): T | undefined => rows.filter((x) => x.on && x.key === key).at(-1) ?? rows.find((x) => x.key === key)
+
 /**
  * Requests brought in (a recorded chain, the API map's calls, a Postman file): their folder on top, their variables
- * set — one there already takes the new value (and stays secret, or becomes so), a new one is added.
+ * set — one there already takes the new value (and stays secret, or becomes so), a new one is added. An empty value
+ * (a token to be typed in) never wipes the one there.
  */
 export function importInto(doc: Pick<HttpDoc, 'items' | 'vars'>, folder: HttpFolder | undefined, vars: ReadonlyArray<HttpKV & { secret?: boolean }>): void {
   if (folder) doc.items.unshift(folder)
   for (const v of vars) {
-    const row = doc.vars.find((x) => x.key === v.key)
-    if (row) Object.assign(row, { value: v.value, on: v.on, ...(v.secret ? { secret: true } : {}) })
+    const row = varRow(doc.vars, v.key)
+    if (row) Object.assign(row, v.value || !row.value ? { value: v.value, on: v.on } : {}, v.secret ? { secret: true } : {})
     else doc.vars.push({ on: v.on, key: v.key, value: v.value, ...(v.secret ? { secret: true } : {}) })
   }
 }
@@ -100,19 +104,31 @@ export const requestTabCount = (r: HttpRequest, tab: RequestTab): number => REQU
 
 /** The collection's variables that are on, by name. */
 export const varMapOf = (vars: HttpKV[]): Record<string, string> => Object.fromEntries(vars.filter((v) => v.on && v.key).map((v) => [v.key, v.value]))
-/** The variables a run set (a token…) put into the collection: changed in place, new ones before the last (empty) row. */
-export function takeRunVars(rows: HttpKV[], vars: Record<string, string>): void {
+/** What a run changed in its variables: the new and the changed ones, with their values now. */
+export const changedVars = (before: Record<string, string>, after: Record<string, string>): Record<string, string> => Object.fromEntries(Object.entries(after).filter(([k, v]) => !Object.hasOwn(before, k) || before[k] !== v))
+/**
+ * The variables a run changed (a token…) put into the collection: each into the row requests take it from (it stays
+ * secret), new ones at the end — before the editor's empty row. Whether anything changed.
+ */
+export function takeRunVars(rows: HttpKV[], vars: Record<string, string>): boolean {
+  let changed = false
   for (const [k, v] of Object.entries(vars)) {
-    const row = rows.find((x) => x.key === k)
+    const row = varRow(rows, k)
+    if (row?.value === v) continue
+    changed = true
     if (row) row.value = v
-    else rows.splice(Math.max(0, rows.length - 1), 0, { on: true, key: k, value: v })
+    else {
+      const last = rows.at(-1)
+      rows.splice(last && !last.key && !last.value ? rows.length - 1 : rows.length, 0, { on: true, key: k, value: v })
+    }
   }
+  return changed
 }
 /** Why a JSON body is not JSON ('' — it is, or it is empty); `{{vars}}` count as values. */
 export function jsonBodyError(text: string): string {
   if (!text.trim()) return ''
   try {
-    JSON.parse(text.replace(/"?\{\{\s*[\w.-]+\s*\}\}"?/g, '"x"'))
+    JSON.parse(jsonSample(text))
     return ''
   } catch (e) {
     return e instanceof Error ? e.message : String(e)

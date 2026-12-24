@@ -12,6 +12,7 @@ import { addressOf, BROWSER_MIN_H, browserBody, parseBrowserBody, type NetItem, 
 import { isName } from '@nb/domain/blockInfo'
 import { BROWSER_PARTITION } from '@shared/browser/constants'
 import Icon from '@renderer/components/Icon.vue'
+import { onReadonlyStart } from '@nb/ui/blockReadonly'
 import ZoomChip from '@renderer/components/ZoomChip.vue'
 import { PAGE_ZOOM } from '@shared/browser/zoom'
 import BrowserLogins from './BrowserLogins.vue'
@@ -82,7 +83,9 @@ let mine = props.src
 let saveTimer: ReturnType<typeof setTimeout> | undefined
 function save(now = false): void {
   clearTimeout(saveTimer)
+  saveTimer = undefined
   const run = () => {
+    saveTimer = undefined
     const p = splitFence(mine)
     const src = joinFence(p.fence, p.info, browserBody({ tabs: tabs.map((t) => t.url), active: active.value, height: height.value, zoom: zoom.value, network: network.value }))
     if (src === mine) return
@@ -112,6 +115,7 @@ watch(
   },
 )
 onBeforeUnmount(() => saveTimer && save(true))
+onReadonlyStart(() => saveTimer && save(true))
 // (a Playwright block of the note runs / records in the tab shown — found by the block's name)
 let letGo: (() => void) | undefined
 watch(
@@ -395,12 +399,12 @@ const { draft: nameDraft, bad: nameBad } = name
       </button>
       <button class="nt tw:flex-none tw:w-26 tw:h-26 tw:mb-1 tw:p-0 tw:border-0 tw:bg-transparent tw:text-muted tw:hover:enabled:bg-hover tw:hover:enabled:border-border-3" title="Новая вкладка" @mousedown.prevent @click="newTab()"><Icon name="plus" :size="12" /></button>
     </div>
-    <div class="tb-nav tw:flex tw:items-center tw:gap-4 tw:py-5 tw:px-8 tw:border-t tw:border-t-border tw:bg-bg">
+    <div class="nb-live tb-nav tw:flex tw:items-center tw:gap-4 tw:py-5 tw:px-8 tw:border-t tw:border-t-border tw:bg-bg">
       <button class="tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:gap-5 tw:min-w-28 tw:h-28 tw:py-0 tw:px-6 tw:border-0 tw:rounded-[6px] tw:bg-transparent tw:text-text-2 tw:text-[12px] tw:hover:enabled:bg-hover tw:disabled:opacity-35" :disabled="!cur.back" title="Назад" @mousedown.prevent @click="wv()?.goBack()"><Icon name="chevronLeft" :size="14" /></button>
       <button class="tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:gap-5 tw:min-w-28 tw:h-28 tw:py-0 tw:px-6 tw:border-0 tw:rounded-[6px] tw:bg-transparent tw:text-text-2 tw:text-[12px] tw:hover:enabled:bg-hover tw:disabled:opacity-35" :disabled="!cur.fwd" title="Вперёд" @mousedown.prevent @click="wv()?.goForward()"><Icon name="chevronRight" :size="14" /></button>
       <button class="tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:gap-5 tw:min-w-28 tw:h-28 tw:py-0 tw:px-6 tw:border-0 tw:rounded-[6px] tw:bg-transparent tw:text-text-2 tw:text-[12px] tw:hover:enabled:bg-hover tw:disabled:opacity-35" v-if="cur.loading" title="Остановить" @mousedown.prevent @click="wv()?.stop()"><Icon name="x" :size="13" /></button>
       <button class="tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:gap-5 tw:min-w-28 tw:h-28 tw:py-0 tw:px-6 tw:border-0 tw:rounded-[6px] tw:bg-transparent tw:text-text-2 tw:text-[12px] tw:hover:enabled:bg-hover tw:disabled:opacity-35" v-else title="Обновить" @mousedown.prevent @click="wv()?.reload()"><Icon name="refresh" :size="13" /></button>
-      <input ref="addrEl" v-model="addr" class="addr tw:flex-1 tw:min-w-0 tw:h-28 tw:py-0 tw:px-10 tw:border tw:border-border-2 tw:rounded-[14px] tw:bg-panel tw:text-text tw:text-[12.5px]" spellcheck="false" placeholder="Адрес или поиск" @focus="editing = true" @blur="editing = false" @keydown.enter.prevent="submit" @keydown.esc.prevent="(addr = cur.url === 'about:blank' ? '' : cur.url), ($event.target as HTMLInputElement).blur()" />
+      <input ref="addrEl" v-model="addr" class="addr tw:flex-1 tw:min-w-0 tw:h-28 tw:py-0 tw:px-10 tw:border tw:border-line-control tw:rounded-[14px] tw:bg-panel tw:text-text tw:text-[12.5px]" spellcheck="false" placeholder="Адрес или поиск" @focus="editing = true" @blur="editing = false" @keydown.enter.prevent="submit" @keydown.esc.prevent="(addr = cur.url === 'about:blank' ? '' : cur.url), ($event.target as HTMLInputElement).blur()" />
       <button class="tx tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:gap-5 tw:min-w-28 tw:h-28 tw:py-0 tw:px-6 tw:border-0 tw:rounded-[6px] tw:bg-transparent tw:text-text-2 tw:text-[12px] tw:hover:enabled:bg-hover tw:disabled:opacity-35 tw:[&.on]:bg-accent/18 tw:[&.on]:text-accent-fg" :class="{ on: netOn }" title="Запросы страницы: время каждого, размер, водопад; DOMContentLoaded и load" @mousedown.prevent @click="netOn = !netOn"><Icon name="timeline" :size="13" />Запросы</button>
       <button class="tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:gap-5 tw:min-w-28 tw:h-28 tw:py-0 tw:px-6 tw:border-0 tw:rounded-[6px] tw:bg-transparent tw:text-text-2 tw:text-[12px] tw:hover:enabled:bg-hover tw:disabled:opacity-35" title="Инструменты разработчика" @mousedown.prevent @click="wv()?.openDevTools()"><Icon name="code" :size="13" /></button>
       <ZoomChip :model-value="zoom" :min="PAGE_ZOOM.min" :max="PAGE_ZOOM.max" title="Масштаб страниц этого браузера · колесо — изменить, клик — 100%" @update:model-value="setZoom" />
@@ -408,7 +412,7 @@ const { draft: nameDraft, bad: nameBad } = name
       <BrowserLogins :tab="cur.wc" :url="cur.url" />
       <button class="tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:gap-5 tw:min-w-28 tw:h-28 tw:py-0 tw:px-6 tw:border-0 tw:rounded-[6px] tw:bg-transparent tw:text-text-2 tw:text-[12px] tw:hover:enabled:bg-hover tw:disabled:opacity-35" title="Открыть в разделе «Браузер»" @mousedown.prevent @click="openInBrowser"><Icon name="external" :size="13" /></button>
     </div>
-    <div class="stage tw:relative tw:bg-white" :style="{ height: `${height}px` }">
+    <div class="stage tw:relative tw:bg-site-canvas" :style="{ height: `${height}px` }">
       <webview class="tw:absolute tw:inset-0 tw:w-full tw:h-full tw:[&.off]:invisible tw:[&.off]:pointer-events-none"
         v-for="(t, i) in tabs"
         :key="t.key"
@@ -423,15 +427,15 @@ const { draft: nameDraft, bad: nameBad } = name
         <img :src="runFrame" alt="" class="tw:block tw:w-full tw:h-full tw:object-contain tw:object-top-left" />      </div>
       <div v-if="cur.error" class="err tw:absolute tw:inset-0 tw:flex tw:flex-col tw:items-center tw:justify-center tw:gap-10 tw:p-20 tw:bg-bg tw:text-muted tw:text-[13px] tw:text-center"><Icon name="globe" :size="22" /><p>{{ cur.error }}</p><button class="tw:h-28 tw:py-0 tw:px-12 tw:border tw:border-border-2 tw:rounded-[6px] tw:bg-panel tw:text-text" @mousedown.prevent @click="wv()?.reload()">Повторить</button></div>
     </div>
-    <div class="rz tw:h-6 tw:border-t tw:border-t-border tw:bg-bg tw:cursor-ns-resize tw:hover:bg-accent/35" title="Потяните — высота" @pointerdown.prevent="onResize"></div>
+    <div class="nb-edit rz tw:h-6 tw:border-t tw:border-t-border tw:bg-bg tw:cursor-ns-resize tw:hover:bg-accent/35" title="Потяните — высота" @pointerdown.prevent="onResize"></div>
 
-    <div v-if="netOn" class="net tw:flex tw:flex-col tw:border-t tw:border-t-border">
+    <div v-if="netOn" class="nb-live net tw:flex tw:flex-col tw:border-t tw:border-t-border">
       <div class="net-h tw:overflow-hidden tw:flex tw:items-center tw:gap-12 tw:min-w-0 tw:py-6 tw:px-10 tw:text-[12px] tw:whitespace-nowrap">
         <span><b>{{ net.length }}</b> запр. · {{ bytes(total) }}</span>
         <span v-if="page.dcl" class="dcl tw:text-timing-dcl">DOMContentLoaded {{ ms(sinceStart(page.dcl)) }}</span>
         <span v-if="page.load" class="ld tw:text-timing-load">load {{ ms(sinceStart(page.load)) }}</span>
         <span class="grow tw:flex-1"></span>
-        <input v-model="filter" class="flt tw:flex-[0_1_200px] tw:w-200 tw:min-w-60 tw:h-24 tw:py-0 tw:px-8 tw:border tw:border-border-2 tw:rounded-[6px] tw:bg-bg tw:text-text tw:text-[12px]" spellcheck="false" placeholder="Фильтр: адрес, тип, статус" />
+        <input v-model="filter" class="flt tw:flex-[0_1_200px] tw:w-200 tw:min-w-60 tw:h-24 tw:py-0 tw:px-8 tw:border tw:border-line-control tw:rounded-[6px] tw:bg-bg tw:text-text tw:text-[12px]" spellcheck="false" placeholder="Фильтр: адрес, тип, статус" />
         <label class="chk tw:inline-flex tw:items-center tw:gap-4 tw:text-muted" title="Не очищать список при переходе на другую страницу"><input v-model="preserve" type="checkbox" />сохранять</label>
         <button class="tw:inline-flex tw:items-center tw:gap-4 tw:h-24 tw:py-0 tw:px-6 tw:border-0 tw:rounded-[6px] tw:bg-transparent tw:text-muted tw:text-[12px] tw:hover:bg-hover" title="Очистить" @mousedown.prevent @click="clearNet"><Icon name="trash" :size="12" /></button>
         <button v-if="info.name" class="pub tw:inline-flex tw:items-center tw:gap-4 tw:h-24 tw:py-0 tw:px-6 tw:border-0 tw:rounded-[6px] tw:bg-transparent tw:text-[12px] tw:hover:bg-hover tw:text-accent-fg tw:font-data" :title="`Положить адрес, время загрузки и запросы в контекст заметки: {{ ${info.name}.requests }}`" @mousedown.prevent @click="publish"><Icon :name="published ? 'check' : 'braces'" :size="12" />{{ '{' }}{{ '{' }}{{ info.name }}{{ '}' }}{{ '}' }}</button>

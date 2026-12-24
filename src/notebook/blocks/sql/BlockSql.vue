@@ -4,6 +4,7 @@ import { computed, ref, shallowRef, watch } from 'vue'
 import { durationText } from '@shared/timeText'
 import type { Extension } from '@codemirror/state'
 import { formatCode } from '@shared/codeformat'
+import { remoteError } from '@shared/remoteError'
 import { sqlTitle, withTitle, type DbSchema, type SqlTemplate } from '@shared/sql'
 import type { PlanNode } from '@shared/sqlPlan'
 import { useFold } from '@renderer/lib/foldState'
@@ -64,7 +65,7 @@ async function loadSchema(fresh = false): Promise<void> {
   schemaErr.value = ''
   if (!db || !conn.value) return void (schema.value = undefined)
   schemaBusy.value = true
-  const r = await window.qa.sql('schema', db, fresh)
+  const r = await window.qa.sql('schema', db, fresh).catch((e: unknown) => ({ error: remoteError(e) }))
   schemaBusy.value = false
   if (db !== parts.value.info.db) return
   if ('error' in r) {
@@ -181,21 +182,21 @@ const planItems = computed<MenuItem[]>(() => [
     <RunHead :settings="settings" :fold="fold" :batch="batch" :report="report" send="sql" icon="database" kind="SQL" :name="parts.info.name" :run="run" name-placeholder="строки" @rename="rename" @run="go()" @stop="stop" />
     <template v-if="!fold || fold.open">
     <div class="bs-bar tw:flex tw:items-center tw:gap-8 tw:min-w-0 tw:whitespace-nowrap tw:flex-wrap">
-      <select class="db tw:h-26 tw:min-w-0 tw:py-0 tw:px-6 tw:border tw:border-border tw:rounded-[4px] tw:bg-field tw:text-text tw:[font-style:inherit] tw:[font-variant:inherit] tw:[font-weight:inherit] tw:font-stretch-[inherit] tw:[line-height:inherit] tw:font-[inherit] tw:[&&]:text-[12.5px] tw:max-w-360" :value="parts.info.db ?? ''" :title="conn ? `${kindTitle(conn.kind)} · ${connWhere(conn)}` : 'Через какое подключение'" @change="setDb(($event.target as HTMLSelectElement).value)">
+      <select class="db tw:h-26 tw:min-w-0 tw:py-0 tw:px-6 tw:border tw:border-line-field tw:rounded-[4px] tw:bg-field tw:text-text tw:[font-style:inherit] tw:[font-variant:inherit] tw:[font-weight:inherit] tw:font-stretch-[inherit] tw:[line-height:inherit] tw:font-[inherit] tw:[&&]:text-[12.5px] tw:max-w-360" :value="parts.info.db ?? ''" :title="conn ? `${kindTitle(conn.kind)} · ${connWhere(conn)}` : 'Через какое подключение'" @change="setDb(($event.target as HTMLSelectElement).value)">
         <option v-if="!parts.info.db" value="" disabled>{{ dbConns.length ? 'подключение…' : 'нет подключений — ⚙ справа' }}</option>
         <option v-if="parts.info.db && !conn" :value="parts.info.db">{{ parts.info.db }} — нет здесь (⚙ — добавить)</option>
         <option v-for="c in dbConns" :key="c.id" :value="c.name">{{ c.name }} · {{ kindTitle(c.kind) }} · {{ connWhere(c) }}{{ c.prod ? ' · прод' : '' }}</option>
       </select>
-      <button class="ib tw:inline-grid tw:flex-none tw:place-items-center tw:w-26 tw:h-26 tw:p-0 tw:border tw:border-transparent tw:rounded-[6px] tw:bg-transparent tw:text-text-2 tw:hover:not-[&.on]:border-border-2 tw:[&.on]:border-border-2 tw:hover:not-[&.on]:bg-hover tw:[&.on]:bg-hover tw:hover:not-[&.on]:text-text tw:[&.on]:text-text tw:[&.on]:overflow-hidden tw:[&.on]:text-ellipsis" :class="{ on: conns }" title="Подключения: добавить, изменить, проверить" @mousedown.prevent @click="conns = !conns"><Icon name="settings" :size="14" /></button>
+      <button class="nb-edit ib tw:inline-grid tw:flex-none tw:place-items-center tw:w-26 tw:h-26 tw:p-0 tw:border tw:border-transparent tw:rounded-[6px] tw:bg-transparent tw:text-text-2 tw:hover:not-[&.on]:border-border-2 tw:[&.on]:border-border-2 tw:hover:not-[&.on]:bg-hover tw:[&.on]:bg-hover tw:hover:not-[&.on]:text-text tw:[&.on]:text-text tw:[&.on]:overflow-hidden tw:[&.on]:text-ellipsis" :class="{ on: conns }" title="Подключения: добавить, изменить, проверить" @mousedown.prevent @click="conns = !conns"><Icon name="settings" :size="14" /></button>
       <SqlLibrary :self="{ path, line }" @pick="take" />
-      <input class="title tw:h-26 tw:min-w-0 tw:py-0 tw:px-6 tw:border tw:border-border tw:rounded-[4px] tw:bg-field tw:text-text tw:[font-style:inherit] tw:[font-variant:inherit] tw:[font-weight:inherit] tw:font-stretch-[inherit] tw:[line-height:inherit] tw:font-[inherit] tw:[&&]:text-[12.5px] tw:flex-[1_1_200px]" :value="title" placeholder="Название запроса (для библиотеки)" spellcheck="false" title="Первая строка-комментарий запроса: так он называется в библиотеке" @change="setTitle(($event.target as HTMLInputElement).value)" />
+      <input class="title tw:h-26 tw:min-w-0 tw:py-0 tw:px-6 tw:border tw:border-line-field tw:rounded-[4px] tw:bg-field tw:text-text tw:[font-style:inherit] tw:[font-variant:inherit] tw:[font-weight:inherit] tw:font-stretch-[inherit] tw:[line-height:inherit] tw:font-[inherit] tw:[&&]:text-[12.5px] tw:flex-[1_1_200px]" :value="title" placeholder="Название запроса (для библиотеки)" spellcheck="false" title="Первая строка-комментарий запроса: так он называется в библиотеке" @change="setTitle(($event.target as HTMLInputElement).value)" />
     </div>
     <DbConnections v-if="conns" :current="parts.info.db" @pick="(n) => (setDb(n), (conns = false))" />
     <div class="bs-ed"><CodeArea v-model="body" lang="sql" :lang-ext="langExt" :run="() => go()" :min-height="60" placeholder="select … from … where id = {{ значение.из.заметки }}" /></div>
     <div class="bs-acts tw:flex tw:items-center tw:gap-8 tw:min-w-0 tw:whitespace-nowrap">
       <MenuButton label="План" icon="list" :disabled="run?.state === 'run'" title="План запроса: что делает сервер и где узкие места" :width="300" :items="planItems" />
       <MenuButton label="ER" icon="branch" :disabled="!conn || er.busy.value" title="ER-диаграмма: таблицы, колонки, ключи и связи — строится только по нажатию" :width="260" :items="erItems" />
-      <button class="pill tw:inline-flex tw:flex-none tw:items-center tw:gap-4 tw:h-24 tw:py-0 tw:px-10 tw:border tw:border-border-2 tw:rounded-[12px] tw:bg-transparent tw:text-text-2 tw:text-[12px] tw:hover:enabled:border-accent tw:hover:enabled:text-text tw:disabled:opacity-50 tw:hover:enabled:bg-hover" title="Отформатировать запрос (ключевые слова, отступы) — по правилам СУБД подключения" @click="format"><Icon name="code" :size="12" />Форматировать</button>
+      <button class="nb-edit pill tw:inline-flex tw:flex-none tw:items-center tw:gap-4 tw:h-24 tw:py-0 tw:px-10 tw:border tw:border-border-2 tw:rounded-[12px] tw:bg-transparent tw:text-text-2 tw:text-[12px] tw:hover:enabled:border-accent tw:hover:enabled:text-text tw:disabled:opacity-50 tw:hover:enabled:bg-hover" title="Отформатировать запрос (ключевые слова, отступы) — по правилам СУБД подключения" @click="format"><Icon name="code" :size="12" />Форматировать</button>
       <button v-if="conn" class="pill tw:inline-flex tw:flex-none tw:items-center tw:gap-4 tw:h-24 tw:py-0 tw:px-10 tw:border tw:border-border-2 tw:rounded-[12px] tw:bg-transparent tw:text-text-2 tw:text-[12px] tw:hover:enabled:border-accent tw:hover:enabled:text-text tw:disabled:opacity-50 tw:hover:enabled:bg-hover" :disabled="schemaBusy" :title="schemaErr ? `Схема не прочитана: ${schemaErr}` : 'Подсказки при наборе: схемы, таблицы, колонки (с типами). Прочитать схему заново'" @click="loadSchema(true)"><Icon name="refresh" :size="12" />{{ schemaBusy ? 'схема…' : schemaErr ? 'схема: ошибка' : `схема · ${tableCount}` }}</button>
       <span class="muted hint tw:text-muted tw:overflow-hidden tw:text-[11.5px] tw:text-ellipsis" :title="pub ? `Строки результата — в переменной {{${pub}}}: {{${pub}[0].поле}}` : ''">Ctrl+Enter — выполнить</span>
     </div>

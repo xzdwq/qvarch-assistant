@@ -1,5 +1,5 @@
 import { OutputCollector, type ShellValue } from '../../shared/shell/output'
-import { publishGathered } from './runStore'
+import { noteRun, pathOfRun, publishGathered } from './runStore'
 
 /** A growing value is published at most this often (ms): a log stream does not redraw the note on every line. */
 const LIVE_VALUE_MS = 300
@@ -16,6 +16,8 @@ export interface LiveValue {
  * watching, a template — sees the output grow without waiting for the run's end (a `docker logs -f` never ends).
  */
 export function liveValue(notePath: string, name: string, block: string, match?: { source: string; flags: string }): LiveValue {
+  // (the note may be renamed while the run goes: its value follows it)
+  const note = noteRun(notePath)
   const out = new OutputCollector(match)
   const t0 = Date.now()
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -25,7 +27,7 @@ export function liveValue(notePath: string, name: string, block: string, match?:
     timer = undefined
     if (over) return
     shown = true
-    publishGathered(notePath, name, out.snapshot(Date.now() - t0), 'shell', block, { running: true })
+    publishGathered(pathOfRun(note, notePath), name, out.snapshot(Date.now() - t0), 'shell', block, { running: true })
   }
   return {
     feed(stream, chunk) {
@@ -37,7 +39,7 @@ export function liveValue(notePath: string, name: string, block: string, match?:
       clearTimeout(timer)
       if (!shown || final) return
       const { running: _, ...rest } = out.snapshot(Date.now() - t0)
-      publishGathered(notePath, name, rest, 'shell', block, { partial: true })
+      publishGathered(pathOfRun(note, notePath), name, rest, 'shell', block, { partial: true })
     },
   }
 }

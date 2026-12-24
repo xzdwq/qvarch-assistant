@@ -17,8 +17,11 @@ export interface HttpExample {
   /** Headers of its own (a description's); the login comes apart. */
   headers?: Array<[string, string]>
 }
-/** A value of the query as one reads it (decoded), unless that would change its meaning (then as it was encoded). */
-const qv = (s: string) => (/[&#%\s=?]/.test(s) || s === '' ? encodeURIComponent(s) : s)
+/**
+ * A value of the query as one reads it (decoded), unless that would change its meaning (then as it was encoded: a bare
+ * + is a space to the server).
+ */
+const qv = (s: string) => (/[&#%\s=?+]/.test(s) || s === '' ? encodeURIComponent(s) : s)
 /** The request's text (the .http format): its line, the query a parameter a line, the headers, the body. */
 export function httpRequestText(x: HttpExample, auth: Array<[string, string]> = []): string {
   // the note's {{ values }} in it kept whole (an address taken apart would escape their braces)

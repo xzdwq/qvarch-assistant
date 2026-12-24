@@ -1,5 +1,7 @@
 import { computed, type Component, type Ref } from 'vue'
+import LoopLimits from '../blocks/loop/LoopLimits.vue'
 import type { BlockInfo } from '../domain/blockInfo'
+import { LOOP_MAX, type LoopInfo } from '../domain/loop'
 import { noteRun } from '@nb/engine'
 import { fieldPaths } from '@shared/notebook/hiddenFields'
 import HideSection from './HideSection.vue'
@@ -17,8 +19,15 @@ export interface HideSetting {
   /** The fields of its value now (its last result) — offered when picking. */
   fields(): string[]
 }
+/** A loop's limits: how its passes go (`serial` — always one by one, a browser scenario inside). */
+export interface LoopSetting {
+  info: LoopInfo
+  serial: boolean
+  set(patch: Partial<Pick<LoopInfo, 'parallel' | 'max' | 'pause'>>): void
+}
 /** The settings a block has (a block without one — no such section). */
 export interface BlockSettings {
+  loop?: LoopSetting
   hide?: HideSetting
 }
 export type BlockSettingKey = keyof BlockSettings
@@ -31,7 +40,10 @@ interface SettingSection<K extends BlockSettingKey> {
   isSet(s: NonNullable<BlockSettings[K]>): boolean
 }
 const section = <K extends BlockSettingKey>(s: SettingSection<K>) => s as unknown as SettingSection<BlockSettingKey>
-export const BLOCK_SETTING_SECTIONS: ReadonlyArray<SettingSection<BlockSettingKey>> = [section({ key: 'hide', title: 'Скрыть от ИИ', component: HideSection, isSet: (s) => !!s.hide })]
+export const BLOCK_SETTING_SECTIONS: ReadonlyArray<SettingSection<BlockSettingKey>> = [
+  section({ key: 'loop', title: 'Проходы цикла', component: LoopLimits, isSet: ({ info }) => info.parallel > 1 || info.max !== LOOP_MAX || !!info.pause }),
+  section({ key: 'hide', title: 'Скрыть от ИИ', component: HideSection, isSet: (s) => !!s.hide }),
+]
 
 type Fence = { info: Ref<BlockInfo>; patchInfo(p: Partial<BlockInfo>): void }
 /** A fenced block's `hide` read and written in its info line; its fields — from the value it published. */

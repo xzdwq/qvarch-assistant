@@ -51,7 +51,7 @@ const KEY_ACTIONS = new Map<string, () => void>([
 ])
 function onKey(e: KeyboardEvent): void {
   const action = KEY_ACTIONS.get(e.key)
-  if (!action) return
+  if (!action || field.value?.readOnly) return
   e.preventDefault()
   e.stopPropagation()
   action()
@@ -83,7 +83,7 @@ const remove = (i: number) => emit('set', props.value.filter((_, j) => j !== i))
       class="tw:flex-1 tw:min-w-80 tw:h-22 tw:p-0 tw:border-0 tw:bg-transparent tw:text-text tw:text-[12.5px] tw:outline-none"
       :placeholder="value.length ? '' : 'пусто'"
       title="Enter — добавить; выбор из списка — ссылка"
-      @focus="open = true"
+      @focus="open = !field?.readOnly"
       @input="((open = true), (current = -1))"
       @keydown="onKey"
       @paste="onPaste"

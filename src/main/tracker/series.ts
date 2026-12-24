@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto'
-import { readJsonFile, writeJsonAtomic } from '../fsAtomic'
+import { readJsonOrThrow, writeJsonAtomic } from '../fsAtomic'
 import { join } from 'node:path'
-import { shiftBy, type RepeatRule } from '../../shared/repeat'
+import { remindAfterEdit, shiftBy, type RepeatRule } from '../../shared/repeat'
 import { dayEnd, dayKey, firstFreeLane, pinLanes, putEntry, shiftDay } from '../../shared/timeline'
 import type { Entry } from '../../shared/types'
 import type { AppContext } from '../app/appContext'
-import { moveEntry, OUTLOOK_RO, removeEntry } from './dayEdits'
+import { OUTLOOK_RO, placeEntryAt, removeEntry } from './dayEdits'
 
 /**
  * Repeated series of blocks: copies every hour / day / week / year, edited and deleted together. A small index
@@ -19,28 +19,25 @@ export class Series {
     return join(this.app.store.root, 'series.json')
   }
   private read(): SeriesIndex {
-    return readJsonFile<SeriesIndex>(this.file) ?? {}
+    return readJsonOrThrow<SeriesIndex>(this.file) ?? {}
   }
   private write(ix: SeriesIndex): void {
     writeJsonAtomic(this.file, ix)
   }
-  /** The blocks of a series that still exist (a block moved to another day by hand is found there too). */
-  private items(sid: string): Array<{ day: string; e: Entry }> {
+  /** Where the blocks of a series that still exist are (a block moved to another day by hand is found there too). */
+  private items(sid: string): Array<{ day: string; id: string }> {
     const { store } = this.app
-    const out: Array<{ day: string; e: Entry }> = []
+    const has = (day: string, id: string) => store.day(day).entries.some((x) => x.id === id && x.series?.id === sid)
+    const out: Array<{ day: string; id: string }> = []
+    const lost = new Set<string>()
     for (const it of this.read()[sid] ?? []) {
-      let e = store.day(it.day).entries.find((x) => x.id === it.id)
-      let day = it.day
-      if (!e)
-        for (const dk of [shiftDay(it.day, -1), shiftDay(it.day, 1)]) {
-          e = store.day(dk).entries.find((x) => x.id === it.id)
-          if (e) {
-            day = dk
-            break
-          }
-        }
-      if (e?.series?.id === sid) out.push({ day, e })
+      const day = [it.day, shiftDay(it.day, -1), shiftDay(it.day, 1)].find((dk) => has(dk, it.id))
+      if (day) out.push({ day, id: it.id })
+      else lost.add(it.id)
     }
+    // moved further (its card's date): looked for in every day; deleted — nowhere
+    if (lost.size)
+      for (const day of store.listDays()) for (const e of store.peek(day)?.entries ?? []) if (lost.has(e.id) && e.series?.id === sid) out.push({ day, id: e.id })
     return out
   }
   /** Copies of a block (count in all, the block included) — a series; how many there are. */
@@ -70,6 +67,7 @@ export class Series {
         label: src.label,
         ...(src.description ? { description: src.description } : {}),
         ...(src.task ? { task: { ...src.task } } : {}),
+        ...(src.attrs ? { attrs: { ...src.attrs } } : {}),
         source: 'manual',
         // a reminder tied to the start goes with each copy; a set moment moves by the same step
         ...(src.remind ? { remind: src.remind.at !== undefined ? { at: shiftBy(src.remind.at, rule, k) } : { before: src.remind.before } } : {}),
@@ -86,31 +84,35 @@ export class Series {
     this.app.broadcast()
     return items.length
   }
-  /** One block's edit → every block of its series: the same time shift and length, text, kind, task, reminder. */
+  /** One block's edit → every block of its series: the same time shift and length, text, kind, task, attributes, reminder. */
   save(day: string, input: Entry): void {
     const { store } = this.app
     const old = store.day(day).entries.find((x) => x.id === input.id)
     if (!old?.series) throw new Error('Блок не из серии')
-    const delta = input.start - old.start
+    const oldStart = old.start
+    const delta = input.start - oldStart
     const dur = input.end - input.start
     const ix = this.read()
     const sid = old.series.id
     const moved: Array<{ day: string; id: string }> = []
+    // (saved once, at the end: a flush lets go of the days beyond the last few, and edits of theirs would be lost)
     for (const it of this.items(sid)) {
-      const e = it.e
+      const e = store.day(it.day).entries.find((x) => x.id === it.id)!
+      const start = e.start + delta
       e.kind = input.kind
       e.label = input.label.trim()
       if (input.description) e.description = input.description
       else delete e.description
       if (input.task) e.task = { ...input.task }
       else delete e.task
-      if (input.remind) e.remind = { before: input.remind.before, at: input.remind.at !== undefined ? input.remind.at - old.start + e.start : undefined }
+      if (input.attrs) e.attrs = { ...input.attrs }
+      else delete e.attrs
+      if (input.remind) e.remind = remindAfterEdit({ before: input.remind.before, at: input.remind.at !== undefined ? input.remind.at - oldStart + e.start : undefined }, start, e.remind, Date.now())
       else delete e.remind
       store.markDirty(it.day)
-      const start = e.start + delta
       const to = dayKey(start)
       const end = Math.min(dayEnd(to), start + dur)
-      if (start !== e.start || end !== e.end) moveEntry(this.app, it.day, to, e.id, start, end)
+      if (start !== e.start || end !== e.end) placeEntryAt(this.app, it.day, to, e.id, start, end)
       moved.push({ day: to, id: e.id })
     }
     ix[sid] = moved
@@ -122,7 +124,7 @@ export class Series {
   remove(day: string, id: string): void {
     const e = this.app.store.day(day).entries.find((x) => x.id === id)
     if (!e?.series) return removeEntry(this.app, day, id)
-    for (const it of this.items(e.series.id)) removeEntry(this.app, it.day, it.e.id)
+    for (const it of this.items(e.series.id)) removeEntry(this.app, it.day, it.id)
     this.app.store.flush()
     this.app.broadcast()
   }

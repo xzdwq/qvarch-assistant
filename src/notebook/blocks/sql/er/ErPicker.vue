@@ -58,7 +58,7 @@ const BTN = 'tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:h-
         <input type="checkbox" :checked="on.has(erKey(t))" @change="toggle(erKey(t))" />
         <span v-if="colorOf(t.schema)" class="tw:flex-none tw:font-data tw:text-[11px]" :style="{ color: colorOf(t.schema) }">{{ t.schema }}.</span>
         <span class="tw:min-w-0 tw:truncate tw:font-data tw:text-[12px]">{{ colorOf(t.schema) ? t.name : erLabel(t, schema.defaultSchema) }}</span>
-        <span v-if="t.view" class="tw:flex-none tw:px-4 tw:rounded-r1 tw:bg-white/8 tw:text-muted tw:text-[10px]">view</span>
+        <span v-if="t.view" class="tw:flex-none tw:px-4 tw:rounded-r1 tw:bg-wash/8 tw:text-muted tw:text-[10px]">view</span>
         <span class="tw:flex-none tw:text-dim tw:text-[10.5px]">{{ t.columns.length }} кол.</span>
       </label>
       <p v-if="!found.length" class="tw:m-0 tw:text-muted tw:text-[12px]">Нет таких таблиц</p>

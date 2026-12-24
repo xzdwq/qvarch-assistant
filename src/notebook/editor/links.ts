@@ -4,28 +4,34 @@ import { filterByTag } from '@nb/workspace/tagFilter'
 import { editorHost } from './editorHost'
 import { WIKI_LINK } from './livePreview'
 import { opensLink } from './linkClick'
+import { isReading } from './readingMode'
 
 /**
  * Clicks on what is rendered (linkClick: a plain click — the caret, to edit): Ctrl+click or the wheel's opens a link
- * in the app's browser, [[a note]] — the note; Ctrl+click on a #tag filters the tree by it, on a raw [[link]] opens it.
+ * in the app's browser, [[a note]] — the note (the reading mode — a plain click does); Ctrl+click on a #tag filters the tree by it, on a raw [[link]] opens it.
  */
+/** The drawn link pressed opened (none there — false). */
+function openDrawn(e: MouseEvent, v: EditorView): boolean {
+  const el = e.target as HTMLElement
+  const url = el.closest<HTMLElement>('.cm-lp-link')?.dataset.url
+  const wiki = el.closest<HTMLElement>('.cm-wiki')?.dataset.wiki
+  if (!url && !wiki) return false
+  e.preventDefault()
+  if (url) openUrl(url, true)
+  else v.state.facet(editorHost).openWiki(wiki!)
+  return true
+}
+
 export const linkClicks = EditorView.domEventHandlers({
+  // the reading mode: a plain click opens (not one that ends choosing a text)
+  click(e, v) {
+    return isReading(v) && !opensLink(e) && !!getSelection()?.isCollapsed && openDrawn(e, v)
+  },
   mousedown(e, v) {
     if (e.button === 2 || !opensLink(e)) return false
+    if (openDrawn(e, v)) return true
     const el = e.target as HTMLElement
-    const url = el.closest<HTMLElement>('.cm-lp-link')?.dataset.url
-    if (url) {
-      e.preventDefault()
-      openUrl(url, true)
-      return true
-    }
     const host = v.state.facet(editorHost)
-    const wiki = el.closest<HTMLElement>('.cm-wiki')?.dataset.wiki
-    if (wiki) {
-      e.preventDefault()
-      host.openWiki(wiki)
-      return true
-    }
     // Ctrl+click on a #tag: the tree shows the notes of the tag
     const tag = el.closest<HTMLElement>('.cm-tag')?.dataset.tag
     if (tag) {

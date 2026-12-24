@@ -5,6 +5,7 @@
  * head and messages, answered right here. A comment — «В заметке» opens its note at its place.
  */
 import FoldHead from '../../ui/FoldHead.vue'
+import { provideNotNoteText } from '../../ui/blockReadonly'
 import { useBlockFold } from '../../ui/blockFold'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useDraft } from '@renderer/lib/drafts'
@@ -22,6 +23,7 @@ import { openComment } from '@nb/workspace/noteComments'
 import { pathOfShared } from '@nb/workspace/sharedAttachments'
 
 const props = defineProps<{ src: string; onChange?: (src: string) => void }>()
+provideNotNoteText()
 /** Folded to its head (the host's fold, kept per block): the chevron at the head's start. */
 const fold = useBlockFold()
 /** The feed's height in lines: as the block keeps it; while its edge is dragged — as dragged. */
@@ -76,7 +78,7 @@ async function toNote(r: ChatRoom): Promise<void> {
 </script>
 
 <template>
-  <div class="tw:flex tw:flex-col">
+  <div class="nb-live tw:flex tw:flex-col">
     <template v-if="!fold || fold.open">
     <div class="tw:flex tw:border tw:border-border tw:rounded-[18px] tw:bg-panel tw:overflow-hidden" :style="{ height: `${rows * ROW_PX}px` }">
       <aside class="tw:flex tw:flex-col tw:flex-none tw:w-270 tw:border-r tw:border-r-border">
@@ -101,7 +103,7 @@ async function toNote(r: ChatRoom): Promise<void> {
                 <Icon v-if="row.kind !== 'main'" :name="row.kind" :size="11" class="tw:flex-none tw:text-muted" />
                 <b class="tw:flex-1 tw:min-w-0 tw:truncate tw:text-text tw:text-[13px] tw:font-medium" :class="{ 'tw:italic': isComment(row.room) }">{{ row.room.title }}</b>
                 <Icon v-if="muted(row.room)" name="bellOff" :size="11" class="tw:text-dim" />
-                <b v-if="unreadOf(row.room)" class="tw:min-w-18 tw:h-18 tw:px-5 tw:rounded-[9px] tw:bg-accent tw:text-white tw:text-[11px] tw:leading-18 tw:text-center">{{ unreadOf(row.room) }}</b>
+                <b v-if="unreadOf(row.room)" class="tw:min-w-18 tw:h-18 tw:px-5 tw:rounded-[9px] tw:bg-accent tw:text-on-accent-btn tw:text-[11px] tw:leading-18 tw:text-center">{{ unreadOf(row.room) }}</b>
               </span>
               <span class="tw:truncate tw:text-muted tw:text-[12px]">{{ snippet(row.room) }}</span>
             </button>

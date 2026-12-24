@@ -248,7 +248,7 @@ const syncedText = computed(() => (jira.value.syncedAt ? clockText(jira.value.sy
 <template>
   <div ref="listEl" class="tasks tw:pt-12 tw:pr-14 tw:pb-16 tw:pl-14 tw:overflow-auto tw:flex tw:flex-col tw:gap-14" @scroll.passive="onScroll">
     <div class="topbar tw:flex tw:items-center tw:gap-10 tw:flex-wrap">
-      <input v-model="q" class="search tw:w-260 tw:py-5 tw:px-9 tw:rounded-[4px] tw:border tw:border-border tw:bg-field tw:text-text tw:[font-style:inherit] tw:[font-variant:inherit] tw:[font-weight:inherit] tw:font-stretch-[inherit] tw:[line-height:inherit] tw:font-[inherit] tw:[&&]:text-[13px]" placeholder="Поиск по задачам" spellcheck="false" />
+      <input v-model="q" class="search tw:w-260 tw:py-5 tw:px-9 tw:rounded-[4px] tw:border tw:border-line-field tw:bg-field tw:text-text tw:[font-style:inherit] tw:[font-variant:inherit] tw:[font-weight:inherit] tw:font-stretch-[inherit] tw:[line-height:inherit] tw:font-[inherit] tw:[&&]:text-[13px]" placeholder="Поиск по задачам" spellcheck="false" />
       <template v-if="jira.connected">
         <FilterMenu v-model="fStatus" label="Статус" icon="layers" :options="statusOpts" />
         <FilterMenu v-model="fAssignee" label="Исполнитель" icon="users" :options="ASSIGNEE" />
@@ -260,7 +260,7 @@ const syncedText = computed(() => (jira.value.syncedAt ? clockText(jira.value.sy
         <button class="ico tw:inline-flex tw:items-center tw:gap-5 tw:py-5 tw:px-7 tw:[&.on]:text-accent-fg" :class="{ on: tree }" :title="tree ? 'Дерево: задачи под историями, эпиками и выше · нажмите — списком' : 'Списком · нажмите — деревом (по родителям: solution → эпик → история → задача)'" @click="toggleView"><Icon :name="tree ? 'branch' : 'list'" :size="14" /></button>
         <TaskFieldsMenu v-model="cols" />
         <span class="sortbox tw:inline-flex tw:items-center tw:gap-2">
-          <select class="tw:h-28 tw:py-0 tw:px-6 tw:border tw:border-border tw:rounded-[4px] tw:bg-field tw:text-text tw:[font-style:inherit] tw:[font-variant:inherit] tw:[font-weight:inherit] tw:font-stretch-[inherit] tw:[line-height:inherit] tw:font-[inherit] tw:[&&]:text-[12.5px]" v-model="query.sort" title="Сортировка (внутри проекта)">
+          <select class="tw:h-28 tw:py-0 tw:px-6 tw:border tw:border-line-field tw:rounded-[4px] tw:bg-field tw:text-text tw:[font-style:inherit] tw:[font-variant:inherit] tw:[font-weight:inherit] tw:font-stretch-[inherit] tw:[line-height:inherit] tw:font-[inherit] tw:[&&]:text-[12.5px]" v-model="query.sort" title="Сортировка (внутри проекта)">
             <option v-for="o in SORTS" :key="o.id" :value="o.id">{{ o.label }}</option>
           </select>
           <button class="ico tw:[.seg_&]:border-0 tw:[.seg_&]:rounded-none tw:[.seg_&]:bg-transparent tw:[.seg_&]:py-5 tw:[.seg_&]:px-12 tw:[.seg_&]:text-[12px] tw:[.seg_&]:text-muted tw:inline-flex tw:py-5 tw:px-7" :title="query.desc !== false ? 'По убыванию · нажмите — по возрастанию' : 'По возрастанию · нажмите — по убыванию'" @click="query.desc = query.desc === false"><Icon :name="query.desc !== false ? 'sortDesc' : 'sortAsc'" :size="14" /></button>

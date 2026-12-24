@@ -51,7 +51,7 @@ export function httpTools(c: ToolCtx): McpTool[] {
           url: { type: 'string' },
           params: kvSchema,
           headers: kvSchema,
-          body: { description: 'JSON или текст' },
+          body: { description: 'JSON или текст. В JSON значение {{переменной}} внутри строки ("{{x}}", "id-{{x}}") экранируется само — вручную не экранируй; вне кавычек подставляется как есть (число, объект, массив)' },
           bodyMode: { type: 'string', enum: [...HTTP_BODY_MODES] },
           auth: { type: 'object', properties: { type: { type: 'string', enum: [...HTTP_AUTH_TYPES] }, token: { type: 'string' }, user: { type: 'string' }, pass: { type: 'string' } } },
         },

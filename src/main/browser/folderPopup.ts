@@ -2,6 +2,8 @@ import { Menu, screen, type BrowserWindow, type MenuItemConstructorOptions } fro
 import type { Bookmark, BrowserEmit } from '../../shared/browser'
 import { folderItemMenu, folderPopupBounds, nativeFolderMenu, screenToPage, type FolderAnchor, type FolderMenuPick, type NativeFolderEntry } from '../../shared/browser/bookmarkMenu'
 import { findBookmark, moveBookmark, type BookmarkPlace } from '../../shared/browser/bookmarkTree'
+import { windowLook } from '../../shared/theme'
+import type { PublicSettings } from '../../shared/types'
 import { emit } from '../ipc/router'
 import { createFolderPopupWindow } from '../windows'
 
@@ -42,6 +44,7 @@ export class FolderPopup {
   private seq = 0
   /** An item's right-click menu is open (the popup keeps it: its blur then is not a click elsewhere). */
   private menuOpen = false
+  private ground = windowLook(undefined, true).bg
 
   constructor(
     private readonly mainDir: string,
@@ -49,6 +52,17 @@ export class FolderPopup {
     private readonly tree: { get: () => Bookmark[]; set: (list: Bookmark[]) => void },
     private readonly emit: BrowserEmit,
   ) {}
+
+  /** The settings changed: told to the page, kept loaded between folders (its theme follows them). */
+  settingsChanged(s: PublicSettings): void {
+    if (this.win && !this.win.isDestroyed()) emit(this.win.webContents, 'onSettings', s)
+  }
+
+  /** The window's ground (the user's theme changed): what shows before its page paints. */
+  setGround(bg: string): void {
+    this.ground = bg
+    if (this.win && !this.win.isDestroyed()) this.win.setBackgroundColor(bg)
+  }
 
   /** The window made and its page loaded, ahead of the first folder. */
   prepare(): void {
@@ -195,7 +209,7 @@ export class FolderPopup {
     if (this.win && !this.win.isDestroyed()) return this.win
     const parent = this.main()
     if (!parent || parent.isDestroyed()) return undefined
-    const win = createFolderPopupWindow(this.mainDir, parent)
+    const win = createFolderPopupWindow(this.mainDir, parent, this.ground)
     this.loaded = new Promise((res) => win.webContents.once('did-finish-load', () => res()))
     // a click anywhere else (the main window, another app): closed
     win.on('blur', () => !this.menuOpen && this.showing && !this.showing.native && this.close())

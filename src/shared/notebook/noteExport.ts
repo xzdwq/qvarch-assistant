@@ -1,5 +1,6 @@
 import { escapeHtml } from '../html'
-import { IMAGE_EMBED, AUDIO_EMBED } from '../vault'
+import { imageEmbedOf, type ImageEmbed } from '../mediaEmbed'
+import { AUDIO_EMBED } from '../vault'
 import { embedText, frontRange, MARK_LINE, noteEmbedOf } from './noteEmbed'
 import { propsOf, propText } from './noteProps'
 
@@ -36,6 +37,13 @@ function propsTable(text: string): string[] {
 /** `[[note|words]]` → words, `[[note#place]]` → note › place (outside code). */
 const linkWords = (line: string) => line.replace(/(?<!!)\[\[([^\]\n|]+)(?:\|([^\]\n]+))?\]\]/g, (_, t: string, words?: string) => words?.trim() || t.replace('#', ' › ').trim())
 
+/** A picture inside the file; one shown at a width — by a tag (Markdown has no width), apart from the text around it. */
+function pictureLines({ rel, width }: ImageEmbed, src: ExportSource): string[] {
+  const data = src.image(rel)
+  if (!data) return [`*(нет картинки ${rel})*`]
+  return width ? ['', `<img src="${data}" alt="" width="${width}">`, ''] : [`![](${data})`]
+}
+
 /** The note's Markdown as exported. */
 export function exportMarkdown(text: string, src: ExportSource, depth = 0): string {
   const front = frontRange(text)
@@ -49,10 +57,10 @@ export function exportMarkdown(text: string, src: ExportSource, depth = 0): stri
       out.push(line)
       continue
     }
-    const img = IMAGE_EMBED.exec(line.trim())
+    const img = imageEmbedOf(line)
     const audio = AUDIO_EMBED.exec(line.trim())
     const embed = noteEmbedOf(line)
-    if (img) out.push(src.image(img[1]) ? `![](${src.image(img[1])})` : `*(нет картинки ${img[1]})*`)
+    if (img) out.push(...pictureLines(img, src))
     else if (audio) out.push(`*(аудиозапись ${audio[1].split('/').pop()})*`)
     else if (embed) {
       const other = src.noteText(embed.note)

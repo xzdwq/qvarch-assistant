@@ -1,4 +1,4 @@
-import { inject, provide, ref, type InjectionKey } from 'vue'
+import { inject, provide, type InjectionKey } from 'vue'
 import { useTermAlerts } from '../../lib/terminal'
 import { usePresetEditor } from './usePresetEditor'
 import { usePresetRunner } from './usePresetRunner'
@@ -24,9 +24,7 @@ function createTermView() {
   const sessions = useSessionEditor()
   const editor = useSftpEditor()
   const files = useSftpPanels(shells, editor)
-  /** The guide dialog open. */
-  const helpOpen = ref(false)
-  return { prefs, alerts, watchError, config, shells, runner, presets, vars, watches, sessions, files, editor, helpOpen }
+  return { prefs, alerts, watchError, config, shells, runner, presets, vars, watches, sessions, files, editor }
 }
 export type TermView = ReturnType<typeof createTermView>
 const TERM_VIEW: InjectionKey<TermView> = Symbol('termView')

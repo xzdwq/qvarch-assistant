@@ -95,16 +95,16 @@
   white-space: nowrap;
 }
 .mde-pick .pk-st.done {
-  background: rgba(148, 163, 184, 0.14);
+  background: var(--status-done);
   color: var(--text-2);
 }
 .mde-pick .pk-st.now {
-  background: rgba(0, 230, 118, 0.16);
+  background: var(--status-now);
   color: var(--up-fg);
 }
 .mde-pick .pk-st.ahead {
-  background: rgba(56, 189, 248, 0.15);
-  color: var(--info-fg, #7dd3fc);
+  background: var(--status-ahead);
+  color: var(--info-fg);
 }
 .mde-pick.narrow {
   width: auto;

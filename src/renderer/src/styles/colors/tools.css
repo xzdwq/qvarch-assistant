@@ -48,6 +48,17 @@
   --sign-ink-2: #1d3fa8;
   --sign-ink-3: #b91c1c;
 
+  /* on the paper (a signature's, a PDF's): a hint in it, a tool's icon, the line between tools, a field's edge */
+  --page-hint: var(--text-2);
+  --page-tool: var(--border-3);
+  --page-line: var(--text);
+  --page-field-line: var(--text-2);
+  /* a small button over a drawing (a saved signature's, the minimap's), on `veil-dark`: its icon, its hover */
+  --over-drawing-fg: var(--text-hi);
+  --over-drawing-hover: var(--hover);
+  /* under a tool's dialog (the signature pad, the PDF conversion) */
+  --tool-scrim: color-mix(in oklab, var(--bg) 55%, transparent);
+
   /* regular expressions: the matches (two alternating), the groups (by number, cycling) */
   --regex-match-a: rgba(56, 189, 248, 0.22);
   --regex-match-a-line: rgba(56, 189, 248, 0.8);
@@ -62,4 +73,26 @@
   --jwt-header: #ff7b72;
   --jwt-payload: #d2a8ff;
   --jwt-signature: #18e0ff;
+}
+
+/* the light scheme (--board-*, --sign-ink-* are kept in the user's drawings and go by the paper: the same in both) */
+:root[data-scheme='light'] {
+  --page-hint: var(--dim);
+  --page-tool: var(--muted);
+  --page-line: var(--border-2);
+  --page-field-line: var(--line-control);
+  --over-drawing-fg: #ffffff;
+  --over-drawing-hover: #344155;
+  --tool-scrim: var(--scrim);
+  --regex-match-a: rgb(56 189 248 / 0.3);
+  --regex-match-a-line: rgb(3 105 161 / 0.8);
+  --regex-match-b: rgb(250 204 21 / 0.35);
+  --regex-match-b-line: rgb(161 98 7 / 0.8);
+  --regex-group-1: #376849;
+  --regex-group-2: #7c5168;
+  --regex-group-3: #61597f;
+  --regex-group-4: #795734;
+  --jwt-header: #964540;
+  --jwt-payload: #6b5584;
+  --jwt-signature: #066878;
 }

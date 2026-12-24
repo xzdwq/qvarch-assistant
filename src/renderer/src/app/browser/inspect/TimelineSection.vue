@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { ms } from '@shared/browser/inspect/inspectReport'
 import { kb } from '@shared/browser/inspect/siteFacts'
 import { rangeBusy, rangeHosts } from '@shared/browser/inspect/timeline'
@@ -12,7 +12,7 @@ import TimelineView from './TimelineView.vue'
  * the span went on (scripts, rendering, the rest, idle) and the domains — their scripts' time on the main thread and
  * their bytes (the site's own marked), as DevTools' summary of a recording.
  */
-const props = defineProps<{ groups: ActionGroup[]; monitor: MonitorSample[]; pageUrl: string }>()
+const props = defineProps<{ tabId: string; groups: ActionGroup[]; monitor: MonitorSample[]; pageUrl: string }>()
 const SPANS = [
   { id: '10', label: '10 с', ms: 10_000 },
   { id: '30', label: '30 с', ms: 30_000 },
@@ -20,7 +20,13 @@ const SPANS = [
   { id: 'all', label: 'всё', ms: 0 },
 ] as const
 const spanId = ref<string>('30')
-const zoom = ref<ActionGroup>()
+/** The act picked — its id: the group itself comes anew with each news of it (gone with its tab, or cleared — none). */
+const zoomId = ref<string>()
+const zoom = computed(() => props.groups.find((g) => g.id === zoomId.value))
+watch(
+  () => props.tabId,
+  () => (zoomId.value = undefined),
+)
 /** The newest moment the data knows (the span ends there — still while nothing happens). */
 const latest = computed(() => Math.max(0, ...props.groups.map((g) => g.end), ...props.monitor.map((s) => s.at)))
 const earliest = computed(() => Math.min(...props.groups.map((g) => g.at), ...props.monitor.map((s) => s.at - 1000), latest.value))
@@ -42,20 +48,20 @@ const BUSY = computed(() => [
   { name: 'Прочее (система, сборка мусора)', v: busy.value.other, color: 'var(--viz-rest)' },
   { name: 'Простой', v: busy.value.idle, color: 'var(--panel-3)' },
 ])
-const CHIP = 'tw:h-22 tw:px-8 tw:border-0 tw:rounded-r2 tw:text-[11px] tw:bg-transparent tw:text-muted tw:hover:bg-white/7 tw:[&.on]:bg-accent/18 tw:[&.on]:text-text-hi'
+const CHIP = 'tw:h-22 tw:px-8 tw:border-0 tw:rounded-r2 tw:text-[11px] tw:bg-transparent tw:text-muted tw:hover:bg-wash/7 tw:[&.on]:bg-accent/18 tw:[&.on]:text-text-hi'
 </script>
 
 <template>
   <InspectSection id="timeline" title="Хронология" :note="zoom ? zoom.label : `${ms(range.to - range.from)}`">
     <template #tools>
-      <button v-if="zoom" :class="CHIP" title="Вернуться к периоду" @click="zoom = undefined">← назад</button>
+      <button v-if="zoom" :class="CHIP" title="Вернуться к периоду" @click="zoomId = undefined">← назад</button>
       <template v-else>
         <button v-for="s in SPANS" :key="s.id" :class="[CHIP, { on: spanId === s.id }]" @click="spanId = s.id">{{ s.label }}</button>
       </template>
     </template>
     <div class="tw:flex tw:flex-col tw:gap-10 tw:px-10 tw:py-8 tw:min-w-0">
       <p v-if="!groups.length && monitor.length < 2" class="tw:m-0 tw:text-[12px] tw:text-muted">Пока пусто — действуйте на странице.</p>
-      <TimelineView v-else :groups="groups" :monitor="monitor" :from="range.from" :to="range.to" @zoom="(g) => (zoom = g)" />
+      <TimelineView v-else :groups="groups" :monitor="monitor" :from="range.from" :to="range.to" @zoom="(g) => (zoomId = g.id)" />
       <!-- what the span went on -->
       <div v-if="busy.total" class="tw:flex tw:flex-col tw:gap-4">
         <span class="tw:text-[11.5px] tw:text-text-2">Главный поток за {{ ms(busy.total) }}</span>

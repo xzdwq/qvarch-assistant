@@ -4,6 +4,7 @@ import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, typ
 import { blockSpec } from '@nb/blocks/specs'
 import type { BlockKind } from '@nb/domain/blockSpec'
 import { blockLabel } from '@nb/domain/blockLabel'
+import { BLOCK_READONLY } from '../../ui/blockReadonly'
 import NoteBlockHost from '../../ui/NoteBlockHost.vue'
 import { editorHost } from '../editorHost'
 import { setLoopBand } from '../loopBands'
@@ -91,6 +92,7 @@ class ComponentWidget extends WidgetType {
       onDropAudio: (rel: string) => host.dropAudio(rel),
     })
     const app = createApp({ render: () => h(NoteBlockHost, hp) })
+    app.provide(BLOCK_READONLY, host.readonly)
     app.mount(dom)
     // a component grows (a row added, a picture drawn): the editor measures again
     const ro = new ResizeObserver(() => view.requestMeasure())

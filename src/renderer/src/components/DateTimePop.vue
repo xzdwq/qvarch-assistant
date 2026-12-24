@@ -65,7 +65,7 @@ const customOk = computed(() => !!custom.value.trim() && isDateFormat(custom.val
     <CalendarPanel :model-value="value?.day" @pick="pickDay" />
     <div class="tw:flex tw:items-center tw:gap-8 tw:h-28 tw:mt-6">
       <label class="tw:inline-flex tw:items-center tw:gap-6 tw:text-text-2 tw:cursor-pointer"><input type="checkbox" :checked="timeOn" @change="setTime(($event.target as HTMLInputElement).checked)" />Время</label>
-      <input v-if="timeOn" v-model="time" class="tw:w-64 tw:h-24 tw:px-6 tw:border tw:border-border-2 tw:rounded-r2 tw:bg-field tw:font-data tw:text-[12px] tw:text-text tw:outline-none tw:focus:border-accent-line tw:[&.bad]:border-down/60" :class="{ bad: !okTime }" placeholder="ЧЧ:ММ" @mousedown.stop @keydown.enter.prevent="commitTime" @blur="commitTime" />
+      <input v-if="timeOn" v-model="time" class="tw:w-64 tw:h-24 tw:px-6 tw:border tw:border-line-control tw:rounded-r2 tw:bg-field tw:font-data tw:text-[12px] tw:text-text tw:outline-none tw:focus:border-accent-line tw:[&.bad]:border-down/60" :class="{ bad: !okTime }" placeholder="ЧЧ:ММ" @mousedown.stop @keydown.enter.prevent="commitTime" @blur="commitTime" />
     </div>
     <template v-if="formats">
       <div class="tw:mt-6 tw:pt-6 tw:border-t tw:border-t-border tw:text-muted tw:text-[11px]">Формат</div>
@@ -75,7 +75,7 @@ const customOk = computed(() => !!custom.value.trim() && isDateFormat(custom.val
         </button>
       </div>
       <div class="tw:flex tw:items-center tw:gap-6 tw:mt-4">
-        <input v-model="custom" class="tw:flex-1 tw:min-w-0 tw:h-24 tw:px-6 tw:border tw:border-border-2 tw:rounded-r2 tw:bg-field tw:font-data tw:text-[12px] tw:text-text tw:outline-none tw:focus:border-accent-line" placeholder="свой: dd MMMM yyyy" title="dd, d — день; MM, M, MMMM — месяц; yyyy, yy — год; dddd — день недели; HH:mm — время" @mousedown.stop @keydown.enter.prevent="customOk && setFormat(custom.trim())" />
+        <input v-model="custom" class="tw:flex-1 tw:min-w-0 tw:h-24 tw:px-6 tw:border tw:border-line-control tw:rounded-r2 tw:bg-field tw:font-data tw:text-[12px] tw:text-text tw:outline-none tw:focus:border-accent-line" placeholder="свой: dd MMMM yyyy" title="dd, d — день; MM, M, MMMM — месяц; yyyy, yy — год; dddd — день недели; HH:mm — время" @mousedown.stop @keydown.enter.prevent="customOk && setFormat(custom.trim())" />
         <button type="button" class="tw:h-24 tw:px-8 tw:border-0 tw:rounded-r2 tw:bg-accent/18 tw:text-accent-fg tw:text-[12px] tw:disabled:opacity-40" :disabled="!customOk" @click="setFormat(custom.trim())">OK</button>
       </div>
       <div v-if="customOk" class="tw:mt-2 tw:px-2 tw:text-muted tw:text-[11px] tw:truncate">{{ sample(custom.trim()) }}</div>

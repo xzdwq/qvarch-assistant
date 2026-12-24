@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { remindAt } from '../../shared/repeat'
+import { remindAfterEdit } from '../../shared/repeat'
 import { firstFreeLane, pinLanes, placeEntry, putEntry } from '../../shared/timeline'
 import type { Entry } from '../../shared/types'
 import type { AppContext } from '../app/appContext'
@@ -23,7 +23,7 @@ export function saveEntry(app: AppContext, day: string, input: Omit<Entry, 'id'>
   if (entry.created === undefined) delete entry.created
   if (!entry.aiDraft) delete entry.aiDraft
   if (!entry.remind) delete entry.remind
-  else if (prev?.remind && remindAt(prev.remind, prev.start) !== remindAt(entry.remind, entry.start)) entry.remind = { ...entry.remind, fired: false }
+  else entry.remind = remindAfterEdit(entry.remind, entry.start, prev?.remind, Date.now())
   // a new block dropped over existing ones goes to the first free lane; existing blocks keep theirs
   if (opts?.overlap && !prev && entry.lane === undefined) entry.lane = firstFreeLane(d.entries, entry.start, entry.end, entry.id)
   // with overlaps the resulting layout is frozen into every block's lane — it stays exactly as shown
@@ -36,9 +36,17 @@ export function saveEntry(app: AppContext, day: string, input: Omit<Entry, 'id'>
 /** A block as the person saves it from the window: an AI draft is theirs now (the AI no longer changes it). */
 export const savedByPerson = <T extends { aiDraft?: true }>(input: T): T => ({ ...input, aiDraft: undefined })
 
+/** A block at its new time: its reminder goes with it (see remindAfterEdit). */
+const movedTo = (e: Entry, start: number, end: number): Entry => ({ ...e, start, end, ...(e.remind ? { remind: remindAfterEdit(e.remind, start, undefined, Date.now()) } : {}) })
+
 /** A block moved to [start, end] — on the same day, or from `from` to `to` (the task calendar). */
 export function moveEntry(app: AppContext, from: string, to: string, id: string, start: number, end: number): void {
-  const { store } = app
+  placeEntryAt(app, from, to, id, start, end)
+  app.store.flush()
+  app.broadcast()
+}
+/** The same for one of many: the caller saves and tells the windows (a flush in between would let go of the days held). */
+export function placeEntryAt({ store }: AppContext, from: string, to: string, id: string, start: number, end: number): void {
   if (!(end > start)) throw new Error('Конец должен быть позже начала')
   const a = store.day(from)
   const e = a.entries.find((x) => x.id === id)
@@ -47,18 +55,15 @@ export function moveEntry(app: AppContext, from: string, to: string, id: string,
   // (moved by the person: an AI draft is theirs now)
   delete e.aiDraft
   if (from === to) {
-    a.entries = pinLanes(putEntry(a.entries, { ...e, start, end }), id)
+    a.entries = pinLanes(putEntry(a.entries, movedTo(e, start, end)), id)
     store.markDirty(from)
   } else {
     const b = store.day(to)
     a.entries = a.entries.filter((x) => x.id !== id)
-    const moved = { ...e, start, end, lane: undefined }
-    b.entries = pinLanes(putEntry(b.entries, { ...moved, lane: firstFreeLane(b.entries, start, end, id) }), id)
+    b.entries = pinLanes(putEntry(b.entries, { ...movedTo(e, start, end), lane: firstFreeLane(b.entries, start, end, id) }), id)
     store.markDirty(from)
     store.markDirty(to)
   }
-  store.flush()
-  app.broadcast()
 }
 /** A block deleted (the caller saves and tells the windows). */
 export function removeEntry(app: AppContext, day: string, id: string): void {
@@ -77,7 +82,7 @@ export function deleteEntry(app: AppContext, day: string, id: string): void {
 export function putEntries(app: AppContext, day: string, list: Entry[]): void {
   const d = app.store.day(day)
   if (list.some((e) => d.entries.find((x) => x.id === e.id)?.outlook)) throw new Error(OUTLOOK_RO)
-  d.entries = pinLanes(list.reduce(putEntry, d.entries))
+  d.entries = pinLanes(list.map((e) => movedTo(e, e.start, e.end)).reduce(putEntry, d.entries))
   app.store.markDirty(day)
   app.store.flush()
   app.broadcast()

@@ -40,7 +40,7 @@ const shown = computed(() => {
 <template>
   <InspectSection id="log" title="Журнал" :note="`действий ${acts}${own ? ` · фон ${own}` : ''}`">
     <template #tools>
-      <button class="tw:flex-none tw:inline-flex tw:items-center tw:h-22 tw:px-6 tw:border-0 tw:rounded-r2 tw:text-[11px] tw:whitespace-nowrap tw:bg-transparent tw:text-muted tw:hover:bg-white/7 tw:[&.on]:bg-accent/18 tw:[&.on]:text-text-hi" :class="{ on: showOwn }" title="Группы без действия пользователя: опрос сервера, таймеры, фоновые запросы" @click="showOwn = !showOwn">фон</button>
+      <button class="tw:flex-none tw:inline-flex tw:items-center tw:h-22 tw:px-6 tw:border-0 tw:rounded-r2 tw:text-[11px] tw:whitespace-nowrap tw:bg-transparent tw:text-muted tw:hover:bg-wash/7 tw:[&.on]:bg-accent/18 tw:[&.on]:text-text-hi" :class="{ on: showOwn }" title="Группы без действия пользователя: опрос сервера, таймеры, фоновые запросы" @click="showOwn = !showOwn">фон</button>
     </template>
     <div class="tw:flex tw:flex-col tw:gap-6 tw:px-10 tw:py-6 tw:border-b tw:border-b-border">
       <input v-model="q" class="tw:w-full tw:h-24 tw:text-[12px]" placeholder="Фильтр: кнопка, адрес, ошибка" spellcheck="false" />
@@ -51,6 +51,7 @@ const shown = computed(() => {
       </div>
     </div>
     <p v-if="!shown.length" class="tw:m-0 tw:p-14 tw:text-[12px] tw:text-muted">Действий пока нет — кликните на странице, введите текст, перейдите по ссылке.</p>
-    <InspectGroup v-for="g in shown" :key="g.id" :tab-id="tabId" :group="g" :only="only" />
+    <!-- (each tab counts its groups from one: the tab in the key — else one opened here opens another tab's) -->
+    <InspectGroup v-for="g in shown" :key="`${tabId}:${g.id}`" :tab-id="tabId" :group="g" :only="only" />
   </InspectSection>
 </template>

@@ -14,7 +14,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
 <template>
   <Teleport to="body">
     <div v-if="seriesQuestion" class="sa-back tw:fixed tw:inset-0 tw:z-2000 tw:flex tw:items-center tw:justify-center tw:bg-bg/45" @pointerdown.self="seriesQuestion.resolve(null)">
-      <div class="sa tw:w-380 tw:max-w-[calc(100vw-32px)] tw:py-14 tw:px-16 tw:rounded-r3 tw:border tw:border-white/10 tw:bg-panel-2 tw:[box-shadow:var(--shadow-dialog)] tw:text-text tw:text-[13px]">
+      <div class="sa tw:w-380 tw:max-w-[calc(100vw-32px)] tw:py-14 tw:px-16 tw:rounded-r3 tw:border tw:border-wash/10 tw:bg-panel-2 tw:[box-shadow:var(--shadow-dialog)] tw:text-text tw:text-[13px]">
         <div class="sa-h tw:flex tw:items-center tw:gap-8 tw:font-semibold tw:text-accent-fg"><Icon name="repeat" :size="15" />Повторяющееся событие</div>
         <p class="tw:mt-10 tw:mr-0 tw:mb-14 tw:ml-0 tw:text-text-2 tw:leading-[1.45]">{{ seriesQuestion.action === 'delete' ? 'Удалить только это событие или все события серии?' : 'Применить изменения только к этому событию или ко всем событиям серии?' }}</p>
         <div class="sa-b tw:flex tw:items-center tw:gap-8">

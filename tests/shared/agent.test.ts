@@ -94,6 +94,14 @@ describe("an agent's context", () => {
     expect(p.system).toContain('<owner-instructions>\nТы аналитик\n</owner-instructions>')
     expect(p.omitted).toBe(0)
   })
+  it('the question is given whole; a long earlier message is cut and says so', () => {
+    const long = `${'в'.repeat(7000)}конец`
+    const messages = [{ name: 'Анна', text: long }, { name: 'Виктор', text: long }]
+    const p = buildPack(input({ messages, question: 1 }))
+    expect(p.prompt).toContain(`<question from="Виктор">\n${long}\n</question>`)
+    expect(p.prompt).toContain('[обрезано: показано 4000 из 7005 символов; целиком — инструмент chat_history]')
+    expect(buildPack(input({ messages, question: 1, access: 'none' })).prompt).toContain('[обрезано: показано 4000 из 7005 символов]')
+  })
   it('too long: the oldest messages left out (said how many), the note cut to its outline and start', () => {
     const messages = Array.from({ length: 300 }, (_v, i) => ({ name: 'Анна', text: `сообщение ${i} ${'х'.repeat(200)}` }))
     const big = `# Большой\n${'текст '.repeat(40_000)}\n## Хвост`
@@ -166,6 +174,15 @@ describe('Chat Completions', () => {
       { id: 'c2', name: 'doc_read', input: {} },
     ])
     expect(message.tool_calls).toHaveLength(2)
+  })
+  it('calls cut off by the length limit are not run', () => {
+    const { step } = readOpenAiReply({ choices: [{ finish_reason: 'length', message: { role: 'assistant', content: 'пишу', tool_calls: [{ id: 'c1', type: 'function', function: { name: 'note_write', arguments: '{"path":"a","text":"нача' } }] } }] })
+    expect(step).toEqual({ text: 'пишу', calls: [], stopped: 'Ответ модели оборван (лимит длины)' })
+  })
+  it('calls with no ids: the history has the ones their results answer to', () => {
+    const { step, message } = readOpenAiReply({ choices: [{ message: { role: 'assistant', content: null, tool_calls: [{ type: 'function', function: { name: 'a', arguments: '{}' } }, { id: '', type: 'function', function: { name: 'b', arguments: '{}' } }] } }] })
+    expect(step.calls.map((c) => c.id)).toEqual(['call_0', 'call_1'])
+    expect(message.tool_calls?.map((c) => c.id)).toEqual(['call_0', 'call_1'])
   })
   it('a model refusing tools is told apart from other errors', () => {
     expect(toolsRefused(400, '{"error":{"message":"registry.ollama.ai/library/x does not support tools"}}')).toBe(true)

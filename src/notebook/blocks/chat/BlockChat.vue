@@ -7,6 +7,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { CHAT_ROWS, chatRoomOf, heldTitleOf, ROW_PX, rowsOf, withChatRoom, withChatShown, withoutHeldTitle, withRows } from './model'
 import { newNoteChat } from './newNoteChat'
+import { provideNotNoteText } from '../../ui/blockReadonly'
 import ChatSwitcher from './ChatSwitcher.vue'
 import { remoteError } from '@shared/remoteError'
 import { spaceOfPath } from '@nb/workspace/sharedDocs'
@@ -23,6 +24,7 @@ import { agentPanelIfAny } from '@renderer/app/agent/agentPanelContext'
 
 /** `fill` — as tall as the place it is in (a panel of its own: no height of its block, no edge to drag). */
 const props = defineProps<{ src: string; path?: string; onChange?: (src: string) => void; fill?: boolean }>()
+provideNotNoteText()
 const roomId = computed(() => chatRoomOf(props.src))
 const room = computed(() => chatRooms.value.find((r) => r.id === roomId.value))
 /** A main conversation shows its branches' messages too (the whole feed of its people). */
@@ -118,7 +120,7 @@ onBeforeUnmount(() => {
 
 <template>
   <!-- the frame measures itself: a narrow chat keeps only thin edges -->
-  <div ref="el" class="tw:@container/chat tw:border tw:border-border tw:rounded-[18px] tw:bg-panel" :class="{ 'tw:flex tw:flex-col tw:h-full tw:min-h-0': fill }">
+  <div ref="el" class="nb-live tw:@container/chat tw:border tw:border-border tw:rounded-[18px] tw:bg-panel" :class="{ 'tw:flex tw:flex-col tw:h-full tw:min-h-0': fill }">
   <div class="tw:flex tw:flex-col tw:gap-6 tw:pt-8 tw:px-10 tw:@max-[450px]/chat:px-4 tw:pb-8" :class="{ 'tw:flex-1 tw:min-h-0': fill }">
     <ChatHeader v-if="room" :room="room" :folded="folded" :unread="unread" @fold="(on) => setFolded(room!.id, on)" @switched="(id) => onChange?.(withChatRoom(src, id))" @origin="(id) => panel?.show(id)">
       <template #title-tools><ChatSwitcher v-if="switchable" :room="roomId" :space="space" @pick="showChat" @fresh="freshChat" /></template>

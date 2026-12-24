@@ -21,7 +21,7 @@ const height = `${ISLAND_DRAWERS.chat.h - 8}px`
     @click.stop
   >
     <template #lead>
-      <button class="tw:inline-flex tw:flex-none tw:items-center tw:gap-4 tw:h-24 tw:py-0 tw:px-8 tw:border tw:border-white/12 tw:rounded-full tw:bg-transparent tw:text-muted tw:text-[11px] tw:hover:text-text" title="Сфера открывает быструю заметку" @click="switchOrb('note')"><Icon name="note" :size="12" />Заметка</button>
+      <button class="tw:inline-flex tw:flex-none tw:items-center tw:gap-4 tw:h-24 tw:py-0 tw:px-8 tw:border tw:border-wash/12 tw:rounded-full tw:bg-transparent tw:text-muted tw:text-[11px] tw:hover:text-text" title="Сфера открывает быструю заметку" @click="switchOrb('note')"><Icon name="note" :size="12" />Заметка</button>
     </template>
   </IslandChatView>
 </template>

@@ -1,4 +1,5 @@
-import { computed } from 'vue'
+import { computed, type ComputedRef } from 'vue'
+import { sameData } from '@shared/sameData'
 import type { VaultNode } from '@shared/vault'
 import { sharedDocOfFile } from '@shared/transport/sharedFormats'
 import { isHomeless, type ChatRoom } from '@shared/transport/chat'
@@ -18,7 +19,7 @@ import { tree } from './vaultTreeStore'
  * ago, a note just shared — the tree is not read again on one's own saves).
  */
 
-/** The last open text read, and what it gave — read again only when the text changed. */
+/** What an open text gives. */
 interface LiveFacts {
   runs: string[]
   chats: string[]
@@ -26,16 +27,23 @@ interface LiveFacts {
   props: Record<string, PropValue>
   doc: string
 }
-const live = new Map<string, LiveFacts & { text: string }>()
+/**
+ * The open files' facts, each read again only when its text changed — and the same object while they are the same: a
+ * key typed in a note does not draw the tree again.
+ */
+const live = new Map<string, ComputedRef<LiveFacts | undefined>>()
 function liveOf(path: string): LiveFacts | undefined {
+  if (!docs.has(path)) return void live.delete(path)
+  let facts = live.get(path)
+  if (!facts) live.set(path, (facts = computed<LiveFacts | undefined>((was) => factsOf(path, was))))
+  return facts.value
+}
+function factsOf(path: string, was?: LiveFacts): LiveFacts | undefined {
   const d = docs.get(path)
   if (!d?.loaded) return undefined
-  const hit = live.get(path)
-  if (hit?.text === d.text) return hit
   const note = path.endsWith('.md')
-  const got = { text: d.text, runs: note ? runChipsOf(d.text) : [], chats: note ? chatRoomsIn(d.text) : [], tags: note ? headTags(d.text) : [], props: note ? propMap(d.text) : {}, doc: sharedDocOfFile(path, d.text) }
-  live.set(path, got)
-  return got
+  const got = { runs: note ? runChipsOf(d.text) : [], chats: note ? chatRoomsIn(d.text) : [], tags: note ? headTags(d.text) : [], props: note ? propMap(d.text) : {}, doc: sharedDocOfFile(path, d.text) }
+  return was && sameData(was, got) ? was : got
 }
 
 /** The rooms one's notes show (none — the tree not read yet: nothing is known). */

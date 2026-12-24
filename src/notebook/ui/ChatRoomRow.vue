@@ -65,13 +65,13 @@ const removable = computed(() => !isComment(props.room) && !props.room.space)
         <Icon v-if="MARKS[kind].icon && emoji.emoji" :name="MARKS[kind].icon!" :size="11" class="tw:flex-none tw:text-muted" :title="MARKS[kind].title" />
         <b class="tw:flex-1 tw:min-w-0 tw:truncate tw:text-text tw:text-[12.5px] tw:font-medium" :class="{ 'tw:italic': isComment(room) }">{{ emoji.text }}</b>
         <Icon v-if="lost" name="alertTriangle" :size="11" class="tw:flex-none tw:text-warn-fg" />
-        <b v-if="unreadOf(room)" class="tw:flex-none tw:min-w-16 tw:h-16 tw:px-4 tw:rounded-[8px] tw:bg-accent tw:text-white tw:text-[10.5px] tw:leading-16 tw:text-center">{{ unreadOf(room) }}</b>
+        <b v-if="unreadOf(room)" class="tw:flex-none tw:min-w-16 tw:h-16 tw:px-4 tw:rounded-[8px] tw:bg-accent tw:text-on-accent-btn tw:text-[10.5px] tw:leading-16 tw:text-center">{{ unreadOf(room) }}</b>
         <span v-if="room.createdAt" class="tw:flex-none tw:text-muted tw:text-[10.5px] tw:tabular-nums" :class="{ 'tw:group-hover:hidden': removable }" :title="madeTip">{{ madeStamp(room.createdAt, today) }}</span>
         <button v-if="removable" type="button" class="tw:hidden tw:group-hover:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-18 tw:h-16 tw:-my-2 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:text-down-fg" :title="room.members.length > 1 ? 'Выйти из чата' : 'Удалить чат'" @click.stop="emit('remove')"><Icon name="trash" :size="12" /></button>
       </span>
       <span class="tw:flex tw:items-center tw:gap-5 tw:min-w-0 tw:text-muted tw:text-[11.5px]">
         <!-- what it is bound to: one — its name, several — their count -->
-        <span v-for="b in badges" :key="b.icon" class="tw:inline-flex tw:flex-none tw:items-center tw:gap-3 tw:max-w-120 tw:h-16 tw:px-4 tw:rounded-r2 tw:bg-white/6 tw:text-text-2 tw:text-[10.5px]" :title="`${b.what}:\n${b.badge.hint}`">
+        <span v-for="b in badges" :key="b.icon" class="tw:inline-flex tw:flex-none tw:items-center tw:gap-3 tw:max-w-120 tw:h-16 tw:px-4 tw:rounded-r2 tw:bg-wash/6 tw:text-text-2 tw:text-[10.5px]" :title="`${b.what}:\n${b.badge.hint}`">
           <Icon :name="b.icon" :size="10" class="tw:flex-none" />
           <span v-if="b.badge.name" class="tw:min-w-0 tw:truncate">{{ b.badge.name }}</span>
           <b v-else class="tw:font-semibold tw:tabular-nums">{{ b.badge.count }}</b>

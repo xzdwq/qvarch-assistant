@@ -1,7 +1,8 @@
-import type { Range } from '@codemirror/state'
+import type { EditorState, Range } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from '@codemirror/view'
 import { syntaxTree } from '@codemirror/language'
-import { AUDIO_EMBED, IMAGE_EMBED } from '@shared/vault'
+import type { Tree } from '@lezer/common'
+import { AUDIO_EMBED, imageEmbedOf } from '@shared/vault'
 import { parseNoteLink } from '@shared/noteEvents'
 import { EMOJI_IN, EMOJI_ONLY, mayHaveEmoji } from '@shared/emoji'
 import { sharedDocOf } from '@shared/transport/space'
@@ -18,6 +19,7 @@ import { linkCardOf, linkChipOf } from '@shared/notebook/linkCards'
 import { noteEmbedOf } from '@shared/notebook/noteEmbed'
 import { NoteEmbedWidget } from './noteEmbeds'
 import { frontField } from './frontMatter'
+import { readingMode } from './readingMode'
 import { tagSpans } from '@nb/domain/graph/tags'
 
 /**
@@ -27,6 +29,7 @@ import { tagSpans } from '@nb/domain/graph/tags'
  */
 
 class BulletWidget extends WidgetType {
+  readonly saysText = '•'
   eq(): boolean {
     return true
   }
@@ -41,6 +44,9 @@ class BulletWidget extends WidgetType {
 class CheckWidget extends WidgetType {
   constructor(readonly checked: boolean) {
     super()
+  }
+  get saysText(): string {
+    return this.checked ? '☑' : '☐'
   }
   eq(o: CheckWidget): boolean {
     return o.checked === this.checked
@@ -65,6 +71,7 @@ class CheckWidget extends WidgetType {
   }
 }
 class RuleWidget extends WidgetType {
+  readonly saysText = '———'
   eq(): boolean {
     return true
   }
@@ -97,10 +104,9 @@ export const WIKI_LINK = /\[\[([^\]\n]+)\]\]/g
 /** ==highlighted== text (not «a == b»: no space inside its signs). */
 const HIGHLIGHT = /==(?=[^\s=])[^=\n]*?[^\s=]==|==[^\s=]==/g
 
-function decorate(v: EditorView): DecorationSet {
-  const s = v.state
+/** What is drawn in `ranges` of a text; `focus` — the cursor is in it (its place shows the raw Markdown). */
+export function decorate(s: EditorState, tree: Tree, ranges: readonly { from: number; to: number }[], focus: boolean): DecorationSet {
   const out: Range<Decoration>[] = []
-  const focus = v.hasFocus
   const sels = s.selection.ranges
   /** The cursor / selection touches this place (raw Markdown is shown there). */
   const touched = (from: number, to: number) => focus && sels.some((r) => r.from <= to && r.to >= from)
@@ -139,7 +145,7 @@ function decorate(v: EditorView): DecorationSet {
   for (const b of blocks) {
     if (inComp(b.from)) continue
     const last = b.close ?? s.doc.lineAt(b.to).number
-    const vis = v.visibleRanges.some((r) => r.from <= b.to && r.to >= b.from)
+    const vis = ranges.some((r) => r.from <= b.to && r.to >= b.from)
     if (!vis) continue
     const shown = !touched(b.from, b.to)
     for (let no = b.open; no <= last; no++) {
@@ -167,8 +173,8 @@ function decorate(v: EditorView): DecorationSet {
     return touched(l.from, l.to) || inCode(l.from) || inComp(l.from) ? undefined : linkCardOf(l.text)
   }
 
-  for (const { from, to } of v.visibleRanges) {
-    syntaxTree(s).iterate({
+  for (const { from, to } of ranges) {
+    tree.iterate({
       from,
       to,
       enter: (n) => {
@@ -273,7 +279,7 @@ function decorate(v: EditorView): DecorationSet {
     for (let pos = from; pos <= to; ) {
       const line = lineOf(pos)
       const m = line.text.match(AUDIO_EMBED)
-      const im = line.text.match(IMAGE_EMBED)
+      const im = imageEmbedOf(line.text)
       if (inCode(line.from) || inComp(line.from) || inFront(line.from)) {
         // code — as it is
       } else if (line.number === 1 && sharedDocOf(line.text)) {
@@ -283,8 +289,8 @@ function decorate(v: EditorView): DecorationSet {
         out.push(Decoration.replace({ widget: new LinkCardWidget(cardAt(line.from)!) }).range(line.from, line.to))
       } else if (im) {
         // the picture; with the cursor on its line — its text, and the picture under it
-        if (touched(line.from, line.to)) out.push(Decoration.widget({ widget: new ImageWidget(im[1], true), side: 1 }).range(line.to))
-        else out.push(Decoration.replace({ widget: new ImageWidget(im[1], false) }).range(line.from, line.to))
+        if (touched(line.from, line.to)) out.push(Decoration.widget({ widget: new ImageWidget(im, true), side: 1 }).range(line.to))
+        else out.push(Decoration.replace({ widget: new ImageWidget(im, false) }).range(line.from, line.to))
       } else if (m) {
         if (!touched(line.from, line.to) && line.length) out.push(Decoration.replace({ widget: new AudioWidget(m[1], transcribing.get(m[1]) ?? '') }).range(line.from, line.to))
       } else if (!touched(line.from, line.to) && noteEmbedOf(line.text)) {
@@ -331,6 +337,9 @@ function decorate(v: EditorView): DecorationSet {
   return Decoration.set(out, true)
 }
 
+/** What the view shows now (in the reading mode there is no cursor: no raw Markdown). */
+const drawn = (v: EditorView): DecorationSet => decorate(v.state, syntaxTree(v.state), v.visibleRanges, v.hasFocus && !v.state.facet(readingMode))
+
 /** Live preview, drawn again on every update (the cursor shows the raw Markdown where it is). */
 export const livePreview = [
   codeFencesField,
@@ -338,10 +347,10 @@ export const livePreview = [
     class {
       decorations: DecorationSet
       constructor(v: EditorView) {
-        this.decorations = decorate(v)
+        this.decorations = drawn(v)
       }
       update(u: ViewUpdate): void {
-        this.decorations = decorate(u.view)
+        this.decorations = drawn(u.view)
       }
     },
     { decorations: (p) => p.decorations },

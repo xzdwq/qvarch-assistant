@@ -17,10 +17,40 @@ const LOG_TEXT_MAX = 20_000
 /** A value as the console shows it. */
 export const show = (a: unknown) => (typeof a === 'string' ? a : inspect(a, { depth: 5, breakLength: 110, maxArrayLength: 200, maxStringLength: 4000 }))
 
-/** A value that can go to another process (functions, symbols… become text). */
+/** What stands for a value inside itself. */
+const CIRCULAR = '[Circular]'
+const isBigInts = (v: object): v is BigInt64Array | BigUint64Array => v instanceof BigInt64Array || v instanceof BigUint64Array
+/** What JSON looks into: a list, an object of fields (a date, a map, bytes… are left as they are). */
+const isTree = (v: object) => Array.isArray(v) || Object.prototype.toString.call(v) === '[object Object]'
+/**
+ * A cloned value as JSON can keep it (the note's runs are saved as JSON): a BigInt — its digits as text, a value inside
+ * itself — «[Circular]»; everything else stays the same, a part with nothing to change — the very same object.
+ */
+function jsonSafe(v: unknown, above: Set<object>, whole: WeakSet<object>): unknown {
+  if (typeof v === 'bigint') return v.toString()
+  if (!v || typeof v !== 'object' || whole.has(v)) return v
+  if (isBigInts(v)) return Array.from(v, String)
+  if (!isTree(v)) return v
+  if (above.has(v)) return CIRCULAR
+  above.add(v)
+  const from = v as Record<string, unknown>
+  let to: Record<string, unknown> | undefined
+  for (const k of Object.keys(from)) {
+    const was = from[k]
+    const now = jsonSafe(was, above, whole)
+    if (now === was) continue
+    to ??= (Array.isArray(v) ? [...v] : { ...v }) as Record<string, unknown>
+    to[k] = now
+  }
+  above.delete(v)
+  if (!to) whole.add(v)
+  return to ?? v
+}
+
+/** A value that can go to another process and be kept as JSON (functions, symbols, BigInts… become text). */
 export function plain(v: unknown): unknown {
   try {
-    return structuredClone(v)
+    return jsonSafe(structuredClone(v), new Set(), new WeakSet())
   } catch {
     try {
       return JSON.parse(JSON.stringify(v, (_k, x) => (typeof x === 'bigint' ? x.toString() : typeof x === 'function' ? `[function ${x.name || ''}]` : x)))

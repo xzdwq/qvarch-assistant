@@ -36,14 +36,14 @@ async function copy(i: number, text: string): Promise<void> {
 </script>
 
 <template>
-  <div class="tw:flex tw:flex-col tw:gap-6 tw:py-6 tw:pl-98 tw:pr-6 tw:border-b tw:border-white/4 tw:bg-white/3 tw:cursor-auto">
+  <div class="tw:flex tw:flex-col tw:gap-6 tw:py-6 tw:pl-98 tw:pr-6 tw:border-b tw:border-wash/4 tw:bg-wash/3 tw:cursor-auto">
     <div v-for="(p, i) in view.parts" :key="i" class="tw:flex tw:flex-col tw:min-w-0 tw:border-l-2 tw:pl-8" :class="FLOW[p.flow].cls">
       <div class="tw:flex tw:items-center tw:gap-6 tw:min-w-0 tw:text-[11px] tw:whitespace-nowrap">
         <Icon :name="FLOW[p.flow].icon" :size="11" />
         <b :title="FLOW[p.flow].title">{{ FLOW[p.flow].word }}</b>
         <span class="tw:min-w-0 tw:truncate tw:text-muted">· {{ p.what }} · {{ p.text.length }} симв.</span>
         <span class="tw:flex-1"></span>
-        <button type="button" class="tw:inline-flex tw:items-center tw:h-18 tw:px-4 tw:rounded-r1 tw:text-muted tw:hover:text-text tw:hover:bg-white/6" :title="copied === i ? 'Скопировано' : 'Копировать'" @click="copy(i, p.text)">
+        <button type="button" class="tw:inline-flex tw:items-center tw:h-18 tw:px-4 tw:rounded-r1 tw:text-muted tw:hover:text-text tw:hover:bg-wash/6" :title="copied === i ? 'Скопировано' : 'Копировать'" @click="copy(i, p.text)">
           <Icon :name="copied === i ? 'check' : 'copy'" :size="11" />
         </button>
       </div>

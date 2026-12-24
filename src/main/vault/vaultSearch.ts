@@ -79,7 +79,7 @@ export function searchNotes(tree: VaultNode[], read: ReadNote, q: string, limit 
     const { count, lines } = matchLines(text, needle)
     const inName = name.toLowerCase().includes(needle)
     if (count || inName) out.push({ path, name, inName, count, lines })
-    if (out.length >= limit) break
   }
-  return out.sort((a, b) => Number(b.inName) - Number(a.inName) || b.count - a.count)
+  // (cut only once sorted: the best ones may be the last in the tree)
+  return out.sort((a, b) => Number(b.inName) - Number(a.inName) || b.count - a.count).slice(0, limit)
 }

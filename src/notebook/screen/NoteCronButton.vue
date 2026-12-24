@@ -19,7 +19,7 @@ const on = computed(() => jobs.value.filter((j) => j.note === props.path && j.on
 <template>
   <span ref="btn" class="tw:inline-flex">
     <button
-      class="tb tw:relative tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:enabled:bg-white/7 tw:hover:enabled:text-text tw:[&.on]:bg-accent/22 tw:[&.on]:text-accent-fg tw:[&.lit]:text-accent-fg"
+      class="tb tw:relative tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:enabled:bg-wash/7 tw:hover:enabled:text-text tw:[&.on]:bg-accent/22 tw:[&.on]:text-accent-fg tw:[&.lit]:text-accent-fg"
       :class="{ on: open, lit: on }"
       :title="on ? `Расписание: включено ${on}` : 'Расписание — выполнять документ по cron'"
       @click="open = !open"

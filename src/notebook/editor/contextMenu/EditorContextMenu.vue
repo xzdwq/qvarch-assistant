@@ -15,15 +15,19 @@ const { panelRef, style } = usePopover(() => props.menu.open, {}, open)
   <Teleport to="body">
     <div v-if="menu.open?.link" :ref="panelRef" class="mde-menu" :style="style" @contextmenu.prevent>
       <button @click="menu.act('linkCopy')"><Icon name="copy" :size="14" />Копировать адрес</button>
-      <button :disabled="menu.open.link.readonly" @click="menu.act('linkEdit')"><Icon name="pencil" :size="14" />Изменить</button>
-      <button v-if="opensInPage(menu.open.link.url)" :disabled="menu.open.link.readonly" title="Блок «Браузер» с этой страницей — строкой ниже" @click="menu.act('linkHere')"><Icon name="browser" :size="14" />Открыть тут</button>
+      <button v-if="!menu.open.readonly" @click="menu.act('linkEdit')"><Icon name="pencil" :size="14" />Изменить</button>
+      <button v-if="!menu.open.readonly && opensInPage(menu.open.link.url)" title="Блок «Браузер» с этой страницей — строкой ниже" @click="menu.act('linkHere')"><Icon name="browser" :size="14" />Открыть тут</button>
     </div>
     <div v-else-if="menu.open" :ref="panelRef" class="mde-menu" :style="style" @contextmenu.prevent>
-      <button :disabled="!menu.open.sel" @click="menu.act('cut')"><Icon name="scissors" :size="14" />Вырезать<kbd>Ctrl+X</kbd></button>
+      <button v-if="!menu.open.readonly" :disabled="!menu.open.sel" @click="menu.act('cut')"><Icon name="scissors" :size="14" />Вырезать<kbd>Ctrl+X</kbd></button>
       <button :disabled="!menu.open.sel" @click="menu.act('copy')"><Icon name="copy" :size="14" />Копировать<kbd>Ctrl+C</kbd></button>
-      <button @click="menu.act('paste')"><Icon name="clipboard" :size="14" />Вставить<kbd>Ctrl+V</kbd></button>
+      <button v-if="!menu.open.readonly" @click="menu.act('paste')"><Icon name="clipboard" :size="14" />Вставить<kbd>Ctrl+V</kbd></button>
       <button @click="menu.act('all')"><Icon name="checkSquare" :size="14" />Выделить всё<kbd>Ctrl+A</kbd></button>
-      <template v-if="menu.open.sel">
+      <template v-if="menu.open.sel && menu.open.readonly && menu.open.comment">
+        <hr />
+        <button @click="menu.act('comment')"><Icon name="chat" :size="14" />Комментировать</button>
+      </template>
+      <template v-if="menu.open.sel && !menu.open.readonly">
         <hr />
         <button class="ev" @click="menu.act('event')"><Icon name="plus" :size="14" />В событие</button>
         <button v-if="menu.open.comment" @click="menu.act('comment')"><Icon name="chat" :size="14" />Комментировать</button>

@@ -14,6 +14,9 @@ describe('a block handle\'s menu: by what the blocks can do, not by their kind',
     expect(acts.find((a) => a.id === 'run')?.label).toBe('Выполнить по порядку: 2 блока')
     expect(acts.find((a) => a.id === 'del')).toMatchObject({ label: 'Удалить 3 блока', danger: true })
   })
+  it('a note only read: run and copy, nothing that changes it', () => {
+    expect(blockActionsFor({ ...blockCaps(['http']), readonly: true }, 'HTTP-запрос').map((a) => a.id)).toEqual(['run', 'copy'])
+  })
   it('counts in words', () => {
     expect([1, 2, 5, 11, 21, 22].map(blocksWord)).toEqual(['1 блок', '2 блока', '5 блоков', '11 блоков', '21 блок', '22 блока'])
   })

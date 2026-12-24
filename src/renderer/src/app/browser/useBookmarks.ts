@@ -1,7 +1,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { browserId, toUrl, type Bookmark, type BrowserTab } from '@shared/browser'
 import type { FolderMenuAction, FolderMenuPick } from '@shared/browser/bookmarkMenu'
-import { bookmarkPath, findBookmark, flatBookmarks, insertBookmark, parentOfBookmark, withoutBookmarks, withTabIcons } from '@shared/browser/bookmarkTree'
+import { bookmarkPath, changeBookmark, findBookmark, flatBookmarks, parentOfBookmark, withoutBookmarks, withTabIcons } from '@shared/browser/bookmarkTree'
 import { bookmarks, hostOf, tabs } from '../../lib/browser'
 
 /**
@@ -54,8 +54,7 @@ export function useBookmarks(deps: { active: () => boolean; byId: (id?: string) 
       : { id: e.id || browserId(), title: e.title.trim() || hostOf(e.url), url: toUrl(e.url), ...(e.icon ? { icon: e.icon } : {}) }
     // (a folder never into itself, nor into a folder inside it — it would go with it: kept where it was)
     const into = e.folder && (e.folder === item.id || bookmarkPath(bookmarks.value, e.folder).includes(item.id)) ? (parentOf(item.id)?.id ?? '') : e.folder
-    const list = e.id ? withoutBookmarks(bookmarks.value, (b) => b.id === e.id) : [...bookmarks.value]
-    saveBms(insertBookmark(list, into || undefined, item))
+    saveBms(changeBookmark(bookmarks.value, item, into || undefined))
   }
 
   // ---------- a folder's contents: its popup window under its chip (over the pages, as a browser's) ----------
@@ -132,8 +131,9 @@ export function useBookmarks(deps: { active: () => boolean; byId: (id?: string) 
 
   // ---------- the start page: bookmarks and the most visited ----------
   const popular = ref<Array<{ url: string; title: string }>>([])
+  // (asked anew when the section is shown and when a blank tab comes or goes — not at every news of the tabs)
   watch(
-    () => [deps.active(), tabs.value.some((t) => isBlank(t.url))],
+    [deps.active, () => tabs.value.filter((t) => isBlank(t.url)).map((t) => t.id).join()],
     async () => (popular.value = (await window.qa.browser('suggest', '')).filter((x) => !x.bookmark).slice(0, 12)),
     { immediate: true },
   )

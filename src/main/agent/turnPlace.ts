@@ -34,11 +34,15 @@ export class TurnPlace {
     return appContextText(now)
   }
 
-  /** The tools of the next step. */
+  /**
+   * The tools of the next step: the ones at hand, then the loaded ones as they were loaded — a tool loaded only adds to
+   * the end, so what the provider keeps of the request (its cache goes by the beginning) stands.
+   */
   toolsNow(tools: readonly McpTool[]): () => ToolSpec[] {
+    const atHand = activeToolNames(tools, [])
     return () => {
-      const on = activeToolNames(tools, this.loaded)
-      return tools.filter((t) => on.has(t.name)).map((t) => ({ name: t.name, description: t.description, schema: t.inputSchema }))
+      const loaded = [...this.loaded].filter((n) => !atHand.has(n)).flatMap((n) => tools.find((t) => t.name === n) ?? [])
+      return [...tools.filter((t) => atHand.has(t.name)), ...loaded].map((t) => ({ name: t.name, description: t.description, schema: t.inputSchema }))
     }
   }
 }

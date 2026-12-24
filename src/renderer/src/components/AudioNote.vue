@@ -18,7 +18,7 @@ const off = window.qa.onVoice((s) => (voice.value = s))
 const error = ref('')
 const busy = computed(() => voice.value.busy.includes(props.note.id))
 /** The orb's tint while transcribing (a canvas: the colour as hex). */
-const orbTint = cssHex('--audio-transcribing')
+const orbTint = computed(() => cssHex('--audio-transcribing'))
 
 async function load(): Promise<void> {
   if (url.value) URL.revokeObjectURL(url.value)
@@ -64,7 +64,7 @@ async function transcribe(): Promise<void> {
       <button v-else-if="enabled && voice.modelReady && !note.transcript" class="ib tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-accent-fg tw:cursor-pointer tw:hover:bg-accent/18 tw:hover:enabled:border-border-3" title="Расшифровать (локально)" @click="transcribe"><Icon name="captions" :size="15" /></button>
     </div>
     <div v-if="note.transcript" class="trline tw:flex tw:items-start tw:gap-6">
-      <div class="tr tw:flex-1 tw:min-w-0 tw:py-6 tw:px-8 tw:rounded-r2 tw:bg-white/4 tw:text-[12px] tw:leading-[1.45] tw:whitespace-pre-wrap tw:max-h-160 tw:overflow-auto">{{ note.transcript }}</div>
+      <div class="tr tw:flex-1 tw:min-w-0 tw:py-6 tw:px-8 tw:rounded-r2 tw:bg-wash/4 tw:text-[12px] tw:leading-[1.45] tw:whitespace-pre-wrap tw:max-h-160 tw:overflow-auto">{{ note.transcript }}</div>
       <span v-if="busy" class="orb tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28" title="Расшифровка…"><ThinkingOrb class="tw:flex-none tw:[&&]:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28" state="weaving" :size="20" :px="22" :tint="orbTint" /></span>
       <button v-else-if="enabled && voice.modelReady" class="ib tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-accent-fg tw:cursor-pointer tw:hover:bg-accent/18 tw:hover:enabled:border-border-3" title="Расшифровать заново" @click="transcribe"><Icon name="refresh" :size="13" /></button>
     </div>

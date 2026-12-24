@@ -18,6 +18,8 @@ export interface HostProps {
   /** It is inside a loop (a template is filled per pass, not here). */
   inLoop: boolean
   onChange: (src: string) => void
+  /** The block taken out of the note. */
+  onDelete: () => void
   onExit: (dir: 1 | -1) => void
   onGo: (pos: number) => void
   onTranscribe?: (rel: string) => void

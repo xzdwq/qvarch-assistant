@@ -112,6 +112,8 @@ export interface BrowserSettings {
    * lock before the address turns red; the connection is not proven safe then.
    */
   acceptBadCerts: boolean
+  /** The domains given the Windows sign-in by themselves, as typed (shared/browser/signInDomains); '' — no site. */
+  signInDomains: string
   /** A tab not looked at for this many minutes falls asleep — its page process is freed (0 — never). */
   sleepMin: number
   /**
@@ -129,7 +131,7 @@ export interface BrowserSettings {
   /** Chromium's command-line switches, a line each (shared/browser/chromeSwitches) — put on at the app's start. */
   switches: string
 }
-export const DEFAULT_BROWSER_SETTINGS: BrowserSettings = { history: true, ua: '', acceptBadCerts: true, sleepMin: 15, sitePermissions: true, elementFrame: false, pageSandbox: true, switches: '' }
+export const DEFAULT_BROWSER_SETTINGS: BrowserSettings = { history: true, ua: '', acceptBadCerts: true, signInDomains: '', sleepMin: 15, sitePermissions: true, elementFrame: false, pageSandbox: true, switches: '' }
 
 export const browserId = () => shortId()
 /** What the address line turns into a URL: a host → https, words → a search. */

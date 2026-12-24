@@ -85,7 +85,7 @@ const mb = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(1).replace('.', ',')}
           <span class="muted small tw:text-[12px]">{{ mb(m.bytes) }} · {{ m.note }}</span>
           <span class="spacer tw:flex-1"></span>
           <template v-if="voice.downloading?.id === m.id">
-            <span class="prog tw:w-160 tw:max-w-full tw:h-6 tw:rounded-r2 tw:bg-white/8 tw:overflow-hidden"><span class="tw:block tw:h-full tw:bg-accent tw:[transition:width_0.3s]" :style="{ width: `${Math.round(voice.downloading.progress * 100)}%` }"></span></span>
+            <span class="prog tw:w-160 tw:max-w-full tw:h-6 tw:rounded-r2 tw:bg-wash/8 tw:overflow-hidden"><span class="tw:block tw:h-full tw:bg-accent tw:[transition:width_0.3s]" :style="{ width: `${Math.round(voice.downloading.progress * 100)}%` }"></span></span>
             <span class="muted small tw:text-[12px]">{{ Math.round(voice.downloading.progress * 100) }}%</span>
           </template>
           <template v-else-if="isReady(m.id)">

@@ -66,7 +66,10 @@ export function gridFromRanges(values: readonly (readonly string[])[], ranges: R
 
 /** Every row as long as the longest (holes and missing cells — ''), every merge inside the grid. */
 export function rectangular(g: CellGrid): CellGrid {
-  const width = Math.max(0, ...g.rows.map((r) => r.length), ...g.merges.map((m) => m.c + m.cs))
+  // (counted one by one: a big file's rows are too many to be a call's arguments)
+  let width = 0
+  for (const r of g.rows) width = Math.max(width, r.length)
+  for (const m of g.merges) width = Math.max(width, m.c + m.cs)
   const rows = g.rows.map((r) => Array.from({ length: width }, (_, i) => r[i] ?? ''))
   const merges = g.merges.filter((m) => m.r < rows.length).map((m) => ({ ...m, rs: Math.min(m.rs, rows.length - m.r) }))
   return { rows, merges: merges.filter((m) => m.rs * m.cs > 1) }

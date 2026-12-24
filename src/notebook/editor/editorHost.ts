@@ -1,4 +1,5 @@
 import { Facet, StateEffect } from '@codemirror/state'
+import { ref, type Ref } from 'vue'
 
 /**
  * What the note editor's extensions ask of the component that hosts them: the note's path and the events they
@@ -6,6 +7,8 @@ import { Facet, StateEffect } from '@codemirror/state'
  * view's state, never from the component's props.
  */
 export interface EditorHost {
+  /** The note may only be read now (what its components go by — ui/blockReadonly). */
+  readonly: Readonly<Ref<boolean>>
   /** The note's path in the vault ('' — no note: nothing runs, no values). */
   notePath(): string
   /** A recording asked to be transcribed. */
@@ -21,7 +24,7 @@ export interface EditorHost {
   /** «@изображение»: a picture from a file asked for. */
   requestImage(): void
 }
-const NO_HOST: EditorHost = { notePath: () => '', transcribe: () => undefined, dropAudio: () => undefined, openWiki: () => undefined, warn: () => undefined, requestRecording: () => undefined, requestImage: () => undefined }
+const NO_HOST: EditorHost = { readonly: ref(false), notePath: () => '', transcribe: () => undefined, dropAudio: () => undefined, openWiki: () => undefined, warn: () => undefined, requestRecording: () => undefined, requestImage: () => undefined }
 export const editorHost = Facet.define<EditorHost, EditorHost>({ combine: (hosts) => hosts[0] ?? NO_HOST })
 
 /**

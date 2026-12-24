@@ -18,7 +18,7 @@ const shown = ref<number>()
 
 <template>
   <div v-if="lines.length" class="tw:mt-3 tw:min-w-0">
-    <button class="tw:flex tw:items-center tw:gap-5 tw:max-w-full tw:h-20 tw:py-0 tw:px-6 tw:border-0 tw:rounded-r2 tw:bg-white/4 tw:text-muted tw:text-[11px] tw:whitespace-nowrap tw:hover:text-text" :title="open ? 'Свернуть шаги' : 'Что ИИ сделал для ответа'" @click="open = !open">
+    <button class="tw:flex tw:items-center tw:gap-5 tw:max-w-full tw:h-20 tw:py-0 tw:px-6 tw:border-0 tw:rounded-r2 tw:bg-wash/4 tw:text-muted tw:text-[11px] tw:whitespace-nowrap tw:hover:text-text" :title="open ? 'Свернуть шаги' : 'Что ИИ сделал для ответа'" @click="open = !open">
       <Icon :name="open ? 'chevronDown' : 'chevronRight'" :size="11" class="tw:flex-none" />
       <span class="tw:flex-none">{{ sum.count }}</span>
       <span class="tw:min-w-0 tw:truncate tw:font-data">{{ sum.tools }}</span>
@@ -26,7 +26,7 @@ const shown = ref<number>()
     </button>
     <ol v-if="open" class="tw:m-0 tw:mt-3 tw:p-0 tw:list-none tw:flex tw:flex-col tw:gap-1 tw:text-[11px] tw:font-data tw:text-text-2">
       <li v-for="(l, i) in lines" :key="i" class="tw:min-w-0">
-        <button class="tw:flex tw:items-center tw:gap-5 tw:w-full tw:min-w-0 tw:h-20 tw:py-0 tw:px-4 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-left tw:text-inherit tw:hover:bg-white/5" @click="shown = shown === i ? undefined : i">
+        <button class="tw:flex tw:items-center tw:gap-5 tw:w-full tw:min-w-0 tw:h-20 tw:py-0 tw:px-4 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-left tw:text-inherit tw:hover:bg-wash/5" @click="shown = shown === i ? undefined : i">
           <Icon :name="l.ok ? 'check' : 'x'" :size="10" class="tw:flex-none" :class="l.ok ? 'tw:text-up-fg' : 'tw:text-down-fg'" />
           <b class="tw:flex-none tw:font-semibold">{{ l.tool }}</b>
           <span class="tw:min-w-0 tw:truncate tw:text-muted">{{ l.args }}</span>

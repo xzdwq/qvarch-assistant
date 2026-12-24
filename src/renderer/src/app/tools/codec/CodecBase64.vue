@@ -130,7 +130,7 @@ const copy = props.clip.copy
         <button v-if="!bin" class="ib tw:inline-flex tw:items-center tw:justify-center tw:w-26 tw:h-26 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:enabled:bg-hover tw:hover:enabled:text-text tw:disabled:opacity-35 tw:hover:enabled:border-border-3" title="Копировать" :disabled="!plain" @click="copy(plain)"><Icon name="copy" :size="13" /></button>
       </div>
       <div v-if="bin" class="binv tw:flex-1 tw:min-h-0 tw:flex tw:flex-col tw:gap-10">
-        <div class="bimg tw:group/bimg tw:flex-1 tw:min-h-120 tw:flex tw:items-center tw:justify-center tw:overflow-hidden tw:border tw:border-border tw:rounded-r2 tw:[background:repeating-conic-gradient(rgba(255,255,255,0.06)_0%_25%,transparent_0%_50%)_0_0/16px_16px]" :class="{ none: !bin.url }">
+        <div class="bimg tw:group/bimg tw:flex-1 tw:min-h-120 tw:flex tw:items-center tw:justify-center tw:overflow-hidden tw:border tw:border-border tw:rounded-r2 tw:[background:repeating-conic-gradient(color-mix(in_srgb,var(--wash)_6%,transparent)_0%_25%,transparent_0%_50%)_0_0/16px_16px]" :class="{ none: !bin.url }">
           <img class="tw:max-w-full tw:max-h-full tw:object-contain" v-if="bin.url" :src="bin.url" alt="" />
           <span class="tw:group-[.none]/bimg:inline-flex tw:group-[.none]/bimg:items-center tw:group-[.none]/bimg:gap-8 tw:group-[.none]/bimg:text-muted" v-else><Icon name="binary" :size="22" />Двоичные данные</span>
         </div>

@@ -24,7 +24,7 @@
 .pcdd .pcsep {
   height: 1px;
   margin: 4px 6px;
-  background: rgba(255, 255, 255, 0.08);
+  background: color-mix(in srgb, var(--wash) 8%, transparent);
 }
 .pcdd .pcrow {
   display: flex;

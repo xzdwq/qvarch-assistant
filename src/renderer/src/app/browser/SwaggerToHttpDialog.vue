@@ -6,7 +6,7 @@ const { api, apiPicked, apiOpts, apiAsk, apiToHttp } = useBrowserView().swagger
 </script>
 
 <template>
-  <div v-if="apiAsk && api" class="bq-back tw:fixed tw:inset-0 tw:z-1500 tw:flex tw:justify-center tw:items-start tw:pt-[10vh] tw:bg-black/55" @mousedown.self="apiAsk = false">
+  <div v-if="apiAsk && api" class="bq-back tw:fixed tw:inset-0 tw:z-1500 tw:flex tw:justify-center tw:items-start tw:pt-[10vh] tw:bg-scrim" @mousedown.self="apiAsk = false">
     <form class="bq tw:flex tw:flex-col tw:gap-10 tw:w-[min(440px,calc(100vw-32px))] tw:max-h-[80vh] tw:overflow-auto tw:pt-14 tw:pr-16 tw:pb-16 tw:pl-16 tw:border tw:border-border-2 tw:rounded-r3 tw:bg-panel tw:[box-shadow:var(--shadow-pop-edge)]" @submit.prevent="apiToHttp" @keydown.esc="apiAsk = false">
       <div class="cap tw:text-muted tw:font-data tw:text-[10.5px] tw:tracking-[0.06em] tw:uppercase">В HTTP: {{ api.info.title }} · запросов: {{ apiPicked.size }}</div>
       <label class="tqc tw:flex tw:items-center tw:gap-8 tw:text-text-2 tw:text-[12.5px]"><input v-model="apiOpts.defaults" type="checkbox" />Заполнить значениями из описания — default, example, первый вариант enum (в параметрах, пути и теле)</label>

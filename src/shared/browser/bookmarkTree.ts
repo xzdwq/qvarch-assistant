@@ -34,6 +34,17 @@ export function insertBookmark(list: Bookmark[], folder: string | undefined, ite
   if (!folder) return put(list)
   return list.map((b) => (b.id === folder ? { ...b, children: put(b.children ?? []) } : b.children ? { ...b, children: insertBookmark(b.children, folder, item, at) } : b))
 }
+/**
+ * The tree with a bookmark changed (its title, its address, the folder `folder` it is to be in; none — the bar): left
+ * in the same list — it keeps its place there, else it goes to the other list's end; one not there yet — added.
+ */
+export function changeBookmark(list: Bookmark[], item: Bookmark, folder?: string): Bookmark[] {
+  const old = findBookmark(list, (b) => b.id === item.id)
+  if (!old) return insertBookmark(list, folder, item)
+  const from = parentOfBookmark(list, item.id)
+  const at = from?.id === folder ? (from?.children ?? list).indexOf(old) : undefined
+  return insertBookmark(withoutBookmarks(list, (b) => b.id === item.id), folder, item, at)
+}
 /** Where a bookmark is moved: into a folder (at its end), or a place in a list (a folder's; none — the bar). */
 export type BookmarkPlace = { into: string } | { folder?: string; at: number }
 /**

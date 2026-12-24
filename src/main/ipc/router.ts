@@ -1,6 +1,6 @@
 import { ipcMain, type IpcMainEvent, type IpcMainInvokeEvent, type WebContents } from 'electron'
 import type { QaApi } from '../../shared/api'
-import { QA_ROUTES, type EventArgs, type EventMethod, type InvokeMethod, type SendMethod } from '../../shared/ipc/routes'
+import { QA_ROUTES, type EventArgs, type EventMethod, type InvokeMethod, type SendMethod, type SyncMethod } from '../../shared/ipc/routes'
 
 /**
  * The main process's side of the IPC contract: handlers registered by a QaApi method's name (their arguments and
@@ -14,6 +14,17 @@ export function handle<K extends InvokeMethod>(name: K, fn: (e: IpcMainInvokeEve
 /** A window's message (send, no answer) listened to. */
 export function listen<K extends SendMethod>(name: K, fn: (e: IpcMainEvent, ...args: Parameters<QaApi[K]>) => void): void {
   ipcMain.on(QA_ROUTES[name].channel, fn as (e: IpcMainEvent, ...args: unknown[]) => void)
+}
+/** A window's question answered at once — the window is held meanwhile, so a failure answers too (with nothing). */
+export function answer<K extends SyncMethod>(name: K, fn: (...args: Parameters<QaApi[K]>) => ReturnType<QaApi[K]>): void {
+  ipcMain.on(QA_ROUTES[name].channel, (e, ...args) => {
+    try {
+      e.returnValue = fn(...(args as Parameters<QaApi[K]>))
+    } catch (err) {
+      console.error(`${name}:`, err)
+      e.returnValue = undefined
+    }
+  })
 }
 /** An event sent to a window (a closed / missing one — nothing is sent). */
 export function emit<K extends EventMethod>(to: WebContents | undefined | null, name: K, ...args: EventArgs<K>): void {

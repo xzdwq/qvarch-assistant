@@ -30,6 +30,18 @@ describe('an Excel file read', () => {
     ])
     expect(g.merges).toEqual([{ r: 0, c: 0, rs: 1, cs: 2 }])
   })
+  it('an empty merged region — empty cells, the file still read', async () => {
+    const wb = new ExcelJS.Workbook()
+    const ws = wb.addWorksheet('Лист')
+    ws.addRow(['a', null, null])
+    ws.addRow([null, null, 'b'])
+    ws.mergeCells('A2:B2')
+    const [s] = await readXlsx(Buffer.from(await wb.xlsx.writeBuffer()))
+    expect(s.grid.rows).toEqual([
+      ['a', '', ''],
+      ['', '', 'b'],
+    ])
+  })
 })
 
 describe('a text file read', () => {

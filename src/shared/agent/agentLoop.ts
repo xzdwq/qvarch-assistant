@@ -53,6 +53,9 @@ export interface TurnResult {
   note?: string
 }
 
+/** What a turn stopped by the person says of itself. */
+export const STOPPED = 'Остановлено'
+
 export const MAX_STEPS = 24
 const SHORT = 160
 const short = (s: string) => (s.length > SHORT ? `${s.slice(0, SHORT)}…` : s)
@@ -66,9 +69,9 @@ export interface ModelTrace {
 
 /** A promise given up on when the signal stops it (what it was doing goes on unheard; its result is dropped). */
 export function untilAborted<T>(p: Promise<T>, signal: AbortSignal): Promise<T> {
-  if (signal.aborted) return Promise.reject(new Error('Остановлено'))
+  if (signal.aborted) return Promise.reject(new Error(STOPPED))
   return new Promise<T>((resolve, reject) => {
-    const stop = () => reject(new Error('Остановлено'))
+    const stop = () => reject(new Error(STOPPED))
     signal.addEventListener('abort', stop, { once: true })
     p.then(resolve, reject).finally(() => signal.removeEventListener('abort', stop))
   })
@@ -89,10 +92,17 @@ export async function runAgentLoop(o: {
   const trace: TraceLine[] = []
   let said = ''
   for (let i = 0; i < (o.maxSteps ?? MAX_STEPS); i++) {
-    if (o.signal.aborted) return { text: said, trace, note: 'Остановлено' }
+    if (o.signal.aborted) return { text: said, trace, note: STOPPED }
     const t0 = Date.now()
     if (o.toolsNow) o.session.useTools?.(o.toolsNow())
-    const step = await o.session.step(o.signal)
+    let step: ModelStep
+    try {
+      step = await o.session.step(o.signal)
+    } catch (e) {
+      // (stopped while the model thought: what it had said before stays)
+      if (o.signal.aborted) return { text: said, trace, note: STOPPED }
+      throw e
+    }
     o.onModel?.({ text: step.text.trim(), calls: step.calls.length, ms: Date.now() - t0 })
     if (step.text.trim()) said = step.text.trim()
     if (step.stopped) return { text: said, trace, note: step.stopped }
@@ -101,13 +111,13 @@ export async function runAgentLoop(o: {
     // (one after another: tools change notes, the order the model asked in is kept)
     for (const c of step.calls) {
       // (stopped: the calls left are not made, the one going on is not waited for)
-      if (o.signal.aborted) return { text: said, trace, note: 'Остановлено' }
+      if (o.signal.aborted) return { text: said, trace, note: STOPPED }
       let text: string
       let ok = true
       try {
         text = await untilAborted(o.callTool(c), o.signal)
       } catch (e) {
-        if (o.signal.aborted) return { text: said, trace, note: 'Остановлено' }
+        if (o.signal.aborted) return { text: said, trace, note: STOPPED }
         ok = false
         text = e instanceof Error ? e.message : String(e)
       }

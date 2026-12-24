@@ -128,7 +128,7 @@ function setNow(): void {
 <template>
   <div class="ts tw:flex tw:flex-col tw:h-full tw:min-h-0">
     <div class="top tw:flex-none tw:flex tw:items-center tw:gap-10 tw:py-12 tw:px-14 tw:border-b tw:border-b-border">
-      <div class="main tw:flex-1 tw:min-w-0 tw:flex tw:items-center tw:gap-8 tw:h-40 tw:pt-0 tw:pr-4 tw:pb-0 tw:pl-12 tw:border tw:border-border-2 tw:rounded-r2 tw:bg-field tw:text-muted tw:focus-within:not-[&.bad]:border-accent tw:[&.bad]:border-down" :class="{ bad: inputErr }">
+      <div class="main tw:flex-1 tw:min-w-0 tw:flex tw:items-center tw:gap-8 tw:h-40 tw:pt-0 tw:pr-4 tw:pb-0 tw:pl-12 tw:border tw:border-line-control tw:rounded-r2 tw:bg-field tw:text-muted tw:focus-within:not-[&.bad]:border-accent tw:[&.bad]:border-down" :class="{ bad: inputErr }">
         <Icon name="clock" :size="15" />
         <input class="tw:flex-1 tw:min-w-0 tw:h-38 tw:p-0 tw:border-0 tw:bg-transparent tw:text-text-hi tw:font-data tw:text-[14px] tw:outline-none" v-model="input" spellcheck="false" placeholder="Вставьте что угодно: 1792326600, 1792326600250, 2026-10-18T12:30:00Z, Sun, 18 Oct 2026 12:30:00 GMT, 18.10.2026 15:30" />
         <select class="tw:flex-none tw:h-30 tw:text-[12px]" v-model="unit" title="Единица голого числа">

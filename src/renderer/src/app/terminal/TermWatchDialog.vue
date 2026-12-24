@@ -10,7 +10,7 @@ const swatches = WATCH_COLOR_VARS.map((cssVar) => ({ cssVar, color: cssHex(cssVa
 </script>
 
 <template>
-      <div v-if="wEdit" class="tq-back tw:fixed tw:inset-0 tw:z-1500 tw:flex tw:justify-center tw:items-start tw:pt-[12vh] tw:bg-black/55" @mousedown.self="wEdit = undefined">
+      <div v-if="wEdit" class="tq-back tw:fixed tw:inset-0 tw:z-1500 tw:flex tw:justify-center tw:items-start tw:pt-[12vh] tw:bg-scrim" @mousedown.self="wEdit = undefined">
         <form class="tq wide tw:flex tw:flex-col tw:gap-10 tw:pt-14 tw:pr-16 tw:pb-16 tw:pl-16 tw:border tw:border-border-2 tw:rounded-r3 tw:bg-panel tw:[box-shadow:var(--shadow-pop-edge)] tw:w-[min(620px,calc(100vw-32px))]" @submit.prevent="saveWatch" @keydown.esc="wEdit = undefined">
           <div class="cap">{{ wNew ? 'Новая реакция' : 'Реакция' }}</div>
           <label class="tqf tw:flex tw:flex-col tw:gap-5 tw:text-text-2 tw:text-[12px]">Название<input class="tw:font-data tw:text-[12.5px]" v-model="wEdit.name" spellcheck="false" placeholder="Ошибки" /></label>

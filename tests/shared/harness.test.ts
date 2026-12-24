@@ -127,6 +127,12 @@ describe('harness course', () => {
     expect(r.run.stop).toBe('done')
     expect(r.run.log.some((l) => /рекомендации[\s\S]*измерить время/.test(l.text))).toBe(true)
   })
+  it('the person’s words survive a turn that failed or was stopped: the next one is told them', () => {
+    const base = play(start(), turn({ kind: 'turn', harness: { plan } }), checked(true), { kind: 'hint', text: 'учти мобильный вид' }).run
+    expect(play(base, turn({ kind: 'turn', heard: 1, error: 'сеть' })).run.hints).toEqual(['учти мобильный вид'])
+    expect(play(base, turn({ kind: 'turn', heard: 1, stopped: true })).run.hints).toEqual(['учти мобильный вид'])
+    expect(play(base, { ...report('continue'), heard: 1 }).run.hints).toEqual([])
+  })
   it('keeps to the limits: iterations, time, silence, errors', () => {
     const base = play(start({ limits: { ...DEFAULT_HARNESS_LIMITS, iterations: 2 } }), turn({ kind: 'turn', harness: { plan } }), checked(true)).run
     expect(play(base, report('continue'), report('continue')).run.stop).toBe('iterations')

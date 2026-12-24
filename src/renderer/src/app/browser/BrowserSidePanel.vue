@@ -43,7 +43,7 @@ const tabBtn = 'tw:group/ptab tw:inline-flex tw:flex-none tw:items-center tw:gap
         <b class="tw:py-0 tw:px-5 tw:rounded-[8px] tw:bg-panel-3 tw:text-[10.5px]" v-if="t.count">{{ t.count }}</b>
       </button>
       <span class="grow tw:flex-1"></span>
-      <button class="ib tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:enabled:bg-white/7 tw:hover:enabled:text-text tw:disabled:opacity-35" title="Скрыть" @click="recOpen = false"><Icon name="x" :size="13" /></button>
+      <button class="ib tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:enabled:bg-wash/7 tw:hover:enabled:text-text tw:disabled:opacity-35" title="Скрыть" @click="recOpen = false"><Icon name="x" :size="13" /></button>
     </div>
     <component :is="shown.is" :key="panelMode" :class="shown.class" v-bind="shown.bind" />
   </aside>

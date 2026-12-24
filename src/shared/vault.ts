@@ -2,6 +2,7 @@
 import type { GraphReason } from './notebook/graph'
 import type { MetaHit } from './agent/docAiSearch'
 import type { PropValue } from './notebook/noteProps'
+import { remoteError } from './remoteError'
 
 /** What can be made in the vault's tree. */
 export const VAULT_ENTRY_KINDS = ['note', 'folder', 'board'] as const
@@ -70,14 +71,7 @@ export interface VaultHit {
   meta?: MetaHit[]
 }
 
-/** A picture of a note / a board: vault/.images/<file> (its own line `![[.images/<file>]]` in a note). */
-export const IMAGE_REL = /^\.images\/[\w.-]+\.(?:png|jpe?g|gif|webp|bmp)$/i
-export const IMAGE_EMBED = /^!\[\[(\.images\/[\w.-]+\.(?:png|jpe?g|gif|webp|bmp))\]\]\s*$/i
-export const imageEmbed = (rel: string) => `![[${rel}]]`
-/** The pictures a note or a board has (anywhere in its text — a board keeps them in its JSON). */
-export function imagesOf(text: string): string[] {
-  return [...new Set(text.match(/\.images\/[\w.-]+\.(?:png|jpe?g|gif|webp|bmp)/gi) ?? [])]
-}
+export { IMAGE_EMBED, IMAGE_REL, imageEmbed, imageEmbedOf, imagesOf, type ImageEmbed } from './mediaEmbed'
 
 /** A voice recording in a note: a line `![[.audio/<file>.webm]]` (Obsidian's embed syntax). */
 export const AUDIO_EMBED = /^!\[\[(\.audio\/[\w.-]+\.webm)\]\]\s*$/
@@ -111,6 +105,9 @@ export function filesOf(nodes: VaultNode[]): string[] {
   walk(nodes)
   return out
 }
+
+/** A read failed because the file is not there (one that is busy or not allowed — is still there). */
+export const isGoneError = (e: unknown): boolean => /^ENOENT\b/.test(remoteError(e))
 
 /** A path renamed / moved: everything that pointed into it follows. */
 export function remapPath(p: string, from: string, to: string): string {

@@ -12,6 +12,9 @@ export class NoteEmbedWidget extends WidgetType {
   constructor(readonly embed: NoteEmbed) {
     super()
   }
+  get saysText(): string {
+    return this.embed.place ? `${this.embed.note} › ${this.embed.place}` : this.embed.note
+  }
   eq(o: NoteEmbedWidget): boolean {
     return o.embed.note === this.embed.note && o.embed.place === this.embed.place
   }

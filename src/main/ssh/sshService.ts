@@ -1,26 +1,28 @@
-import { randomUUID } from 'node:crypto'
-import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { existsSync, writeFileSync } from 'node:fs'
 import { app, dialog, shell, type BrowserWindow } from 'electron'
-import { baseRemote, localSafeName } from '../../shared/ssh/remotePath'
+import { baseRemote, localSafeName, typedRemote } from '../../shared/ssh/remotePath'
 import type { DirSummary, RemoteProps } from '../../shared/ssh/remoteProps'
 import { backup, backupSudo, readText, readTextSudo, writeText, writeTextSudo, type RemoteText, type SavedText } from './remoteText'
 import { accessArgs, cleanAccessChange, type AccessChange } from '../../shared/ssh/remoteAccess'
 import { ACCESS_SCRIPT } from '../../shared/ssh/sudo'
 import { runError, SudoRunner } from './sudoRunner'
 import { countDir, readProps } from './remoteProps'
-import type { SshApi, SshEmit } from '../../shared/ssh/api'
+import { SSH_OTHERS_VIA, type SecretAsk, type SecretGiven, type SshApi, type SshEmit } from '../../shared/ssh/api'
+import type { ForwardStatus } from '../../shared/ssh/forwards'
 import type { RemoteListing } from '../../shared/ssh/remoteFiles'
-import type { SshSession, SshSessionInput } from '../../shared/ssh/sessions'
+import { cleanSessionInput, sameAddress, type SshSession, type SshSessionInput } from '../../shared/ssh/sessions'
+import { SECRET_KINDS } from '../../shared/ssh/signIn'
 import type { Transfer } from '../../shared/ssh/transfers'
+import { connectedVia, viaChain } from '../../shared/ssh/viaChain'
+import { PortForwards } from './portForwards'
+import { SecretNeeded } from './secretNeeded'
 import { SshSessionStore } from './sessionStore'
 import { listDir, makeDir, realPath, removePath, renamePath } from './sftpService'
-import { SshConnections } from './sshConnections'
+import { SshConnections, type ConnectionNews } from './sshConnections'
+import { WorkLog } from './workLog'
+import { newOpenDir, sweepOpened } from './openedFiles'
 import { TransferQueue } from './transferQueue'
-
-/** Where «Открыть» brings a server's file (one folder of the app's own in %TEMP%; each file in a folder of its own). */
-const OPEN_DIR = join(tmpdir(), 'qvarch-ssh')
 
 /**
  * SSH for the window: the saved sessions, their connections (a terminal tab's shell comes from `connections`), the
@@ -31,6 +33,8 @@ export class SshService implements SshApi {
   readonly connections: SshConnections
   private readonly queue: TransferQueue
   private readonly sudo: SudoRunner
+  private readonly tunnels: PortForwards
+  private readonly work: WorkLog
 
   constructor(
     root: string,
@@ -38,39 +42,101 @@ export class SshService implements SshApi {
     private readonly emit: SshEmit,
   ) {
     this.store = new SshSessionStore(root)
-    this.connections = new SshConnections(this.store, window, (id, reason) => {
-      // sudo's password lives as long as the connection
-      this.sudo.forget(id)
-      emit('closed', { id, reason })
-    })
+    this.work = new WorkLog(this.store, () => this.tellSessions())
+    const news: ConnectionNews = {
+      opened: (id) => {
+        for (const f of this.store.get(id)?.forwards ?? []) if (f.auto) void this.tunnels.start(id, f).catch(() => undefined)
+      },
+      closed: (id, reason) => {
+        // sudo's password lives as long as the connection
+        this.sudo.forget(id)
+        this.tunnels.lost(id, reason)
+        emit('closed', { id, reason })
+      },
+    }
+    this.connections = new SshConnections(this.store, window, news, this.work)
+    this.tunnels = new PortForwards(this.connections, (list) => emit('forwards', list))
     this.sudo = new SudoRunner(this.connections, this.store)
     this.queue = new TransferQueue(this.connections, (list) => emit('transfers', list))
   }
 
   // ---------- sessions ----------
   sessions(): SshSession[] {
-    return this.store.sessions()
+    return this.store.sessions().map((s) => ({ ...s, active: this.work.active(s.id) }))
   }
-  saveSession(s: SshSessionInput): SshSession {
-    const saved = this.store.save(s)
-    this.emit('sessions', this.store.sessions())
+  private tellSessions(): void {
+    this.emit('sessions', this.sessions())
+  }
+  /**
+   * A session saved. Its address changed: the connection to the old one is closed (else everything would go on there);
+   * a tab, a transfer or a command still going there — refused: they would end up on two servers under one name.
+   * Others connect through it — refused until `sure`: their way changes too.
+   */
+  saveSession(s: SshSessionInput, sure = false): SshSession {
+    const clean = cleanSessionInput(s)
+    if (!clean.ok) throw new Error(clean.error)
+    const next = clean.session
+    if (next.via) {
+      const chain = viaChain((id) => (id === next.id ? next : this.store.get(id)), next.id)
+      if (!chain.ok) throw new Error(chain.error)
+    }
+    const was = this.store.get(next.id)
+    const moved = !!was && !sameAddress(was, next)
+    if (moved && this.connections.inUse(was.id)) throw new Error('Сессия открыта: закройте её вкладки, пробросы и сессии, которые идут через неё, дождитесь передач и команд — потом меняйте адрес или путь')
+    const others = moved ? connectedVia(this.store.sessions(), was.id) : []
+    if (others.length && sure !== true) throw new Error(`${SSH_OTHERS_VIA}: ${namesOf(others)}. Они тоже пойдут через новый адрес`)
+    const saved = this.store.save(next)
+    if (moved) this.connections.close(saved.id, 'адрес сессии изменён')
+    this.tunnels.edited(saved.id, saved.forwards)
+    this.tellSessions()
     return saved
   }
+  /** (its open tabs stay until closed; its forwards are nowhere to be seen any more — stopped) */
   deleteSession(id: string): void {
+    const others = connectedVia(this.store.sessions(), id)
+    if (others.length) throw new Error(`${SSH_OTHERS_VIA}: ${namesOf(others)}. Сначала выберите им другой путь`)
+    this.tunnels.edited(id, [])
     this.store.remove(id)
-    this.emit('sessions', this.store.sessions())
+    if (!this.connections.inUse(id)) this.connections.close(id, 'сессия удалена')
+    this.tellSessions()
   }
-  async connect(id: string, password?: string, save = false): Promise<void> {
-    await this.connections.connect(id, password, save)
-    // a password kept now: the window shows it as kept
-    if (password !== undefined && save) this.emit('sessions', this.store.sessions())
+  async connect(id: string, given?: SecretGiven[]): Promise<SecretAsk | undefined> {
+    const secrets = (Array.isArray(given) ? given : []).filter((g) => g && typeof g.value === 'string' && SECRET_KINDS.includes(g.kind))
+    try {
+      await this.connections.connect(id, secrets)
+    } catch (e) {
+      if (e instanceof SecretNeeded) return e.ask
+      throw e
+    } finally {
+      // a secret may be kept now: the window shows it as kept
+      if (secrets.some((g) => g.save)) this.tellSessions()
+    }
+    return undefined
+  }
+  async pickKeyFile(): Promise<string | undefined> {
+    const dir = join(app.getPath('home'), '.ssh')
+    const opts: Electron.OpenDialogOptions = { title: 'Закрытый ключ SSH', defaultPath: existsSync(dir) ? dir : undefined, properties: ['openFile', 'showHiddenFiles'] }
+    const w = this.window()
+    const r = w ? await dialog.showOpenDialog(w, opts) : await dialog.showOpenDialog(opts)
+    return r.canceled ? undefined : r.filePaths[0]
+  }
+
+  // ---------- port forwards ----------
+  forwards(): ForwardStatus[] {
+    return this.tunnels.list()
+  }
+  async setForward(sessionId: string, forwardId: string, on: boolean): Promise<void> {
+    if (!on) return this.tunnels.stop(String(sessionId), String(forwardId))
+    const f = this.store.get(String(sessionId))?.forwards.find((x) => x.id === forwardId)
+    if (!f) throw new Error('Проброс не найден')
+    await this.tunnels.start(sessionId, f)
   }
 
   // ---------- the file explorer ----------
   async startDir(id: string): Promise<string> {
     const own = this.store.get(id)?.startDir
     const sftp = await this.connections.sftp(id)
-    return own || (await realPath(sftp, '.'))
+    return own ? typedRemote(own) : await realPath(sftp, '.')
   }
   async list(id: string, path: string): Promise<RemoteListing> {
     return listDir(await this.connections.sftp(id), path)
@@ -91,7 +157,8 @@ export class SshService implements SshApi {
     return this.queue.download(id, remotePaths, localDir || app.getPath('downloads'))
   }
   open(id: string, remotePath: string): Promise<void> {
-    return this.queue.download(id, [remotePath], join(OPEN_DIR, randomUUID()), (t) => void shell.openPath(t.to))
+    void sweepOpened()
+    return this.queue.download(id, [remotePath], newOpenDir(), (t) => void shell.openPath(t.to))
   }
   async readText(id: string, path: string, sudo = false): Promise<RemoteText> {
     if (sudo) return readTextSudo(this.sudo, id, String(path))
@@ -146,7 +213,7 @@ export class SshService implements SshApi {
   private lastDir?: string
   reveal(transferId: string): void {
     const t = this.queue.transfers().find((x) => x.id === String(transferId))
-    if (!t || t.dir !== 'down') return
+    if (!t?.to || t.dir !== 'down') return
     if (t.state === 'done' && existsSync(t.to)) return shell.showItemInFolder(t.to)
     if (existsSync(dirname(t.to))) void shell.openPath(dirname(t.to))
   }
@@ -173,16 +240,18 @@ export class SshService implements SshApi {
   transfers(): Transfer[] {
     return this.queue.transfers()
   }
-  cancel(transferId?: string): void {
-    this.queue.cancel(transferId)
+  cancel(transferId?: string, sessionId?: string): void {
+    this.queue.cancel(transferId, sessionId)
   }
-  clearEnded(): void {
-    this.queue.clearEnded()
+  clearEnded(sessionId?: string): void {
+    this.queue.clearEnded(sessionId)
   }
 
-  /** On quit: transfers stopped, connections closed. */
+  /** On quit: transfers and forwards stopped, connections closed. */
   stop(): void {
     this.queue.cancel()
+    this.tunnels.stopAll()
     this.connections.closeAll()
   }
 }
+const namesOf = (list: readonly SshSession[]) => list.map((s) => `«${s.name}»`).join(', ')

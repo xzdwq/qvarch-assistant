@@ -74,7 +74,7 @@ const tab = 'tw:inline-flex tw:flex-none tw:items-center tw:gap-4 tw:max-w-150 t
 
 <template>
   <!-- a given folder gone: said, with a way out -->
-  <div v-for="f in lost" :key="f" class="tw:flex-none tw:flex tw:items-center tw:gap-8 tw:mb-6 tw:px-8 tw:h-30 tw:rounded-r2 tw:bg-white/5 tw:text-muted tw:text-[12px] tw:whitespace-nowrap">
+  <div v-for="f in lost" :key="f" class="tw:flex-none tw:flex tw:items-center tw:gap-8 tw:mb-6 tw:px-8 tw:h-30 tw:rounded-r2 tw:bg-wash/5 tw:text-muted tw:text-[12px] tw:whitespace-nowrap">
     <Icon name="folder" :size="12" /><span class="tw:min-w-0 tw:truncate">Папки «{{ f }}» больше нет</span>
     <span class="tw:flex-1"></span>
     <button class="tw:h-22 tw:px-8 tw:rounded-full" @click="unbindFolder(room.id, f)">Отвязать</button>

@@ -9,10 +9,26 @@ let sdk: typeof Anthropic | undefined
 const anthropicSdk = async (): Promise<typeof Anthropic> => (sdk ??= (await import('@anthropic-ai/sdk')).default)
 const makeClient = async (key: string, baseUrl?: string): Promise<Anthropic> => new (await anthropicSdk())({ apiKey: key, ...(baseUrl ? { baseURL: baseUrl } : {}) })
 
+/** Up to here the request is kept by the provider: the next step with the same beginning reads it back at a tenth of the price. */
+const CACHED = { cache_control: { type: 'ephemeral' } } as const satisfies { cache_control: Anthropic.CacheControlEphemeral }
+
+/** The history with its last person's / results' message marked: the next step adds after it. The history itself stays as it is. */
+function cachedTalk(messages: readonly Anthropic.MessageParam[]): Anthropic.MessageParam[] {
+  const at = messages.findLastIndex((m) => m.role === 'user')
+  return messages.map((m, i) => {
+    if (i !== at || m.role !== 'user') return m
+    const blocks = typeof m.content === 'string' ? [{ type: 'text' as const, text: m.content }] : m.content
+    // (only our own blocks are in these messages: the prompt, the tools' results — each may be marked)
+    return { ...m, content: blocks.map((b, n) => (n === blocks.length - 1 ? ({ ...b, ...CACHED } as Anthropic.ContentBlockParam) : b)) }
+  })
+}
+
 export class AnthropicSession implements ModelSession {
   private client?: Anthropic
   private readonly messages: Anthropic.MessageParam[]
   private tools: Anthropic.Tool[]
+  /** The first step's tools: the later steps' lists begin with them (the loaded ones come after). */
+  private firstTools?: readonly string[]
 
   constructor(
     private readonly o: { key: string; baseUrl?: string; model: string; system: string; prompt: string; tools: ToolSpec[] },
@@ -25,13 +41,29 @@ export class AnthropicSession implements ModelSession {
     this.tools = anthropicTools(tools)
   }
 
+  /**
+   * What is sent of the conversation. With tools (a turn of many steps, each sending all before it again) it is marked
+   * for the provider's cache: the tools every step has, the rules, the talk so far — a tool loaded changes the list, so
+   * the rules and the talk are kept anew, the tools before it are not. A session of one step (no tools) — as it is.
+   */
+  private request(): Pick<Anthropic.MessageCreateParamsNonStreaming, 'system' | 'messages' | 'tools'> {
+    const { system } = this.o
+    if (!this.tools.length) return { system, messages: [...this.messages] }
+    const first = (this.firstTools ??= this.tools.map((t) => t.name))
+    const changed = this.tools.findIndex((t, i) => t.name !== first[i])
+    const steady = (changed < 0 ? this.tools.length : changed) - 1
+    return {
+      tools: this.tools.map((t, i) => (i === steady ? { ...t, ...CACHED } : t)),
+      // (an empty text cannot be marked)
+      system: system ? [{ type: 'text', text: system, ...CACHED }] : system,
+      messages: cachedTalk(this.messages),
+    }
+  }
+
   async step(signal: AbortSignal): Promise<ModelStep> {
     const client = (this.client ??= await makeClient(this.o.key, this.o.baseUrl))
     for (;;) {
-      const r = await client.messages.create(
-        { model: this.o.model, max_tokens: 16000, system: this.o.system, messages: this.messages, ...(this.tools.length ? { tools: this.tools } : {}) },
-        { signal },
-      )
+      const r = await client.messages.create({ model: this.o.model, max_tokens: 16000, ...this.request() }, { signal })
       const text = r.content
         .filter((b): b is Anthropic.TextBlock => b.type === 'text')
         .map((b) => b.text)

@@ -88,6 +88,7 @@ class DatePickWidget extends WidgetType {
 /** The calendars of the visible lines' dates (not in code, components, front matter, a picture's line). */
 function build(v: EditorView): DecorationSet {
   const s = v.state
+  if (s.readOnly) return Decoration.none
   const formats = dateFormatsKnown.value
   const fences = s.field(codeFencesField, false) ?? []
   const comps = componentRanges(s)
@@ -117,7 +118,7 @@ export const dateChips = ViewPlugin.fromClass(
       this.decorations = build(v)
     }
     update(u: ViewUpdate): void {
-      if (u.docChanged || u.viewportChanged) this.decorations = build(u.view)
+      if (u.docChanged || u.viewportChanged || u.startState.readOnly !== u.state.readOnly) this.decorations = build(u.view)
     }
   },
   { decorations: (p) => p.decorations },

@@ -12,7 +12,7 @@ const { els, visibleNums, isOff, todayNum, toKey, colW, hover, xOf, widthOf, mon
       <div
         v-for="n in visibleNums"
         :key="`hc${n}`"
-        class="col tw:absolute tw:top-0 tw:bottom-0 tw:box-border tw:pointer-events-none tw:[&.sep]:not-[&.month]:border-l tw:[&.sep]:not-[&.month]:border-l-white/5 tw:[&&]:group-[.roomy]/strip:[&.sep]:border-l-white/7 tw:[&.off]:not-[&.today]:not-[&.hov]:bg-down/5 tw:[&.month]:border-l tw:[&.month]:border-l-muted/45 tw:[&.today]:not-[&.hov]:bg-info/10 tw:[&.hov]:bg-accent/16 tw:[&.hov]:[box-shadow:var(--shadow-underline)]"
+        class="col tw:absolute tw:top-0 tw:bottom-0 tw:box-border tw:pointer-events-none tw:[&.sep]:not-[&.month]:border-l tw:[&.sep]:not-[&.month]:border-l-wash/5 tw:[&&]:group-[.roomy]/strip:[&.sep]:border-l-wash/7 tw:[&.off]:not-[&.today]:not-[&.hov]:bg-down/5 tw:[&.month]:border-l tw:[&.month]:border-l-muted/45 tw:[&.today]:not-[&.hov]:bg-info/10 tw:[&.hov]:bg-accent/16 tw:[&.hov]:[box-shadow:var(--shadow-underline)]"
         :class="{ off: isOff(n), today: n === todayNum, month: toKey(n).endsWith('-01'), sep: colW >= 8, hov: hover?.n === n }"
         :style="{ left: `${xOf(n)}px`, width: `${widthOf(n)}px` }"
       ></div>

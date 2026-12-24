@@ -42,7 +42,7 @@ const copy = () => void navigator.clipboard.writeText(props.m.text).then(() => f
     >
       <div v-if="first && (!mine || branch)" class="tw:flex tw:items-center tw:gap-6 tw:mb-1 tw:text-[11.5px] tw:font-semibold">
         <span v-if="!mine" class="tw:inline-flex tw:items-center tw:gap-4 tw:text-accent-fg" :title="m.agent ? `ИИ участника ${m.author.name}` : undefined"><Icon v-if="m.agent" name="sparkles" :size="11" />{{ authorName(m) }}</span>
-        <span v-if="branch" class="tw:px-6 tw:rounded-full tw:bg-white/8 tw:text-muted tw:font-normal" title="Ветка, из которой сообщение">↳ {{ branch }}</span>
+        <span v-if="branch" class="tw:px-6 tw:rounded-full tw:bg-wash/8 tw:text-muted tw:font-normal" title="Ветка, из которой сообщение">↳ {{ branch }}</span>
       </div>
       <!-- the message it answers: a click shows it -->
       <button

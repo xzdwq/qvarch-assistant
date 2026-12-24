@@ -7,7 +7,6 @@ import TermAskDialog from './TermAskDialog.vue'
 import TermPresetDialog from './TermPresetDialog.vue'
 import TermVarDialog from './TermVarDialog.vue'
 import TermWatchDialog from './TermWatchDialog.vue'
-import TermHelpDialog from './TermHelpDialog.vue'
 import TermSessionDialog from './TermSessionDialog.vue'
 import SshPasswordDialog from './SshPasswordDialog.vue'
 import SudoPasswordDialog from './SudoPasswordDialog.vue'
@@ -47,7 +46,6 @@ const { sideW, sideHidden } = prefs
       <TermVarDialog />
       <!-- a reaction -->
       <TermWatchDialog />
-      <TermHelpDialog />
       <!-- an SSH session, a password asked for -->
       <TermSessionDialog />
       <SshPasswordDialog />

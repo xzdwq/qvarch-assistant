@@ -5,13 +5,14 @@ import { remoteError } from '@shared/remoteError'
 import { CHAT_FEED_MARK } from '@nb/blocks/chat/model'
 import { openNote } from './mentions'
 import { onServerEvents, type ServerEventHandlers } from './serverEvents'
-import { historyOf, roomOfLocal, type LocalChat, type LocalPost } from '@shared/transport/localChat'
+import { historyOf, roomOfLocal, writtenSince, type LocalChat, type LocalPost } from '@shared/transport/localChat'
 import { changeLocal, dropLocal, isLocal, loadLocals, localChat, localChats, makeLocal, postToLocal } from './localChatRooms'
 import { countReaction } from './quickReactions'
 import { reactionsPut } from '@shared/agent/trigger'
-import type { DeviceInfo } from '@shared/transport/protocol'
+import { isUnanswered, type DeviceInfo } from '@shared/transport/protocol'
 import { serverCall, serverOnline, useTransport } from './transport'
-import { nextWaitingSeq, replySeqFor, waitingMessage, type ChatCacheData } from '@shared/transport/chatOffline'
+import { answeredWaiting, nextWaitingSeq, replySeqFor, waitingKey, waitingMessage, type ChatCacheData } from '@shared/transport/chatOffline'
+import { fetchSince } from '@shared/agent/missedCalls'
 import { startChatCache } from './chatCache'
 import { keepOutbox, readOutbox } from './chatOutbox'
 
@@ -59,6 +60,8 @@ export const talkOf = (id: string): ChatMessage[] => [
     .filter((o) => o.pseq !== undefined)
     .map((o) => waitingMessage(o, meInfo())),
 ]
+/** The messages kept from the last run, waiting to go, that one's agents answered then. */
+export const answeredBefore = (): Outgoing[] => answeredWaiting(outbox.value)
 export const isComplete = (id: string) => complete.value.has(id)
 /** «Анна печатает…», «ИИ · Анна работает…» (none — '' ). */
 export function typingIn(id: string): string {
@@ -97,9 +100,13 @@ export async function publishLocal(id: string): Promise<ChatRoom> {
   const c = localChat(id)
   if (!c) return roomOf(id)!
   const r = await serverCall('chat.create', { id, title: c.title, agents: c.agents.map((a) => ({ id: a.id, name: a.name })), history: historyOf(c) })
+  // (written here while it was on its way: goes after it, as any message waiting to be sent)
+  const late = writtenSince(c, localChat(id) ?? c)
+  outbox.value = [...outbox.value, ...late]
+  setMessages(id, c.messages)
   await dropLocal(id)
   setRoom(r)
-  await loadLatest(id)
+  await loadLatest(id).finally(() => late.forEach(deliverInLine))
   return r
 }
 /** A local chat renamed. */
@@ -137,28 +144,38 @@ export async function postMessage(room: string, p: LocalPost): Promise<ChatMessa
       ...(p.chain ? { chain: p.chain } : {}),
       ...(p.mentions?.length ? { mentions: p.mentions } : {}),
       ...(p.attach ? { attach: p.attach } : {}),
-      ...(p.reply ? { reply: replySeqFor(p.reply, sentSeqs) } : {}),
+      ...(p.reply ? { reply: replySeqFor(room, p.reply, sentSeqs) } : {}),
     })
     received(m)
     return m
   } catch (e) {
-    // (the server gone meanwhile: an agent's answer is never lost — it waits too)
-    if (!chatOnline.value) return wait(room, clientId, p)
+    // (the server may not have got it: an agent's answer is never lost — it waits too, by the same id: kept once; a
+    // refusal is told to who sent it)
+    if (mayNotHaveCome(e)) return wait(room, clientId, p)
     throw e
   }
 }
+/** Whether a request may not have come to the server (to be sent again), not been refused by it. */
+const mayNotHaveCome = (e: unknown) => !chatOnline.value || isUnanswered(remoteError(e))
+/** An agent's message the server refused kept in the room, with why: the person sends it again or takes it away (the room is no more — nothing). */
+export function keepRefused(room: string, p: LocalPost, e: unknown): void {
+  if (roomOf(room)) outbox.value = [...outbox.value, { ...p, room, clientId: crypto.randomUUID(), at: Date.now(), failed: remoteError(e), refused: true }]
+}
 /** A message written with no server put in line: numbered after the room's last one, the agents told of it. */
 function wait(room: string, clientId: string, p: LocalPost): ChatMessage {
+  // (its answer lost, the message itself came: nothing to wait for)
+  const came = messagesOf(room).find((m) => m.clientId === clientId)
+  if (came) return came
   const r = roomOf(room)
-  const o: Outgoing = { room, clientId, at: Date.now(), pseq: nextWaitingSeq(r ?? { lastSeq: 0 }, pendingOf(room)), ...p }
+  const o: Outgoing = { ...p, room, clientId, at: Date.now(), pseq: nextWaitingSeq(r ?? { lastSeq: 0 }, pendingOf(room)) }
   outbox.value = [...outbox.value, o]
   const m = waitingMessage(o, meInfo())
   for (const fn of listeners) fn(m)
   if (chatOnline.value) deliverInLine(o)
   return m
 }
-/** The waiting messages sent this run: the number each waited under → the server's (an answer to one goes with it). */
-const sentSeqs = new Map<number, number>()
+/** The waiting messages sent this run, by room: the number each waited under → the server's (an answer to one goes with it). */
+const sentSeqs = new Map<string, number>()
 /** One's agent working in a room: told to the room (a local one, or no server — shown here). */
 export function tellAgentWorking(room: string, agent: { id: string; name: string }): void {
   if (!isLocal(room) && chatOnline.value) return void serverCall('chat.typing', { room, agent: agent.id }).catch(() => undefined)
@@ -227,6 +244,26 @@ async function loadLatest(id: string): Promise<void> {
   else s.delete(id)
   complete.value = s
 }
+/**
+ * A server room's messages after `from` (or not older than `notBefore`) as the server has them now — shown in the room
+ * too: joined to what was loaded when they meet it, else instead of it (a gap between them would not be seen).
+ */
+export async function loadSince(id: string, from: number, notBefore: number): Promise<ChatMessage[]> {
+  const list = await fetchSince((before) => serverCall('chat.history', { room: id, limit: CHAT_PAGE, ...(before ? { before } : {}) }), from, notBefore)
+  if (!list.length) return list
+  const have = messagesOf(id)
+  const first = list[0].seq
+  const last = list[list.length - 1].seq
+  const meets = have.some((m) => m.seq === first || m.seq === first - 1)
+  setMessages(id, mergeMessages(meets ? have : have.filter((m) => m.seq > last), list))
+  if (!meets) {
+    const s = new Set(complete.value)
+    if (first <= 1) s.add(id)
+    else s.delete(id)
+    complete.value = s
+  }
+  return list
+}
 /** A room's messages loaded once (a block shows it). */
 export async function showRoom(id: string): Promise<void> {
   if (!messages.value.has(id) && chatOnline.value && !isHeld(id)) await loadLatest(id)
@@ -268,13 +305,14 @@ async function deliver(o: Outgoing): Promise<void> {
   if (!isHeld(o.room) && !chatOnline.value) return
   // (gone meanwhile: sent already, or taken away)
   if (!outbox.value.some((x) => x.clientId === o.clientId)) return
+  setFailed(o, {})
   try {
     const r = roomOf(o.room)
     const mentions = o.mentions ?? (r ? mentionsIn(o.text, mentionable(r)) : [])
-    const reply = replySeqFor(o.reply, sentSeqs)
+    const reply = replySeqFor(o.room, o.reply, sentSeqs)
     // (kept here whole: an agent's answer stays the agent's, with its steps)
     const m = isHeld(o.room)
-      ? await postToLocal(o.room, meInfo(), { text: o.text, ...(o.agent ? { agent: o.agent } : {}), ...(o.chain ? { chain: o.chain } : {}), ...(mentions.length ? { mentions } : {}), ...(o.attach ? { attach: o.attach } : {}), ...(o.reply ? { reply: o.reply } : {}) })
+      ? await postToLocal(o.room, meInfo(), { text: o.text, clientId: o.clientId, ...(o.agent ? { agent: o.agent } : {}), ...(o.chain ? { chain: o.chain } : {}), ...(mentions.length ? { mentions } : {}), ...(o.attach ? { attach: o.attach } : {}), ...(o.reply ? { reply: o.reply } : {}) })
       : await serverCall('chat.send', {
           room: o.room,
           text: o.text,
@@ -285,12 +323,27 @@ async function deliver(o: Outgoing): Promise<void> {
           ...(o.attach ? { attach: o.attach } : {}),
           ...(reply ? { reply } : {}),
         })
-    if (o.pseq !== undefined) sentSeqs.set(o.pseq, m.seq)
-    outbox.value = outbox.value.filter((x) => x.clientId !== o.clientId)
+    arrived({ ...m, clientId: o.clientId })
     received(m)
   } catch (e) {
-    outbox.value = outbox.value.map((x) => (x.clientId === o.clientId ? { ...x, failed: remoteError(e) } : x))
+    const failed = remoteError(e)
+    if (isHeld(o.room) || !mayNotHaveCome(e)) return setFailed(o, { failed, refused: true })
+    // (offline — it goes with the next connection; online still, unanswered — a little later)
+    if (chatOnline.value) setFailed(o, { failed })
+    setTimeout(() => deliverInLine(o), RESEND_MS)
   }
+}
+/** An unanswered message is sent again after this long. */
+const RESEND_MS = 20_000
+/** Why a message on its way did not go (none — it is going). */
+const setFailed = (o: Outgoing, why: Pick<Outgoing, 'failed' | 'refused'>) =>
+  void (outbox.value = outbox.value.map((x) => (x.clientId === o.clientId ? { ...x, failed: why.failed, refused: why.refused } : x)))
+/** A message on its way came into its room (however it was heard of): no longer on its way; the number it got known. */
+function arrived(m: ChatMessage): void {
+  const o = m.clientId ? outbox.value.find((x) => x.clientId === m.clientId && x.room === m.room) : undefined
+  if (!o) return
+  if (o.pseq !== undefined) sentSeqs.set(waitingKey(o.room, o.pseq), m.seq)
+  outbox.value = outbox.value.filter((x) => x !== o)
 }
 /** The messages go one after another (an answer after its question — the server numbers them as they come). */
 let line: Promise<void> = Promise.resolve()
@@ -311,7 +364,7 @@ export function sendMessage(room: string, text: string, reply?: ChatReply): bool
   return true
 }
 export function retryMessage(o: Outgoing): void {
-  outbox.value = outbox.value.map((x) => (x.clientId === o.clientId ? { ...x, failed: undefined } : x))
+  setFailed(o, {})
   deliverInLine(o)
 }
 export function discardMessage(o: Outgoing): void {
@@ -356,6 +409,7 @@ function edited(m: ChatMessage): void {
 
 /** A message come (an event or the answer to a send): into its room, the room's last message. */
 function received(m: ChatMessage): void {
+  arrived(m)
   if (messages.value.has(m.room)) setMessages(m.room, mergeMessages(messages.value.get(m.room)!, [m]))
   const r = roomOf(m.room)
   // (a room not known yet: fetched, then the message is told all the same — an agent called in it answers)
@@ -395,8 +449,8 @@ async function resync(): Promise<void> {
   } catch {
     // the next connection tries again
   } finally {
-    // (what waits to go goes whatever the fetching did)
-    if (chatOnline.value) for (const o of outbox.value) deliverInLine(o)
+    // (what waits to go goes whatever the fetching did; what the server refused — only by the person's word)
+    if (chatOnline.value) for (const o of outbox.value) if (!o.refused) deliverInLine(o)
   }
 }
 

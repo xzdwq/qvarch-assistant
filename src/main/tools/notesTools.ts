@@ -9,7 +9,8 @@ import { noteToWrite } from '../../shared/agent/notePaths'
 import type { McpTool } from '../mcp'
 import type { ToolModule } from './toolModule'
 import type { ToolCtx } from '../mcpTools'
-import { NOTE_PATH, noteArg, opt, str } from './toolArgs'
+import { modelMask } from '../agent/modelMask'
+import { NOTE_PATH, noteArg, OFFSET, offsetArg, opt, str } from './toolArgs'
 import { toolDoc } from '../../shared/agent/spec/toolDoc'
 import { TOUCH } from '../../shared/agent/touches'
 
@@ -111,13 +112,14 @@ export function notesTools(c: ToolCtx): McpTool[] {
       name: 'note_read',
       touches: (a) => TOUCH.note('read', TOUCH.s(a.path)),
       access: 'read',
-      description: toolDoc({ does: 'Прочитать заметку', not: 'текущий документ — doc_read', returns: 'текст (Markdown с компонентами) и её блоки: вид, имя, строка, выполняется ли' }),
-      inputSchema: { type: 'object', properties: { path: NOTE_PATH }, required: ['path'] },
+      description: toolDoc({ does: 'Прочитать заметку', not: 'текущий документ — doc_read', returns: 'текст (Markdown с компонентами) и её блоки: вид, имя, строка, выполняется ли; длинная — частями (offset)' }),
+      inputSchema: { type: 'object', properties: { path: NOTE_PATH, offset: OFFSET }, required: ['path'] },
       run: async (a) => {
         const path = noteArg(c.tree, a.path)
         const text = await c.ui<string>('read', { path })
         const bl = blocksOf(text)
-        return `${text}\n\n---\nБлоки: ${bl.length ? bl.map((b) => `${b.kind} (${b.title})${b.name ? ` «${b.name}»` : ''} (строка ${b.line}${b.runnable ? ', выполняется' : ''}${b.lib ? ', lib' : ''}${b.soft ? ', soft' : ''})`).join('; ') : 'нет'}`
+        const said = `${text}\n\n---\nБлоки: ${bl.length ? bl.map((b) => `${b.kind} (${b.title})${b.name ? ` «${b.name}»` : ''} (строка ${b.line}${b.runnable ? ', выполняется' : ''}${b.lib ? ', lib' : ''}${b.soft ? ', soft' : ''})`).join('; ') : 'нет'}`
+        return modelMask.part(said, offsetArg(a.offset))
       },
     },
     {

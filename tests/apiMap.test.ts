@@ -54,6 +54,20 @@ describe('Карта API: the endpoint', () => {
   })
 })
 
+describe('Карта API: odd input', () => {
+  it('a stray % in an address, a form, the search: taken as it is', () => {
+    expect(apiPath('https://h.ru/api/50%/items/12')).toMatchObject({ host: 'h.ru', path: '/api/50%/items/:id' })
+    expect(maskBody('a%=1&password=p')).toBe('a%=1&password=•••')
+    expect(searchWords('/api/% get')).toEqual(['/api/%', 'get'])
+  })
+  it('fields named as an object\'s own methods', () => {
+    const m = new Map<string, ApiEndpoint>()
+    addCall(m, call({ resBody: '{"constructor":"a","toString":null}' }))
+    expect([...m.values()][0].res.fields.constructor).toMatchObject({ types: ['string'], n: 1 })
+    expect([...m.values()][0].res.fields.toString).toMatchObject({ types: ['null'], nulls: 1 })
+  })
+})
+
 describe('Карта API: secrets', () => {
   it('headers kept whole (a token too — to copy into a request), sorted, the protocol\'s own left out', () => {
     const jwt = `Bearer ${'x'.repeat(1200)}`
@@ -87,6 +101,12 @@ describe('Карта API: the Swagger beside it', () => {
   it('the base path unknown: a literal must match somewhere', () => {
     expect(matchOp({ method: 'POST', path: '/api/nest/requests' }, ops)?.path).toBe('/requests')
     expect(matchOp({ method: 'DELETE', path: '/x/:id' }, [op('delete', '/{id}')])).toBeUndefined()
+  })
+  it('any case; of equal matches — the first; the base path must be whole', () => {
+    const two = [op('get', '/Items/{a}', 'first'), op('get', '/items/{b}', 'second')]
+    expect(matchOp({ method: 'GET', path: '/API/items/:id' }, two, '/api')?.summary).toBe('first')
+    expect(matchOp({ method: 'GET', path: '/api/v2/items/:id' }, two, '/api')).toBeUndefined()
+    expect(matchOp({ method: 'GET', path: '/items' }, two)).toBeUndefined()
   })
   it('not in it / never called; the note', () => {
     const m = new Map<string, ApiEndpoint>()

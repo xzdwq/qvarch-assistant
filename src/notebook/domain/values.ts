@@ -1,3 +1,5 @@
+import { jsonWriter } from '../../shared/jsonTemplate'
+
 /**
  * The note's context values: paths into them ({{ login.body.items[0].id }}), templates filled from them, and
  * values shown in a few words.
@@ -72,22 +74,25 @@ export const brokenPathsText = (broken: readonly BrokenPath[]) => [...new Set(br
 
 /**
  * Fills {{ path }} with the values (objects as JSON); paths without a value stay as they are and are listed (`missing`
- * — all of them); `broken` — the ones of them whose value is in the note but the path into it is wrong.
+ * — all of them); `broken` — the ones of them whose value is in the note but the path into it is wrong. `write` — how
+ * a value's text goes in at its place (the placeholder's offset); none — as it is.
  */
-export function interpolate(text: string, ctx: Values): { text: string; missing: string[]; broken: BrokenPath[] } {
+export function interpolate(text: string, ctx: Values, write: (value: string, at: number) => string = (v) => v): { text: string; missing: string[]; broken: BrokenPath[] } {
   const missing: string[] = []
   const broken: BrokenPath[] = []
-  const out = text.replace(TEMPLATE, (all, path: string) => {
+  const out = text.replace(TEMPLATE, (all, path: string, at: number) => {
     const r = resolvePath(ctx, path)
     if (!r.ok) {
       missing.push(path)
       if (r.broken) broken.push({ path, why: r.broken })
       return all
     }
-    return r.value === undefined || r.value === null ? '' : typeof r.value === 'object' ? JSON.stringify(r.value) : String(r.value)
+    return write(r.value === undefined || r.value === null ? '' : typeof r.value === 'object' ? JSON.stringify(r.value) : String(r.value), at)
   })
   return { text: out, missing, broken }
 }
+/** A JSON template filled: a value put inside a string literal is escaped (its quotes, line breaks stay the string's); elsewhere it goes as it is. */
+export const interpolateJson = (template: string, ctx: Values): ReturnType<typeof interpolate> => interpolate(template, ctx, jsonWriter(template, TEMPLATE))
 
 /** The error text of placeholders without a value (a block that gives them has not run yet). */
 export function missingValuesError(missing: string[], broken: readonly BrokenPath[] = []): string {

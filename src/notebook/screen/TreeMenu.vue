@@ -45,7 +45,7 @@ const markColors = Array.from({ length: 7 }, (_, i) => cssHex(`--note-mark-${i +
 </script>
 
 <template>
-  <div :ref="panelRef" class="nctx tw:fixed tw:z-5000 tw:min-w-210 tw:p-5 tw:rounded-[4px] tw:border tw:border-white/10 tw:bg-panel-2 tw:[box-shadow:var(--shadow-menu)] tw:flex tw:flex-col" :style="style" @pointerdown.stop>
+  <div :ref="panelRef" class="nctx tw:fixed tw:z-5000 tw:min-w-210 tw:p-5 tw:rounded-[4px] tw:border tw:border-wash/10 tw:bg-panel-2 tw:[box-shadow:var(--shadow-menu)] tw:flex tw:flex-col" :style="style" @pointerdown.stop>
     <template v-if="!menu.node || menu.node.dir">
       <button class="tw:[.zoom_&]:justify-center tw:[.zoom_&]:h-20 tw:[.zoom_&]:min-w-20 tw:[.zoom_&]:hover:text-text tw:flex tw:items-center tw:gap-8 tw:py-6 tw:px-10 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text tw:text-[12.5px] tw:text-left tw:hover:bg-accent/20" @click="runOnNode((n) => newNote(n?.path ?? ''))"><Icon name="filePlus" :size="13" />Новая заметка</button>
       <button class="tw:[.zoom_&]:justify-center tw:[.zoom_&]:h-20 tw:[.zoom_&]:min-w-20 tw:[.zoom_&]:hover:text-text tw:flex tw:items-center tw:gap-8 tw:py-6 tw:px-10 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text tw:text-[12.5px] tw:text-left tw:hover:bg-accent/20" @click="runOnNode((n) => newBoard(n?.path ?? ''))"><Icon name="presentation" :size="13" />Новая доска</button>
@@ -62,7 +62,7 @@ const markColors = Array.from({ length: 7 }, (_, i) => cssHex(`--note-mark-${i +
       </template>
     </template>
     <template v-if="menu.node">
-      <div class="csep tw:h-1 tw:my-4 tw:mx-6 tw:bg-white/8"></div>
+      <div class="csep tw:h-1 tw:my-4 tw:mx-6 tw:bg-wash/8"></div>
       <button class="tw:[.zoom_&]:justify-center tw:[.zoom_&]:h-20 tw:[.zoom_&]:min-w-20 tw:[.zoom_&]:hover:text-text tw:flex tw:items-center tw:gap-8 tw:py-6 tw:px-10 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text tw:text-[12.5px] tw:text-left tw:hover:bg-accent/20" @click="runOnNode((n) => startRename(n!.path))"><Icon name="pencil" :size="13" />Переименовать</button>
       <button v-if="!menu.node.dir" class="tw:[.zoom_&]:justify-center tw:[.zoom_&]:h-20 tw:[.zoom_&]:min-w-20 tw:[.zoom_&]:hover:text-text tw:flex tw:items-center tw:gap-8 tw:py-6 tw:px-10 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text tw:text-[12.5px] tw:text-left tw:hover:bg-accent/20" title="Копия рядом: «Копия - имя» (если такая есть — «Копия Копия - имя»…)" @click="runOnNode((n) => copyDoc(n!.path))"><Icon name="copy" :size="13" />Сделать копию</button>
       <button class="tw:[.zoom_&]:justify-center tw:[.zoom_&]:h-20 tw:[.zoom_&]:min-w-20 tw:[.zoom_&]:hover:text-text tw:flex tw:items-center tw:gap-8 tw:py-6 tw:px-10 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text tw:text-[12.5px] tw:text-left tw:hover:bg-accent/20" @click="runOnNode((n) => reveal(n!.path))"><Icon name="external" :size="13" />Показать в проводнике</button>
@@ -72,17 +72,17 @@ const markColors = Array.from({ length: 7 }, (_, i) => cssHex(`--note-mark-${i +
         <Icon name="download" :size="13" class="tw:flex-none tw:text-muted" /><span class="tw:flex-1 tw:pl-4">Сохранить как</span>
         <button v-for="f in EXPORT_FORMATS" :key="f" class="tw:h-22 tw:px-7 tw:border tw:border-border-2 tw:rounded-r2 tw:bg-transparent tw:text-text-2 tw:font-data tw:text-[11px] tw:hover:bg-accent/20 tw:hover:text-text" :title="`Заметка одним файлом ${EXPORT_FORMAT_INFO[f].title}: свойства, вставленные заметки, картинки внутри`" @click="runOnNode((n) => exportAs(n!.path, f))">{{ EXPORT_FORMAT_INFO[f].title }}</button>
       </div>
-      <div class="csep tw:h-1 tw:my-4 tw:mx-6 tw:bg-white/8"></div>
+      <div class="csep tw:h-1 tw:my-4 tw:mx-6 tw:bg-wash/8"></div>
       <div class="ccolors tw:flex tw:items-center tw:gap-6 tw:pt-4 tw:pr-10 tw:pb-6 tw:pl-10" title="Цветная метка">
-        <button class="cnone tw:[.zoom_&]:min-w-20 tw:flex tw:items-center tw:gap-8 tw:bg-transparent tw:text-[12.5px] tw:text-left tw:hover:bg-accent/20 tw:w-18 tw:h-18 tw:p-0 tw:rounded-r2 tw:justify-center tw:border tw:border-white/20 tw:text-muted tw:[&.on]:border-text-hi" :class="{ on: !menu.node.color }" title="Без цвета" @click="runOnNode((n) => setColor(n!))"><Icon name="x" :size="11" /></button>
+        <button class="cnone tw:[.zoom_&]:min-w-20 tw:flex tw:items-center tw:gap-8 tw:bg-transparent tw:text-[12.5px] tw:text-left tw:hover:bg-accent/20 tw:w-18 tw:h-18 tw:p-0 tw:rounded-r2 tw:justify-center tw:border tw:border-(--no-mark-edge) tw:text-muted tw:[&.on]:border-text-hi" :class="{ on: !menu.node.color }" title="Без цвета" @click="runOnNode((n) => setColor(n!))"><Icon name="x" :size="11" /></button>
         <button v-for="c in markColors" :key="c" class="cdot tw:[.zoom_&]:min-w-20 tw:[.zoom_&]:hover:text-text tw:flex tw:items-center tw:gap-8 tw:border-0 tw:bg-transparent tw:text-text tw:text-[12.5px] tw:text-left tw:hover:bg-accent/20 tw:w-18 tw:h-18 tw:p-0 tw:rounded-r2 tw:justify-center tw:[&.on]:[box-shadow:0_0_0_2px_var(--panel-2),0_0_0_3.5px_var(--text-hi)]" :class="{ on: menu.node.color === c }" :style="{ background: c }" @click="runOnNode((n) => setColor(n!, c))"></button>
       </div>
       <div class="ccolors cemo tw:flex tw:items-center tw:pt-4 tw:pr-10 tw:pb-6 tw:pl-10 tw:gap-2" title="Эмодзи-метка (вместе с цветом — на его подложке)">
-        <button class="cnone tw:[.zoom_&]:min-w-20 tw:flex tw:items-center tw:gap-8 tw:bg-transparent tw:text-[12.5px] tw:text-left tw:hover:bg-accent/20 tw:w-18 tw:h-18 tw:p-0 tw:rounded-r2 tw:justify-center tw:border tw:border-white/20 tw:text-muted tw:[&.on]:border-text-hi" :class="{ on: !menu.node.emoji }" title="Без эмодзи" @click="runOnNode((n) => setEmoji(n!))"><Icon name="x" :size="11" /></button>
+        <button class="cnone tw:[.zoom_&]:min-w-20 tw:flex tw:items-center tw:gap-8 tw:bg-transparent tw:text-[12.5px] tw:text-left tw:hover:bg-accent/20 tw:w-18 tw:h-18 tw:p-0 tw:rounded-r2 tw:justify-center tw:border tw:border-(--no-mark-edge) tw:text-muted tw:[&.on]:border-text-hi" :class="{ on: !menu.node.emoji }" title="Без эмодзи" @click="runOnNode((n) => setEmoji(n!))"><Icon name="x" :size="11" /></button>
         <button v-for="e in QUICK_EMOJI" :key="e" class="ce tw:[.zoom_&]:min-w-20 tw:[.zoom_&]:hover:text-text tw:flex tw:items-center tw:gap-8 tw:border-0 tw:bg-transparent tw:text-text tw:text-left tw:hover:bg-accent/20 tw:p-0 tw:rounded-r2 tw:justify-center tw:w-22 tw:h-22 tw:font-emoji tw:text-[14px] tw:[&.on]:[box-shadow:0_0_0_1.5px_var(--text-hi)]" :class="{ on: menu.node.emoji === e }" @click="runOnNode((n) => setEmoji(n!, e))">{{ e }}</button>
         <button class="ce more tw:[.zoom_&]:min-w-20 tw:flex tw:items-center tw:gap-8 tw:border-0 tw:bg-transparent tw:text-left tw:hover:bg-accent/20 tw:p-0 tw:rounded-r2 tw:justify-center tw:w-22 tw:h-22 tw:font-emoji tw:text-[14px] tw:text-muted" title="Все эмодзи — с поиском" @click="moreEmoji"><Icon name="more" :size="12" /></button>
       </div>
-      <div class="csep tw:h-1 tw:my-4 tw:mx-6 tw:bg-white/8"></div>
+      <div class="csep tw:h-1 tw:my-4 tw:mx-6 tw:bg-wash/8"></div>
       <button class="danger tw:[.zoom_&]:justify-center tw:[.zoom_&]:h-20 tw:[.zoom_&]:min-w-20 tw:flex tw:items-center tw:gap-8 tw:py-6 tw:px-10 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-[12.5px] tw:text-left tw:hover:bg-accent/20 tw:text-down-fg" @click="runOnNode((n) => remove(n!))"><Icon name="trash" :size="13" />Удалить</button>
     </template>
   </div>

@@ -1,12 +1,13 @@
 /**
  * Paths on an SSH server, as SFTP gives them: always '/'-separated; a Windows server (OpenSSH) puts its drive after
- * the first slash ('/C:/Users').
+ * the first slash ('/C:/Users'). A '\' is a letter of a name there like any other (files unpacked from a Windows
+ * archive have it): only a path typed by the person may mean a slash by it (typedRemote).
  */
 
-/** A path made plain: '/' only, no doubled or trailing slashes, '.' and '..' worked out (never above the root). */
+/** A path made plain: no doubled or trailing slashes, '.' and '..' worked out (never above the root). */
 export function normRemote(p: string): string {
   const parts: string[] = []
-  for (const seg of p.replace(/\\/g, '/').split('/')) {
+  for (const seg of p.split('/')) {
     if (!seg || seg === '.') continue
     if (seg === '..') {
       // a Windows drive is the root of its tree
@@ -19,9 +20,21 @@ export function normRemote(p: string): string {
 }
 const isDrive = (seg: string) => /^[A-Za-z]:$/.test(seg)
 
+/** A path typed by the person: a Windows server's one may be written with '\' (C:\Users). */
+export const typedRemote = (p: string) => normRemote(p.replace(/\\/g, '/'))
+
 /** A name or a path joined to a folder (an absolute one stands for itself). */
 export function joinRemote(dir: string, name: string): string {
   return normRemote(name.startsWith('/') ? name : `${dir}/${name}`)
+}
+
+/** A name of an entry in a folder: one part of a path, never the folder itself or the one above it. */
+export const isEntryName = (name: string) => !!name && name !== '.' && name !== '..' && !name.includes('/')
+
+/** An entry of a folder by its name, taken letter for letter; what is no entry's name — refused, never followed. */
+export function entryPath(dir: string, name: string): string {
+  if (!isEntryName(name)) throw new Error(`Недопустимое имя файла: «${name}»`)
+  return joinRemote(dir, name)
 }
 
 /** The folder a path is in (the root, a drive — itself). */

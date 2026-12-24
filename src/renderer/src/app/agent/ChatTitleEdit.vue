@@ -62,7 +62,7 @@ function done(keep: boolean): void {
     <button
       ref="iconBtn"
       type="button"
-      class="tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-24 tw:h-24 tw:p-0 tw:border tw:border-border-2 tw:rounded-r2 tw:bg-white/4 tw:text-muted tw:hover:border-accent/50 tw:hover:text-text tw:disabled:cursor-default tw:disabled:hover:border-border-2 tw:[&.work]:border-up tw:[&.work]:text-up-fg tw:[&.work]:animate-[ChatIcon-work_1.6s_ease-in-out_infinite]"
+      class="tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-24 tw:h-24 tw:p-0 tw:border tw:border-border-2 tw:rounded-r2 tw:bg-wash/4 tw:text-muted tw:hover:border-accent/50 tw:hover:text-text tw:disabled:cursor-default tw:disabled:hover:border-border-2 tw:[&.work]:border-up tw:[&.work]:text-up-fg tw:[&.work]:animate-[ChatIcon-work_1.6s_ease-in-out_infinite]"
       :class="{ work: working }"
       :disabled="!canRename"
       :title="[working ? 'ИИ работает в этом чате' : '', canRename ? (parts.emoji ? 'Сменить значок чата' : 'Поставить значок чата — эмодзи') : ''].filter(Boolean).join(' · ')"

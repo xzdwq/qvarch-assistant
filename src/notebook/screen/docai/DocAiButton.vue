@@ -134,7 +134,7 @@ function go(t: NonNullable<ReturnType<typeof leafTarget>>): void {
 
 <template>
   <button
-    class="tw:inline-flex tw:items-center tw:gap-4 tw:h-20 tw:py-0 tw:px-6 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:text-[11.5px] tw:hover:bg-white/8 tw:hover:text-text tw:[&.on]:bg-accent/18 tw:[&.on]:text-accent-fg"
+    class="tw:inline-flex tw:items-center tw:gap-4 tw:h-20 tw:py-0 tw:px-6 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:text-[11.5px] tw:hover:bg-wash/8 tw:hover:text-text tw:[&.on]:bg-accent/18 tw:[&.on]:text-accent-fg"
     :class="{ on: open }"
     :title="open ? 'Скрыть метаданные' : 'Метаданные документа: память ИИ, журнал ходов (траектория), граф и запуски блоков (кто и что запускал)'"
     @click="open = !open"
@@ -145,7 +145,7 @@ function go(t: NonNullable<ReturnType<typeof leafTarget>>): void {
     <div class="tw:flex tw:flex-col tw:gap-10 tw:pb-12 tw:px-14" :style="{ height: `${Math.min(height, room ?? height)}px` }">
       <!-- the head: drag it up / down — the height -->
       <div class="tw:flex tw:flex-none tw:items-center tw:gap-8 tw:-mx-14 tw:pt-4 tw:pb-2 tw:px-14 tw:cursor-ns-resize tw:select-none" title="Потяните вверх или вниз — высота панели" @pointerdown="startDrag($event, room ?? height)" @pointermove="onDrag" @pointerup="endDrag" @pointercancel="endDrag">
-        <span class="tw:absolute tw:left-1/2 tw:top-4 tw:w-36 tw:h-3 tw:-ml-18 tw:rounded-full tw:bg-white/14"></span>
+        <span class="tw:absolute tw:left-1/2 tw:top-4 tw:w-36 tw:h-3 tw:-ml-18 tw:rounded-full tw:bg-wash/14"></span>
         <Icon name="layers" :size="14" class="tw:mt-8 tw:text-accent-fg" />
         <b class="tw:mt-8 tw:text-text-hi tw:text-[13px]">Метаданные документа</b>
         <span class="tw:flex-1"></span>

@@ -2,7 +2,7 @@ import { rmSync } from 'node:fs'
 import type { WebContents } from 'electron'
 import type { EmitBatch } from '../../notebook/domain/emits'
 import type { QaApi } from '../../shared/api'
-import type { PwResult, PwTarget } from '../../shared/runner/pwJob'
+import type { PwJob, PwResult, PwTarget } from '../../shared/runner/pwJob'
 import { handleMessage, type EmitMessage, type LoopWorkerMessage, type PwWorkerMessage } from '../../shared/runner/workerMessages'
 import { PW_BROWSERS } from '../../notebook/domain/blockInfo'
 import { LOOP_MAX, LOOP_MAX_LIMIT, LOOP_PARALLEL_LIMIT, type LoopResult } from '../../notebook/domain/loop'
@@ -11,6 +11,7 @@ import { ProcessSupervisor } from '../process/processSupervisor'
 import { browserCookies, cookiesBack, originsOf } from '../runner/pwSession'
 import { openCdpBridge, type OpenBridge } from '../runner/cdpBridgeServer'
 import { lendPage, type LentPage } from '../runner/lendPage'
+import { PendingStarts, type PendingStart } from '../runner/pendingStarts'
 import { startAddressOf } from '../../shared/browser/scenarioAddress'
 import { sweepPwLeftovers } from '../runner/pwLeftovers'
 import { emit, handle, listen } from './router'
@@ -102,8 +103,19 @@ export function registerRunnersIpc(app: AppContext): (reason: string) => void {
   })
   /** The runs' pages of the app's own browser being given back (a run restarted waits for its old one's). */
   const giving = new Map<string, Promise<void>>()
+  /** The runs being made ready (no process yet): a stop meanwhile is not lost. */
+  const starting = new PendingStarts()
   handle('runPw', async (e, runId, job) => {
     const id = str(runId)
+    const start = starting.begin(id)
+    try {
+      return await runPw(e.sender, id, job, start)
+    } finally {
+      starting.end(id, start)
+    }
+  })
+  async function runPw(sender: WebContents, id: string, job: PwJob, start: PendingStart): Promise<PwResult> {
+    const notStarted = (error: string): PwResult => ({ ok: false, error, logs: [], ms: 0 })
     const browser = app.browser!
     // the app's own browser: its profile is the Браузер's already (no sign-ins to hand over)
     const own = job?.browser === 'qvarch'
@@ -113,8 +125,11 @@ export function registerRunnersIpc(app: AppContext): (reason: string) => void {
     const storage = origins.length ? await browser.localStorageOf(origins).catch(() => []) : []
     const note = str(job?.note)
     const dir = app.vault.runDir(note, str(job?.key))
-    if (pw.has(id)) pw.finish(id, { ok: false, error: 'Перезапущено', logs: [], ms: 0 })
+    // (replaced by a newer run meanwhile: that one's process is not to be touched)
+    if (start.reason) return notStarted(start.reason)
+    if (pw.has(id)) pw.finish(id, notStarted('Перезапущено'))
     await giving.get(id)
+    if (start.reason) return notStarted(start.reason)
     // a page of the app's own browser lent to the run, the bridge to it open
     let lent: LentPage | undefined
     let bridge: OpenBridge | undefined
@@ -143,12 +158,19 @@ export function registerRunnersIpc(app: AppContext): (reason: string) => void {
         showRun('start')
       }
       try {
-        lent = await lendPage(browser, e.sender, target, `${note}#${str(job.key)}`, startAddressOf(str(job.code)), (f) => !e.sender.isDestroyed() && emit(e.sender, 'onNoteRunFrame', f))
-        bridge = await openCdpBridge(lent.source)
+        lent = await lendPage(browser, sender, target, `${note}#${str(job.key)}`, startAddressOf(str(job.code)), (f) => !sender.isDestroyed() && emit(sender, 'onNoteRunFrame', f))
+        if (!start.reason) bridge = await openCdpBridge(lent.source)
       } catch (err) {
         lent?.release()
         if (shown) showRun('end')
         throw err
+      }
+      // (stopped while the page was opening: given back, nothing run)
+      if (start.reason) {
+        await bridge?.close()
+        lent.release()
+        if (shown) showRun('end')
+        return notStarted(start.reason)
       }
     }
     // (known as being given back from now on: a restart of this run waits for it before lending the page again)
@@ -189,11 +211,11 @@ export function registerRunnersIpc(app: AppContext): (reason: string) => void {
       },
       timeoutSec: sec,
       timeoutError: `Остановлено: дольше ${sec} с (timeout=… в строке блока — дать больше)`,
-      owner: e.sender,
+      owner: sender,
       onMessage: (raw, run) =>
         handleMessage<PwWorkerMessage>(raw, {
-          emit: (m) => passEmit(e.sender, id, m.batch),
-          progress: (m) => emit(e.sender, 'onPwProgress', id, m.steps ?? []),
+          emit: (m) => passEmit(sender, id, m.batch),
+          progress: (m) => emit(sender, 'onPwProgress', id, m.steps ?? []),
           done: (m) => {
             if (!m.result) return
             const r = m.result as PwResult & { cookies?: unknown }
@@ -218,13 +240,17 @@ export function registerRunnersIpc(app: AppContext): (reason: string) => void {
       const mine = giving.get(id)
       void giveBack().finally(() => giving.get(id) === mine && giving.delete(id))
     })
+  }
+  listen('runPwStop', (_e, runId) => {
+    starting.stop(str(runId), 'Остановлено')
+    pw.stop(str(runId), 'Остановлено')
   })
-  listen('runPwStop', (_e, runId) => pw.stop(str(runId), 'Остановлено'))
   // Playwright's temp folders runs killed before their browser closed left behind: at the start, and after a run
   void sweepPwLeftovers()
   const stopShells = registerShellIpc(app)
   /** Every run stopped (the app closing). */
   return (reason: string) => {
+    starting.stopAll(reason)
     for (const s of [code, loop, pw]) s.stopAll(reason)
     stopShells(reason)
   }

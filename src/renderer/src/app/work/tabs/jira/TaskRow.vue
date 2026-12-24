@@ -35,7 +35,7 @@ const PEOPLE = { assignee: 'Исполнитель', reporter: 'Автор', cre
 </script>
 
 <template>
-  <div class="row tw:group/row tw:grid tw:items-center tw:gap-10 tw:py-5 tw:px-4 tw:border-t tw:border-t-white/4 tw:text-[13px] tw:[&.done]:opacity-50 tw:[&.ctx]:opacity-55 tw:[&.open]:bg-panel-2" :class="{ done: isDone, open, ctx: i.context }" :style="{ gridTemplateColumns: jiraGridOf(cols) }">
+  <div class="row tw:group/row tw:grid tw:items-center tw:gap-10 tw:py-5 tw:px-4 tw:border-t tw:border-t-wash/4 tw:text-[13px] tw:[&.done]:opacity-50 tw:[&.ctx]:opacity-55 tw:[&.open]:bg-panel-2" :class="{ done: isDone, open, ctx: i.context }" :style="{ gridTemplateColumns: jiraGridOf(cols) }">
     <button class="chev tw:inline-flex tw:p-2 tw:border-0 tw:bg-transparent tw:text-muted tw:[transition:transform_0.12s] tw:group-[.open]/row:rotate-90 tw:group-[.open]/row:text-accent-fg tw:hover:enabled:bg-hover" :title="open ? 'Свернуть' : 'Описание и поля'" @click="emit('details')"><Icon name="chevronRight" :size="13" /></button>
     <span class="mine tw:inline-flex tw:justify-center tw:text-accent-fg" :title="i.mine ? 'Назначена на вас' : i.assignee ? `Исполнитель: ${i.assignee}` : 'Без исполнителя'"><Icon v-if="i.mine" name="users" :size="13" /></span>
     <a class="key tw:text-info-fg tw:font-semibold tw:no-underline tw:hover:underline" href="#" :title="`Открыть ${i.key} в Jira`" @click.prevent="emit('jira', i.key)">{{ i.key }}</a>
@@ -61,7 +61,7 @@ const PEOPLE = { assignee: 'Исполнитель', reporter: 'Автор', cre
     <span v-if="shown.has('updated')" class="tw:text-muted tw:font-data tw:text-[11.5px] tw:tabular-nums" :title="i.updated ? `Обновлена ${new Date(i.updated).toLocaleString('ru-RU')}` : ''">{{ fmtDay(i.updated) }}</span>
     <span v-if="shown.has('estimate')" class="tw:flex tw:flex-col tw:gap-3 tw:text-[11px] tw:text-muted tw:tabular-nums tw:font-data" :title="`Оценка ${formatSec(i.estimateSec)} · размечено в приложении ${formatDuration(tracked)} · списано в Jira ${formatSec(i.spentSec)}`">
       <span>{{ formatDuration(tracked) }} / {{ formatSec(i.estimateSec) }}</span>
-      <span v-if="i.estimateSec" class="tw:h-4 tw:rounded-[2px] tw:bg-white/8 tw:overflow-hidden"><span class="tw:block tw:h-full tw:bg-up tw:[&.over]:bg-down" :class="{ over: ratio > 1 }" :style="{ width: `${Math.min(100, ratio * 100)}%` }"></span></span>
+      <span v-if="i.estimateSec" class="tw:h-4 tw:rounded-[2px] tw:bg-wash/8 tw:overflow-hidden"><span class="tw:block tw:h-full tw:bg-up tw:[&.over]:bg-down" :class="{ over: ratio > 1 }" :style="{ width: `${Math.min(100, ratio * 100)}%` }"></span></span>
     </span>
     <button class="work tw:inline-flex tw:justify-center tw:p-4 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:bg-accent/18 tw:hover:text-accent-fg" title="В работу — новое событие по задаче (выберите день и время)" @click="emit('work')"><Icon name="play" :size="13" /></button>
   </div>

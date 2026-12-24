@@ -27,8 +27,27 @@
 @theme inline {
   --color-transparent: transparent;
   --color-current: currentColor;
-  --color-white: #fff;
-  --color-black: #000;
+  /* over a surface, under a dialog, over a fill (styles/colors/common.css) */
+  --color-wash: var(--wash);
+  --color-shade: var(--shade);
+  --color-scrim: var(--scrim);
+  --color-scrim-soft: var(--scrim-soft);
+  --color-veil: var(--veil);
+  --color-veil-dark: var(--veil-dark);
+  --color-track: var(--track);
+  --color-knob: var(--knob);
+  --color-page: var(--page);
+  --color-page-ink: var(--page-ink);
+  --color-site-canvas: var(--site-canvas);
+  /* words on a fill */
+  --color-on-down: var(--on-down);
+  --color-on-info: var(--on-info);
+  --color-on-up: var(--on-up);
+  --color-on-warn: var(--on-warn);
+  --color-on-solid: var(--on-solid);
+  --color-on-chip: var(--on-chip);
+  --color-on-accent-btn: var(--on-accent-btn);
+  --color-on-accent-mark: var(--on-accent-mark);
   /* surfaces */
   --color-bg: var(--bg);
   --color-shell: var(--shell);
@@ -42,6 +61,8 @@
   --color-border: var(--border);
   --color-border-2: var(--border-2);
   --color-border-3: var(--border-3);
+  --color-line-control: var(--line-control);
+  --color-line-field: var(--line-field);
   /* text */
   --color-text-hi: var(--text-hi);
   --color-text: var(--text);
@@ -50,6 +71,12 @@
   --color-dim: var(--dim);
   /* the accent */
   --color-accent: var(--accent);
+  /* (a fill is the accent itself; a line and a word of it — as they are seen on the scheme's ground) */
+  --border-color-accent: var(--accent-edge);
+  --outline-color-accent: var(--accent-edge);
+  --fill-accent: var(--accent-edge);
+  --stroke-accent: var(--accent-edge);
+  --text-color-accent: var(--accent-text);
   --color-accent-hi: var(--accent-hi);
   --color-accent-fg: var(--accent-fg);
   --color-accent-soft: var(--accent-soft);
@@ -65,6 +92,12 @@
   --color-down-fg: var(--down-fg);
   --color-warn: var(--warn);
   --color-warn-fg: var(--warn-fg);
+  /* (`text-warn` — a word of it, `bg-warn` — a fill: as with the accent) */
+  --text-color-cyan: var(--cyan-text);
+  --text-color-info: var(--info-text);
+  --text-color-up: var(--up-text);
+  --text-color-down: var(--down-text);
+  --text-color-warn: var(--warn-text);
   --color-tag-chip: var(--tag-chip);
   --color-tag-chip-fg: var(--tag-chip-fg);
   --color-stop: var(--stop);
@@ -92,4 +125,16 @@
   --radius-frame-in: var(--r-frame-in);
   /* the popovers' shadow */
   --shadow-pop: var(--shadow);
+}
+
+/* a colour of the user's data (`--c` on the element: a kind's, a tag's) as a word: in the light darkened till it is read */
+@utility text-data {
+  color: oklab(from var(--c) min(l, var(--data-cap)) calc(a * min(1, var(--data-cap) / l)) calc(b * min(1, var(--data-cap) / l)));
+}
+/* words on a fill of such a colour: in the light black or white, by the fill's lightness */
+@utility text-on-data {
+  color: var(--text-hi);
+  :root[data-scheme='light'] & {
+    color: oklab(from var(--c) clamp(0, (0.62 - l) * 1000, 1) 0 0);
+  }
 }

@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { readJsonFile, writeJsonAtomic } from './fsAtomic'
 import { join } from 'node:path'
 import vm from 'node:vm'
-import { importInto } from '../shared/httpCollection'
+import { changedVars, importInto, takeRunVars, varMapOf } from '../shared/httpCollection'
 import { BODILESS_METHODS, BODY_MODES, buildHeaders, buildUrl, DEFAULT_HTTP_SETTINGS, findNode, emptyHttpDoc, stopReason, type HttpDoc, type HttpFolder, type HttpKV, type HttpSettings, type HttpRequest, type HttpResponse, type HttpRunResult, type HttpRunStep } from '../shared/http'
 
 /**
@@ -63,15 +63,14 @@ export class HttpClient {
 
   /** Runs a request (its pre requests and scripts first), with the collection's variables. */
   async run(req: HttpRequest, doc: HttpDoc, runId?: string): Promise<HttpRunResult> {
-    const vars: Record<string, string> = {}
-    for (const v of doc.vars) if (v.on && v.key) vars[v.key] = v.value
+    const vars = varMapOf(doc.vars)
     const ctl = new AbortController()
     if (runId) this.aborts.set(runId, ctl)
     try {
       const out = await this.exec(req, doc, vars, ctl.signal)
       // the variables set by the scripts stay in the collection — merged into the file as it is now (the window's
       // copy of the whole collection, sent at the start, would undo what a chain running meanwhile wrote)
-      this.mergeVars(vars)
+      this.mergeVars(out.vars)
       return out
     } finally {
       if (runId) this.aborts.delete(runId)
@@ -85,8 +84,7 @@ export class HttpClient {
    * the requests may be being edited meanwhile).
    */
   async chain(ids: string[], doc: HttpDoc, stopOn: string, runId: string, onStep: (i: number, id: string, out: HttpRunResult) => void): Promise<{ stopped?: string }> {
-    const vars: Record<string, string> = {}
-    for (const v of doc.vars) if (v.on && v.key) vars[v.key] = v.value
+    const vars = varMapOf(doc.vars)
     const ctl = new AbortController()
     this.aborts.set(runId, ctl)
     try {
@@ -95,7 +93,7 @@ export class HttpClient {
         const req = findNode(doc.items, ids[i])
         if (!req || req.type !== 'request') continue
         const out = await this.exec(req, doc, vars, ctl.signal)
-        this.mergeVars(vars)
+        this.mergeVars(out.vars)
         onStep(i, req.id, out)
         if (ctl.signal.aborted) return { stopped: 'Прервано' }
         const why = stopReason(stopOn, out)
@@ -106,21 +104,19 @@ export class HttpClient {
       this.aborts.delete(runId)
     }
   }
-  /** The variables a run set — into the file as they are now (nothing else of it touched). */
-  private mergeVars(vars: Record<string, string>): void {
+  /** The variables a run changed — into the file as they are now (nothing else of it touched; none — not written). */
+  private mergeVars(changed: Record<string, string>): void {
+    if (!Object.keys(changed).length) return
     const disk = this.load()
-    for (const [k, v] of Object.entries(vars)) {
-      const row = disk.vars.find((x) => x.key === k)
-      if (row) row.value = v
-      else disk.vars.push({ on: true, key: k, value: v })
-    }
-    this.save(disk)
+    if (takeRunVars(disk.vars, changed)) this.save(disk)
   }
 
+  /** One request run; `vars` — the run's variables, changed by its scripts (the next request sees them). */
   private async exec(req: HttpRequest, doc: HttpDoc, vars: Record<string, string>, signal: AbortSignal): Promise<HttpRunResult> {
     const logs: string[] = []
     const chain: HttpRunStep[] = []
-    const out: HttpRunResult = { logs, vars, chain, hasResult: false }
+    const before = { ...vars }
+    const out: HttpRunResult = { logs, vars: {}, chain, hasResult: false }
     const settings = { ...DEFAULT_HTTP_SETTINGS, ...doc.settings }
     try {
       // the requests to run before (each with its own scripts; not their own pre requests — no loops)
@@ -157,6 +153,7 @@ export class HttpClient {
     } catch (e) {
       out.error = msg(e)
     }
+    out.vars = changedVars(before, vars)
     return out
   }
 

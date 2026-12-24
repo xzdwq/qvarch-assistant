@@ -51,6 +51,27 @@ describe('what may be sent: one reading statement', () => {
     expect(ok('pragma x', 'pg')).toBe(false)
     expect(ok('')).toBe(false)
   })
+  it('[…]: an array looked into (PostgreSQL), a name (SQLite)', () => {
+    expect(ok('select array[1, 2], tags[1] from t where id = any(array[1, 2])')).toBe(true)
+    expect(ok('select array[pg_terminate_backend(5)::text]')).toBe(false)
+    expect(ok('select (array[1])[pg_advisory_lock(1)]')).toBe(false)
+    expect(ok('select [delete], [my name] from [update]', 'sqlite')).toBe(true)
+  })
+  it('MySQL: a comment the server runs — refused; a hint, a plain comment, the same in a string — not', () => {
+    expect(guardSql('select 1 /*!50000 into outfile "/tmp/x" */', 'mysql').why).toContain('/*! … */')
+    expect(ok('select 1 /*! for update */', 'mysql')).toBe(false)
+    expect(ok('select 1 /*M! for update */', 'mysql')).toBe(false)
+    expect(ok('select /*+ MAX_EXECUTION_TIME(1000) */ 1 /* plain ! */', 'mysql')).toBe(true)
+    expect(ok("select '/*! text */'", 'mysql')).toBe(true)
+    expect(ok('select 1 /*! nothing special */', 'pg')).toBe(true)
+  })
+  it('comments as each server reads them: «--» of MySQL needs a space, only PostgreSQL nests', () => {
+    expect(ok('select 1--1 for update', 'mysql')).toBe(false)
+    expect(ok('select 1 -- for update', 'mysql')).toBe(true)
+    expect(ok('select 1 --', 'mysql')).toBe(true)
+    expect(ok('select 1 /* a /* b */ for update', 'mysql')).toBe(false)
+    expect(ok('select 1 /* a /* b */ for update */', 'pg')).toBe(true)
+  })
 })
 
 describe("the note's values into the query", () => {
@@ -81,6 +102,17 @@ describe("the note's values into the query", () => {
     expect(bindSql('select * from `{{t}}`', 'mysql', () => ({ ok: true, value: 'x' })).error).toMatch(/имени в кавычках/)
     expect(bindSql('select $$a {{t}}$$', 'pg', () => ({ ok: true, value: 'x' })).error).toMatch(/\$\$/)
   })
+  it("PostgreSQL: a type before the string — a cast of its parameter; elsewhere, for the others — as it was", () => {
+    const text = (q: string, kind: 'pg' | 'mysql' | 'sqlite' = 'pg') => bindSql(q, kind, () => ({ ok: true, value: 5 })).text
+    expect(text("select now() - interval '{{n}} days'")).toBe('select now() - $1::interval')
+    expect(text("select * from t where d > DATE '{{d}}' and s = '{{s}}'")).toBe('select * from t where d > $1::date and s = $2')
+    // (a field after it changes how the literal is read; a column named so; no value in it)
+    expect(text("select interval '{{n}}' day")).toBe('select interval $1 day')
+    expect(text("select t.date '{{n}}'")).toBe('select t.date $1')
+    expect(text("select interval '1 day'")).toBe("select interval '1 day'")
+    expect(text("select date '{{d}}'", 'mysql')).toBe('select date ?')
+    expect(text("select date '{{d}}'", 'sqlite')).toBe('select date ?')
+  })
   it('rows as objects (a repeated column — name_2)', () => {
     expect(rowsAsObjects({ columns: [{ name: 'id' }, { name: 'id' }], rows: [[1, 2]] })).toEqual([{ id: 1, id_2: 2 }])
   })
@@ -99,6 +131,13 @@ describe('the rows as files', () => {
     expect(ws.getRow(1).values).toEqual([undefined, 'id', 'name', 'meta'])
     expect(ws.getRow(2).values).toEqual([undefined, 1, 'Болт, M6', '{"a":1}'])
     expect(ws.getRow(3).getCell(1).value).toBe(2)
+  })
+  it('Excel: a text longer than a cell holds — cut, with «…»', async () => {
+    const wb = new ExcelJS.Workbook()
+    await wb.xlsx.load((await rowsXlsx(columns, [['x'.repeat(100_000), 'x'.repeat(32_767), { a: 'y'.repeat(100_000) }]])) as unknown as ArrayBuffer)
+    const cells = [1, 2, 3].map((c) => String(wb.worksheets[0].getRow(2).getCell(c).value))
+    expect(cells.map((c) => c.length)).toEqual([32_767, 32_767, 32_767])
+    expect(cells.map((c) => c.endsWith('…'))).toEqual([true, false, true])
   })
 })
 
@@ -166,6 +205,12 @@ describe('SQLite: a file read only', () => {
     expect(r.result!.rows[0]).toEqual([3, 'item 3'])
     expect(r.result!.rows).toHaveLength(10)
     expect(r.result!.more).toBe(true)
+  })
+  it('an integer past 2^53 — exact, as text; an ordinary one — a number', async () => {
+    const r = await runSql(conn(), 'select 9007199254740993 as big, 9007199254740991 as edge, 7 as n, 1.5 as f', [], 'run')
+    expect(r.result!.rows).toEqual([['9007199254740993', 9007199254740991, 7, 1.5]])
+    expect(() => JSON.stringify(r)).not.toThrow()
+    expect((await runSql(conn(), 'select 9007199254740993 as big', [], 'analyze')).plan!.analyzed).toBe(true)
   })
   it('the plan: a full scan said; an index used — not', async () => {
     const p = await runSql(conn(), 'select * from items where cat = 3', [], 'plan')

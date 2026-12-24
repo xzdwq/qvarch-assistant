@@ -92,6 +92,9 @@ export async function harnessTurn(o: HarnessTurn): Promise<{ text: string }> {
       take(sse.push(decoder.decode(value, { stream: true })))
     }
     take(sse.end())
+  } catch (e) {
+    // (stopped mid-stream: what it had said stays)
+    if (!o.signal.aborted) throw e
   } finally {
     // (an error event thrown mid-stream too: the connection let go, not left open)
     void reader.cancel().catch(() => undefined)

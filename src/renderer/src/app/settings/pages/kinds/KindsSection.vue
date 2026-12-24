@@ -71,9 +71,9 @@ function removeKind(id: string): void {
       <h3 class="tw:mt-0 tw:mr-0 tw:mb-8 tw:ml-0 tw:text-[11px] tw:font-data tw:font-semibold tw:tracking-[0.08em] tw:uppercase tw:text-text-2">Виды занятости</h3>
       <p class="muted small tw:mt-0 tw:mr-0 tw:mb-12 tw:ml-0 tw:text-[12px]">Показываются кнопками в island и в меню по правому клику на шкале. Пустая подпись при нарезке заменяется названием вида.</p>
       <div ref="klist" class="kinds tw:flex tw:flex-col tw:gap-6">
-        <div v-for="k in f.kinds" :key="k.id" class="krow tw:flex tw:items-center tw:flex-wrap tw:gap-y-6 tw:gap-x-8 tw:py-4 tw:px-0 tw:[&.drag]:[outline:1px_solid_var(--accent)] tw:[&.drag]:rounded-r2 tw:[&.drag]:bg-panel-2" :class="{ drag: kDrag === k.id }">
+        <div v-for="k in f.kinds" :key="k.id" class="krow tw:flex tw:items-center tw:flex-wrap tw:gap-y-6 tw:gap-x-8 tw:py-4 tw:px-0 tw:[&.drag]:[outline:1px_solid_var(--accent-edge)] tw:[&.drag]:rounded-r2 tw:[&.drag]:bg-panel-2" :class="{ drag: kDrag === k.id }">
           <span class="mgrip tw:inline-flex tw:py-6 tw:px-4 tw:text-dim tw:cursor-grab tw:touch-none" title="Перетащить" @pointerdown="startKindDrag($event, k.id)"><Icon name="grip" :size="14" /></span>
-          <span class="kpreview tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:rounded-[4px] tw:text-text-hi tw:flex-none" :style="{ background: k.color }"><Icon :name="k.icon" :size="14" :stroke="2.2" /></span>
+          <span class="kpreview tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:rounded-[4px] tw:text-on-data tw:flex-none" :style="{ background: k.color, '--c': k.color }"><Icon :name="k.icon" :size="14" :stroke="2.2" /></span>
           <input v-model="k.label" class="klabel tw:[.secret_&]:flex-1 tw:flex-[1_1_180px] tw:min-w-0" placeholder="Название, например «Ревью кода»" />
           <input :value="kindColorHex(k.color)" type="color" class="kcolor tw:[.secret_&]:flex-1 tw:w-36 tw:h-30 tw:p-2" title="Цвет" @input="k.color = ($event.target as HTMLInputElement).value" />
           <div class="iconpick tw:relative">
@@ -84,8 +84,8 @@ function removeKind(id: string): void {
           <button class="mini danger tw:[.order_&]:py-0 tw:[.order_&]:px-4 tw:[.order_&]:leading-[1] tw:inline-flex tw:items-center tw:justify-center tw:py-5 tw:px-7 tw:[.seg3_button+&]:border-l tw:[.seg3_button+&]:border-l-border-2" title="Удалить вид" :disabled="f.kinds.length <= 1" @click="removeKind(k.id)"><Icon name="trash" :size="13" /></button>
         </div>
       </div>
-      <Popover v-model:open="pickerOpen" :anchor="iconButton" :width="226" align-left class="icongrid tw:grid tw:grid-cols-[repeat(6,32px)] tw:gap-4 tw:p-6 tw:bg-panel-2 tw:border tw:border-border tw:rounded-[4px] tw:[box-shadow:0_12px_30px_rgba(0,0,0,0.5)]">
-        <button v-for="ic in KIND_ICONS" :key="ic" class="mini tw:inline-flex tw:items-center tw:justify-center tw:py-5 tw:px-7 tw:[&.on]:bg-accent" :class="{ on: ic === pickedKind?.icon }" @click="pickIcon(ic)">
+      <Popover v-model:open="pickerOpen" :anchor="iconButton" :width="226" align-left class="icongrid tw:grid tw:grid-cols-[repeat(6,32px)] tw:gap-4 tw:p-6 tw:bg-panel-2 tw:border tw:border-border tw:rounded-[4px] tw:[box-shadow:0_12px_30px_rgb(var(--shadow-rgb)/calc(0.5*var(--shadow-k)))]">
+        <button v-for="ic in KIND_ICONS" :key="ic" class="mini tw:inline-flex tw:items-center tw:justify-center tw:py-5 tw:px-7 tw:[&.on]:bg-accent tw:[&.on]:text-(--on-accent-pick)" :class="{ on: ic === pickedKind?.icon }" @click="pickIcon(ic)">
           <Icon :name="ic" :size="15" />
         </button>
       </Popover>

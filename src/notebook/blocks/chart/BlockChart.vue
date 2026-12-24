@@ -5,6 +5,7 @@ import { computed, ref, watch } from 'vue'
 import { tableVars } from '@nb/domain/tableVars'
 import { doc } from '@nb/workspace/noteDocs'
 import Icon from '@renderer/components/Icon.vue'
+import { onReadonlyStart } from '@nb/ui/blockReadonly'
 import MenuButton, { type MenuItem } from '@renderer/components/MenuButton.vue'
 import { CHART_TYPES, chartMd, chartStatOf, chartTypeOf, parseChart, type ChartModel, type DataTable } from './model'
 import { chartData, labelsFromHeads } from './modelStats'
@@ -36,7 +37,9 @@ watch(
 let timer: ReturnType<typeof setTimeout> | undefined
 function save(now = false): void {
   clearTimeout(timer)
+  timer = undefined
   const go = () => {
+    timer = undefined
     const md = chartMd(m.value)
     if (md === mine) return
     mine = md
@@ -45,6 +48,7 @@ function save(now = false): void {
   if (now) go()
   else timer = setTimeout(go, 300)
 }
+onReadonlyStart(() => timer && save(true))
 const editing = ref(!!props.autofocus)
 
 // ---------- the data: the own table, or the note's table it names ----------
@@ -94,9 +98,9 @@ const hover = ref('')
     <div class="tw:flex tw:items-center tw:gap-10 tw:min-w-0 tw:whitespace-nowrap">
       <FoldHead icon="chart" kind="График" :fold="fold" />
       <input v-model="m.title" class="tw:flex-1 tw:min-w-60 tw:h-28 tw:py-0 tw:px-4 tw:border-0 tw:bg-transparent tw:text-text-hi tw:[font:inherit] tw:[&&]:font-semibold tw:outline-none" placeholder="Название графика" spellcheck="false" @input="save()" @blur="save(true)" />
-      <MenuButton :label="chartType.title" icon="chart" :items="typeItems" :width="230" :title="chartType.hint" />
+      <MenuButton btn-class="nb-edit" :label="chartType.title" icon="chart" :items="typeItems" :width="230" :title="chartType.hint" />
       <label v-if="chartType.stackable" class="tw:inline-flex tw:items-center tw:gap-5 tw:text-text-2 tw:text-[12px]" title="Ряды друг на друге"><input :checked="m.stacked" type="checkbox" @change="patch({ stacked: ($event.target as HTMLInputElement).checked })" />Накоплением</label>
-      <button class="tw:inline-flex tw:flex-none tw:items-center tw:gap-5 tw:h-24 tw:py-0 tw:px-9 tw:border tw:border-border-2 tw:rounded-[12px] tw:bg-transparent tw:text-text-2 tw:text-[12px] tw:[&.on]:border-accent tw:[&.on]:text-accent-fg tw:hover:bg-hover" :class="{ on: editing }" title="Откуда данные, что из них показать, своя таблица" @mousedown.prevent @click="editing = !editing"><Icon name="table" :size="13" />Данные</button>
+      <button class="nb-edit tw:inline-flex tw:flex-none tw:items-center tw:gap-5 tw:h-24 tw:py-0 tw:px-9 tw:border tw:border-border-2 tw:rounded-[12px] tw:bg-transparent tw:text-text-2 tw:text-[12px] tw:[&.on]:border-accent tw:[&.on]:text-accent-fg tw:hover:bg-hover" :class="{ on: editing }" title="Откуда данные, что из них показать, своя таблица" @mousedown.prevent @click="editing = !editing"><Icon name="table" :size="13" />Данные</button>
     </div>
     <template v-if="!fold || fold.open">
       <ChartSvg v-if="drawn" :scene="scene" @tip="(t) => (hover = t)" />

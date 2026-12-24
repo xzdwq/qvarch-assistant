@@ -11,7 +11,7 @@ const VAR_DATE = '{{ date }}'
 </script>
 
 <template>
-      <div v-if="vEdit" class="tq-back tw:fixed tw:inset-0 tw:z-1500 tw:flex tw:justify-center tw:items-start tw:pt-[12vh] tw:bg-black/55" @mousedown.self="vEdit = undefined">
+      <div v-if="vEdit" class="tq-back tw:fixed tw:inset-0 tw:z-1500 tw:flex tw:justify-center tw:items-start tw:pt-[12vh] tw:bg-scrim" @mousedown.self="vEdit = undefined">
         <form class="tq wide tw:flex tw:flex-col tw:gap-10 tw:pt-14 tw:pr-16 tw:pb-16 tw:pl-16 tw:border tw:border-border-2 tw:rounded-r3 tw:bg-panel tw:[box-shadow:var(--shadow-pop-edge)] tw:w-[min(620px,calc(100vw-32px))]" @submit.prevent="saveVar" @keydown.esc="vEdit = undefined">
           <div class="cap">{{ vNew ? 'Новая переменная' : 'Переменная' }}</div>
           <label class="tqf tw:flex tw:flex-col tw:gap-5 tw:text-text-2 tw:text-[12px]">Имя (в пресетах — {{ INS }} с ним)<input class="tw:font-data tw:text-[12.5px]" v-model.trim="vEdit.name" v-focus spellcheck="false" placeholder="mainBranch" /></label>

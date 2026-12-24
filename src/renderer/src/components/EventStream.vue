@@ -154,7 +154,7 @@ watch(
         </div>
         <button v-else class="erow tw:group/erow tw:flex tw:items-center tw:gap-8 tw:w-[calc(100%-12px)] tw:min-h-32 tw:my-0 tw:mx-6 tw:pt-3 tw:pr-8 tw:pb-3 tw:pl-6 tw:border-0 tw:[&&]:border-l-3 tw:[&&]:border-l-(--c) tw:[&&]:border-b tw:[&&]:border-b-border tw:rounded-none tw:bg-transparent tw:text-left tw:whitespace-nowrap tw:text-[12.5px] tw:cursor-default tw:[transition:background_0.2s] tw:hover:not-[&.focus]:not-[&.live]:bg-[color-mix(in_srgb,var(--c)_14%,transparent)] tw:[&.focus]:not-[&.live]:bg-[color-mix(in_srgb,var(--c)_14%,transparent)] tw:[&.focus]:[box-shadow:inset_0_0_0_1px_color-mix(in_srgb,var(--c)_60%,transparent)] tw:[&.live]:[background:linear-gradient(90deg,color-mix(in_srgb,var(--c)_16%,transparent),transparent_70%)] tw:hover:enabled:border-border-3" :data-k="r.e.id" :class="{ focus: focusId === r.e.id, live: isLive(r.e) }" :style="{ '--c': kindColor(r.e.kind) }" @click="emit('open', r.e.id)">
           <span class="num tm tw:font-data tw:tabular-nums tw:flex-none tw:w-84 tw:text-text-2 tw:text-[11.5px]">{{ formatHM(r.e.start) }}–{{ formatHM(r.e.end) }}</span>
-          <Icon :name="entryIcon(r.e)" :size="13" class="ic tw:group-[.live]/erow:animate-[EventStream-es-pulse_1.4s_ease-in-out_infinite] tw:[&&]:flex-none tw:text-(--c)" />
+          <Icon :name="entryIcon(r.e)" :size="13" class="ic tw:group-[.live]/erow:animate-[EventStream-es-pulse_1.4s_ease-in-out_infinite] tw:[&&]:flex-none tw:text-data" />
           <span class="tl tw:flex-1 tw:min-w-0 tw:overflow-hidden tw:text-ellipsis">{{ r.e.label || kindLabel(r.e.kind) }}<small class="tw:text-info-fg tw:font-data" v-if="r.e.task"> · {{ r.e.task.key }}</small></span>
           <AttrChips :attrs="r.e.attrs" />
           <NoteLinks :id="r.e.id" />

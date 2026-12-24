@@ -1,16 +1,23 @@
 import { join } from 'node:path'
-import { readJsonFile, writeJsonQuietly } from '../fsAtomic'
+import { readJsonFile } from '../fsAtomic'
+import { JsonFile } from './jsonFile'
 import { browserId, cleanSession, DEFAULT_BROWSER_SETTINGS, type Bookmark, type BrowserSession, type BrowserEmit, type BrowserSettings, type HistoryItem, type Visit } from '../../shared/browser'
 import { cleanZoomMemory, clampDevtoolsZoom, siteZoom, withSiteZoom, type ZoomMemory } from '../../shared/browser/zoom'
 import { cleanClosed, takeClosed, withClosed, type ClosedTab } from '../../shared/browser/closedTabs'
 import { cleanExternalMemory, externalAllowed, withExternalAllowed, type ExternalMemory } from '../../shared/browser/externalLinks'
 import { rankSuggestions, withTyped, type UrlSuggestion } from '../../shared/browser/urlSuggest'
+import { cleanSignInDomains } from '../../shared/browser/signInDomains'
 import type { Tab } from './tab'
 
 const MAX_HISTORY = 3000
 /** The history by days: the last 90 days, at most this many openings. */
 const MAX_VISITS = 30000
 const VISITS_DAYS = 90
+/**
+ * How soon a change is on the disk, ms: the person's own (a bookmark, a setting, a tab closed); a page opened or its
+ * title coming (a big file, changing all the time); the history deleted — at once.
+ */
+const SAVE_MS = { change: 500, visit: 5000, erase: 0 } as const
 
 type BrowserData = {
   bookmarks: Bookmark[]
@@ -30,6 +37,7 @@ function readSettings(st: Partial<BrowserSettings>): BrowserSettings {
     history: typeof st.history === 'boolean' ? st.history : DEFAULT_BROWSER_SETTINGS.history,
     ua: typeof st.ua === 'string' ? st.ua : DEFAULT_BROWSER_SETTINGS.ua,
     acceptBadCerts: typeof st.acceptBadCerts === 'boolean' ? st.acceptBadCerts : DEFAULT_BROWSER_SETTINGS.acceptBadCerts,
+    signInDomains: typeof st.signInDomains === 'string' ? cleanSignInDomains(st.signInDomains) : DEFAULT_BROWSER_SETTINGS.signInDomains,
     sleepMin: typeof st.sleepMin === 'number' && st.sleepMin >= 0 ? Math.min(240, Math.round(st.sleepMin)) : DEFAULT_BROWSER_SETTINGS.sleepMin,
     sitePermissions: typeof st.sitePermissions === 'boolean' ? st.sitePermissions : DEFAULT_BROWSER_SETTINGS.sitePermissions,
     elementFrame: typeof st.elementFrame === 'boolean' ? st.elementFrame : DEFAULT_BROWSER_SETTINGS.elementFrame,
@@ -65,8 +73,9 @@ export class BrowserStore {
   private file: string
   private visitsFile: string
   private visitList: Visit[] | undefined
-  private visitsTimer?: NodeJS.Timeout
-  private saveTimer?: NodeJS.Timeout
+  /** The two files as they are written (in the background, the last state last). */
+  private readonly dataOut: JsonFile
+  private readonly visitsOut: JsonFile
 
   constructor(
     root: string,
@@ -76,6 +85,8 @@ export class BrowserStore {
     this.file = join(root, 'browser.json')
     this.visitsFile = join(root, 'browser-history.json')
     this.data = this.read()
+    this.dataOut = new JsonFile(this.file, () => this.data, 2)
+    this.visitsOut = new JsonFile(this.visitsFile, () => this.visitList && { visits: this.visitList })
   }
   get settings(): BrowserSettings {
     return this.data.settings
@@ -156,19 +167,12 @@ export class BrowserStore {
     this.save()
   }
   save(): void {
-    clearTimeout(this.saveTimer)
-    this.saveTimer = setTimeout(() => writeJsonQuietly(this.file, this.data, 2), 500)
+    this.dataOut.soon(SAVE_MS.change)
   }
   /** What waits to be written goes now (the app quits). */
   flush(): void {
-    if (this.saveTimer) {
-      clearTimeout(this.saveTimer)
-      writeJsonQuietly(this.file, this.data, 2)
-    }
-    if (this.visitsTimer && this.visitList) {
-      clearTimeout(this.visitsTimer)
-      writeJsonQuietly(this.visitsFile, { visits: this.visitList })
-    }
+    this.dataOut.flush()
+    this.visitsOut.flush()
   }
 
   // ---------- bookmarks ----------
@@ -199,12 +203,6 @@ export class BrowserStore {
     while (n > 0 && l[n - 1].at < old) n--
     l.length = n
   }
-  private saveVisits(): void {
-    clearTimeout(this.visitsTimer)
-    this.visitsTimer = setTimeout(() => {
-      if (this.visitList) writeJsonQuietly(this.visitsFile, { visits: this.visitList })
-    }, 1500)
-  }
   visits(): Visit[] {
     return this.visitsAll()
   }
@@ -220,17 +218,18 @@ export class BrowserStore {
     const urls = new Set(removed.map((v) => v.url).filter((u) => !still.has(u)))
     if (urls.size) this.data.history = this.data.history.filter((h) => !urls.has(h.url))
     for (const t of this.tabs()) if (t.visit && out(t.visit)) t.visit = undefined
-    this.saveVisits()
-    this.save()
+    this.visitsOut.soon(SAVE_MS.erase)
+    this.dataOut.soon(SAVE_MS.erase)
     this.emit('history', null)
   }
   clearHistory(): void {
     this.data.history = []
     this.visitList = []
     for (const t of this.tabs()) t.visit = undefined
-    this.saveVisits()
     // (the tabs closed are part of the history: forgotten with it)
     this.setClosed([])
+    this.visitsOut.soon(SAVE_MS.erase)
+    this.dataOut.soon(SAVE_MS.erase)
     this.emit('history', null)
   }
   /** A page opened (`fresh` — a navigation, not its title coming): kept, unless the history is off. */
@@ -244,10 +243,10 @@ export class BrowserStore {
       tab.visit = { id: browserId(), url, title, at: Date.now() }
       list.unshift(tab.visit)
       if (list.length > MAX_VISITS + 500) this.trimVisits()
-      this.saveVisits()
+      this.visitsOut.soon(SAVE_MS.visit)
     } else if (last && last.url === url && title && last.title !== title) {
       last.title = title
-      this.saveVisits()
+      this.visitsOut.soon(SAVE_MS.visit)
     }
     const h = this.data.history
     const i = h.findIndex((x) => x.url === url)
@@ -256,7 +255,7 @@ export class BrowserStore {
       h.unshift({ ...x, title: title || x.title, last: Date.now(), count: x.count + (opened ? 1 : 0) })
     } else h.unshift({ url, title, last: Date.now(), count: 1 })
     if (h.length > MAX_HISTORY) h.length = MAX_HISTORY
-    this.save()
+    this.dataOut.soon(SAVE_MS.visit)
   }
   /** The address line's suggestions: bookmarks and history matching the words. */
   suggest(q: string): UrlSuggestion[] {

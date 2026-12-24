@@ -25,7 +25,7 @@ const newId = (p: string) => `${p}${Date.now().toString(36)}${shortId(3)}`
 const NEW_COLOR_VARS = Array.from({ length: 10 }, (_, i) => `--new-kind-${i + 1}` as const)
 
 function addAttr(): void {
-  list.value.push({ id: newId('a'), name: '', short: '', color: cssHex(NEW_COLOR_VARS[list.value.length % NEW_COLOR_VARS.length]) ?? '#888888', active: true, options: [] })
+  list.value.push({ id: newId('a'), name: '', short: '', color: cssHex(NEW_COLOR_VARS[list.value.length % NEW_COLOR_VARS.length]) ?? '', active: true, options: [] })
 }
 function setName(a: AttrDef, name: string): void {
   // the letters follow the name while they are the name's own
@@ -66,7 +66,7 @@ function removeOption(a: AttrDef, id: string): void {
     <div class="tw:flex tw:flex-col tw:gap-10">
       <div v-for="a in list" :key="a.id" class="tw:flex tw:flex-col tw:gap-8 tw:p-10 tw:border tw:border-border tw:rounded-r2 tw:[&.off]:opacity-60" :class="{ off: !a.active }">
         <div class="tw:flex tw:items-center tw:flex-wrap tw:gap-8">
-          <span class="tw:inline-flex tw:items-center tw:justify-center tw:min-w-34 tw:h-24 tw:px-5 tw:rounded-r2 tw:text-text-hi tw:font-data tw:text-[11px] tw:font-bold" :style="{ background: a.color }">{{ a.short || autoShort(a.name) }}</span>
+          <span class="tw:inline-flex tw:items-center tw:justify-center tw:min-w-34 tw:h-24 tw:px-5 tw:rounded-r2 tw:text-on-data tw:font-data tw:text-[11px] tw:font-bold" :style="{ background: a.color, '--c': a.color }">{{ a.short || autoShort(a.name) }}</span>
           <input class="tw:flex-[1_1_160px] tw:min-w-0" :value="a.name" placeholder="Название, например «Проект»" @change="setName(a, ($event.target as HTMLInputElement).value)" />
           <input class="tw:w-56 tw:font-data tw:uppercase" :value="a.short" :maxlength="ATTR_SHORT_MAX" title="Буквы на событии (до трёх)" placeholder="ABC" @change="setShort(a, ($event.target as HTMLInputElement).value)" />
           <input type="color" class="tw:w-36 tw:h-30 tw:p-2" :value="a.color" title="Цвет" @change="((a.color = ($event.target as HTMLInputElement).value), commit())" />

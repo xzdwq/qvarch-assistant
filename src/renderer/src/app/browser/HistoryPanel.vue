@@ -14,23 +14,23 @@ const { bSettings, visits, closedFound, reopenClosed, histQ, histLimit, histFoun
 const closedAt = (t: number) => (new Date(t).toDateString() === new Date().toDateString() ? clockText(t) : new Date(t).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }))
 const search = ref<HTMLInputElement>()
 onMounted(() => search.value?.focus())
-const row = 'tw:group/hrow tw:grid tw:grid-cols-[44px_minmax(0,1fr)_minmax(0,max-content)_24px] tw:@max-[420px]/hist:grid-cols-[44px_minmax(0,1fr)_24px] tw:items-center tw:gap-10 tw:h-30 tw:px-6 tw:rounded-r2 tw:cursor-pointer tw:hover:bg-white/6'
+const row = 'tw:group/hrow tw:grid tw:grid-cols-[44px_minmax(0,1fr)_minmax(0,max-content)_24px] tw:@max-[420px]/hist:grid-cols-[44px_minmax(0,1fr)_24px] tw:items-center tw:gap-10 tw:h-30 tw:px-6 tw:rounded-r2 tw:cursor-pointer tw:hover:bg-wash/6'
 const time = 'tw:text-muted tw:font-data tw:text-[11.5px]'
 const host = 'tw:max-w-200 tw:truncate tw:text-muted tw:text-[12px] tw:@max-[420px]/hist:hidden'
-const del = 'tw:inline-flex tw:items-center tw:justify-center tw:w-24 tw:h-24 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:opacity-0 tw:hover:bg-white/8 tw:hover:text-text'
+const del = 'tw:inline-flex tw:items-center tw:justify-center tw:w-24 tw:h-24 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:opacity-0 tw:hover:bg-wash/8 tw:hover:text-text'
 const day = 'tw:group/hday tw:sticky tw:top-0 tw:z-1 tw:flex tw:items-center tw:gap-8 tw:h-34 tw:pt-6 tw:px-6 tw:bg-panel tw:text-text-hi tw:text-[12.5px] tw:font-semibold tw:whitespace-nowrap'
 </script>
 
 <template>
   <div class="tw:@container/hist tw:flex tw:flex-col tw:min-h-0">
     <div class="tw:flex-none tw:flex tw:items-center tw:gap-6 tw:h-40 tw:px-10 tw:border-b tw:border-b-border">
-      <label class="tw:flex tw:flex-1 tw:items-center tw:gap-6 tw:min-w-0 tw:h-28 tw:px-8 tw:border tw:border-border-2 tw:rounded-r2 tw:bg-bg tw:text-muted tw:focus-within:border-accent/60">
+      <label class="tw:flex tw:flex-1 tw:items-center tw:gap-6 tw:min-w-0 tw:h-28 tw:px-8 tw:border tw:border-line-control tw:rounded-r2 tw:bg-bg tw:text-muted tw:focus-within:border-accent/60">
         <Icon name="search" :size="12" class="tw:flex-none" />
         <input ref="search" v-model="histQ" class="tw:flex-1 tw:min-w-0 tw:h-26 tw:p-0 tw:border-0 tw:bg-transparent tw:text-text tw:text-[12.5px] tw:outline-none" placeholder="Название или адрес" spellcheck="false" />
         <span v-if="histQ" class="tw:flex-none tw:font-data tw:text-[11px]">{{ histFound.length }}</span>
       </label>
-      <label class="hsw tw:flex-none tw:inline-flex tw:items-center tw:gap-6 tw:text-text-2 tw:text-[12px] tw:whitespace-nowrap tw:cursor-pointer" :title="bSettings.history ? 'Открытые страницы запоминаются' : 'Открытые страницы не запоминаются'"><input class="tw:hidden" type="checkbox" :checked="bSettings.history" @change="setHistoryOn(($event.target as HTMLInputElement).checked)" /><i class="tw:relative tw:w-28 tw:h-16 tw:rounded-[8px] tw:bg-panel-3 tw:[transition:background_0.15s] tw:[.hsw_input:checked+&]:bg-accent tw:after:content-[''] tw:after:absolute tw:after:top-2 tw:after:left-2 tw:after:w-12 tw:after:h-12 tw:after:rounded-[50%] tw:after:bg-text-2 tw:after:[transition:transform_0.15s] tw:[.hsw_input:checked+&]:after:[transform:translateX(12px)] tw:[.hsw_input:checked+&]:after:bg-white"></i><span class="tw:@max-[420px]/hist:hidden">Сохранять</span></label>
-      <button class="tw:flex-none tw:inline-flex tw:items-center tw:gap-3 tw:h-28 tw:px-6 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:enabled:bg-white/7 tw:hover:enabled:text-text tw:disabled:opacity-40" title="Удалить из истории…" :disabled="!visits.length" @click="histClear"><Icon name="trash" :size="13" /><Icon name="chevronDown" :size="10" /></button>
+      <label class="hsw tw:flex-none tw:inline-flex tw:items-center tw:gap-6 tw:text-text-2 tw:text-[12px] tw:whitespace-nowrap tw:cursor-pointer" :title="bSettings.history ? 'Открытые страницы запоминаются' : 'Открытые страницы не запоминаются'"><input class="tw:hidden" type="checkbox" :checked="bSettings.history" @change="setHistoryOn(($event.target as HTMLInputElement).checked)" /><i class="tw:relative tw:w-28 tw:h-16 tw:rounded-[8px] tw:bg-panel-3 tw:[transition:background_0.15s] tw:[.hsw_input:checked+&]:bg-accent tw:after:content-[''] tw:after:absolute tw:after:top-2 tw:after:left-2 tw:after:w-12 tw:after:h-12 tw:after:rounded-[50%] tw:after:bg-text-2 tw:after:[transition:transform_0.15s] tw:[.hsw_input:checked+&]:after:[transform:translateX(12px)] tw:[.hsw_input:checked+&]:after:bg-veil"></i><span class="tw:@max-[420px]/hist:hidden">Сохранять</span></label>
+      <button class="tw:flex-none tw:inline-flex tw:items-center tw:gap-3 tw:h-28 tw:px-6 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:enabled:bg-wash/7 tw:hover:enabled:text-text tw:disabled:opacity-40" title="Удалить из истории…" :disabled="!visits.length" @click="histClear"><Icon name="trash" :size="13" /><Icon name="chevronDown" :size="10" /></button>
     </div>
     <p v-if="!bSettings.history" class="tw:flex-none tw:mt-8 tw:mx-10 tw:mb-0 tw:py-6 tw:px-8 tw:rounded-r2 tw:bg-history-off/10 tw:text-text-2 tw:text-[12px]">История не сохраняется: новые страницы не запоминаются. Уже сохранённое осталось — его можно удалить.</p>
     <div class="tw:flex-1 tw:min-h-0 tw:overflow-y-auto tw:pt-0 tw:px-8 tw:pb-8">

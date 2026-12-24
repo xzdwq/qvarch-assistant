@@ -32,6 +32,19 @@
   /* the island's surface and outline (their opacity follows the pill's setting, --bga) */
   --island-bg: #0d1117;
   --island-line: #3a4658;
+  /* how solid its ground stays under the thinnest setting (0 — as thin as set) */
+  --island-ground-min: 0;
+
+  /* the time not put down yet (stripes on the timelines) */
+  --uncut: #7f8b9d;
+  /* the card of a block under the pointer on the timeline */
+  --timeline-card: rgb(13 17 23 / 0.97);
+  /* the middle of the activity wave's line */
+  --wave-mid: var(--accent-hi);
+  /* a calendar's event: how much of its kind is in its ground, of one to come; how it answers the pointer */
+  --event-tint: 30%;
+  --event-tint-future: 20%;
+  --event-hover: 1.2;
 
   /* a call going on (the status dot, a found call, the call note) and the scheduled lunch on the timelines */
   --call-mark: #14b8a6;
@@ -66,4 +79,55 @@
   /* the tablet's pen: the pad's trace, a pen touching the surface */
   --tablet-pad-ink: #1d3fa8;
   --tablet-contact: #f472b6;
+}
+
+/* the light scheme (--kind-*, --tablet-pad-ink are kept in the user's data: the same in both) */
+:root[data-scheme='light'] {
+  --report-task-jira: #387ceb;
+  --report-task-own: #8770cc;
+  --report-origin-outlook: #0987c0;
+  --report-origin-call: #0d8e80;
+  --report-origin-manual: #748091;
+  --report-kpi-jira: #3d7ce7;
+  --report-series-1: #6366f1;
+  --report-series-2: #0d8e80;
+  --report-series-3: #b27105;
+  --report-series-4: #dc428e;
+  --report-series-5: #0987c0;
+  --report-series-6: #5a8d0c;
+  --report-series-7: #a754f6;
+  --report-series-8: #e74141;
+  --report-series-9: #138b9e;
+  --report-series-10: #ce5e10;
+  --island-bg: #ffffff;
+  --island-line: #808d9f;
+  /* (with the thinnest setting, 20 %, it is 88 % white: over a black wallpaper its dimmest words keep 4.5:1) */
+  --island-ground-min: 0.85;
+  --uncut: #6b7a90;
+  --timeline-card: rgb(255 255 255 / 0.97);
+  --wave-mid: var(--accent-edge);
+  /* (muted words on it keep 4.5:1; lighter still under the pointer would be lost on white) */
+  --event-tint: 20%;
+  --event-tint-future: 14%;
+  --event-hover: 0.94;
+  --call-mark: #0d8e80;
+  --call-mark-fg: #25685e;
+  --lunch-mark: #ce5e10;
+  --lunch-mark-fg: #795734;
+  --lunch-mark-text: #6d5b47;
+  --task-create: #795734;
+  --jira-mark: #185cb5;
+  --orb-recording: #cc5c5c;
+  --orb-transcribing: #8378aa;
+  --orb-composing: #8c7f4a;
+  --orb-call: #358c7e;
+  --orb-day-filled: #a56e8c;
+  --orb-off-hours: #4d86a1;
+  --orb-working: #4c8c63;
+  --combo-hot: #ae2f2f;
+  --combo-cold: var(--text);
+  --daystrip-now: #ee3838;
+  --daystrip-soon: #b27105;
+  --calendar-note: #78590b;
+  --tablet-contact: #c45a92;
 }

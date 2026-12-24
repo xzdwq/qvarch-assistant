@@ -30,7 +30,7 @@
   height: 18px;
   margin: 0;
   border-radius: 4px;
-  background: rgba(255, 255, 255, 0.14);
+  background: var(--track);
   cursor: pointer;
   transition: background 0.2s;
 }
@@ -42,7 +42,7 @@
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: var(--text-hi);
+  background: var(--knob);
   transition: transform 0.2s cubic-bezier(0.32, 0.72, 0, 1);
 }
 .mcpw :deep(.switch input:checked) {

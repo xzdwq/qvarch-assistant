@@ -2,7 +2,7 @@ import { app, BrowserWindow, shell, WebContentsView } from 'electron'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { makeIcon } from './icon'
-import { DEFAULT_THEME, themeBg, themeSymbol } from '../shared/theme'
+import { TITLEBAR_HEIGHT, type WindowFrame } from '../shared/theme'
 import { attachEditMenu } from './editMenu'
 import { forwardConsole, loadPage, pagePreferences } from './windowPage'
 
@@ -27,9 +27,9 @@ export function createPopLayerView(mainDir: string): WebContentsView {
 /**
  * A bookmark folder's popup (main/browser/folderPopup): a window of its own over the main one — over the browser's
  * pages too, as a browser's menus are. Made once and kept hidden (its page loaded: shown at once); painted while
- * hidden, so it is shown with its new rows, not the last ones.
+ * hidden, so it is shown with its new rows, not the last ones. `bg` — its ground before its page paints.
  */
-export function createFolderPopupWindow(mainDir: string, parent: BrowserWindow): BrowserWindow {
+export function createFolderPopupWindow(mainDir: string, parent: BrowserWindow, bg: string): BrowserWindow {
   const win = new BrowserWindow({
     parent,
     show: false,
@@ -41,7 +41,7 @@ export function createFolderPopupWindow(mainDir: string, parent: BrowserWindow):
     skipTaskbar: true,
     hasShadow: true,
     roundedCorners: true,
-    backgroundColor: WINDOW_BG,
+    backgroundColor: bg,
     paintWhenInitiallyHidden: true,
     width: 300,
     height: 100,
@@ -53,27 +53,23 @@ export function createFolderPopupWindow(mainDir: string, parent: BrowserWindow):
   return win
 }
 
-export const TITLEBAR_HEIGHT = 38
 /** The app's Windows identity (taskbar grouping, the Start menu shortcut). */
 export const APP_ID = 'com.qvarch.assistant'
-/**
- * The main window's colours before its page paints (main has no CSS): the default theme's background
- * and the native buttons' symbols; the page then sets the user's theme.
- */
-const WINDOW_BG = themeBg(DEFAULT_THEME)
-const TITLEBAR_SYMBOLS = themeSymbol(DEFAULT_THEME)
 
-/** Frameless main window with a custom title bar (VS Code style); native min/max/close via titleBarOverlay. */
-export function createMainWindow(mainDir: string): BrowserWindow {
+/**
+ * Frameless main window with a custom title bar (VS Code style); native min/max/close via titleBarOverlay. `frame` —
+ * its colours by the user's theme (main has no CSS): the ground before the page paints, the native buttons.
+ */
+export function createMainWindow(mainDir: string, frame: WindowFrame): BrowserWindow {
   const win = new BrowserWindow({
     width: 1400,
     height: 900,
     show: false,
     title: 'Qvarch Assistant',
     icon: makeIcon(64),
-    backgroundColor: WINDOW_BG,
+    backgroundColor: frame.bg,
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: WINDOW_BG, symbolColor: TITLEBAR_SYMBOLS, height: TITLEBAR_HEIGHT },
+    titleBarOverlay: { color: frame.bg, symbolColor: frame.symbol, height: TITLEBAR_HEIGHT },
     // the notes' browser component is a <webview> (held to the browser's profile — see noteBrowser.ts)
     webPreferences: { ...pagePreferences(mainDir), webviewTag: true },
   })

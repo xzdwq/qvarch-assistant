@@ -84,7 +84,7 @@ function saveEachRun(): void {
       <span v-if="growing" class="tw:flex-none tw:text-accent-fg tw:text-[11.5px]" :title="parts.info.watch ? 'Блок, который публикует значение, ещё выполняется — показывается вживую' : 'Блок, который публикует значение, ещё выполняется — здесь покажется, когда он закончит (или включите «Следить»)'">{{ parts.info.watch ? '● вживую' : 'выполняется…' }}</span>
       <button
         v-if="parts.info.ref"
-        class="tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-22 tw:h-22 tw:p-0 tw:border-0 tw:rounded-[5px] tw:bg-transparent tw:text-muted tw:hover:bg-hover tw:hover:text-text tw:[&.on]:text-accent-fg"
+        class="nb-edit tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-22 tw:h-22 tw:p-0 tw:border-0 tw:rounded-[5px] tw:bg-transparent tw:text-muted tw:hover:bg-hover tw:hover:text-text tw:[&.on]:text-accent-fg"
         :class="{ on: parts.info.watch }"
         :title="parts.info.watch ? 'Следить: включено — значение обновляется, пока блок-источник выполняется (поток логов, emit)' : 'Следить: показывать значение вживую, пока блок-источник выполняется (иначе — когда он закончит)'"
         @mousedown.prevent
@@ -96,7 +96,7 @@ function saveEachRun(): void {
       <span v-if="from" class="muted tw:text-muted tw:text-[11.5px]">обновлено {{ from }}</span>
       <button
         v-if="parts.info.ref"
-        class="tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-22 tw:h-22 tw:p-0 tw:border-0 tw:rounded-[5px] tw:bg-transparent tw:text-muted tw:hover:bg-hover tw:hover:text-text tw:[&.on]:text-accent-fg"
+        class="nb-edit tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-22 tw:h-22 tw:p-0 tw:border-0 tw:rounded-[5px] tw:bg-transparent tw:text-muted tw:hover:bg-hover tw:hover:text-text tw:[&.on]:text-accent-fg"
         :class="{ on: saving }"
         :title="saving ? 'Сохраняется в файл каждый прогон — блок «Сохранить в файл» в заметке' : 'Сохранять в файл каждый прогон: добавить в конец заметки блок «Сохранить в файл»'"
         @mousedown.prevent

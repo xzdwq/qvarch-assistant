@@ -47,7 +47,7 @@ function openBar(key: string): void {
     <div class="ch tw:flex tw:items-center tw:gap-8 tw:mb-8">
       <span class="ct tw:text-[11px] tw:font-data tw:font-semibold tw:tracking-[0.08em] tw:uppercase tw:text-text-2">{{ unit === 'day' ? 'По дням' : unit === 'week' ? 'По неделям' : 'По месяцам' }}</span>
       <span class="sp tw:flex-1"></span>
-      <div class="seg sm tw:inline-flex tw:p-2 tw:rounded-[4px] tw:bg-white/4 tw:border tw:border-border">
+      <div class="seg sm tw:inline-flex tw:p-2 tw:rounded-[4px] tw:bg-wash/4 tw:border tw:border-border">
         <button v-for="c in COLORS" :key="c.id" class="tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:whitespace-nowrap tw:hover:not-[&.on]:text-text tw:[&.on]:bg-accent/25 tw:[&.on]:text-text-hi tw:h-22 tw:py-0 tw:px-8 tw:text-[11.5px]" :class="{ on: st.color === c.id }" :title="c.title" @click="st.color = c.id">{{ c.label }}</button>
       </div>
     </div>
@@ -56,8 +56,8 @@ function openBar(key: string): void {
         <span class="tw:absolute tw:right-6 tw:[transform:translateY(50%)] tw:text-muted tw:text-[10.5px] tw:tabular-nums tw:font-data" v-for="v in yTicks" :key="v" :style="{ bottom: `${(v / yMax.top) * 100}%` }">{{ v ? `${v / HOUR}ч` : '' }}</span>
       </div>
       <div class="plot tw:relative tw:flex-1 tw:min-w-0 tw:flex tw:items-stretch tw:gap-3">
-        <div class="gridlines tw:absolute tw:inset-[0_0_30px_0] tw:pointer-events-none"><div v-for="v in yTicks" :key="`g${v}`" class="gl tw:absolute tw:left-0 tw:right-0 tw:border-t tw:[border-top-style:dashed] tw:border-t-white/6" :style="{ bottom: `${(v / yMax.top) * 100}%` }"></div></div>
-        <button v-for="b in chart" :key="b.key" class="col tw:group/col tw:flex-1 tw:min-w-0 tw:flex tw:flex-col tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:cursor-pointer tw:hover:bg-white/4 tw:hover:enabled:border-border-3" :class="{ off: isOff(b.key), today: b.key === todayKey }" :title="barTitle(b)" @click="openBar(b.key)">
+        <div class="gridlines tw:absolute tw:inset-[0_0_30px_0] tw:pointer-events-none"><div v-for="v in yTicks" :key="`g${v}`" class="gl tw:absolute tw:left-0 tw:right-0 tw:border-t tw:[border-top-style:dashed] tw:border-t-wash/6" :style="{ bottom: `${(v / yMax.top) * 100}%` }"></div></div>
+        <button v-for="b in chart" :key="b.key" class="col tw:group/col tw:flex-1 tw:min-w-0 tw:flex tw:flex-col tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:cursor-pointer tw:hover:bg-wash/4 tw:hover:enabled:border-border-3" :class="{ off: isOff(b.key), today: b.key === todayKey }" :title="barTitle(b)" @click="openBar(b.key)">
           <span class="stack tw:flex-1 tw:flex tw:flex-col-reverse tw:items-center">
             <i class="tw:w-[min(70%,34px)] tw:min-h-0 tw:first:not-last:rounded-[0_0_var(--r2)_var(--r2)] tw:last:rounded-tl-[4px] tw:last:rounded-tr-[4px]" v-for="p in segs(b)" :key="p.s" :style="{ height: `${p.h}%`, background: seriesColor(p.s) }"></i>
           </span>

@@ -18,6 +18,18 @@ const entry = (start: string, end: string, extra: Partial<Entry> = {}): Entry =>
   ...extra,
 })
 
+it('a time of day is the clock\'s, also on the days the clocks are changed', () => {
+  const zone = process.env.TZ
+  process.env.TZ = 'Europe/Berlin'
+  try {
+    for (const day of ['2026-03-29', '2026-10-25', '2026-10-26']) expect(new Date(atTime(day, '09:30')).toTimeString().slice(0, 5)).toBe('09:30')
+    expect(atTime('2026-10-25', '24:00')).toBe(atTime('2026-10-26', '00:00'))
+  } finally {
+    if (zone === undefined) delete process.env.TZ
+    else process.env.TZ = zone
+  }
+})
+
 describe('cutCursor', () => {
   it('now when nothing is labelled', () => {
     expect(cutCursor([], t('10:00'))).toBe(t('10:00'))

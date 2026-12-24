@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { NoteRun } from '../../src/notebook/engine/runTypes'
+import type { BlockRun, NoteRun } from '../../src/notebook/engine/runTypes'
 import { hideInBody, hideInQuery, HIDDEN, localEntry, putEntry, runEntries, scrubRun } from '../../src/notebook/engine/sharedRuns'
 
 const note = (): NoteRun => ({
@@ -33,6 +33,16 @@ describe('a run\'s secrets as the others get it', () => {
   it('a request\'s run: its address, body and headers scrubbed together', () => {
     const r = scrubRun({ state: 'ok', at: 1, request: { method: 'POST', url: 'https://app.example.com/login?session=s', headers: [['Cookie', 'c']], body: '{"password":"p"}', missing: [] } })
     expect(JSON.stringify(r)).not.toMatch(/"p"|=s\b|"c"/)
+  })
+  it('a run’s value and a query’s secret columns hidden — the run kept here is not changed', () => {
+    const at = new Date(0)
+    const own: BlockRun = { state: 'ok', at: 1, hasValue: true, value: { user: 'Альфа', auth: { access_token: 'z' }, at }, table: { columns: [{ name: 'id' }, { name: 'password' }], rows: [[1, 'p'], [2, null]], more: false, ms: 1 } as BlockRun['table'] }
+    const before = structuredClone(own)
+    const r = scrubRun(own)
+    expect(r.value).toEqual({ user: 'Альфа', auth: { access_token: HIDDEN }, at })
+    expect(r.table!.rows).toEqual([[1, HIDDEN], [2, null]])
+    expect(own).toEqual(before)
+    expect('value' in scrubRun({ state: 'ok', at: 1 })).toBe(false)
   })
 })
 

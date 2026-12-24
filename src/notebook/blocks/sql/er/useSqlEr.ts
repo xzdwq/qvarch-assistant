@@ -30,6 +30,8 @@ export function useSqlEr(o: { db: () => string | undefined; sql: () => string })
   const depth = ref<number>(0)
   const picked = ref<string[]>([])
   const schema = shallowRef<ErSchema>()
+  /** The connection the structure was read by (the block's may be another by now). */
+  const schemaDb = ref<string>()
   const error = ref('')
   /**
    * The cards (two-way with the diagram: a card dragged keeps its place here). Typed as a plain Ref: unwrapping Vue
@@ -62,12 +64,16 @@ export function useSqlEr(o: { db: () => string | undefined; sql: () => string })
     mode.value = m
     const my = ++seq
     error.value = ''
-    if (!schema.value || fresh) {
+    const other = schemaDb.value !== undefined && schemaDb.value !== db
+    if (!schema.value || fresh || other) {
       phase.value = 'read'
       const r = await window.qa.sql('er', runId, db, fresh).catch((e: unknown) => ({ error: remoteError(e) }))
       if (my !== seq) return
       if ('error' in r) return void ((phase.value = 'error'), (error.value = r.error))
       schema.value = r
+      schemaDb.value = db
+      // (the tables picked were the other database's)
+      if (other) picked.value = []
     }
     if (m === 'picked') return void (phase.value = 'pick')
     await draw(false)
@@ -76,6 +82,8 @@ export function useSqlEr(o: { db: () => string | undefined; sql: () => string })
   async function draw(sure: boolean): Promise<void> {
     const s = schema.value
     if (!s) return
+    // (the connection changed meanwhile: its own structure first)
+    if (schemaDb.value !== o.db()) return build(mode.value)
     const want = asked(s)
     if (mode.value === 'query' && !want.length) return void ((phase.value = 'error'), (error.value = 'В запросе не нашлось таблиц этой базы — выберите таблицы сами («Выбрать таблицы…»)'))
     const all = mode.value === 'all' ? want : erAround(s, want, depth.value)
@@ -154,6 +162,6 @@ export function useSqlEr(o: { db: () => string | undefined; sql: () => string })
   }
 
   const busy = computed(() => phase.value === 'read' || phase.value === 'layout')
-  return { phase, mode, depth, picked, schema, error, nodes, edges, keys, busy, build, draw, stop, close, linkedOff, remove, add, rebuild }
+  return { phase, mode, depth, picked, schema, schemaDb, error, nodes, edges, keys, busy, build, draw, stop, close, linkedOff, remove, add, rebuild }
 }
 export type SqlEr = ReturnType<typeof useSqlEr>

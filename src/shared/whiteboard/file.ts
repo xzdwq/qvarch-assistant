@@ -1,17 +1,17 @@
 import { DEFAULT_BG, DEFAULT_INK, GRID_KINDS, isLineKind, itemId, newBoard, SHAPES, type Board, type BoardBg, type BoardItem, type BoardItemType, type GridKind, type ImageItem, type InkItem, type ShapeItem, type TextItem } from './model'
 import { clampNum } from '../guards'
+import { IMAGE_REL } from '../mediaEmbed'
 
 /** The board's file: parsing (lenient — whatever is broken falls back or is dropped) and writing. */
 
 const str = (v: unknown, d: string) => (typeof v === 'string' && v ? v : d)
 /** A turn kept only when it turns something (0 / 360 — none). */
 const turn = (rot: unknown) => (typeof rot === 'number' && Number.isFinite(rot) && rot % 360 !== 0 ? { rot: rot % 360 } : {})
-const IMAGE_SRC = /^\.images\/[\w.-]+\.(?:png|jpe?g|gif|webp|bmp)$/i
 
 /** Each item type's reader: a raw item → a valid one (undefined — dropped). */
 const ITEM_READERS: { [K in BoardItemType]: (raw: Partial<Extract<BoardItem, { type: K }>>) => BoardItem | undefined } = {
   image: (im: Partial<ImageItem>) => {
-    if (typeof im.src !== 'string' || !IMAGE_SRC.test(im.src)) return undefined
+    if (typeof im.src !== 'string' || !IMAGE_REL.test(im.src)) return undefined
     return {
       id: str(im.id, itemId()),
       type: 'image',

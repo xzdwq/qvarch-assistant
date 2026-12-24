@@ -53,7 +53,7 @@ const unmark = () => props.group.target && void window.qa.browser('inspectShow',
         <span class="tw:flex-none tw:font-data tw:text-[11px] tw:text-muted" :title="new Date(group.at).toLocaleString()">{{ clockText(group.at) }}</span>
         <span class="tw:min-w-0 tw:truncate tw:text-[12.5px] tw:text-text" :title="group.label">{{ group.label }}</span>
         <span class="tw:flex-1"></span>
-        <span v-if="!group.closed" class="tw:flex-none tw:w-6 tw:h-6 tw:rounded-[50%] tw:bg-accent tw:animate-pulse" title="Ещё собирается"></span>
+        <span v-if="!group.closed" class="tw:flex-none tw:w-6 tw:h-6 tw:rounded-[50%] tw:bg-(--accent-edge) tw:animate-pulse" title="Ещё собирается"></span>
         <b class="tw:flex-none tw:font-data tw:font-normal tw:text-[12px] tw:text-text-2 tw:[&.slow]:text-warn-fg tw:[&.very]:text-down-fg" :class="{ slow: s.duration > 1000, very: s.duration > 3000 }">{{ ms(s.duration) }}</b>
       </span>
       <span class="tw:flex tw:items-center tw:gap-8 tw:pl-30 tw:min-w-0 tw:text-[11.5px] tw:text-muted tw:font-data tw:whitespace-nowrap tw:overflow-hidden">

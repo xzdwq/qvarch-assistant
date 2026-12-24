@@ -206,7 +206,7 @@ const statusText = computed(() => {
 
       <div class="fields tw:group/fields tw:grid tw:grid-cols-[repeat(auto-fill,minmax(320px,1fr))] tw:gap-12" :class="{ off: !prefs?.enabled }">
         <!-- where -->
-        <section class="tw:group-[.off]/fields:[&:not(.wide)]:opacity-[0.55] tw:min-w-0 tw:pt-10 tw:pr-12 tw:pb-12 tw:pl-12 tw:border tw:border-border tw:rounded-[4px] tw:bg-white/2">
+        <section class="tw:group-[.off]/fields:[&:not(.wide)]:opacity-[0.55] tw:min-w-0 tw:pt-10 tw:pr-12 tw:pb-12 tw:pl-12 tw:border tw:border-border tw:rounded-[4px] tw:bg-wash/2">
           <h4 class="tw:flex tw:items-center tw:justify-between tw:mt-0 tw:mr-0 tw:mb-10 tw:ml-0 tw:whitespace-nowrap tw:text-[11px] tw:font-data tw:font-semibold tw:tracking-[0.08em] tw:uppercase tw:text-text-2">Где работает перо</h4>
           <div class="map tw:relative tw:h-130 tw:mb-10">
             <div v-if="!monitors.length" class="empty tw:flex tw:items-center tw:justify-center tw:h-full tw:border tw:border-dashed tw:border-border tw:rounded-[4px] tw:text-muted tw:text-[12px]">{{ prefs?.enabled ? 'Ищу экраны…' : 'Экраны появятся после включения' }}</div>
@@ -214,7 +214,7 @@ const statusText = computed(() => {
               <b class="tw:text-[14px] tw:text-text">{{ monLabel(m) }}</b><small class="tw:text-[10px]">{{ m.w }}×{{ m.h }}</small><Icon v-if="m.primary" name="star" :size="10" />
             </button>
           </div>
-          <div class="seg tw:inline-flex tw:flex-wrap tw:max-w-full tw:gap-2 tw:p-2 tw:rounded-[4px] tw:bg-white/5">
+          <div class="seg tw:inline-flex tw:flex-wrap tw:max-w-full tw:gap-2 tw:p-2 tw:rounded-[4px] tw:bg-wash/5">
             <button class="tw:inline-flex tw:items-center tw:gap-5 tw:h-26 tw:py-0 tw:px-10 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-[12px] tw:whitespace-nowrap" :class="[SEG_TAB, { on: prefs?.target.kind === 'monitor' }]" @click="set({ target: { kind: 'monitor', name: prefs?.target.kind === 'monitor' ? prefs.target.name : undefined } })"><Icon name="monitor" :size="13" />Монитор</button>
             <button class="tw:inline-flex tw:items-center tw:gap-5 tw:h-26 tw:py-0 tw:px-10 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-[12px] tw:whitespace-nowrap" :class="[SEG_TAB, { on: prefs?.target.kind === 'all' }]" @click="set({ target: { kind: 'all' } })"><Icon name="display" :size="13" />Все</button>
             <button class="tw:inline-flex tw:items-center tw:gap-5 tw:h-26 tw:py-0 tw:px-10 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-[12px] tw:whitespace-nowrap" :class="[SEG_TAB, { on: prefs?.target.kind === 'window' }]" title="Когда окно скрыто — главный монитор" @click="set({ target: { kind: 'window' } })"><Icon name="layers" :size="13" />Окно Qvarch</button>
@@ -222,22 +222,22 @@ const statusText = computed(() => {
           </div>
           <label v-if="prefs?.target.kind === 'canvas'" class="sl tw:flex tw:items-center tw:gap-8 tw:mt-10 tw:text-muted tw:text-[11.5px] tw:whitespace-nowrap" title="Несколько досок на экране (в заметке): ручка, не касаясь планшета, подведена к краю доски и задержана там — переходит на соседнюю доску за этим краем">
             <span>Переход между досками</span>
-            <input class="tw:flex-1 tw:min-w-60 tw:[accent-color:var(--accent)]" type="range" :min="HOP_MS_RANGE.min" :max="HOP_MS_RANGE.max" step="50" :value="hopDraft ?? prefs.hopMs" @input="hopDraft = Number(($event.target as HTMLInputElement).value)" @change="(set({ hopMs: hopDraft ?? prefs.hopMs }), (hopDraft = undefined))" />
+            <input class="tw:flex-1 tw:min-w-60 tw:[accent-color:var(--accent-edge)]" type="range" :min="HOP_MS_RANGE.min" :max="HOP_MS_RANGE.max" step="50" :value="hopDraft ?? prefs.hopMs" @input="hopDraft = Number(($event.target as HTMLInputElement).value)" @change="(set({ hopMs: hopDraft ?? prefs.hopMs }), (hopDraft = undefined))" />
             <b class="tw:min-w-52 tw:text-right tw:text-text-2 tw:font-data tw:tabular-nums">{{ ((hopDraft ?? prefs.hopMs) / 1000).toFixed(2) }} с</b>
           </label>
         </section>
 
         <!-- the area -->
-        <section class="tw:group-[.off]/fields:[&:not(.wide)]:opacity-[0.55] tw:min-w-0 tw:pt-10 tw:pr-12 tw:pb-12 tw:pl-12 tw:border tw:border-border tw:rounded-[4px] tw:bg-white/2">
+        <section class="tw:group-[.off]/fields:[&:not(.wide)]:opacity-[0.55] tw:min-w-0 tw:pt-10 tw:pr-12 tw:pb-12 tw:pl-12 tw:border tw:border-border tw:rounded-[4px] tw:bg-wash/2">
           <h4 class="tw:flex tw:items-center tw:justify-between tw:mt-0 tw:mr-0 tw:mb-10 tw:ml-0 tw:whitespace-nowrap tw:text-[11px] tw:font-data tw:font-semibold tw:tracking-[0.08em] tw:uppercase tw:text-text-2">Область планшета</h4>
           <div class="tabwrap tw:flex tw:justify-center tw:h-130 tw:mb-10">
             <div class="tab tw:relative tw:h-full tw:max-w-full tw:border-2 tw:border-border-2 tw:rounded-[4px] tw:bg-bg" :style="{ aspectRatio: String(tabAspect) }">
-              <div class="act tw:absolute tw:rounded-r2 tw:bg-accent/20 tw:[outline:1px_solid_rgb(var(--accent-rgb)/0.6)]" :style="areaStyle"></div>
+              <div class="act tw:absolute tw:rounded-r2 tw:bg-accent/20 tw:[outline:1px_solid_color-mix(in_srgb,var(--accent-edge)_60%,transparent)]" :style="areaStyle"></div>
               <span v-if="penDot" class="dot tw:absolute tw:w-8 tw:h-8 tw:-mt-4 tw:mr-0 tw:mb-0 tw:-ml-4 tw:rounded-[50%] tw:bg-accent-fg tw:[&.c]:bg-(--tablet-contact) tw:[&.c]:[box-shadow:0_0_0_3px_color-mix(in_srgb,var(--tablet-contact)_30%,transparent)]" :class="{ c: sample?.c }" :style="penDot"></span>
             </div>
           </div>
           <div class="row tw:flex tw:items-center tw:gap-10 tw:mt-8 tw:whitespace-nowrap">
-            <span class="seg sm tw:inline-flex tw:flex-wrap tw:max-w-full tw:gap-2 tw:p-2 tw:rounded-[4px] tw:bg-white/5">
+            <span class="seg sm tw:inline-flex tw:flex-wrap tw:max-w-full tw:gap-2 tw:p-2 tw:rounded-[4px] tw:bg-wash/5">
               <button class="tw:inline-flex tw:items-center tw:gap-5 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-[12px] tw:whitespace-nowrap tw:h-24 tw:py-0 tw:px-8" v-for="r in ROTS" :key="r" :class="[SEG_TAB, { on: prefs?.rotation === r }]" :title="`Планшет повёрнут на ${r}°`" @click="set({ rotation: r })">{{ r }}°</button>
             </span>
             <label class="chk tw:inline-flex tw:items-center tw:gap-6 tw:text-text-2 tw:text-[12px]"><input class="tw:[accent-color:var(--accent)]" type="checkbox" :checked="prefs?.keepAspect" @change="set({ keepAspect: !prefs?.keepAspect })" />Пропорции экрана</label>
@@ -245,11 +245,11 @@ const statusText = computed(() => {
         </section>
 
         <!-- the pen -->
-        <section class="tw:group-[.off]/fields:[&:not(.wide)]:opacity-[0.55] tw:min-w-0 tw:pt-10 tw:pr-12 tw:pb-12 tw:pl-12 tw:border tw:border-border tw:rounded-[4px] tw:bg-white/2">
+        <section class="tw:group-[.off]/fields:[&:not(.wide)]:opacity-[0.55] tw:min-w-0 tw:pt-10 tw:pr-12 tw:pb-12 tw:pl-12 tw:border tw:border-border tw:rounded-[4px] tw:bg-wash/2">
           <h4 class="tw:flex tw:items-center tw:justify-between tw:mt-0 tw:mr-0 tw:mb-10 tw:ml-0 tw:whitespace-nowrap tw:text-[11px] tw:font-data tw:font-semibold tw:tracking-[0.08em] tw:uppercase tw:text-text-2">Нажатие</h4>
           <label class="sl tw:flex tw:items-center tw:gap-8 tw:my-4 tw:mx-0 tw:text-muted tw:text-[11.5px] tw:whitespace-nowrap">
             <span>Клик от</span>
-            <input class="tw:flex-1 tw:min-w-60 tw:[accent-color:var(--accent)]" type="range" min="1" max="40" :value="pct('click')" @input="drag('click', $event)" @change="commit('click')" />
+            <input class="tw:flex-1 tw:min-w-60 tw:[accent-color:var(--accent-edge)]" type="range" min="1" max="40" :value="pct('click')" @input="drag('click', $event)" @change="commit('click')" />
             <em class="tw:w-34 tw:not-italic tw:text-right tw:tabular-nums tw:font-data tw:text-text-2">{{ pct('click') }}%</em>
           </label>
           <div class="curve tw:flex tw:gap-12 tw:mt-6">
@@ -262,17 +262,17 @@ const statusText = computed(() => {
             <div class="cvs tw:flex-1 tw:min-w-0">
               <label class="sl tw:flex tw:items-center tw:gap-8 tw:my-4 tw:mx-0 tw:text-muted tw:text-[11.5px] tw:whitespace-nowrap">
                 <span>Мягче</span>
-                <input class="tw:flex-1 tw:min-w-60 tw:[accent-color:var(--accent)]" type="range" min="-100" max="100" :value="Math.round((val('curve') ?? 0) * 100)" @input="drag('curve', $event)" @change="commit('curve')" />
+                <input class="tw:flex-1 tw:min-w-60 tw:[accent-color:var(--accent-edge)]" type="range" min="-100" max="100" :value="Math.round((val('curve') ?? 0) * 100)" @input="drag('curve', $event)" @change="commit('curve')" />
                 <span>Жёстче</span>
               </label>
               <label class="sl tw:flex tw:items-center tw:gap-8 tw:my-4 tw:mx-0 tw:text-muted tw:text-[11.5px] tw:whitespace-nowrap">
                 <span>Минимум</span>
-                <input class="tw:flex-1 tw:min-w-60 tw:[accent-color:var(--accent)]" type="range" min="0" max="30" :value="pct('pmin')" @input="drag('pmin', $event)" @change="commit('pmin')" />
+                <input class="tw:flex-1 tw:min-w-60 tw:[accent-color:var(--accent-edge)]" type="range" min="0" max="30" :value="pct('pmin')" @input="drag('pmin', $event)" @change="commit('pmin')" />
                 <em class="tw:w-34 tw:not-italic tw:text-right tw:tabular-nums tw:font-data tw:text-text-2">{{ pct('pmin') }}%</em>
               </label>
               <label class="sl tw:flex tw:items-center tw:gap-8 tw:my-4 tw:mx-0 tw:text-muted tw:text-[11.5px] tw:whitespace-nowrap">
                 <span>Максимум</span>
-                <input class="tw:flex-1 tw:min-w-60 tw:[accent-color:var(--accent)]" type="range" min="30" max="100" :value="pct('pmax')" @input="drag('pmax', $event)" @change="commit('pmax')" />
+                <input class="tw:flex-1 tw:min-w-60 tw:[accent-color:var(--accent-edge)]" type="range" min="30" max="100" :value="pct('pmax')" @input="drag('pmax', $event)" @change="commit('pmax')" />
                 <em class="tw:w-34 tw:not-italic tw:text-right tw:tabular-nums tw:font-data tw:text-text-2">{{ pct('pmax') }}%</em>
               </label>
             </div>
@@ -280,15 +280,15 @@ const statusText = computed(() => {
           <div class="meter tw:h-6 tw:mt-10 tw:rounded-r2 tw:bg-panel-2 tw:overflow-hidden"><i class="tw:[.st.error_&]:bg-down tw:block tw:h-full tw:[background:linear-gradient(90deg,var(--accent),var(--tablet-contact))]" :style="{ width: `${curvedNow * 100}%` }"></i></div>
         </section>
 
-        <section class="tw:group-[.off]/fields:[&:not(.wide)]:opacity-[0.55] tw:min-w-0 tw:pt-10 tw:pr-12 tw:pb-12 tw:pl-12 tw:border tw:border-border tw:rounded-[4px] tw:bg-white/2">
+        <section class="tw:group-[.off]/fields:[&:not(.wide)]:opacity-[0.55] tw:min-w-0 tw:pt-10 tw:pr-12 tw:pb-12 tw:pl-12 tw:border tw:border-border tw:rounded-[4px] tw:bg-wash/2">
           <h4 class="tw:flex tw:items-center tw:justify-between tw:mt-0 tw:mr-0 tw:mb-10 tw:ml-0 tw:whitespace-nowrap tw:text-[11px] tw:font-data tw:font-semibold tw:tracking-[0.08em] tw:uppercase tw:text-text-2">Перо</h4>
           <div class="row tw:flex tw:items-center tw:gap-10 tw:mt-8 tw:whitespace-nowrap">
             <span class="lbl tw:w-66 tw:text-muted tw:text-[12px]">Кнопка 1</span>
-            <span class="seg sm tw:inline-flex tw:flex-wrap tw:max-w-full tw:gap-2 tw:p-2 tw:rounded-[4px] tw:bg-white/5"><button class="tw:inline-flex tw:items-center tw:gap-5 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-[12px] tw:whitespace-nowrap tw:h-24 tw:py-0 tw:px-8" v-for="b in BUTTONS" :key="b.id" :class="[SEG_TAB, { on: prefs?.button1 === b.id }]" @click="set({ button1: b.id })">{{ b.label }}</button></span>
+            <span class="seg sm tw:inline-flex tw:flex-wrap tw:max-w-full tw:gap-2 tw:p-2 tw:rounded-[4px] tw:bg-wash/5"><button class="tw:inline-flex tw:items-center tw:gap-5 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-[12px] tw:whitespace-nowrap tw:h-24 tw:py-0 tw:px-8" v-for="b in BUTTONS" :key="b.id" :class="[SEG_TAB, { on: prefs?.button1 === b.id }]" @click="set({ button1: b.id })">{{ b.label }}</button></span>
           </div>
           <div class="row tw:flex tw:items-center tw:gap-10 tw:mt-8 tw:whitespace-nowrap">
             <span class="lbl tw:w-66 tw:text-muted tw:text-[12px]">Кнопка 2</span>
-            <span class="seg sm tw:inline-flex tw:flex-wrap tw:max-w-full tw:gap-2 tw:p-2 tw:rounded-[4px] tw:bg-white/5"><button class="tw:inline-flex tw:items-center tw:gap-5 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-[12px] tw:whitespace-nowrap tw:h-24 tw:py-0 tw:px-8" v-for="b in BUTTONS" :key="b.id" :class="[SEG_TAB, { on: prefs?.button2 === b.id }]" @click="set({ button2: b.id })">{{ b.label }}</button></span>
+            <span class="seg sm tw:inline-flex tw:flex-wrap tw:max-w-full tw:gap-2 tw:p-2 tw:rounded-[4px] tw:bg-wash/5"><button class="tw:inline-flex tw:items-center tw:gap-5 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-[12px] tw:whitespace-nowrap tw:h-24 tw:py-0 tw:px-8" v-for="b in BUTTONS" :key="b.id" :class="[SEG_TAB, { on: prefs?.button2 === b.id }]" @click="set({ button2: b.id })">{{ b.label }}</button></span>
           </div>
           <div class="row tw:flex tw:items-center tw:gap-10 tw:mt-8 tw:whitespace-nowrap">
             <label class="chk tw:inline-flex tw:items-center tw:gap-6 tw:text-text-2 tw:text-[12px]"><input class="tw:[accent-color:var(--accent)]" type="checkbox" :checked="prefs?.tilt" @change="set({ tilt: !prefs?.tilt })" />Наклон в рисовании Qvarch</label>
@@ -301,37 +301,37 @@ const statusText = computed(() => {
           </div>
         </section>
 
-        <section class="tw:group-[.off]/fields:[&:not(.wide)]:opacity-[0.55] tw:min-w-0 tw:pt-10 tw:pr-12 tw:pb-12 tw:pl-12 tw:border tw:border-border tw:rounded-[4px] tw:bg-white/2">
+        <section class="tw:group-[.off]/fields:[&:not(.wide)]:opacity-[0.55] tw:min-w-0 tw:pt-10 tw:pr-12 tw:pb-12 tw:pl-12 tw:border tw:border-border tw:rounded-[4px] tw:bg-wash/2">
           <h4 class="tw:flex tw:items-center tw:justify-between tw:mt-0 tw:mr-0 tw:mb-10 tw:ml-0 tw:whitespace-nowrap tw:text-[11px] tw:font-data tw:font-semibold tw:tracking-[0.08em] tw:uppercase tw:text-text-2">Плавность линии</h4>
           <label class="sl tw:flex tw:items-center tw:gap-8 tw:my-4 tw:mx-0 tw:text-muted tw:text-[11.5px] tw:whitespace-nowrap" title="Насколько лениво линия следует за пером: больше — ровнее, но чуть отстаёт">
             <span class="w tw:w-112">Сглаживание</span>
-            <input class="tw:flex-1 tw:min-w-60 tw:[accent-color:var(--accent)]" type="range" min="0" max="95" :value="pc('streamline')" @input="drag('streamline', $event)" @change="commit('streamline')" />
+            <input class="tw:flex-1 tw:min-w-60 tw:[accent-color:var(--accent-edge)]" type="range" min="0" max="95" :value="pc('streamline')" @input="drag('streamline', $event)" @change="commit('streamline')" />
             <em class="tw:w-34 tw:not-italic tw:text-right tw:tabular-nums tw:font-data tw:text-text-2">{{ pc('streamline') }}%</em>
           </label>
           <label class="sl tw:flex tw:items-center tw:gap-8 tw:my-4 tw:mx-0 tw:text-muted tw:text-[11.5px] tw:whitespace-nowrap" title="Насколько скруглён контур линии">
             <span class="w tw:w-112">Скругление</span>
-            <input class="tw:flex-1 tw:min-w-60 tw:[accent-color:var(--accent)]" type="range" min="0" max="100" :value="pc('smoothing')" @input="drag('smoothing', $event)" @change="commit('smoothing')" />
+            <input class="tw:flex-1 tw:min-w-60 tw:[accent-color:var(--accent-edge)]" type="range" min="0" max="100" :value="pc('smoothing')" @input="drag('smoothing', $event)" @change="commit('smoothing')" />
             <em class="tw:w-34 tw:not-italic tw:text-right tw:tabular-nums tw:font-data tw:text-text-2">{{ pc('smoothing') }}%</em>
           </label>
           <label class="sl tw:flex tw:items-center tw:gap-8 tw:my-4 tw:mx-0 tw:text-muted tw:text-[11.5px] tw:whitespace-nowrap" title="Насколько нажатие меняет толщину">
             <span class="w tw:w-112">От нажатия</span>
-            <input class="tw:flex-1 tw:min-w-60 tw:[accent-color:var(--accent)]" type="range" min="0" max="90" :value="pc('thinning')" @input="drag('thinning', $event)" @change="commit('thinning')" />
+            <input class="tw:flex-1 tw:min-w-60 tw:[accent-color:var(--accent-edge)]" type="range" min="0" max="90" :value="pc('thinning')" @input="drag('thinning', $event)" @change="commit('thinning')" />
             <em class="tw:w-34 tw:not-italic tw:text-right tw:tabular-nums tw:font-data tw:text-text-2">{{ pc('thinning') }}%</em>
           </label>
           <label class="sl tw:flex tw:items-center tw:gap-8 tw:my-4 tw:mx-0 tw:text-muted tw:text-[11.5px] tw:whitespace-nowrap">
             <span class="w tw:w-112">Толщина (проверка)</span>
-            <input class="tw:flex-1 tw:min-w-60 tw:[accent-color:var(--accent)]" v-model.number="padSize" type="range" min="2" max="24" />
+            <input class="tw:flex-1 tw:min-w-60 tw:[accent-color:var(--accent-edge)]" v-model.number="padSize" type="range" min="2" max="24" />
             <em class="tw:w-34 tw:not-italic tw:text-right tw:tabular-nums tw:font-data tw:text-text-2">{{ padSize }}</em>
           </label>
         </section>
 
-        <section class="tw:group-[.off]/fields:[&:not(.wide)]:opacity-[0.55] tw:min-w-0 tw:pt-10 tw:pr-12 tw:pb-12 tw:pl-12 tw:border tw:border-border tw:rounded-[4px] tw:bg-white/2">
+        <section class="tw:group-[.off]/fields:[&:not(.wide)]:opacity-[0.55] tw:min-w-0 tw:pt-10 tw:pr-12 tw:pb-12 tw:pl-12 tw:border tw:border-border tw:rounded-[4px] tw:bg-wash/2">
           <h4 class="tw:flex tw:items-center tw:justify-between tw:mt-0 tw:mr-0 tw:mb-10 tw:ml-0 tw:whitespace-nowrap tw:text-[11px] tw:font-data tw:font-semibold tw:tracking-[0.08em] tw:uppercase tw:text-text-2">Кнопки планшета <span class="raw tw:overflow-hidden tw:max-w-140 tw:text-dim tw:font-data tw:text-[10px] tw:font-normal tw:text-ellipsis" :title="'Последний отчёт кнопок: ' + (auxRaw || '—')">{{ auxRaw ? auxRaw.slice(3, 17) : '' }}</span></h4>
           <div v-for="(k, i) in prefs?.keys ?? []" :key="i" class="krow tw:flex tw:items-center tw:gap-8 tw:my-4 tw:mx-0 tw:whitespace-nowrap">
             <span class="kled tw:flex-none tw:w-8 tw:h-8 tw:rounded-[50%] tw:bg-border-2 tw:[&.on]:bg-up tw:[&.on]:[box-shadow:0_0_0_3px_color-mix(in_srgb,var(--up)_25%,transparent)]" :class="{ on: keysMask & (1 << i) }"></span>
             <b class="tw:w-22 tw:text-text-2 tw:text-[12px]">K{{ i + 1 }}</b>
             <button
-              class="kcap tw:flex-1 tw:min-w-90 tw:max-w-180 tw:h-26 tw:py-0 tw:px-8 tw:border tw:border-border tw:rounded-r2 tw:bg-white/3 tw:text-text-hi tw:font-data tw:text-[12px] tw:text-left tw:[&.rec]:border-accent tw:[&.rec]:bg-accent/15 tw:[&.rec]:text-accent-fg tw:hover:enabled:not-[&.rec]:bg-hover tw:hover:enabled:not-[&.rec]:border-border-3"
+              class="kcap tw:flex-1 tw:min-w-90 tw:max-w-180 tw:h-26 tw:py-0 tw:px-8 tw:border tw:border-border tw:rounded-r2 tw:bg-wash/3 tw:text-text-hi tw:font-data tw:text-[12px] tw:text-left tw:[&.rec]:border-accent tw:[&.rec]:bg-accent/15 tw:[&.rec]:text-accent-fg tw:hover:enabled:not-[&.rec]:bg-hover tw:hover:enabled:not-[&.rec]:border-border-3"
               :class="{ rec: recording === i }"
               :title="recording === i ? 'Нажмите сочетание; Delete — убрать, Esc — отмена' : 'Нажмите, чтобы записать сочетание'"
               @click="startRecord(i)"
@@ -346,9 +346,9 @@ const statusText = computed(() => {
         </section>
 
         <!-- try it -->
-        <section class="wide tw:group-[.off]/fields:[&:not(.wide)]:opacity-[0.55] tw:min-w-0 tw:pt-10 tw:pr-12 tw:pb-12 tw:pl-12 tw:border tw:border-border tw:rounded-[4px] tw:bg-white/2 tw:col-span-full">
+        <section class="wide tw:group-[.off]/fields:[&:not(.wide)]:opacity-[0.55] tw:min-w-0 tw:pt-10 tw:pr-12 tw:pb-12 tw:pl-12 tw:border tw:border-border tw:rounded-[4px] tw:bg-wash/2 tw:col-span-full">
           <h4 class="tw:flex tw:items-center tw:justify-between tw:mt-0 tw:mr-0 tw:mb-10 tw:ml-0 tw:whitespace-nowrap tw:text-[11px] tw:font-data tw:font-semibold tw:tracking-[0.08em] tw:uppercase tw:text-text-2">Проверка <span class="padacts tw:inline-flex tw:gap-12"><button class="lnk tw:p-0 tw:border-0 tw:bg-transparent tw:text-accent-fg tw:text-[11.5px] tw:font-normal tw:hover:enabled:bg-hover tw:hover:enabled:border-border-3" title="Ctrl+Z" @click="ink.undo()">Отменить</button><button class="lnk tw:p-0 tw:border-0 tw:bg-transparent tw:text-accent-fg tw:text-[11.5px] tw:font-normal tw:hover:enabled:bg-hover tw:hover:enabled:border-border-3" @click="clearPad">Очистить</button></span></h4>
-          <div ref="padBox" class="padw tw:relative tw:h-240 tw:rounded-[4px] tw:bg-text-hi" @pointerdown="padTarget.report()">
+          <div ref="padBox" class="padw tw:relative tw:h-240 tw:rounded-[4px] tw:bg-page" @pointerdown="padTarget.report()">
             <canvas class="tw:absolute tw:inset-0 tw:w-full tw:h-full tw:cursor-crosshair tw:touch-none" ref="pad"></canvas>
             <canvas class="tw:absolute tw:inset-0 tw:w-full tw:h-full tw:cursor-crosshair tw:touch-none" ref="padLive" @pointerdown="ink.down" @pointermove="ink.move" @pointerup="ink.up" @pointercancel="ink.up"></canvas>
           </div>

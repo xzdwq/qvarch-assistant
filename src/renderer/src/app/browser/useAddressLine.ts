@@ -20,6 +20,12 @@ export function useAddressLine(deps: { byId: (id?: string) => BrowserTab | undef
   const suggestions = ref<Suggestion[]>([])
   const sugIdx = ref(-1)
   let sugTimer: ReturnType<typeof setTimeout> | undefined
+  /** Which question for suggestions is awaited: the answer to any before it is not shown. */
+  let sugAsk = 0
+  function dropAsk(): void {
+    clearTimeout(sugTimer)
+    sugAsk++
+  }
   function urlShown(pid: string, tabId?: string): string {
     const e = urlEdit[pid]
     if (e !== undefined) return e
@@ -32,9 +38,11 @@ export function useAddressLine(deps: { byId: (id?: string) => BrowserTab | undef
     urlEdit[pid] = v
     typed[pid] = v
     sugIdx.value = -1
-    clearTimeout(sugTimer)
+    dropAsk()
+    const ask = sugAsk
     sugTimer = setTimeout(async () => {
       const list = v.trim() ? await window.qa.browser('suggest', v) : []
+      if (ask !== sugAsk) return
       // (arrows pressed before they came: the line back to what was typed — the old list's pick is gone)
       if (sugIdx.value >= 0) pickSuggestion(pid, -1)
       suggestions.value = list
@@ -98,8 +106,12 @@ export function useAddressLine(deps: { byId: (id?: string) => BrowserTab | undef
     if (text.trim() && !isSearchText(text)) window.qa.browser('typed', toUrl(text))
     submitUrl(pi, text)
   }
-  /** Suggestions closed; the edit itself kept (focus going elsewhere does not lose what was typed — as in any browser). */
+  /**
+   * Suggestions closed, the ones still on their way too; the edit itself kept (focus going elsewhere does not lose what
+   * was typed — as in any browser).
+   */
   function endSuggest(): void {
+    dropAsk()
     suggestFor.value = undefined
     suggestions.value = []
     sugIdx.value = -1

@@ -89,23 +89,23 @@ const ROW = 'tw:grid tw:grid-cols-[22px_minmax(80px,180px)_minmax(0,1fr)_22px] t
       <FoldHead icon="tag" kind="Свойства" :fold="fold" />
       <span class="tw:text-muted tw:font-data tw:text-[11px]">{{ props.props.length }}</span>
       <span class="tw:flex-1"></span>
-      <button type="button" class="tw:inline-flex tw:items-center tw:h-22 tw:px-6 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:font-data tw:text-muted tw:text-[11px] tw:hover:bg-hover tw:hover:text-text" title="Показать свойства текстом (YAML)" @click="emit('raw')">YAML</button>
+      <button type="button" class="nb-edit tw:inline-flex tw:items-center tw:h-22 tw:px-6 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:font-data tw:text-muted tw:text-[11px] tw:hover:bg-hover tw:hover:text-text" title="Показать свойства текстом (YAML)" @click="emit('raw')">YAML</button>
     </div>
     <template v-if="open">
       <div ref="rowsEl" class="tw:flex tw:flex-col tw:gap-2 tw:min-w-0">
-      <div v-for="p in rows" :key="p.key" class="tw:group tw:relative tw:rounded-r2 tw:[&.drag]:bg-panel-2 tw:[&.drag]:[outline:1px_solid_var(--accent)]" :class="[ROW, { drag: dragKey === p.key }]">
-        <span v-if="props.props.length > 1" class="tw:absolute tw:-left-10 tw:inset-y-0 tw:inline-flex tw:items-center tw:w-10 tw:text-dim tw:cursor-grab tw:touch-none tw:opacity-0 tw:group-hover:opacity-100 tw:group-[.drag]:opacity-100" title="Перетащить — изменить порядок" @pointerdown="startDrag($event, p.key)"><Icon name="grip" :size="10" /></span>
-        <button type="button" :class="iconBtn" :title="`Тип: ${PROP_TYPE_INFO[p.type].title}`" @click="pickType(p, $event)">
+      <div v-for="p in rows" :key="p.key" class="tw:group tw:relative tw:rounded-r2 tw:[&.drag]:bg-panel-2 tw:[&.drag]:[outline:1px_solid_var(--accent-edge)]" :class="[ROW, { drag: dragKey === p.key }]">
+        <span v-if="props.props.length > 1" class="nb-edit tw:absolute tw:-left-10 tw:inset-y-0 tw:inline-flex tw:items-center tw:w-10 tw:text-dim tw:cursor-grab tw:touch-none tw:opacity-0 tw:group-hover:opacity-100 tw:group-[.drag]:opacity-100" title="Перетащить — изменить порядок" @pointerdown="startDrag($event, p.key)"><Icon name="grip" :size="10" /></span>
+        <button class="nb-still" type="button" :class="iconBtn" :title="`Тип: ${PROP_TYPE_INFO[p.type].title}`" @click="pickType(p, $event)">
           <Icon :name="PROP_TYPE_INFO[p.type].icon" :size="13" />
         </button>
         <input :value="p.key" :class="keyCls" title="Название свойства" @keydown.enter.prevent="($event.target as HTMLElement).blur()" @keydown.esc.stop="(($event.target as HTMLInputElement).value = p.key), ($event.target as HTMLElement).blur()" @blur="rename(p, $event)" />
         <PropValueInput :name="p.key" :type="p.type" :value="p.value" @set="(v) => emit('set', p.key, v)" @chat="(r, t) => emit('chat', r, t)" />
-        <button type="button" class="tw:opacity-0 tw:group-hover:opacity-100 tw:hover:text-down-fg" :class="iconBtn" title="Убрать свойство" @click="emit('set', p.key, undefined)">
+        <button type="button" class="nb-edit tw:opacity-0 tw:group-hover:opacity-100 tw:hover:text-down-fg" :class="iconBtn" title="Убрать свойство" @click="emit('set', p.key, undefined)">
           <Icon name="x" :size="12" />
         </button>
       </div>
       </div>
-      <div :class="ROW">
+      <div class="nb-edit" :class="ROW">
         <span class="tw:inline-flex tw:items-center tw:justify-center tw:w-22 tw:text-muted"><Icon name="plus" :size="12" /></span>
         <SuggestInput v-if="adding" v-model="newKey" :options="propKeys.filter((k) => !taken(k))" :class="keyCls" placeholder="Название" @commit="add" @cancel="adding = false" />
         <button v-else type="button" class="tw:inline-flex tw:items-center tw:h-24 tw:px-6 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:text-[12.5px] tw:text-left tw:hover:bg-hover tw:hover:text-text" @click="adding = true">Свойство</button>

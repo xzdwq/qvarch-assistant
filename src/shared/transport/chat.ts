@@ -44,6 +44,8 @@ export interface Outgoing {
   /** The message it answers. */
   reply?: ChatReply
   failed?: string
+  /** The server refused it (no right, too big): sent again only by the person's «Повторить». */
+  refused?: boolean
   at?: number
   pseq?: number
   agent?: { id: string; name: string }
@@ -285,6 +287,11 @@ export function mergeMessages(have: readonly ChatMessage[], add: readonly ChatMe
   for (const m of add) bySeq.set(m.seq, m)
   return [...bySeq.values()].sort((a, b) => a.seq - b.seq)
 }
+
+/** A message as told apart from every other: numbers go anew in each room (a feed shows several). */
+export const messageKey = (m: Pick<ChatMessage, 'room' | 'seq'>): string => `${m.room}:${m.seq}`
+/** Whether older messages came in above: the one that was first (its key) is there still, lower down. */
+export const cameAbove = (list: readonly ChatMessage[], first: string): boolean => list.findIndex((m) => messageKey(m) === first) > 0
 
 /** How many messages of others are not read yet. */
 export const unreadOf = (room: ChatRoom): number => Math.max(0, room.lastSeq - room.readSeq)

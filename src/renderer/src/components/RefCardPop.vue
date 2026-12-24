@@ -49,7 +49,7 @@ const { panelRef, style } = usePopover(() => ({ x: props.x, y: props.y + 6, from
           <b class="tw:min-w-0 tw:truncate tw:text-[14px]"><span class="tw:font-data">{{ issue.key }}</span> {{ issue.summary }}</b>
         </template>
         <template v-else-if="event">
-          <span class="k tw:inline-flex tw:items-center tw:gap-6 tw:py-1 tw:px-8 tw:rounded-[10px] tw:bg-[color-mix(in_srgb,var(--c)_18%,transparent)] tw:text-(--c) tw:text-[12px] tw:whitespace-nowrap" :style="{ '--c': event.kind.color || 'var(--accent)' }"><Icon :name="event.kind.icon" :size="13" />{{ event.kind.label }}</span>
+          <span class="k tw:inline-flex tw:items-center tw:gap-6 tw:py-1 tw:px-8 tw:rounded-[10px] tw:bg-[color-mix(in_srgb,var(--c)_18%,transparent)] tw:text-data tw:text-[12px] tw:whitespace-nowrap" :style="{ '--c': event.kind.color || 'var(--accent)' }"><Icon :name="event.kind.icon" :size="13" />{{ event.kind.label }}</span>
           <b class="tw:min-w-0 tw:truncate tw:text-[14px]">{{ event.label }}</b>
         </template>
         <span class="tw:flex-1"></span>
@@ -60,7 +60,7 @@ const { panelRef, style } = usePopover(() => ({ x: props.x, y: props.y + 6, from
       <div v-else-if="event" class="tw:flex tw:flex-col tw:gap-6 tw:px-12 tw:pb-12">
         <p class="when tw:m-0 tw:text-text-2 tw:text-[12.5px]">{{ dayText(event.day) }} · {{ formatHM(event.start) }}–{{ formatHM(event.end) }} · {{ durText(event.end - event.start) }}<template v-if="event.outlook"> · Outlook</template></p>
         <div v-if="event.attrs?.length" class="tw:flex tw:flex-wrap tw:gap-4">
-          <span v-for="a in event.attrs" :key="a.id" class="tw:py-1 tw:px-7 tw:rounded-r2 tw:font-data tw:text-[11px] tw:bg-[color-mix(in_srgb,var(--attr)_18%,transparent)] tw:text-(--attr)" :style="{ '--attr': a.color }">{{ a.name }}: {{ a.value }}</span>
+          <span v-for="a in event.attrs" :key="a.id" class="tw:py-1 tw:px-7 tw:rounded-r2 tw:font-data tw:text-[11px] tw:bg-[color-mix(in_srgb,var(--c)_18%,transparent)] tw:text-data" :style="{ '--c': a.color }">{{ a.name }}: {{ a.value }}</span>
         </div>
         <p v-if="event.task" class="task tw:flex tw:items-center tw:gap-5 tw:m-0 tw:text-text-2 tw:text-[12.5px]"><Icon name="jira" :size="12" /><b>{{ event.task.key }}</b> {{ event.task.summary }}</p>
         <p v-if="event.description" class="desc tw:my-2 tw:mx-0 tw:py-6 tw:px-8 tw:border-l-2 tw:border-l-border-2 tw:text-text tw:whitespace-pre-wrap tw:[word-break:break-word]">{{ event.description }}</p>

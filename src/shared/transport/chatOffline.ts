@@ -67,11 +67,19 @@ export function waitingMessage(o: Outgoing, me: DeviceInfo): ChatMessage {
   }
 }
 
+/** A waiting message as the sent ones are remembered: two rooms may give theirs the same number. */
+export const waitingKey = (room: string, seq: number): string => `${room}:${seq}`
 /**
- * The number an answer goes to the server with: a server's number as it is; a waiting message's — the number the server
- * gave it when it was sent (not sent yet, or forgotten over a restart — none: the answer goes without its quote).
+ * The number an answer in a room goes to the server with: a server's number as it is; a waiting message's — the number
+ * the server gave it when it was sent (`sent`, by `waitingKey`; not sent yet, or forgotten over a restart — none: the
+ * answer goes without its quote).
  */
-export function replySeqFor(reply: ChatReply | undefined, sent: ReadonlyMap<number, number>): number | undefined {
+export function replySeqFor(room: string, reply: ChatReply | undefined, sent: ReadonlyMap<string, number>): number | undefined {
   if (!reply) return undefined
-  return isWaitingSeq(reply.seq) ? sent.get(reply.seq) : reply.seq
+  return isWaitingSeq(reply.seq) ? sent.get(waitingKey(room, reply.seq)) : reply.seq
+}
+/** The waiting messages an agent has answered already (its answer waits after them): nobody is called by them again. */
+export function answeredWaiting(outbox: readonly Outgoing[]): Outgoing[] {
+  const answered = new Set(outbox.flatMap((o) => (o.agent && o.reply ? [waitingKey(o.room, o.reply.seq)] : [])))
+  return outbox.filter((o) => o.pseq !== undefined && answered.has(waitingKey(o.room, o.pseq)))
 }

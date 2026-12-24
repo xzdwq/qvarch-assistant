@@ -1,7 +1,8 @@
-import { app, desktopCapturer, globalShortcut, Menu, session } from 'electron'
+import { app, desktopCapturer, dialog, globalShortcut, Menu, session } from 'electron'
 import { randomUUID } from 'node:crypto'
-import { applyMeetings } from '../shared/outlook'
+import { syncMeetings } from '../shared/outlook'
 import { dayKey, dayStart, shiftDay } from '../shared/timeline'
+import type { DayData } from '../shared/types'
 import { isWhisperModel } from '../shared/voice'
 import { AppContext } from './app/appContext'
 import { registerAppIpc } from './ipc/appIpc'
@@ -31,13 +32,14 @@ import { Store } from './store'
 import { Tracker } from './tracker'
 import { Transport } from './transport/transport'
 import { Activity } from './tracker/activity'
-import { checkReminders } from './tracker/reminders'
+import { Reminders } from './tracker/reminders'
 import { Series } from './tracker/series'
 import { Vault } from './vault'
 import { Voice } from './voice'
 import { APP_ID, fixShortcut, Island } from './windows'
 import { sweepRunTemp } from './process/runTemp'
 import { flushLaterWrites } from './laterWrite'
+import { FileUnreadable } from './fsAtomic'
 import { applyStartOptions } from './browser/processOptions'
 import { allowDevToolsPasting } from './browser/devtoolsPaste'
 import { join } from 'node:path'
@@ -128,12 +130,18 @@ app.whenReady().then(() => {
   globalShortcut.register(ISLAND_HOTKEY, () => ctx.windows.focusIsland())
   // persist activity regularly even without heartbeats
   ticks.push(setInterval(() => ctx.store.flush(), 10_000))
+  const reminders = new Reminders(ctx)
   ticks.push(
     setInterval(() => {
-      checkReminders(ctx)
+      reminders.check()
       ctx.broadcast()
     }, 20_000),
   )
+}).catch((e) => {
+  if (!(e instanceof FileUnreadable)) throw e
+  // the settings cannot be read now: not started with the defaults in their place — said why
+  dialog.showErrorBox('Qvarch Assistant не запустился', e.message)
+  app.exit(1)
 })
 
 /** `started` done when the main window shows (its own show runs first), at once when there is none to wait for. */
@@ -190,10 +198,9 @@ function makeServices(): Activity {
     (s) => ctx.emitToAll('onOutlook', s),
     (events, from, to) => {
       // every day of the synced window follows Outlook
-      for (let day = dayKey(from); dayStart(day) < to; day = shiftDay(day, 1)) {
-        const d = store.day(day)
-        if (applyMeetings(d, events, store.cfg.kinds, randomUUID)) store.markDirty(day)
-      }
+      const days: DayData[] = []
+      for (let day = dayKey(from); dayStart(day) < to; day = shiftDay(day, 1)) days.push(store.day(day))
+      for (const day of syncMeetings(days, events, store.cfg.kinds, randomUUID)) store.markDirty(day)
       store.flush()
       ctx.broadcast()
     },
@@ -235,8 +242,20 @@ function registerIpc(activity: Activity): void {
 // closing windows keeps the tracker alive in the tray
 app.on('window-all-closed', () => undefined)
 
-app.on('before-quit', () => {
+let shutDownDone = false
+/** Everything stopped and saved, once: on quitting, or as Windows ends the session (no before-quit comes then). */
+function shutDown(): void {
+  if (shutDownDone) return
+  shutDownDone = true
   ctx.windows.quitting = true
+  // first what is not saved yet: Windows does not wait long for the rest
+  flushLaterWrites()
+  try {
+    ctx.store?.flush()
+  } catch (e) {
+    // (the days are tried once more at the end)
+    console.error('[quit] the days could not be saved', e)
+  }
   // the runs and queries going on: stopped (a query — cancelled on its server, its connection closed)
   stopRuns?.('Приложение закрывается')
   ctx.sqlStore?.stopAll()
@@ -261,4 +280,7 @@ app.on('before-quit', () => {
   for (const t of ticks) clearInterval(t)
   ctx.activityLog?.close()
   ctx.store?.close()
-})
+}
+app.on('before-quit', shutDown)
+// (any window: the app started hidden has no main one yet)
+app.on('browser-window-created', (_e, win) => win.on('session-end', shutDown))

@@ -55,7 +55,8 @@ const KEY_ACTIONS = new Map<string, () => void>([
 ])
 function onKey(e: KeyboardEvent): void {
   const action = KEY_ACTIONS.get(e.key)
-  if (!action) return
+  // (only read: nothing to pick)
+  if (!action || el.value?.readOnly) return
   e.preventDefault()
   action()
 }
@@ -74,7 +75,7 @@ function onBlur(): void {
     :placeholder="placeholder"
     :title="title"
     spellcheck="false"
-    autocomplete="off"    @focus="((open = true), (idx = -1))"
+    autocomplete="off"    @focus="((open = !el?.readOnly), (idx = -1))"
     @input="(emit('update:modelValue', ($event.target as HTMLInputElement).value), (open = true), (idx = -1))"
     @keydown="onKey"
     @blur="onBlur"

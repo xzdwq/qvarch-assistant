@@ -68,7 +68,11 @@ export class ActionLog {
     const g: ActionGroup = { id: `g${++this.seq}`, kind, label, at, end: at, closed: false, reqs: [], moreReqs: 0, notes: [], busy: busyNone(), tasks: [], anims: [], shifts: [], shift: 0, ...extra }
     this.list.push(g)
     if (this.list.length > MAX_GROUPS) {
-      for (const old of this.list.splice(0, this.list.length - MAX_GROUPS)) for (const r of old.reqs) this.byReq.delete(r.id)
+      for (const old of this.list.splice(0, this.list.length - MAX_GROUPS)) {
+        for (const r of old.reqs) this.byReq.delete(r.id)
+        // (an endless animation never ends: its group would stay in memory)
+        for (const a of old.anims) this.byAnim.delete(a.id)
+      }
     }
     this.changed.add(g)
     return g

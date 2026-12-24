@@ -38,6 +38,7 @@ function adopt(to: SqlEr, from: SqlEr): void {
   to.depth.value = from.depth.value
   to.picked.value = [...from.picked.value]
   to.schema.value = from.schema.value
+  to.schemaDb.value = from.schemaDb.value
   to.error.value = from.error.value
   to.keys.value = [...from.keys.value]
   // (each card its own copy: dragged in the tab, the block's would not move)

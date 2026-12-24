@@ -2,6 +2,6 @@
 
 /* a status in progress (its category is a class the data sets) */
 .st.indeterminate {
-  background: rgba(68, 138, 255, 0.2);
+  background: color-mix(in srgb, var(--info) 20%, transparent);
   color: var(--info-fg);
 }

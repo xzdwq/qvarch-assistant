@@ -14,10 +14,10 @@ export function useSheetDays(cols: Ref<string[]>, suffix: string) {
   /** The live day's revision taken (the same again — nothing changed). */
   const liveRev = new RevisionGate()
   async function load(): Promise<void> {
-    const from = cols.value[0]
-    const r = await window.qa.rangeDays(from, cols.value[cols.value.length - 1])
+    const [from, to] = [cols.value[0], cols.value[cols.value.length - 1]]
+    const r = await window.qa.rangeDays(from, to)
     // a reply for a period left meanwhile is dropped
-    if (from !== cols.value[0]) return
+    if (from !== cols.value[0] || to !== cols.value[cols.value.length - 1]) return
     days.value = r
     liveRev.reset()
   }

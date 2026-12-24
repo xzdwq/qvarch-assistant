@@ -59,11 +59,11 @@ const row = 'tw:flex tw:items-center tw:gap-8 tw:min-w-0 tw:h-30 tw:px-8 tw:bord
 </script>
 
 <template>
-  <span ref="btn" class="tw:inline-flex tw:flex-none">
+  <span ref="btn" class="nb-edit tw:inline-flex tw:flex-none">
     <button class="tw:inline-flex tw:w-22 tw:h-22 tw:p-0 tw:items-center tw:justify-center tw:border-0 tw:rounded-full tw:bg-transparent tw:text-muted tw:hover:text-text tw:[&.on]:text-accent-fg" :class="{ on: open }" title="Показать здесь другой чат или новый" @mousedown.prevent @click="toggle"><Icon name="chevronDown" :size="13" /></button>
   </span>
   <Popover v-model:open="open" :anchor="btn" :width="320" align-left :esc="false" :max-height="(room) => Math.min(380, room)" class="tw:fixed tw:z-5000 tw:flex tw:flex-col tw:gap-4 tw:p-6 tw:border tw:border-border-2 tw:rounded-r3 tw:bg-pop tw:shadow-pop tw:text-[12.5px]">
-    <input ref="field" v-model="q" class="tw:flex-none tw:h-28 tw:px-8 tw:border tw:border-border-2 tw:rounded-r2 tw:bg-field tw:text-text tw:outline-none tw:focus:border-accent-line" placeholder="Поиск чата" spellcheck="false" @keydown="onKey" />
+    <input ref="field" v-model="q" class="tw:flex-none tw:h-28 tw:px-8 tw:border tw:border-line-control tw:rounded-r2 tw:bg-field tw:text-text tw:outline-none tw:focus:border-accent-line" placeholder="Поиск чата" spellcheck="false" @keydown="onKey" />
     <div class="tw:flex tw:flex-col tw:min-h-0 tw:overflow-auto">
       <button :class="[row, { at: at === -1 }]" @mousedown.prevent @click="choose(-1)"><Icon name="plus" :size="13" class="tw:flex-none tw:text-muted" />Новый чат</button>
       <button v-for="(r, i) in rooms" :key="r.id" :class="[row, { at: at === i }]" :title="r.members.map((m) => m.name).join(', ')" @mousedown.prevent @click="choose(i)">

@@ -58,7 +58,7 @@ function openMenu(e: MouseEvent, i: PresetItem): void {
   menuItem.value = i
 }
 const HINT = 'клик — вставить у курсора, перетащить — в нужное место заметки или выше / ниже в панели, правый клик — изменить'
-const BTN = 'tw:relative tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-24 tw:min-h-22 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text-2 tw:cursor-grab tw:select-none tw:hover:bg-white/8 tw:hover:text-text tw:[&.moving]:opacity-40'
+const BTN = 'tw:relative tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-24 tw:min-h-22 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text-2 tw:cursor-grab tw:select-none tw:hover:bg-wash/8 tw:hover:text-text tw:[&.moving]:opacity-40'
 </script>
 
 <template>
@@ -81,7 +81,7 @@ const BTN = 'tw:relative tw:flex-none tw:inline-flex tw:items-center tw:justify-
         :key="i.id"
         data-preset-item
         :class="[BTN, { moving: dragged === i.id, gapb: listGap === n, gapa: listGap === n + 1 && n + 1 === shownPreset?.items.length }]"
-        class="tw:[&.gapb]:shadow-[0_-2px_0_var(--accent)] tw:[&.gapa]:shadow-[0_2px_0_var(--accent)]"
+        class="tw:[&.gapb]:shadow-[0_-2px_0_var(--accent-edge)] tw:[&.gapa]:shadow-[0_2px_0_var(--accent-edge)]"
         :title="`${presetItemTitle(i)} · ${HINT}`"
         @mousedown.prevent
         @pointerdown="press($event, grabItem(i))"

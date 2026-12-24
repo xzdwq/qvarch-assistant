@@ -145,7 +145,7 @@ const sizeHint = hint.text
         v-if="editing"
         ref="textEl"
         v-model="editing.text"
-        class="tedit tw:absolute tw:z-2 tw:min-w-30 tw:m-0 tw:p-0 tw:border-0 tw:outline-1 tw:outline-dashed tw:outline-accent/80 tw:outline-offset-3 tw:bg-transparent tw:resize-none tw:overflow-hidden tw:whitespace-pre tw:placeholder:text-accent/55"
+        class="tedit tw:absolute tw:z-2 tw:min-w-30 tw:m-0 tw:p-0 tw:border-0 tw:outline-1 tw:outline-dashed tw:outline-[rgb(var(--accent-rgb)/0.8)] tw:outline-offset-3 tw:bg-transparent tw:resize-none tw:overflow-hidden tw:whitespace-pre tw:placeholder:text-[rgb(var(--accent-rgb)/0.55)]"
         :style="editStyle"
         spellcheck="false"
         wrap="off"
@@ -156,9 +156,9 @@ const sizeHint = hint.text
       ></textarea>
       <i v-if="hop" class="hopbar tw:absolute tw:z-5 tw:bg-accent tw:pointer-events-none tw:[box-shadow:0_0_10px_var(--accent)]" title="Ручка переходит на эту доску" :style="HOP_BAR[hop.from](hop.progress)"></i>
       <span v-if="sizeHint" class="hint tw:absolute tw:left-[50%] tw:top-10 tw:[transform:translateX(-50%)] tw:py-3 tw:px-10 tw:rounded-[4px] tw:bg-bg/82 tw:text-text tw:text-[12px] tw:pointer-events-none">{{ sizeHint }}</span>
-      <div v-if="tp.minimap" class="mini tw:group/mini tw:absolute tw:right-10 tw:bottom-10 tw:z-3 tw:border tw:border-accent/45 tw:rounded-[4px] tw:overflow-hidden tw:[box-shadow:0_6px_18px_rgba(0,0,0,0.3)]" title="Миникарта: клик или перетаскивание — перейти">
+      <div v-if="tp.minimap" class="mini tw:group/mini tw:absolute tw:right-10 tw:bottom-10 tw:z-3 tw:border tw:border-accent/45 tw:rounded-[4px] tw:overflow-hidden tw:[box-shadow:0_6px_18px_rgb(var(--shadow-rgb)/calc(0.3*var(--shadow-k)))]" title="Миникарта: клик или перетаскивание — перейти">
         <canvas class="tw:inset-0 tw:w-full tw:h-full tw:static tw:block tw:cursor-pointer" ref="mm" :style="{ width: `${MM_W}px`, height: `${MM_H}px` }" @pointerdown.stop="mmGo" @pointermove="mmGo"></canvas>
-        <button class="mx tw:[.zoom_&]:not-group-hover/mini:inline-flex tw:[.zoom_&]:items-center tw:[.zoom_&]:py-4 tw:[.zoom_&]:px-6 tw:[.zoom_&]:border-0 tw:[.zoom_&]:bg-transparent tw:[.zoom_&]:text-muted tw:[.zoom_&]:text-[11.5px] tw:[.zoom_&]:hover:text-text tw:absolute tw:top-3 tw:right-3 tw:hidden tw:p-2 tw:border-0 tw:rounded-r2 tw:bg-black/55 tw:text-text-hi tw:group-hover/mini:inline-flex tw:hover:enabled:not-[.zoom_&]:bg-hover tw:hover:enabled:not-[.zoom_&]:border-border-3" title="Скрыть миникарту" @click="tp.minimap = false"><Icon name="x" :size="10" /></button>
+        <button class="mx tw:[.zoom_&]:not-group-hover/mini:inline-flex tw:[.zoom_&]:items-center tw:[.zoom_&]:py-4 tw:[.zoom_&]:px-6 tw:[.zoom_&]:border-0 tw:[.zoom_&]:bg-transparent tw:[.zoom_&]:text-muted tw:[.zoom_&]:text-[11.5px] tw:[.zoom_&]:hover:text-text tw:absolute tw:top-3 tw:right-3 tw:hidden tw:p-2 tw:border-0 tw:rounded-r2 tw:bg-veil-dark/55 tw:text-(--over-drawing-fg) tw:group-hover/mini:inline-flex tw:hover:enabled:not-[.zoom_&]:bg-(--over-drawing-hover) tw:hover:enabled:not-[.zoom_&]:border-border-3" title="Скрыть миникарту" @click="tp.minimap = false"><Icon name="x" :size="10" /></button>
       </div>
     </div>
   </div>

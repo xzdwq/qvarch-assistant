@@ -29,7 +29,7 @@ const rows = computed(() =>
 </script>
 
 <template>
-  <div v-if="rows.length" class="tw:flex-none tw:flex tw:flex-col tw:gap-1 tw:mx-8 tw:mb-6 tw:p-4 tw:border tw:border-border-2 tw:rounded-r2 tw:bg-white/3">
+  <div v-if="rows.length" class="tw:flex-none tw:flex tw:flex-col tw:gap-1 tw:mx-8 tw:mb-6 tw:p-4 tw:border tw:border-border-2 tw:rounded-r2 tw:bg-wash/3">
     <div class="tw:flex tw:items-center tw:gap-6 tw:px-4 tw:text-muted tw:text-[10.5px] tw:font-semibold tw:uppercase tw:tracking-[0.06em]">
       <span class="tw:w-6 tw:h-6 tw:rounded-full tw:bg-accent tw:animate-pulse"></span>Работают сейчас · {{ rows.length }}
     </div>

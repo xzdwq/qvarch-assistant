@@ -1,4 +1,5 @@
 import { computed, nextTick, ref, type Ref } from 'vue'
+import { useBlockReadonly } from './blockReadonly'
 
 /**
  * A component's text (a callout's, a toggle's) drawn as Markdown — code, bold, links, lists, wiki links: as the note's
@@ -7,16 +8,19 @@ import { computed, nextTick, ref, type Ref } from 'vue'
  */
 export function useDrawnText(text: () => string, field: Ref<HTMLTextAreaElement | undefined>, left: () => void) {
   const editing = ref(false)
+  const readonly = useBlockReadonly()
   const drawn = computed(() => !editing.value && !!text().trim())
   /** The field opened and focused. */
   async function edit(): Promise<void> {
+    if (readonly.value) return
     editing.value = true
     await nextTick()
     field.value?.focus()
   }
   /** A press on the drawn text: edited — a link pressed opens instead. */
   function onDrawnDown(e: MouseEvent): void {
-    if ((e.target as HTMLElement).closest('a')) return
+    // (only read: the press chooses the text)
+    if (readonly.value || (e.target as HTMLElement).closest('a')) return
     e.preventDefault()
     void edit()
   }

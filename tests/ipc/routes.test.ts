@@ -12,6 +12,9 @@ describe('IPC routes', () => {
   it('events are the on… methods, and only they', () => {
     for (const [name, r] of routes) expect(r.kind === 'event', name).toBe(/^on[A-Z]/.test(name))
   })
+  it('holds a window for one answer only — the theme its first paint needs', () => {
+    expect(routes.filter(([, r]) => r.kind === 'sync').map(([name]) => name)).toEqual(['themeNow'])
+  })
   it('keeps the channels the app has always used', () => {
     expect(QA_ROUTES.getDay).toEqual({ kind: 'invoke', channel: 'qa:getDay' })
     expect(QA_ROUTES.setSelection).toEqual({ kind: 'send', channel: 'qa:setSelection' })

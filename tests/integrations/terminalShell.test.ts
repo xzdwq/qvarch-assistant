@@ -1,25 +1,41 @@
 import vm from 'node:vm'
 import { describe, expect, it } from 'vitest'
-import { commandFailure, commandOutput, lastAcceptedMark, lastPromptMark, openMarkTail, parsePromptMark, shellArgs, shellEnv } from '../../src/main/terminal/shellIntegration'
+import { commandFailure, commandOutput, commandOver, openMarkTail, parsePromptMark, shellArgs, shellEnv, shellMarks } from '../../src/main/terminal/shellIntegration'
 import { fillInserts, insertText, variableValues } from '../../src/main/terminal/presetVariables'
 
 const mark = (fields: string) => `\x1b]633;QV;${fields}\x07`
 
 describe('terminal: the accepted command line mark', () => {
   const accepted = (line?: string) => `\x1b]633;QC${line === undefined ? '' : `;${Buffer.from(line, 'utf8').toString('base64')}`}\x07`
-  it('the last one of a chunk: where its output starts and the line typed', () => {
-    const text = `echo${accepted('git status')}out${accepted('npm run build — «сборка»')}rest`
-    const m = lastAcceptedMark(text)
-    expect(m?.line).toBe('npm run build — «сборка»')
-    expect(text.slice(m!.end)).toBe('rest')
+  it('every mark of a chunk in its order: where its output starts and the line typed', () => {
+    const text = `echo${accepted('git status')}out${mark('C:\\a||||1|1|0')}PS> ${accepted('npm run build — «сборка»')}rest`
+    const marks = shellMarks(text)
+    expect(marks.map((m) => (m.kind === 'accepted' ? m.line : m.prompt.cwd))).toEqual(['git status', 'C:\\a', 'npm run build — «сборка»'])
+    expect(text.slice(marks[0].end, marks[1].at)).toBe('out')
+    expect(text.slice(marks[2].end)).toBe('rest')
   })
   it('an older shell without the line — still the start of the output', () => {
     const text = `x${accepted()}y`
-    expect(lastAcceptedMark(text)).toEqual({ end: text.length - 1 })
+    expect(shellMarks(text)).toEqual([{ kind: 'accepted', at: 1, end: text.length - 1 }])
   })
-  it('none — undefined; a mark split between chunks is kept for the next', () => {
-    expect(lastAcceptedMark('plain')).toBeUndefined()
-    expect(openMarkTail('ab\x1b]633;QC;Z2l0')).toBe('\x1b]633;QC;Z2l0')
+  it('none — nothing; a mark split between chunks is kept for the next, wherever it is cut', () => {
+    expect(shellMarks('plain')).toEqual([])
+    const whole = accepted('git')
+    for (let i = 1; i < whole.length; i++) expect(openMarkTail(`ab${whole.slice(0, i)}`)).toBe(whole.slice(0, i))
+    // another sequence, or a start that never ends — not kept
+    expect(openMarkTail('ab\x1b[31mred')).toBe('')
+    expect(openMarkTail(`\x1b]633;QC;${'x'.repeat(1_000_001)}`)).toBe('')
+  })
+  it('a command is over: the prompt back after its line; nothing told — printed and gone quiet', () => {
+    const prompt = mark('C:\\a||||1|1|0')
+    // a shell still starting: its first prompt is not the command's end
+    expect(commandOver(`${prompt}PS> `, false, 0)).toBe(false)
+    expect(commandOver(`${prompt}PS> ${accepted('npm i')}added`, false, 60_000)).toBe(false)
+    expect(commandOver(`${prompt}PS> ${accepted('npm i')}added${prompt}PS> `, false, 0)).toBe(true)
+    expect(commandOver('$ ls\r\na b\r\n$ ', false, 300)).toBe(false)
+    expect(commandOver('$ ls\r\na b\r\n$ ', false, 2000)).toBe(true)
+    expect(commandOver('$ ls\r\na b\r\n$ ', true, 2000)).toBe(false)
+    expect(commandOver('', false, 60_000)).toBe(false)
   })
   it('a command’s own output: no echo of the typing, no suggestions of the history, no next prompt', () => {
     const typed = 'git diff\r\n> git push   [History]\r\n> git commit -m "1"   [History]\r\n'
@@ -36,9 +52,9 @@ describe('terminal: the prompt mark', () => {
   it('reads the folder, the tools, the history entry and how the command ended', () => {
     expect(parsePromptMark('C:\\work|C:\\node.exe||C:\\pnpm.cmd|12|0|2')).toEqual({ cwd: 'C:\\work', tools: ['C:\\node.exe', '', 'C:\\pnpm.cmd'], historyId: '12', ok: '0', code: '2' })
   })
-  it('takes the last mark of a chunk; none — undefined', () => {
-    expect(lastPromptMark(`out${mark('C:\\a||||1|1|0')}PS> ${mark('C:\\b||||2|1|0')}PS> `)?.cwd).toBe('C:\\b')
-    expect(lastPromptMark('plain output')).toBeUndefined()
+  it('tells whether the shell reports its accepted lines', () => {
+    expect(parsePromptMark('C:\\work||||12|1|0|1').reports).toBe('1')
+    expect(parsePromptMark('C:\\work||||12|1||0')).toMatchObject({ code: '', reports: '0' })
   })
   it('keeps a mark split between chunks for the next one', () => {
     const tail = '\x1b]633;QV;C:\\wo'

@@ -182,20 +182,20 @@ const calls = computed(() => visible(props.data.calls, from.value, to.value))
     >
       <!-- axis (drag to pan) -->
       <div class="axis tw:relative tw:h-30 tw:border-b tw:border-b-border tw:cursor-grab tw:overflow-hidden tw:active:cursor-grabbing" title="Колесо" @pointerdown="onAxisDown">
-        <i v-for="t in axis.minor" :key="`m${t}`" class="div minor tw:absolute tw:bottom-0 tw:w-1 tw:pointer-events-none tw:h-3 tw:bg-white/18" :style="{ left: `${pct(t)}%` }"></i>
-        <i v-for="t in axis.all" :key="`M${t}`" class="div tw:absolute tw:bottom-0 tw:w-1 tw:h-6 tw:bg-white/35 tw:pointer-events-none" :style="{ left: `${pct(t)}%` }"></i>
+        <i v-for="t in axis.minor" :key="`m${t}`" class="div minor tw:absolute tw:bottom-0 tw:w-1 tw:pointer-events-none tw:h-3 tw:bg-wash/18" :style="{ left: `${pct(t)}%` }"></i>
+        <i v-for="t in axis.all" :key="`M${t}`" class="div tw:absolute tw:bottom-0 tw:w-1 tw:h-6 tw:bg-wash/35 tw:pointer-events-none" :style="{ left: `${pct(t)}%` }"></i>
         <span v-for="t in axis.list" :key="t" class="tick tw:absolute tw:top-9 tw:[transform:translateX(-50%)] tw:text-[11px] tw:text-muted tw:tabular-nums tw:font-data tw:whitespace-nowrap" :style="{ left: `${pct(t)}%` }">{{ formatHM(t) }}</span>
         <!-- the chips (schedule, now) over the scale: solid (their tint mixed with the panel), above the ticks and divisions -->
         <span v-for="m in axis.marks" :key="m.text" class="tick mark tw:absolute tw:z-1 tw:[transform:translateX(-50%)] tw:text-[11px] tw:text-muted tw:tabular-nums tw:font-data tw:whitespace-nowrap tw:font-semibold tw:py-1 tw:px-6 tw:top-7 tw:rounded-r2 tw:[&.sch]:not-[&.lunch]:text-accent-fg tw:[&.sch]:not-[&.lunch]:bg-[color-mix(in_srgb,var(--accent)_18%,var(--panel))] tw:[&.lunch]:text-(--lunch-mark-text) tw:[&.lunch]:bg-[color-mix(in_srgb,var(--lunch-mark)_18%,var(--panel))]" :class="m.cls" :style="{ left: `${pct(m.t)}%` }">{{ m.text }}</span>
-        <span v-if="now && now >= from && now <= to" class="now-chip tw:absolute tw:top-5 tw:[transform:translateX(-50%)] tw:py-2 tw:px-8 tw:rounded-r2 tw:bg-down tw:text-text-hi tw:text-[11px] tw:font-semibold tw:whitespace-nowrap tw:z-2" :style="{ left: `${pct(now)}%` }">{{ nowLabel(now) }}</span>
+        <span v-if="now && now >= from && now <= to" class="now-chip tw:absolute tw:top-5 tw:[transform:translateX(-50%)] tw:py-2 tw:px-8 tw:rounded-r2 tw:bg-down tw:text-on-down tw:text-[11px] tw:font-semibold tw:whitespace-nowrap tw:z-2" :style="{ left: `${pct(now)}%` }">{{ nowLabel(now) }}</span>
       </div>
 
       <div class="lanes tw:relative">
-        <div v-for="t in axis.list" :key="`g${t}`" class="gridline tw:absolute tw:top-0 tw:bottom-0 tw:w-1 tw:bg-white/5 tw:pointer-events-none" :style="{ left: `${pct(t)}%` }"></div>
+        <div v-for="t in axis.list" :key="`g${t}`" class="gridline tw:absolute tw:top-0 tw:bottom-0 tw:w-1 tw:bg-wash/5 tw:pointer-events-none" :style="{ left: `${pct(t)}%` }"></div>
         <div v-if="schedule.work" class="sch-work tw:absolute tw:top-0 tw:bottom-0 tw:pointer-events-none tw:bg-accent/9 tw:border-l-2 tw:border-l-accent/70 tw:border-r-2 tw:border-r-accent/70" :style="box(schedule.work[0], schedule.work[1], 0)"></div>
         <template v-if="schedule.work">
-          <div v-if="schedule.work[0] > from" class="sch-off tw:absolute tw:top-0 tw:bottom-0 tw:pointer-events-none tw:bg-black/22" :style="box(from, schedule.work[0], 0)"></div>
-          <div v-if="schedule.work[1] < to" class="sch-off tw:absolute tw:top-0 tw:bottom-0 tw:pointer-events-none tw:bg-black/22" :style="box(schedule.work[1], to, 0)"></div>
+          <div v-if="schedule.work[0] > from" class="sch-off tw:absolute tw:top-0 tw:bottom-0 tw:pointer-events-none tw:bg-shade/22" :style="box(from, schedule.work[0], 0)"></div>
+          <div v-if="schedule.work[1] < to" class="sch-off tw:absolute tw:top-0 tw:bottom-0 tw:pointer-events-none tw:bg-shade/22" :style="box(schedule.work[1], to, 0)"></div>
         </template>
         <div v-if="schedule.lunch" class="sch-lunch tw:absolute tw:top-0 tw:bottom-0 tw:pointer-events-none tw:[background:repeating-linear-gradient(135deg,color-mix(in_srgb,var(--lunch-mark)_10%,transparent)_0_6px,color-mix(in_srgb,var(--lunch-mark)_3%,transparent)_6px_12px)] tw:border-l tw:[border-left-style:dashed] tw:border-l-[color-mix(in_srgb,var(--lunch-mark-fg)_55%,transparent)] tw:border-r tw:[border-right-style:dashed] tw:border-r-[color-mix(in_srgb,var(--lunch-mark-fg)_55%,transparent)]" :style="box(schedule.lunch[0], schedule.lunch[1], 0)"></div>
 
@@ -216,7 +216,7 @@ const calls = computed(() => visible(props.data.calls, from.value, to.value))
           <span
             v-for="n in notePins"
             :key="n.id"
-            class="notepin tw:top-1 tw:z-6 tw:inline-flex tw:items-center tw:justify-center tw:w-16 tw:h-16 tw:-ml-8 tw:rounded-r2 tw:bg-warn tw:text-bg tw:[box-shadow:0_1px_4px_rgba(0,0,0,0.5)] tw:cursor-pointer tw:[transition:transform_0.18s_cubic-bezier(0.32,0.72,0,1)] tw:hover:bg-warn tw:[&.on]:[outline:2px_solid_var(--text-hi)] tw:absolute"
+            class="notepin tw:top-1 tw:z-6 tw:inline-flex tw:items-center tw:justify-center tw:w-16 tw:h-16 tw:-ml-8 tw:rounded-r2 tw:bg-warn tw:text-on-warn tw:[box-shadow:0_1px_4px_rgb(var(--shadow-rgb)/calc(0.5*var(--shadow-k)))] tw:cursor-pointer tw:[transition:transform_0.18s_cubic-bezier(0.32,0.72,0,1)] tw:hover:bg-warn tw:[&.on]:[outline:2px_solid_var(--text-hi)] tw:absolute"
             :data-note="n.id"
             :style="{ left: `${pct(n.at)}%`, transform: fan.shift(pinPlaces.get(n.id)), zIndex: 8 + (pinPlaces.get(n.id)?.n ?? 1) - (pinPlaces.get(n.id)?.i ?? 0) }"
             @pointerenter="pinPlaces.get(n.id) && fan.enter(pinPlaces.get(n.id)!.key)"
@@ -233,16 +233,16 @@ const calls = computed(() => visible(props.data.calls, from.value, to.value))
           <span v-if="hiddenBelow" class="lmore dn tw:right-6 tw:z-6 tw:py-0 tw:px-7 tw:rounded-[9px] tw:[background:var(--pop)] tw:[box-shadow:0_0_0_1px_var(--border-2)] tw:text-muted tw:text-[10.5px] tw:leading-[17px] tw:pointer-events-none tw:absolute" :style="{ top: `${laneScroll + mainH - 20}px` }" title="Ctrl + колесо мыши — прокрутить дорожки">ещё {{ hiddenBelow }} ↓ · Ctrl+колесо</span>
           <span v-if="hiddenAbove" class="lmore up tw:right-6 tw:z-6 tw:py-0 tw:px-7 tw:rounded-[9px] tw:[background:var(--pop)] tw:[box-shadow:0_0_0_1px_var(--border-2)] tw:text-muted tw:text-[10.5px] tw:leading-[17px] tw:pointer-events-none tw:absolute" :style="{ top: `${laneScroll + 2}px` }" title="Ctrl + колесо мыши — прокрутить дорожки">ещё {{ hiddenAbove }} ↑</span>
           <div class="lane-spacer tw:static! tw:pointer-events-none" :style="{ height: `${mainInnerH}px` }"></div>
-          <div v-for="l in shownLanes" :key="`lane${l}`" class="lane-bg tw:left-0 tw:right-0 tw:rounded-[4px] tw:bg-white/2.5 tw:pointer-events-none tw:absolute" :style="{ top: `${5 + (l - 1) * (laneH + LANE_GAP)}px`, height: `${laneH}px` }"></div>
+          <div v-for="l in shownLanes" :key="`lane${l}`" class="lane-bg tw:left-0 tw:right-0 tw:rounded-[4px] tw:bg-wash/2.5 tw:pointer-events-none tw:absolute" :style="{ top: `${5 + (l - 1) * (laneH + LANE_GAP)}px`, height: `${laneH}px` }"></div>
           <div
             v-for="e in main"
             :key="e.id"
-            class="seg tw:group/seg tw:absolute tw:[background:var(--c)] tw:text-text-hi tw:text-[12px] tw:[transition:filter_0.15s,box-shadow_0.15s] tw:hover:filter-[brightness(1.12)] tw:cursor-grab tw:[&.moving]:cursor-grabbing tw:[&.moving]:not-[&.selected]:z-4 tw:[&.moving]:not-[&.multi]:not-[&.selected]:[box-shadow:0_6px_18px_rgba(0,0,0,0.5)] tw:[&.multi]:not-[&.selected]:[box-shadow:0_0_0_2px_var(--warn),0_0_10px_color-mix(in_srgb,var(--warn)_35%,transparent)] tw:[&.selected]:[box-shadow:0_0_0_2px_var(--text-hi),0_4px_14px_rgba(0,0,0,0.45)] tw:[&.selected]:z-3 tw:[&.ai]:bg-[repeating-linear-gradient(135deg,rgba(255,255,255,0.13)_0_5px,transparent_5px_10px)] tw:[&.ghost]:z-4 tw:[&.ghost]:opacity-85 tw:[&.ghost]:pointer-events-none tw:[&.ghost]:[outline:1.5px_dashed_var(--text-hi)] tw:[&.ghost]:[box-shadow:0_6px_18px_rgba(0,0,0,0.5)]"
+            class="seg tw:group/seg tw:absolute tw:[background:var(--c)] tw:text-on-data tw:text-[12px] tw:[transition:filter_0.15s,box-shadow_0.15s] tw:hover:filter-[brightness(1.12)] tw:cursor-grab tw:[&.moving]:cursor-grabbing tw:[&.moving]:not-[&.selected]:z-4 tw:[&.moving]:not-[&.multi]:not-[&.selected]:[box-shadow:0_6px_18px_rgb(var(--shadow-rgb)/calc(0.5*var(--shadow-k)))] tw:[&.multi]:not-[&.selected]:[box-shadow:0_0_0_2px_var(--warn),0_0_10px_color-mix(in_srgb,var(--warn)_35%,transparent)] tw:[&.selected]:[box-shadow:0_0_0_2px_var(--text-hi),0_4px_14px_rgb(var(--shadow-rgb)/calc(0.45*var(--shadow-k)))] tw:[&.selected]:z-3 tw:[&.ai]:bg-[repeating-linear-gradient(135deg,color-mix(in_srgb,var(--veil)_13%,transparent)_0_5px,transparent_5px_10px)] tw:[&.ghost]:z-4 tw:[&.ghost]:opacity-85 tw:[&.ghost]:pointer-events-none tw:[&.ghost]:[outline:1.5px_dashed_var(--text-hi)] tw:[&.ghost]:[box-shadow:0_6px_18px_rgb(var(--shadow-rgb)/calc(0.5*var(--shadow-k)))]"
             :data-entry="e.id"
             :class="{ selected: e.id === selectedId, ai: e.source === 'ai', multi: multi.has(e.id), moving: drag?.type === 'move' && !drag.copy && drag.id === e.id && drag.moved, ghost: e.id === COPY_ID }"
             :style="{ ...box(preview(e).start, preview(e).end), '--c': kindColor(e.kind), ...laneStyle(e) }"
           >
-            <span v-if="wide(e)" class="rh l tw:absolute tw:top-0 tw:bottom-0 tw:z-1 tw:w-6 tw:cursor-ew-resize tw:[transition:background_0.15s] tw:left-0 tw:rounded-[var(--r2)_0_0_var(--r2)] tw:group-hover/seg:not-group-[.selected]/seg:bg-white/35 tw:group-[.selected]/seg:bg-white/35" @pointerdown="onResizeDown($event, e, 'start')"></span>
+            <span v-if="wide(e)" class="rh l tw:absolute tw:top-0 tw:bottom-0 tw:z-1 tw:w-6 tw:cursor-ew-resize tw:[transition:background_0.15s] tw:left-0 tw:rounded-[var(--r2)_0_0_var(--r2)] tw:group-hover/seg:not-group-[.selected]/seg:bg-veil/35 tw:group-[.selected]/seg:bg-veil/35" @pointerdown="onResizeDown($event, e, 'start')"></span>
             <!-- the icon starts the text; the text wraps to a second line only when it does not fit -->
             <span class="txt tw:flex-1 tw:min-w-0 tw:overflow-hidden tw:py-0 tw:px-3 tw:text-[10.5px] tw:leading-[12px] tw:whitespace-normal tw:[word-break:break-word] tw:text-clip tw:[display:-webkit-box] tw:[-webkit-line-clamp:2] tw:[-webkit-box-orient:vertical] tw:[&&]:pl-4!" :title="e.outlook ? `Встреча Outlook: ${e.label}` : undefined">
               <RecDot v-if="e.recording" :size="6" class="tw:mr-3 tw:[vertical-align:1px]" />
@@ -251,7 +251,7 @@ const calls = computed(() => visible(props.data.calls, from.value, to.value))
               <template v-else-if="e.task"><b class="tw:font-semibold">{{ e.task.key }}</b> {{ labelWithoutKey(e.label, e.task.key) }}</template>
               <template v-else>{{ e.label }}</template>
             </span>
-            <span v-if="wide(e)" class="rh r tw:absolute tw:top-0 tw:bottom-0 tw:z-1 tw:w-6 tw:cursor-ew-resize tw:[transition:background_0.15s] tw:right-0 tw:rounded-[0_var(--r2)_var(--r2)_0] tw:group-hover/seg:not-group-[.selected]/seg:bg-white/35 tw:group-[.selected]/seg:bg-white/35" @pointerdown="onResizeDown($event, e, 'end')"></span>
+            <span v-if="wide(e)" class="rh r tw:absolute tw:top-0 tw:bottom-0 tw:z-1 tw:w-6 tw:cursor-ew-resize tw:[transition:background_0.15s] tw:right-0 tw:rounded-[0_var(--r2)_var(--r2)_0] tw:group-hover/seg:not-group-[.selected]/seg:bg-veil/35 tw:group-[.selected]/seg:bg-veil/35" @pointerdown="onResizeDown($event, e, 'end')"></span>
           </div>
         </div>
 
@@ -280,9 +280,9 @@ const calls = computed(() => visible(props.data.calls, from.value, to.value))
         </div>
 
         <div v-if="now && now >= from && now <= to" class="nowline tw:absolute tw:top-0 tw:bottom-0 tw:w-2 tw:-ml-1 tw:bg-down tw:pointer-events-none tw:z-5" :style="{ left: `${pct(now)}%` }"></div>
-        <button v-if="hidden.left" class="hid l tw:absolute tw:top-26 tw:z-8 tw:py-2 tw:px-8 tw:rounded-r2 tw:border-0 tw:bg-accent/90 tw:text-text-hi tw:text-[11px] tw:font-bold tw:tabular-nums tw:font-data tw:[box-shadow:0_2px_8px_rgba(0,0,0,0.5)] tw:cursor-pointer tw:hover:bg-accent tw:left-4 tw:hover:enabled:border-border-3" :title="`Скрыто слева: ${hidden.left}`" @pointerdown.stop @click="revealSide('left')">&lt;{{ hidden.left }}</button>
-        <button v-if="hidden.right" class="hid r tw:absolute tw:top-26 tw:z-8 tw:py-2 tw:px-8 tw:rounded-r2 tw:border-0 tw:bg-accent/90 tw:text-text-hi tw:text-[11px] tw:font-bold tw:tabular-nums tw:font-data tw:[box-shadow:0_2px_8px_rgba(0,0,0,0.5)] tw:cursor-pointer tw:hover:bg-accent tw:right-4 tw:hover:enabled:border-border-3" :title="`Скрыто справа: ${hidden.right}`" @pointerdown.stop @click="revealSide('right')">&gt;{{ hidden.right }}</button>
-        <div v-if="pinT !== undefined && pinT >= from && pinT <= to" class="pinline tw:absolute tw:-top-30 tw:bottom-0 tw:w-2 tw:-ml-1 tw:bg-text-hi tw:pointer-events-none tw:z-6 tw:[box-shadow:0_0_6px_rgba(0,0,0,0.6)]" :style="{ left: `${pct(pinT)}%` }">
+        <button v-if="hidden.left" class="hid l tw:absolute tw:top-26 tw:z-8 tw:py-2 tw:px-8 tw:rounded-r2 tw:border-0 tw:bg-accent/90 tw:text-on-accent-mark tw:text-[11px] tw:font-bold tw:tabular-nums tw:font-data tw:[box-shadow:0_2px_8px_rgb(var(--shadow-rgb)/calc(0.5*var(--shadow-k)))] tw:cursor-pointer tw:hover:bg-accent tw:left-4 tw:hover:enabled:border-border-3" :title="`Скрыто слева: ${hidden.left}`" @pointerdown.stop @click="revealSide('left')">&lt;{{ hidden.left }}</button>
+        <button v-if="hidden.right" class="hid r tw:absolute tw:top-26 tw:z-8 tw:py-2 tw:px-8 tw:rounded-r2 tw:border-0 tw:bg-accent/90 tw:text-on-accent-mark tw:text-[11px] tw:font-bold tw:tabular-nums tw:font-data tw:[box-shadow:0_2px_8px_rgb(var(--shadow-rgb)/calc(0.5*var(--shadow-k)))] tw:cursor-pointer tw:hover:bg-accent tw:right-4 tw:hover:enabled:border-border-3" :title="`Скрыто справа: ${hidden.right}`" @pointerdown.stop @click="revealSide('right')">&gt;{{ hidden.right }}</button>
+        <div v-if="pinT !== undefined && pinT >= from && pinT <= to" class="pinline tw:absolute tw:-top-30 tw:bottom-0 tw:w-2 tw:-ml-1 tw:bg-text-hi tw:pointer-events-none tw:z-6 tw:[box-shadow:0_0_6px_rgb(var(--shadow-rgb)/calc(0.6*var(--shadow-k)))]" :style="{ left: `${pct(pinT)}%` }">
           <span class="tw:pointer-events-auto tw:cursor-ew-resize tw:absolute tw:top-4 tw:left-[50%] tw:[transform:translateX(-50%)] tw:py-2 tw:px-7 tw:rounded-r2 tw:bg-text-hi tw:text-panel tw:text-[11px] tw:font-bold tw:tabular-nums tw:font-data tw:whitespace-nowrap" title="Тяните влево или вправо" @pointerdown="onPinDown">{{ formatHM(pinT) }}</span>
         </div>
       </div>

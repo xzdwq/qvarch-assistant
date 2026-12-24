@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { SWITCH, SWITCH_ROW } from '../../switchClass'
-/** Settings · the look (contrast, accent, rounding, digits font) and the menu (the bar and «Инструменты» — MenuPlaces). */
+/** Settings · the look (scheme, contrast, accent, rounding, digits font) and the menu (the bar and «Инструменты» — MenuPlaces). */
 import { computed } from 'vue'
-import { CONTRAST_LABELS, CONTRASTS, DEFAULT_THEME, type Theme } from '@shared/theme'
+import { CONTRAST_LABELS, CONTRASTS, DEFAULT_THEME, SCHEME_LABELS, SCHEMES, type Theme } from '@shared/theme'
 import Icon from '../../../../components/Icon.vue'
 import { cssHex } from '../../../../lib/cssColor'
 import MenuPlaces from './MenuPlaces.vue'
@@ -36,6 +36,10 @@ function setTheme(p: Partial<Theme>): void {
       <p class="muted small tw:mt-0 tw:mr-0 tw:mb-12 tw:ml-0 tw:text-[12px]">Применяется сразу во всех окнах.</p>
       <div class="look tw:flex tw:flex-col tw:gap-14 tw:max-w-640">
         <div class="lrow tw:flex tw:items-center tw:gap-14 tw:min-h-30">
+          <span class="ll tw:flex-none tw:w-170 tw:text-text-2">Тема</span>
+          <span class="seg3 tw:inline-flex tw:border tw:border-border-2 tw:rounded-r2 tw:overflow-hidden"><button class="tw:border-0 tw:rounded-none tw:bg-transparent tw:text-muted tw:py-5 tw:px-14 tw:[.seg3_button+&]:border-l tw:[.seg3_button+&]:border-l-border-2 tw:[&.on]:bg-accent-soft tw:[&.on]:text-accent-fg" v-for="s in SCHEMES" :key="s" :class="{ on: ui.theme.scheme === s }" @click="setTheme({ scheme: s })">{{ SCHEME_LABELS[s] }}</button></span>
+        </div>
+        <div class="lrow tw:flex tw:items-center tw:gap-14 tw:min-h-30">
           <span class="ll tw:flex-none tw:w-170 tw:text-text-2">Контраст</span>
           <span class="seg3 tw:inline-flex tw:border tw:border-border-2 tw:rounded-r2 tw:overflow-hidden"><button class="tw:border-0 tw:rounded-none tw:bg-transparent tw:text-muted tw:py-5 tw:px-14 tw:[.seg3_button+&]:border-l tw:[.seg3_button+&]:border-l-border-2 tw:[&.on]:bg-accent-soft tw:[&.on]:text-accent-fg" v-for="c in CONTRASTS" :key="c" :class="{ on: ui.theme.contrast === c }" @click="setTheme({ contrast: c })">{{ CONTRAST_LABELS[c] }}</button></span>
         </div>
@@ -48,14 +52,14 @@ function setTheme(p: Partial<Theme>): void {
         </div>
         <div class="lrow tw:flex tw:items-center tw:gap-14 tw:min-h-30">
           <span class="ll tw:flex-none tw:w-170 tw:text-text-2">Скругление панелей</span>
-          <span class="orow tw:flex tw:items-center tw:gap-10"><input class="tw:flex-1 tw:[accent-color:var(--accent)] tw:[.secret_&]:flex-1" v-model.number="ui.theme.radius" type="range" min="0" max="14" step="1" @change="applyUi" /><b class="tw:min-w-40 tw:tabular-nums tw:font-data">{{ ui.theme.radius }} px</b></span>
+          <span class="orow tw:flex tw:items-center tw:gap-10"><input class="tw:flex-1 tw:[accent-color:var(--accent-edge)] tw:[.secret_&]:flex-1" v-model.number="ui.theme.radius" type="range" min="0" max="14" step="1" @change="applyUi" /><b class="tw:min-w-40 tw:tabular-nums tw:font-data">{{ ui.theme.radius }} px</b></span>
         </div>
         <div class="lrow tw:flex tw:items-center tw:gap-14 tw:min-h-30">
           <span class="ll tw:flex-none tw:w-170 tw:text-text-2">Цифры и время</span>
           <label :class="SWITCH_ROW"><input :class="SWITCH" v-model="ui.theme.mono" type="checkbox" @change="applyUi" /><span class="tw:-order-1">Моноширинным шрифтом</span></label>
         </div>
         <div class="tprev tw:border tw:border-border-2 tw:rounded-r3 tw:bg-panel tw:overflow-hidden">
-          <div class="tp-head tw:flex tw:items-center tw:justify-between tw:py-7 tw:px-12 tw:border-b tw:border-b-border tw:[box-shadow:inset_0_2px_0_var(--accent)] tw:font-data tw:text-[10.5px] tw:tracking-[0.08em] tw:text-text-2"><span>ПРИМЕР ПАНЕЛИ</span><i class="tp-led tw:w-7 tw:h-7 tw:rounded-[50%] tw:bg-up"></i></div>
+          <div class="tp-head tw:flex tw:items-center tw:justify-between tw:py-7 tw:px-12 tw:border-b tw:border-b-border tw:[box-shadow:inset_0_2px_0_var(--accent-edge)] tw:font-data tw:text-[10.5px] tw:tracking-[0.08em] tw:text-text-2"><span>ПРИМЕР ПАНЕЛИ</span><i class="tp-led tw:w-7 tw:h-7 tw:rounded-[50%] tw:bg-up"></i></div>
           <div class="tp-body tw:flex tw:items-center tw:gap-14 tw:p-12">
             <span class="tp-num tw:font-data tw:text-[22px] tw:font-semibold tw:text-text-hi">7ч 42м</span>
             <span class="tp-up tw:font-data tw:text-up-fg">+12%</span>

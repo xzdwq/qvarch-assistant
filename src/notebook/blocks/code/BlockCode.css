@@ -5,8 +5,8 @@
   max-height: 420px;
 }
 .lg.warn {
-  border-color: #fbbf24;
-  color: #fde68a;
+  border-color: var(--log-warn-line);
+  color: var(--log-warn);
 }
 .lg.error {
   border-color: var(--down);

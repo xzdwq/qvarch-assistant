@@ -54,27 +54,31 @@ const ago = (t: number) => {
 </script>
 
 <template>
-  <div class="rh tw:flex tw:items-center tw:gap-10 tw:min-w-0 tw:text-[12px] tw:whitespace-nowrap">
+  <!-- never wider than its block: the name and the run's outcome give their room first, then go the words of ▶ / ■,
+       the report and «В чат», the block's own options, the batch toggle; ▶, the gear and the name stay -->
+  <div class="tw:@container/head tw:min-w-0">
+  <div class="rh tw:flex tw:items-center tw:gap-10 tw:@max-[560px]/head:gap-6 tw:min-w-0 tw:text-[12px] tw:whitespace-nowrap">
     <FoldHead :icon="icon" :kind="kind" :fold="fold" :dim="!!batch && !batch.inBatch" />
     <!-- its part in «Выполнить всё»: left out — it runs only when started by itself -->
     <button
       v-if="batch"
-      class="rbatch tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-22 tw:h-22 tw:p-0 tw:border-0 tw:rounded-[5px] tw:bg-transparent tw:text-muted tw:hover:bg-hover tw:hover:text-text tw:[&.on]:text-accent-fg"
+      class="nb-edit rbatch tw:inline-flex tw:@max-[300px]/head:hidden tw:flex-none tw:items-center tw:justify-center tw:w-22 tw:h-22 tw:p-0 tw:border-0 tw:rounded-[5px] tw:bg-transparent tw:text-muted tw:hover:bg-hover tw:hover:text-text tw:[&.on]:text-accent-fg"
       :class="{ on: batch.inBatch }"
       :title="batch.inBatch ? 'Участвует в «Выполнить всё» — нажмите, чтобы пропускать (ручной запуск работает всегда)' : 'Пропускается в «Выполнить всё» — нажмите, чтобы участвовал'"
       @mousedown.prevent
       @click="batch.set(!batch.inBatch)"
     ><Icon :name="batch.inBatch ? 'checkSquare' : 'pause'" :size="12" /></button>
-    <VarNameField v-if="named" v-model="draft" :bad="bad" :placeholder="namePlaceholder" :title="bad ? 'Имя — латиница, цифры, _ ; не с цифры' : 'Имя: под ним результат доступен другим блокам и тексту — {{ имя }}'" @commit="commit" @cancel="((draft = name ?? ''), (bad = false))" />
-    <slot />
+    <VarNameField v-if="named" v-model="draft" class="tw:[&&]:shrink tw:min-w-70" :bad="bad" :placeholder="namePlaceholder" :title="bad ? 'Имя — латиница, цифры, _ ; не с цифры' : 'Имя: под ним результат доступен другим блокам и тексту — {{ имя }}'" @commit="commit" @cancel="((draft = name ?? ''), (bad = false))" />
+    <span class="tw:contents tw:@max-[400px]/head:hidden"><slot /></span>
     <span class="grow tw:flex-1"></span>
     <span v-if="run?.state === 'run'" class="rs run tw:inline-flex tw:items-center tw:gap-5 tw:overflow-hidden tw:text-ellipsis tw:text-accent-fg"><i class="tw:w-8 tw:h-8 tw:rounded-[50%] tw:bg-accent tw:animate-[Shared-blink-30_0.9s_infinite]"></i>выполняется…</span>
     <span v-else-if="run?.state === 'ok'" class="rs ok tw:inline-flex tw:items-center tw:gap-5 tw:overflow-hidden tw:text-ellipsis tw:text-up-fg" :title="new Date(run.at).toLocaleString('ru-RU')"><Icon name="check" :size="12" />{{ durationText(run.ms) }} · {{ ago(run.at) }}<template v-if="run.by"> · {{ run.by }}</template></span>
     <span v-else-if="run?.state === 'error'" class="rs err tw:inline-flex tw:items-center tw:gap-5 tw:overflow-hidden tw:text-ellipsis tw:text-down-fg" :title="run.error">ошибка · {{ ago(run.at) }}<template v-if="run.by"> · {{ run.by }}</template></span>
-    <button v-if="report && run && run.state !== 'run'" class="rc tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-26 tw:h-26 tw:p-0 tw:border tw:border-border-2 tw:rounded-[6px] tw:bg-transparent tw:text-muted tw:hover:not-[&.ok]:text-text tw:[&.ok]:border-(--run-copied) tw:[&.ok]:text-(--run-copied) tw:hover:enabled:bg-hover tw:hover:enabled:not-[&.ok]:border-border-3" :class="{ ok: copied }" title="Скопировать отчёт: что проверено, шаги, результат, ошибка — готовым текстом (в чат, Jira, письмо)" @mousedown.prevent @click="copyReport"><Icon :name="copied ? 'check' : 'clipboard'" :size="12" /></button>
+    <button v-if="report && run && run.state !== 'run'" class="rc tw:inline-flex tw:@max-[460px]/head:hidden tw:flex-none tw:items-center tw:justify-center tw:w-26 tw:h-26 tw:p-0 tw:border tw:border-border-2 tw:rounded-[6px] tw:bg-transparent tw:text-muted tw:hover:not-[&.ok]:text-text tw:[&.ok]:border-(--run-copied) tw:[&.ok]:text-(--run-copied) tw:hover:enabled:bg-hover tw:hover:enabled:not-[&.ok]:border-border-3" :class="{ ok: copied }" title="Скопировать отчёт: что проверено, шаги, результат, ошибка — готовым текстом (в чат, Jira, письмо)" @mousedown.prevent @click="copyReport"><Icon :name="copied ? 'check' : 'clipboard'" :size="12" /></button>
     <BlockSettingsButton v-if="settings" :settings="settings" />
-    <SendToChat v-if="send && sendable" :kind="send" :run="run" :src="src" :title="name ? `${kind} · ${name}` : kind" />
-    <button v-if="run?.state === 'run'" class="rb stop tw:inline-flex tw:items-center tw:gap-5 tw:h-26 tw:py-0 tw:px-10 tw:border-0 tw:rounded-[6px] tw:text-[12px] tw:bg-stop tw:text-white tw:hover:enabled:border-border-3" title="Остановить" @mousedown.prevent @click="emit('stop')"><Icon name="stop" :size="11" />Стоп</button>
-    <button v-else-if="canRun !== false" class="rb tw:inline-flex tw:items-center tw:gap-5 tw:h-26 tw:py-0 tw:px-10 tw:border-0 tw:rounded-[6px] tw:bg-accent tw:text-on-accent tw:text-[12px] tw:hover:enabled:bg-accent-hi" title="Выполнить (Ctrl+Enter)" @mousedown.prevent @click="emit('run')"><Icon name="play" :size="11" />Выполнить</button>
+    <SendToChat v-if="send && sendable" class="tw:@max-[460px]/head:hidden" :kind="send" :run="run" :src="src" :title="name ? `${kind} · ${name}` : kind" />
+    <button v-if="run?.state === 'run'" class="rb stop tw:inline-flex tw:flex-none tw:items-center tw:gap-5 tw:h-26 tw:py-0 tw:px-10 tw:border-0 tw:rounded-[6px] tw:text-[12px] tw:bg-stop tw:text-on-solid tw:hover:enabled:border-border-3" title="Остановить" aria-label="Остановить" @mousedown.prevent @click="emit('stop')"><Icon name="stop" :size="11" /><span class="tw:@max-[560px]/head:hidden">Стоп</span></button>
+    <button v-else-if="canRun !== false" class="rb tw:inline-flex tw:flex-none tw:items-center tw:gap-5 tw:h-26 tw:py-0 tw:px-10 tw:border-0 tw:rounded-[6px] tw:bg-accent tw:text-on-accent tw:text-[12px] tw:hover:enabled:bg-accent-hi" title="Выполнить (Ctrl+Enter)" aria-label="Выполнить" @mousedown.prevent @click="emit('run')"><Icon name="play" :size="11" /><span class="tw:@max-[560px]/head:hidden">Выполнить</span></button>
+  </div>
   </div>
 </template>

@@ -76,7 +76,7 @@ const noteName = (p: string) => p.split('/').pop()!.replace(/\.md$/i, '')
     <template v-if="!fold || fold.open">
     <div class="rg-cfg tw:flex tw:flex-wrap tw:items-center tw:gap-y-8 tw:gap-x-14">
       <label class="tw:inline-flex tw:items-center tw:gap-6 tw:text-text-2">Папка
-        <select class="tw:h-26 tw:py-0 tw:px-8 tw:border tw:border-border tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit]" :value="cfg.folder" @change="save({ folder: ($event.target as HTMLSelectElement).value })" @focus="loadDirs">
+        <select class="tw:h-26 tw:py-0 tw:px-8 tw:border tw:border-line-field tw:rounded-[4px] tw:bg-field tw:text-text tw:[font:inherit]" :value="cfg.folder" @change="save({ folder: ($event.target as HTMLSelectElement).value })" @focus="loadDirs">
           <option value="">Весь блокнот</option>
           <option v-for="d in dirs" :key="d" :value="d">{{ d }}</option>
         </select>

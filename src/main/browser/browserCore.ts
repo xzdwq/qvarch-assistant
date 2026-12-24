@@ -27,7 +27,9 @@ import { PasswordVault } from './passwordVault'
 import { RequestRecorder } from './requestRecorder'
 import { ScenarioRecorder } from './scenarioRecorder'
 import { SiteCertificates } from './siteCertificates'
-import { KEEPS_AWAKE, type Rect, type Tab } from './tab'
+import { allowSignIn, askSignInOutsideTabs } from './siteSignIn'
+import { KEEPS_AWAKE, restOf, type Rect, type Tab } from './tab'
+import { windowLook, type WindowLook } from '../../shared/theme'
 import { urlHost } from '../../shared/url'
 import { TabCdp } from './tabCdp'
 import { wireTab, type TabEventsHost } from './tabEvents'
@@ -64,6 +66,7 @@ export class BrowserCore implements TabEventsHost {
   readonly linkStatus: LinkStatus
   readonly inspector: InspectMode
   protected win: BrowserWindow | undefined
+  private appLook: WindowLook = windowLook(undefined, true)
   protected uaDefault = ''
   protected pages: PageLayout
   protected recorder: RequestRecorder
@@ -119,7 +122,7 @@ export class BrowserCore implements TabEventsHost {
     this.scenario = new ScenarioRecorder(this, (id, d) => this.devices.set(id, d))
     this.passwordVault = new PasswordVault(root, this)
     this.rulers = new PageRulers(this)
-    this.devTools = new DockedDevTools(this, { level: () => this.store.devtoolsZoom(), set: (z) => this.store.setDevtoolsZoom(z) })
+    this.devTools = new DockedDevTools(this, { level: () => this.store.devtoolsZoom(), set: (z) => this.store.setDevtoolsZoom(z) }, () => this.appLook)
     this.pageZoom = new PageZoom(this, this.store)
     this.pages = new PageLayout(this, (t) => void this.devices.apply(t, true))
     this.linkStatus = new LinkStatus({ window: () => this.win, pageBox: (id) => this.pages.boxOf(id) })
@@ -159,14 +162,15 @@ export class BrowserCore implements TabEventsHost {
       cb(-3)
     })
     // «Просмотр кода страницы»: our own viewer (qa-source:<address>), fetched with the site's cookies
-    this.ses.protocol.handle(SOURCE_SCHEME, (req) => sourcePage(req.url.slice(SOURCE_SCHEME.length + 1), (u) => this.ses.fetch(u)))
-    // the corporate sign-in (Windows auth) works as in Chrome
-    this.ses.allowNTLMCredentialsForDomains('*')
+    this.ses.protocol.handle(SOURCE_SCHEME, (req) => sourcePage(req.url.slice(SOURCE_SCHEME.length + 1), (u) => this.ses.fetch(u), this.appLook.scheme))
+    // the Windows sign-in: by itself — to the listed domains only; any other site asks the person
+    allowSignIn(this.ses, this.store.settings.signInDomains)
+    askSignInOutsideTabs(this.ses, (wc) => !!this.byContents(wc), () => this.appLook)
     guardPermissions(this.ses, () => this.store.settings.sitePermissions, (page, url) => mayOpenExternal(this, page, url))
     keepDownloads(this.ses, this.emit)
     app.on('certificate-error', (e, wc, url, error, _cert, cb, isMainFrame) => {
-      const tab = this.byContents(wc)
-      if (!tab) return
+      // (the browser's profile only: its tabs, their popups, the notes' browsers — the app's own windows are not its business)
+      if (wc.session !== this.ses) return
       const host = urlHost(url)
       e.preventDefault()
       if (this.certs.isTrusted(host)) return cb(true)
@@ -177,7 +181,8 @@ export class BrowserCore implements TabEventsHost {
       }
       cb(false)
       // a part of the page (a counter, an ad, a picture) is simply not loaded — the page stays
-      if (!isMainFrame) return
+      const tab = isMainFrame ? this.byContents(wc) : undefined
+      if (!tab) return
       tab.t.error = { code: -200, desc: error, url, cert: true, host }
       this.changed()
     })
@@ -248,6 +253,11 @@ export class BrowserCore implements TabEventsHost {
   }
 
   // ---------- the window ----------
+  /** The app's look now (its theme changed): what the browser draws itself — an empty page's ground, the source viewer, the sign-in window, the pages' tools. */
+  setLook(look: WindowLook): void {
+    this.appLook = look
+    this.devTools.applyLook()
+  }
   /** The main window (made again after it was closed for good): every page goes into it. */
   attach(win: BrowserWindow): void {
     if (this.win === win) return
@@ -273,12 +283,11 @@ export class BrowserCore implements TabEventsHost {
   private makeView(): WebContentsView {
     // the preload only sees sign-in forms (to offer saving / filling a password) — the page cannot reach it
     const view = new WebContentsView({ webPreferences: { session: this.ses, sandbox: pagesSandboxed(), contextIsolation: true, nodeIntegration: false, spellcheck: false, preload: this.files.preload } })
-    // (the window's dark canvas while a page has nothing to draw yet; its document there — white under it, as browsers
+    // (the window's own canvas while a page has nothing to draw yet; its document there — white under it, as browsers
     // give a page that sets no background of its own)
-    const dark = this.win?.getBackgroundColor() ?? '#0a0d12'
-    view.setBackgroundColor(dark)
+    view.setBackgroundColor(this.appLook.bg)
     const wc = view.webContents
-    wc.on('did-start-navigation', (d) => d.isMainFrame && !d.isSameDocument && !wc.isDestroyed() && view.setBackgroundColor(dark))
+    wc.on('did-start-navigation', (d) => d.isMainFrame && !d.isSameDocument && !wc.isDestroyed() && view.setBackgroundColor(this.appLook.bg))
     wc.on('dom-ready', () => !wc.isDestroyed() && view.setBackgroundColor('#ffffff'))
     view.setVisible(false)
     return view
@@ -290,23 +299,44 @@ export class BrowserCore implements TabEventsHost {
     const now = Date.now()
     let slept = false
     for (const [id, t] of this.tabs) {
-      if (t.asleep || t.t.keptBy || this.pages.isShown(id) || !mayFallAsleep(t, now, min) || t.dev || t.t.device || t.t.loading || t.rec || KEEPS_AWAKE.some((o) => t.dbg.has(o))) continue
+      if (t.asleep || t.t.keptBy || this.pages.isShown(id) || !mayFallAsleep(restOf(t), now, min) || t.dev || t.t.device || t.t.loading || t.rec || KEEPS_AWAKE.some((o) => t.dbg.has(o))) continue
       try {
         if (t.view.webContents.isCurrentlyAudible() || /^about:blank$/.test(t.t.url)) continue
+        // (asleep first: its page closing is ours, not the page's own)
+        this.fellAsleep(id, t)
         this.win?.contentView.removeChildView(t.view)
         t.view.webContents.close()
       } catch {
         // gone already
+        this.fellAsleep(id, t)
       }
-      t.asleep = true
-      t.t.asleep = true
-      // (its page's extension buttons go with its page)
-      this.extensions.buttons.dropTab(id)
-      t.t.loading = false
       slept = true
     }
     // (the tabs' list told only when one went to sleep)
     if (slept) this.changed()
+  }
+  /** A tab whose page is no more: made again when it is shown. */
+  private fellAsleep(id: string, t: Tab): void {
+    t.asleep = true
+    t.t.asleep = true
+    // (its page's extension buttons go with its page)
+    this.extensions.buttons.dropTab(id)
+    t.t.loading = false
+  }
+  /**
+   * A tab's page closed itself (window.close() — a sign-in done): the tab goes with it, as in any browser. A page an
+   * extension keeps — back to the background, asleep: made again when it is needed.
+   */
+  closedItself(t: Tab): void {
+    const id = t.t.id
+    this.devTools.close(t)
+    this.fellAsleep(id, t)
+    try {
+      this.win?.contentView.removeChildView(t.view)
+    } catch {
+      // the window is gone
+    }
+    this.close(id)
   }
   /** A tab asleep made again: its page loads at the address it had (zoomed as its site — when it is there). */
   wake(t: Tab): void {
@@ -316,6 +346,11 @@ export class BrowserCore implements TabEventsHost {
     if (t.t.keptBy) t.view.webContents.setBackgroundThrottling(false)
     t.asleep = false
     t.t.asleep = false
+    // (woken for some work, not shown: it does not sleep again at once)
+    t.usedAt = Date.now()
+    // (what the page before it played is over)
+    t.playing = false
+    t.t.audible = undefined
     // (a page whose process was gone or hung — a process of its own now)
     if (t.t.error?.gone) t.t.error = undefined
     t.dbg = new Set()
@@ -326,6 +361,7 @@ export class BrowserCore implements TabEventsHost {
     this.keepChromeLike(t)
     if (this.recorder.recording) void this.recorder.attach(t)
     t.checkScript = undefined
+    t.checkCtx = undefined
     void this.checkTabs.sync(t)
     void this.inspector.sync(t, true)
     t.t.zoom = this.store.siteZoom(t.t.url)
@@ -344,13 +380,14 @@ export class BrowserCore implements TabEventsHost {
     if (!t.asleep) {
       this.devTools.close(t)
       this.cancelLogins(t.t.id)
+      // (asleep first: its page closing is ours, not the page's own)
+      t.asleep = true
       try {
         this.win?.contentView.removeChildView(t.view)
         t.view.webContents.close()
       } catch {
         // gone already
       }
-      t.asleep = true
       this.pages.forget(t.t.id)
     }
     t.t.error = undefined

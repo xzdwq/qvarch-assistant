@@ -1,10 +1,18 @@
+import { nativeTheme } from 'electron'
+import { themeRoot } from '../../shared/theme'
 import type { AppContext } from '../app/appContext'
 import { applyAppEnv } from '../app/appEnvironment'
-import { handle, listen } from './router'
+import { readAppInfo } from '../app/appInfo'
+import { answer, handle, listen } from './router'
 
 /** The app itself: its settings (applied where they act), the island's place and focus, opening the main window, commands. */
 export function registerAppIpc(app: AppContext): void {
   const { store, windows } = app
+  answer('themeNow', () => themeRoot(store.cfg.ui.theme, nativeTheme.shouldUseDarkColors))
+  // Windows' own theme changed: «as Windows» follows (the pages hear it themselves). `themeSource` is never set — it
+  // would change what the sites are told of the system
+  nativeTheme.on('updated', () => windows.applyTheme())
+  handle('appInfo', () => readAppInfo(store.root))
   handle('getSettings', () => store.publicSettings())
   handle('updateSettings', (_e, patch) => {
     const outlookBefore = JSON.stringify(store.cfg.outlook)
@@ -24,6 +32,7 @@ export function registerAppIpc(app: AppContext): void {
     if (patch.attributes) app.broadcast()
     const s = store.publicSettings()
     app.emitToAll('onSettings', s)
+    app.browser?.folderPopup?.settingsChanged(s)
     return s
   })
 

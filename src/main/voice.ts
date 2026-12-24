@@ -4,6 +4,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { cpus, tmpdir } from 'node:os'
 import { dirname, join, sep } from 'node:path'
+import { pipeline } from 'node:stream/promises'
 import { WHISPER_MODELS, type WhisperModelId } from '../shared/voice'
 import type { VoiceState } from '../shared/types'
 
@@ -100,20 +101,23 @@ export class Voice {
       const res = await fetch(`https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-${id}.bin`)
       if (!res.ok || !res.body) throw new Error(`Загрузка модели: HTTP ${res.status}`)
       const hash = createHash('sha256')
-      const out = createWriteStream(part)
       let got = 0
       let lastReport = 0
-      for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
-        hash.update(chunk)
-        got += chunk.length
-        if (!out.write(chunk)) await new Promise((r) => out.once('drain', r))
-        if (Date.now() - lastReport > 300) {
-          lastReport = Date.now()
-          this.downloading = { id, progress: got / m.bytes }
-          this.changed()
+      /** The chunks passed on: hashed, the progress told. */
+      const counted = async function* (this: Voice, chunks: AsyncIterable<Uint8Array>) {
+        for await (const chunk of chunks) {
+          hash.update(chunk)
+          got += chunk.length
+          if (Date.now() - lastReport > 300) {
+            lastReport = Date.now()
+            this.downloading = { id, progress: got / m.bytes }
+            this.changed()
+          }
+          yield chunk
         }
       }
-      await new Promise<void>((resolve, reject) => out.end((e?: Error | null) => (e ? reject(e) : resolve())))
+      // (a failure of either end — the disk full, the network — ends it all with that error)
+      await pipeline(counted.call(this, res.body as unknown as AsyncIterable<Uint8Array>), createWriteStream(part))
       if (hash.digest('hex') !== m.sha256) throw new Error('Контрольная сумма модели не совпала — файл удалён')
       renameSync(part, target)
     } catch (e) {

@@ -33,15 +33,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
 
 <template>
   <Teleport to="body">
-    <div class="tw:fixed tw:inset-0 tw:z-1500 tw:flex tw:items-center tw:justify-center tw:bg-bg/55" @pointerdown.self="emit('close')">
-      <div class="tw:flex tw:flex-col tw:w-[min(1040px,94vw)] tw:h-[88vh] tw:rounded-r3 tw:border tw:border-white/10 tw:bg-panel tw:[box-shadow:var(--shadow-menu)] tw:text-text">
+    <div class="tw:fixed tw:inset-0 tw:z-1500 tw:flex tw:items-center tw:justify-center tw:bg-(--tool-scrim)" @pointerdown.self="emit('close')">
+      <div class="tw:flex tw:flex-col tw:w-[min(1040px,94vw)] tw:h-[88vh] tw:rounded-r3 tw:border tw:border-wash/10 tw:bg-panel tw:[box-shadow:var(--shadow-menu)] tw:text-text">
         <div class="tw:flex-none tw:flex tw:items-center tw:gap-10 tw:h-44 tw:px-14 tw:border-b tw:border-b-border tw:whitespace-nowrap tw:text-[13px]">
           <Icon name="file" :size="14" class="tw:flex-none tw:text-muted" />
           <b class="tw:flex-none">Конвертация в PDF</b>
           <span class="tw:min-w-0 tw:truncate tw:text-text-2" :title="doc.name">{{ doc.name }}</span>
           <span class="tw:flex-1"></span>
           <span v-if="preview && !loading" class="tw:min-w-0 tw:truncate tw:text-muted tw:text-[12px]">{{ preview.engine }} · {{ pageCount }} стр.</span>
-          <button class="tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:bg-white/7 tw:hover:text-text" title="Закрыть (Esc)" @click="emit('close')"><Icon name="x" :size="14" /></button>
+          <button class="tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:bg-wash/7 tw:hover:text-text" title="Закрыть (Esc)" @click="emit('close')"><Icon name="x" :size="14" /></button>
         </div>
 
         <div class="tw:flex-1 tw:min-h-0 tw:flex">

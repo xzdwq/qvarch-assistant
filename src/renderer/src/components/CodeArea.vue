@@ -5,7 +5,10 @@ import { EditorState, Compartment, Prec, type Extension } from '@codemirror/stat
 import { keymap, placeholder as cmPlaceholder } from '@codemirror/view'
 import { indentWithTab } from '@codemirror/commands'
 import { acceptCompletion } from '@codemirror/autocomplete'
+import { useBlockReadonly } from '@nb/ui/blockReadonly'
 import { languageOf } from '../lib/codeLang'
+import { codeHighlighting } from '../lib/codeHighlight'
+import { editorScheme, followScheme } from '../lib/editorScheme'
 
 /** A code field (CodeMirror): JS / JSON / SQL / XML / YAML… or plain text, the app's colours, Tab indents. */
 /**
@@ -20,6 +23,10 @@ const USER_EVENTS = ['input', 'delete', 'undo', 'redo', 'move'] as const
 const host = ref<HTMLElement>()
 let view: EditorView | undefined
 const langC = new Compartment()
+/** Typed in or not: as it is asked, and never in a note that is only read. */
+const readC = new Compartment()
+const noteReadonly = useBlockReadonly()
+const readOnlyNow = () => EditorState.readOnly.of(!!props.readonly || noteReadonly.value)
 /** The language put in when loaded (a later choice wins over a slow earlier one). */
 let langSeq = 0
 async function setLang(l: string): Promise<void> {
@@ -42,21 +49,19 @@ const runKeys = Prec.highest(
     },
   ]),
 )
-const theme = EditorView.theme(
-  {
-    '&': { color: 'var(--text)', backgroundColor: 'var(--field-bg)', fontSize: '12.5px', border: '1px solid var(--border-2)', borderRadius: 'var(--r2)' },
-    '&.cm-focused': { outline: 'none', borderColor: 'var(--accent)' },
-    '.cm-content': { fontFamily: 'var(--font-data)', caretColor: 'var(--accent-fg)' },
-    '.cm-gutters': { backgroundColor: 'transparent', border: 'none', color: 'var(--dim)' },
-    '.cm-activeLine': { backgroundColor: 'var(--code-active-line)' },
-    '.cm-activeLineGutter': { backgroundColor: 'transparent', color: 'var(--muted)' },
-    '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection': { backgroundColor: 'rgb(var(--accent-rgb) / 0.3) !important' },
-    '.cm-cursor': { borderLeftColor: 'var(--accent-fg)' },
-    '.cm-tooltip': { background: 'var(--pop)', border: '1px solid var(--border-2)' },
-    '.cm-scroller': { minHeight: `${props.minHeight}px` },
-  },
-  { dark: true },
-)
+const theme = EditorView.theme({
+  '&': { color: 'var(--text)', backgroundColor: 'var(--field-bg)', fontSize: '12.5px', border: '1px solid var(--border-2)', borderRadius: 'var(--r2)' },
+  '&.cm-focused': { outline: 'none', borderColor: 'var(--accent-edge)' },
+  '.cm-content': { fontFamily: 'var(--font-data)', caretColor: 'var(--accent-fg)' },
+  '.cm-gutters': { backgroundColor: 'transparent', border: 'none', color: 'var(--dim)' },
+  '.cm-activeLine': { backgroundColor: 'var(--code-active-line)' },
+  '.cm-activeLineGutter': { backgroundColor: 'transparent', color: 'var(--muted)' },
+  '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection': { backgroundColor: 'rgb(var(--accent-rgb) / 0.3) !important' },
+  '.cm-cursor': { borderLeftColor: 'var(--accent-fg)' },
+  '.cm-placeholder': { color: 'var(--code-placeholder)' },
+  '.cm-tooltip': { background: 'var(--pop)', border: '1px solid var(--border-2)' },
+  '.cm-scroller': { minHeight: `${props.minHeight}px` },
+})
 onMounted(() => {
   view = new EditorView({
     parent: host.value!,
@@ -67,9 +72,11 @@ onMounted(() => {
         basicSetup,
         keymap.of([indentWithTab]),
         langC.of([]),
+        codeHighlighting,
         theme,
+        editorScheme(),
         ...(props.placeholder ? [cmPlaceholder(props.placeholder)] : []),
-        EditorState.readOnly.of(!!props.readonly),
+        readC.of(readOnlyNow()),
         EditorView.lineWrapping,
         ...(props.extensions ?? []),
         EditorView.updateListener.of((u) => {
@@ -94,6 +101,8 @@ watch(
   () => [props.lang, props.langExt] as const,
   () => void setLang(props.lang),
 )
+watch([() => props.readonly, noteReadonly], () => view?.dispatch({ effects: readC.reconfigure(readOnlyNow()) }))
+followScheme(() => view)
 onBeforeUnmount(() => view?.destroy())
 </script>
 

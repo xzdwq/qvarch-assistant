@@ -67,6 +67,11 @@ describe('delimited text', () => {
       ['1', '', ''],
     ])
   })
+  it('a big file: hundreds of thousands of rows', () => {
+    const g = parseDelimited(`a;b\n${'1;2\n'.repeat(200_000)}`, ';')
+    expect(g.rows).toHaveLength(200_001)
+    expect(g.rows[200_000]).toEqual(['1', '2'])
+  })
   it('writes CSV back (quoted when needed, a BOM for Excel)', () => {
     expect(rowsCsv([{ name: 'a' }, { name: 'b' }], [['1, 2', 'x"y']])).toBe('﻿a,b\r\n"1, 2","x""y"\r\n')
     // (Excel in Russian: «;», decimal commas; a link — its text)

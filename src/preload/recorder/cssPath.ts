@@ -14,7 +14,7 @@ export const typable = (el: Element) => (el instanceof HTMLInputElement || el in
 export const EDITABLE = ':not([readonly]):not([disabled])'
 
 /** A CSS path a person could still read (stable classes; no generated ids). */
-function cssOf(el: Element, root: ParentNode & Node = document): string {
+export function cssOf(el: Element, root: ParentNode & Node = document): string {
   const parts: string[] = []
   let e: Element | null = el
   while (e && e !== document.body && e !== root && parts.length < 5) {

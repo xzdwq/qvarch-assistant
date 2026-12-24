@@ -14,6 +14,8 @@ export interface BlockCaps {
   runnable: number
   /** Every one of them is edited as Markdown (one block only). */
   rawEditable: boolean
+  /** The note is only read: what changes it is not offered. */
+  readonly?: boolean
 }
 export function blockCaps(kinds: readonly BlockKind[]): BlockCaps {
   return { count: kinds.length, runnable: kinds.filter(isRunnableKind).length, rawEditable: kinds.every((k) => !!blockSpec(k).rawEditable) }
@@ -41,9 +43,9 @@ interface BlockActionDef {
 const BLOCK_ACTIONS: Record<BlockActionId, BlockActionDef> = {
   run: { icon: 'play', label: (c) => (c.count > 1 ? `Выполнить по порядку: ${blocksWord(c.runnable)}` : 'Выполнить'), shows: (c) => c.runnable > 0 },
   copy: { icon: 'copy', label: (c) => (c.count > 1 ? `Копировать ${blocksWord(c.count)}` : 'Копировать'), shows: () => true },
-  dup: { icon: 'layers', label: (c) => (c.count > 1 ? `Дублировать ${blocksWord(c.count)}` : 'Дублировать'), shows: () => true },
-  raw: { icon: 'code', label: () => 'Изменить как Markdown', shows: (c) => c.count === 1 && c.rawEditable },
-  del: { icon: 'trash', label: (c, title) => (c.count > 1 ? `Удалить ${blocksWord(c.count)}` : `Удалить ${title.toLowerCase()}`), shows: () => true, danger: true },
+  dup: { icon: 'layers', label: (c) => (c.count > 1 ? `Дублировать ${blocksWord(c.count)}` : 'Дублировать'), shows: (c) => !c.readonly },
+  raw: { icon: 'code', label: () => 'Изменить как Markdown', shows: (c) => !c.readonly && c.count === 1 && c.rawEditable },
+  del: { icon: 'trash', label: (c, title) => (c.count > 1 ? `Удалить ${blocksWord(c.count)}` : `Удалить ${title.toLowerCase()}`), shows: (c) => !c.readonly, danger: true },
 }
 /** The handle menu's lines for these blocks. */
 export function blockActionsFor(c: BlockCaps, title: string): Array<{ id: BlockActionId; icon: string; label: string; danger: boolean }> {

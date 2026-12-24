@@ -141,7 +141,7 @@ const pct = (v: number) => `${(v * 100).toFixed(3)}%`
       <div ref="list" class="tw:flex-1 tw:min-h-0 tw:overflow-y-auto tw:flex tw:flex-col">
         <template v-for="(r, ti) in rows" :key="r.turn.id">
           <div class="tw:sticky tw:top-0 tw:z-1 tw:flex tw:items-center tw:gap-6 tw:min-w-0 tw:mt-4 tw:py-3 tw:px-6 tw:bg-pop tw:border-b tw:border-border tw:text-[11px] tw:whitespace-nowrap">
-            <span class="tw:flex-none tw:px-5 tw:rounded-r1 tw:bg-white/8 tw:font-data tw:text-muted">Ход {{ ti + 1 }}</span>
+            <span class="tw:flex-none tw:px-5 tw:rounded-r1 tw:bg-wash/8 tw:font-data tw:text-muted">Ход {{ ti + 1 }}</span>
             <Icon :name="OUTCOME[r.turn.outcome].icon" :size="11" class="tw:flex-none" :class="OUTCOME[r.turn.outcome].cls" :title="OUTCOME[r.turn.outcome].title" />
             <span class="tw:flex-none tw:font-data tw:text-muted">{{ journalStamp(r.turn.at) }}</span>
             <b class="tw:flex-none tw:inline-flex tw:items-center tw:gap-3 tw:text-accent-fg" :title="`ИИ участника ${r.turn.owner}`"><Icon name="sparkles" :size="10" />{{ r.turn.agent }}</b>
@@ -156,7 +156,7 @@ const pct = (v: number) => `${(v * 100).toFixed(3)}%`
             <template v-if="hit(s)">
               <div
                 :data-step="idOf(ti, si)"
-                class="tw:grid tw:grid-cols-[84px_minmax(0,1fr)_auto] tw:items-start tw:gap-8 tw:py-3 tw:px-6 tw:border-b tw:border-white/4 tw:cursor-pointer tw:hover:bg-white/4 tw:[&.on]:bg-white/6"
+                class="tw:grid tw:grid-cols-[84px_minmax(0,1fr)_auto] tw:items-start tw:gap-8 tw:py-3 tw:px-6 tw:border-b tw:border-wash/4 tw:cursor-pointer tw:hover:bg-wash/4 tw:[&.on]:bg-wash/6"
                 :class="{ on: lit === idOf(ti, si) }"
                 :title="`${journalStamp(r.turn.at + s.at)} · нажмите, чтобы ${opened.has(idOf(ti, si)) ? 'свернуть' : 'посмотреть целиком'}`"
                 @pointerenter="lit = idOf(ti, si)"

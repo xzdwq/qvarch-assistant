@@ -1,3 +1,4 @@
+import { toRaw } from 'vue'
 import type { SqlMode } from '../../shared/sql'
 import type { RunTrigger } from '../../shared/cronJobs'
 import type { RunnableKind } from '../blocks/specs'
@@ -9,7 +10,8 @@ import { stopItem } from './runItem'
 import { runJournaled } from './runJournal'
 import { itemError, itemIsSoft, itemName, runItemsIn, type BlockItem, type RunItem } from './runItems'
 import { stopLoopRun } from './runLoop'
-import { noteRun } from './runStore'
+import { isGone, loadedNoteRun, noteRun, pathOfRun } from './runStore'
+import type { NoteRun } from './runTypes'
 import { syncNoteData } from './unrunValues'
 
 /**
@@ -17,13 +19,15 @@ import { syncNoteData } from './unrunValues'
  * when it is in a loop), stopped.
  */
 
+// (by the note's runs object, not its path: a note renamed while it runs is still stopped, still queued — and a new
+// note under its old name is another one)
 /** «Выполнить всё» going on: the note → the item being run and its env (what «Стоп» stops). */
-const runAllCurrent = new Map<string, { item: RunItem; env: RunEnv }>()
+const runAllCurrent = new WeakMap<NoteRun, { item: RunItem; env: RunEnv }>()
 /** A note's «Выполнить всё» runs, one after another (by hand, by the AI, by a schedule at once — never mixed). */
-const runAllQueue = new Map<string, Promise<void>>()
+const runAllQueue = new WeakMap<NoteRun, Promise<void>>()
 /** Each note's «Стоп» count: a run stops when it changed since the run was asked for (the queued ones too). */
-const stopEpoch = new Map<string, number>()
-const epochOf = (path: string) => stopEpoch.get(path) ?? 0
+const stopEpoch = new WeakMap<NoteRun, number>()
+const epochOf = (n: NoteRun) => stopEpoch.get(n) ?? 0
 
 /**
  * Everything from the top, in order (a loop — with all its passes); the first failing one (not soft) stops it. What
@@ -31,17 +35,25 @@ const epochOf = (path: string) => stopEpoch.get(path) ?? 0
  * Asked while another run of the note goes — it runs after that one.
  */
 export function runAll(path: string, text: string, trigger: RunTrigger = { by: 'hand', at: Date.now() }): Promise<void> {
-  const epoch = epochOf(path)
-  const run = (runAllQueue.get(path) ?? Promise.resolve()).then(() => runAllNow(path, text, trigger, epoch))
+  const n = noteRun(path)
+  const id = toRaw(n)
+  const epoch = epochOf(id)
+  const run = (runAllQueue.get(id) ?? Promise.resolve()).then(() => runAllNow(n, path, text, trigger, epoch))
   const settled = run.catch(() => undefined)
-  runAllQueue.set(path, settled)
-  void settled.then(() => runAllQueue.get(path) === settled && runAllQueue.delete(path))
+  runAllQueue.set(id, settled)
+  void settled.then(() => runAllQueue.get(id) === settled && runAllQueue.delete(id))
   return run
 }
-async function runAllNow(path: string, text: string, trigger: RunTrigger, epoch: number): Promise<void> {
-  const n = noteRun(path)
-  const stopped = () => epochOf(path) !== epoch
+/** The note's run when its turn comes (`askedAs` — its path when it was asked for; deleted meanwhile — nothing runs). */
+async function runAllNow(n: NoteRun, askedAs: string, text: string, trigger: RunTrigger, epoch: number): Promise<void> {
+  const id = toRaw(n)
+  const path = pathOfRun(n, askedAs)
+  const stopped = () => epochOf(id) !== epoch
   if (stopped()) return
+  if (isGone(path)) {
+    n.all = { at: '', done: 0, total: 0, error: 'Заметка удалена' }
+    return
+  }
   syncNoteData(path, text)
   const list = runItemsIn(text)
   const env = new NoteEnv(path)
@@ -54,7 +66,7 @@ async function runAllNow(path: string, text: string, trigger: RunTrigger, epoch:
         return
       }
       n.all = { at: x.key, done: i, total: list.length }
-      runAllCurrent.set(path, { item: x, env })
+      runAllCurrent.set(id, { item: x, env })
       const ok = await runJournaled(x, env, text, trigger, { all: true })
       // a «soft» block's error is expected — the rest go on
       if (!ok && !itemIsSoft(x)) {
@@ -64,13 +76,19 @@ async function runAllNow(path: string, text: string, trigger: RunTrigger, epoch:
     }
     n.all = undefined
   } finally {
-    runAllCurrent.delete(path)
+    runAllCurrent.delete(id)
   }
 }
 /** «Выполнить всё» stopped: no next item, the current one stopped, the queued ones not started. */
 export function stopRunAll(path: string): void {
-  stopEpoch.set(path, epochOf(path) + 1)
-  const cur = runAllCurrent.get(path)
+  const n = loadedNoteRun(path)
+  if (n) stopRunAllOf(n)
+}
+/** The same by the note's runs object (whoever started it holds it: the note may be renamed or deleted since). */
+export function stopRunAllOf(n: NoteRun): void {
+  const id = toRaw(n)
+  stopEpoch.set(id, epochOf(id) + 1)
+  const cur = runAllCurrent.get(id)
   if (cur) stopItem(cur.item, cur.env)
 }
 

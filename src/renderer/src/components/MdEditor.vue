@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { commentMarks, setCommentMarks } from '@nb/editor/comments'
 import { mirrorToEditor } from '@nb/editor/mirrorToEditor'
 import { peerCursors, setPeerCursors, setPeerSlots } from '@nb/editor/peerCursors'
@@ -12,8 +12,9 @@ import { placeLine } from '@shared/notebook/links'
 import { blockIdentity } from '@nb/editor/components/blockIdentity'
 import { peerCursorsIn, peerSlotsOf, tellCursor } from '@nb/workspace/sharedCursors'
 import { commentsOf } from '@nb/workspace/noteComments'
-import { Compartment, EditorState, Transaction } from '@codemirror/state'
-import { splicesOf } from '@shared/textSplice'
+import { Compartment, EditorState, Prec, Transaction } from '@codemirror/state'
+import { splicesOf, withLf } from '@shared/textSplice'
+import { docText } from '@nb/domain/noteParse'
 import { EditorView, highlightActiveLineGutter, keymap, lineNumbers, placeholder } from '@codemirror/view'
 import { defaultKeymap, history, historyKeymap, indentWithTab, redo, undo } from '@codemirror/commands'
 import { highlightSelectionMatches, search, searchKeymap } from '@codemirror/search'
@@ -24,6 +25,7 @@ import { eventLink, type EventRef } from '@shared/noteEvents'
 import { noteRun, syncNoteData, syncTemplates } from '@nb/engine'
 import { editorHost, refreshDecorations, COMPONENT_INPUT } from '@nb/editor/editorHost'
 import { editorHighlighting, editorLook } from '@nb/editor/theme'
+import { followScheme } from '../lib/editorScheme'
 import { livePreview } from '@nb/editor/livePreview'
 import { frontMatter } from '@nb/editor/frontMatter'
 import { valueChips } from '@nb/editor/valueChips'
@@ -35,6 +37,9 @@ import { linkClicks } from '@nb/editor/links'
 import { imagePasteAndDrop, insertImages } from '@nb/editor/images'
 import { noteComponents } from '@nb/editor/components/componentWidget'
 import { componentGuard, componentTail } from '@nb/editor/components/componentOps'
+import { readonlyBlocks } from '@nb/editor/readonlyBlocks'
+import { readingView } from '@nb/editor/reading'
+import { askedBefore, readOnlyGuard } from '@nb/editor/readOnlyGuard'
 import { loopBands } from '@nb/editor/loopBands'
 import { minimapFeed } from '@nb/editor/minimap/minimapFeed'
 import { recordingMarker, showRecordingPlace, takeRecordingPlace } from '@nb/editor/recording'
@@ -61,18 +66,24 @@ import { eventsNow, eventsTick } from '../lib/noteEvents'
  */
 // several roots (the editor, its menus): the classes it is given go onto the editor's box
 defineOptions({ inheritAttrs: false })
-/** `rec`: a recording into this note is going on (its place is shown in the text). */
-const props = defineProps<{ text: string; rec?: { sec: number; level: number }; path?: string; readonly?: boolean }>()
+/** `rec`: a recording into this note is going on (its place is shown in the text); `reading` — the reading mode (nothing edited, shown as it reads). */
+const props = defineProps<{ text: string; rec?: { sec: number; level: number }; path?: string; readonly?: boolean; reading?: boolean }>()
 const emit = defineEmits<{ change: [text: string]; wiki: [target: string]; transcribe: [audio: string]; dropAudio: [audio: string]; toEvent: [text: string, at: { from: number; to: number }]; exitUp: []; warn: [text: string]; record: []; pickImage: []; stopRec: []; ready: [view: EditorView]; gone: [view: EditorView] }>()
 
 const host = ref<HTMLElement>()
 let view: EditorView | undefined
-/** Whether the text may be typed in (a shared note of a reader's — not). */
-const readOnly = new Compartment()
+/** Whether the text may be typed in (a shared note of a reader's, the reading mode — not), and how it is shown then. */
+const mode = new Compartment()
+const locked = computed(() => !!props.readonly || !!props.reading)
+/** The same for the note's components: they know it before the text is closed (what is typed in them is written first). */
+const partsLocked = ref(locked.value)
+const modeOf = () => [EditorState.readOnly.of(locked.value), props.reading ? readingView : editingView]
 const getView = () => view
+followScheme(getView)
 
 /** What the extensions ask of this component: the note's path, the events they raise. */
 const hostApi = editorHost.of({
+  readonly: partsLocked,
   notePath: () => props.path ?? '',
   transcribe: (rel) => emit('transcribe', rel),
   dropAudio: (rel) => emit('dropAudio', rel),
@@ -107,6 +118,13 @@ function exitUpFromFirstLine(v: EditorView): boolean {
   emit('exitUp')
   return true
 }
+/** The editing's part of the editor: after every other key binding (the «@» menu's first). */
+const editingView = Prec.low([
+  highlightActiveLineGutter(),
+  placeholder('Пишите… # заголовок, **жирный**, - список, - [ ] задача, [[другая заметка]]'),
+  keymap.of([{ key: 'ArrowUp', run: exitUpFromFirstLine }]),
+  keymap.of([{ key: 'Mod-b', run: markKey('bold') }, { key: 'Mod-i', run: markKey('italic') }, indentWithTab, ...defaultKeymap, ...historyKeymap, ...searchKeymap, ...foldKeymap]),
+])
 /** Redraws the decorations (values, chips, players changed outside the text). */
 const redraw = () => view?.dispatch({ effects: refreshDecorations.of(null) })
 
@@ -117,11 +135,12 @@ onMounted(() => {
       doc: props.text,
       extensions: [
         hostApi,
-        readOnly.of(EditorState.readOnly.of(!!props.readonly)),
+        mode.of(modeOf()),
+        readOnlyGuard,
+        readonlyBlocks,
         history(),
         lineAuthors,
         lineNumbers(),
-        highlightActiveLineGutter(),
         EditorView.lineWrapping,
         markdown({ base: markdownLanguage, codeLanguages: CODE_LANGUAGES, extensions: [{ remove: ['SetextHeading'] }, looseFence] }),
         editorHighlighting,
@@ -133,7 +152,7 @@ onMounted(() => {
         fenceLanguagePicker,
         highlightSelectionMatches(),
         search({ top: true }),
-        editorLook,
+        editorLook(),
         frontMatter,
         presetPlaces,
         livePreview,
@@ -152,16 +171,13 @@ onMounted(() => {
         componentTail,
         recMarker,
         contextMenuExtension,
-        placeholder('Пишите… # заголовок, **жирный**, - список, - [ ] задача, [[другая заметка]]'),
-        keymap.of([{ key: 'ArrowUp', run: exitUpFromFirstLine }]),
-        keymap.of([{ key: 'Mod-b', run: markKey('bold') }, { key: 'Mod-i', run: markKey('italic') }, indentWithTab, ...defaultKeymap, ...historyKeymap, ...searchKeymap, ...foldKeymap]),
         EditorView.updateListener.of((u) => {
           // this person's cursor in a shared note: told to the others (typing — once it pauses)
           const sel = u.state.selection.main
           const own = u.transactions.some((tr) => !tr.annotation(Transaction.remote))
           if (props.path && own && u.view.hasFocus && (u.selectionSet || u.docChanged)) tellCursor(props.path, sel.anchor, sel.head, u.docChanged)
           if (!u.docChanged) return
-          emit('change', u.state.doc.toString())
+          emit('change', docText(u.state.doc))
           scheduleSync()
         }),
         componentOrigins,
@@ -224,16 +240,21 @@ watch(
   (text) => {
     if (!view) return
     // each changed place apart: the cursor and the marks between them stay where they are
-    const ss = splicesOf(view.state.doc.toString(), text)
+    const ss = splicesOf(docText(view.state.doc), withLf(text))
     // (marked remote: not this person's edit — no origin of theirs, no cursor told)
     if (ss.length) view.dispatch({ changes: ss.map((s) => ({ from: s.at, to: s.at + s.del, insert: s.ins })), annotations: [Transaction.addToHistory.of(false), Transaction.remote.of(true)] })
   },
 )
-// a shared note one may only read: no typing
-watch(
-  () => !!props.readonly,
-  (ro) => view?.dispatch({ effects: readOnly.reconfigure(EditorState.readOnly.of(ro)) }),
-)
+// a shared note one may only read, the reading mode: no typing; what was being typed in a block is written first
+watch([locked, () => !!props.reading], ([lock, reading], [was]) => {
+  if (!view) return
+  const at = document.activeElement
+  if (lock && !was && at instanceof HTMLElement && at !== view.contentDOM && view.dom.contains(at)) at.blur()
+  if (lock) partsLocked.value = true
+  view.dispatch({ effects: mode.reconfigure(modeOf()) })
+  partsLocked.value = lock
+  if (reading) view.focus()
+})
 // a shared note's comments: their open ones' places marked (they move with anyone's edits)
 mirrorToEditor(getView, () => (props.path ? commentsOf(props.path).flatMap((c) => (c.at && !c.at.gone && !c.room.resolved ? [{ room: c.room.id, from: c.at.from, to: c.at.to }] : [])) : []), setCommentMarks)
 // a shared note's other participants: their cursors where they are now (they follow everyone's edits)
@@ -281,7 +302,7 @@ function revealAt(line: number, col = 0, len = 0): void {
 
 /** A toolbar button carried out at the cursor: a formatting edit, an «@» command, a step of the history. */
 function runTool(a: ToolAction): void {
-  if (!view || props.readonly) return
+  if (!view || locked.value) return
   const v = view
   // (a block's field being typed in takes a command's text — a date, an emoji — before the note does)
   if (a.kind === 'command' && fieldCommands.runInField(noteCommand(a.id), () => commandContext(v, props.path ?? '', ''))) return
@@ -323,9 +344,9 @@ defineExpose({
     view.dispatch({ selection: { anchor: pos }, scrollIntoView: false })
     view.focus()
   },
-  /** A recording starts: its place is shown under the cursor's line (where the recording will go). */
-  startRecMarker(): void {
-    if (view) showRecordingPlace(view)
+  /** A recording's place shown: under the cursor's line (where the recording will go), or where it was in the note's last editor. */
+  startRecMarker(at?: number): void {
+    if (view) showRecordingPlace(view, at)
   },
   /** The recording's place (null — none), the mark taken away. */
   takeRecMarker(): number | null {
@@ -338,7 +359,7 @@ defineExpose({
     const last = line.number === view.state.doc.lines
     const ins = line.length ? `\n${text}${last ? '\n' : ''}` : `${text}${last ? '\n' : ''}`
     const at = line.length ? line.to : line.from
-    view.dispatch({ changes: { from: at, insert: ins }, selection: { anchor: at + ins.length }, annotations: Transaction.userEvent.of(COMPONENT_INPUT), scrollIntoView: true })
+    view.dispatch({ changes: { from: at, insert: ins }, selection: { anchor: at + ins.length }, annotations: [Transaction.userEvent.of(COMPONENT_INPUT), askedBefore.of(true)], scrollIntoView: !locked.value })
   },
   /**
    * A piece of the text («В событие») replaced by the event made from it — where it still is (the text may have
@@ -359,7 +380,7 @@ defineExpose({
   },
   /** Pictures (already in the vault) into the note, at the cursor's line. */
   insertImages(rels: string[]): void {
-    if (view) insertImages(view, rels)
+    if (view && !locked.value) insertImages(view, rels)
   },
   /** The cursor at the very start of the text (coming down from the title). */
   focusStart(): void {

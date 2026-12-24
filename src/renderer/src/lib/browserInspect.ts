@@ -7,6 +7,8 @@ import type { InspectNews, InspectView } from '@shared/browser/inspect/types'
  * only the groups that changed come, merged here by id. A copy's word shown a moment.
  */
 export const inspectViews = shallowRef<Record<string, InspectView>>({})
+/** The tabs whose view was read whole (the news keep it so); any other has only what its news brought. */
+const whole = new Set<string>()
 export const inspectNotice = ref<{ text: string; error?: boolean }>()
 
 let noticeTimer: ReturnType<typeof setTimeout> | undefined
@@ -31,6 +33,16 @@ export function applyInspectNews(n: InspectNews): void {
   const anims = n.anims ?? (n.reset ? [] : (was?.anims ?? []))
   inspectViews.value = { ...inspectViews.value, [n.tabId]: { tabId: n.tabId, on: n.on, ...(n.blocked ? { blocked: n.blocked } : {}), ...(passport ? { passport } : {}), groups, monitor, anims } }
 }
+/**
+ * The tabs in the strip now: the views of the others are let go (each holds a tab's whole log). One come back from the
+ * background is read whole again — the news since hold only a part of its log.
+ */
+export function keepInspectViews(tabIds: ReadonlySet<string>): void {
+  for (const id of whole) if (!tabIds.has(id)) whole.delete(id)
+  const all = Object.entries(inspectViews.value)
+  const kept = all.filter(([id]) => tabIds.has(id))
+  if (kept.length < all.length) inspectViews.value = Object.fromEntries(kept)
+}
 /** A copy from the page's menu done (or not). */
 export function inspectCopied(p: { what: string; chars?: number; error?: string }): void {
   if (p.error) notice(`${p.what}: не вышло — ${p.error}`, true)
@@ -41,6 +53,9 @@ export const copiedHere = (what: string) => notice(`Скопировано: ${wh
 
 /** A tab's whole view read once (the panel opened on it). */
 export async function loadInspect(tabId: string): Promise<void> {
+  if (whole.has(tabId)) return
   const v = await window.qa.browser('inspectView', tabId)
-  if (v) inspectViews.value = { ...inspectViews.value, [tabId]: v }
+  if (!v) return
+  whole.add(tabId)
+  inspectViews.value = { ...inspectViews.value, [tabId]: v }
 }

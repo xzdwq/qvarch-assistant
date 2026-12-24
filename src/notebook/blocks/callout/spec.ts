@@ -1,7 +1,7 @@
 import type { BlockSpec } from '../../domain/blockSpec'
-import { heightPerLine } from '../detectors'
+import { heightPerLine, wordsOf } from '../detectors'
 import { findFenceClose } from '../../domain/fence'
-import { CALLOUT_FENCE, CALLOUT_START, CALLOUTS, calloutMd } from './model'
+import { CALLOUT_FENCE, CALLOUT_START, CALLOUTS, calloutMd, parseCallout } from './model'
 
 /**
  * A coloured callout: `> [!info] …` and the `>` lines after it; or a fence ```callout info … ``` (as other tools write
@@ -26,6 +26,7 @@ export const spec: BlockSpec<'callout'> = {
     },
   },
   estimateHeight: heightPerLine(40, 24),
+  shownText: (src) => wordsOf(parseCallout(src)),
   rawEditable: true,
   ai: { guide:`Выделенный блок: первая строка > [!вид] Заголовок, дальше строки > текст. Вид: ${CALLOUTS.map((c) => `${c.id} (${c.title.toLowerCase()})`).join(', ')}.` },
   commands: [

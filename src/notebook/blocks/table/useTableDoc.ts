@@ -1,4 +1,5 @@
 import { ref, watch } from 'vue'
+import { onReadonlyStart } from '../../ui/blockReadonly'
 import { parseTable, tableMd, type TableModel } from './model'
 
 /**
@@ -18,7 +19,9 @@ export function useTableDoc(src: () => string, onChange: (md: string) => void) {
   /** Written back: shortly (typing) or `now`. */
   function save(now = false): void {
     clearTimeout(timer)
+    timer = undefined
     const go = () => {
+      timer = undefined
       const md = tableMd(t.value)
       if (md === mine) return
       mine = md
@@ -27,5 +30,6 @@ export function useTableDoc(src: () => string, onChange: (md: string) => void) {
     if (now) go()
     else timer = setTimeout(go, 250)
   }
+  onReadonlyStart(() => timer && save(true))
   return { t, save }
 }

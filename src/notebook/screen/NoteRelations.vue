@@ -30,7 +30,7 @@ function go(p: string): void {
 
 <template>
   <span ref="btn" class="tw:inline-flex">
-    <button class="tb tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:enabled:bg-white/7 tw:hover:enabled:text-text tw:[&.on]:bg-accent/22 tw:[&.on]:text-accent-fg" :class="{ on: open }" title="Связи — ссылки сюда и отсюда, общие теги, таблицы, запросы" @click="toggle"><Icon name="link" :size="14" /></button>
+    <button class="tb tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:enabled:bg-wash/7 tw:hover:enabled:text-text tw:[&.on]:bg-accent/22 tw:[&.on]:text-accent-fg" :class="{ on: open }" title="Связи — ссылки сюда и отсюда, общие теги, таблицы, запросы" @click="toggle"><Icon name="link" :size="14" /></button>
   </span>
   <Popover v-model:open="open" :anchor="btn" :width="360" class="tw:fixed tw:z-5000 tw:flex tw:flex-col tw:gap-2 tw:max-h-[min(480px,70vh)] tw:p-8 tw:border tw:border-border-2 tw:rounded-r3 tw:bg-pop tw:shadow-pop tw:text-[12.5px] tw:overflow-y-auto">
     <span class="tw:px-4 tw:pb-4 tw:text-muted">Связи</span>
@@ -39,7 +39,7 @@ function go(p: string): void {
     <button v-for="r in list" :key="r.path" class="tw:flex tw:flex-col tw:gap-2 tw:py-4 tw:px-6 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-left tw:hover:bg-hover" :title="`${r.path}\n${r.reasons.map(reasonText).join('\n')}`" @click="go(r.path)">
       <span class="tw:flex tw:items-center tw:gap-6 tw:min-w-0 tw:whitespace-nowrap"><Icon name="note" :size="12" /><span class="tw:min-w-0 tw:truncate">{{ noteName(r.path) }}</span><span class="tw:min-w-0 tw:truncate tw:text-muted tw:text-[11.5px]">{{ dirOf(r.path) }}</span></span>
       <span class="tw:flex tw:gap-4 tw:min-w-0 tw:pl-18 tw:overflow-hidden tw:whitespace-nowrap">
-        <span v-for="(x, i) in r.reasons.slice(0, REASONS_SHOWN)" :key="i" class="tw:flex-none tw:max-w-150 tw:truncate tw:py-0 tw:px-5 tw:rounded-r2 tw:bg-white/6 tw:text-muted tw:text-[11px]">{{ reasonText(x) }}</span>
+        <span v-for="(x, i) in r.reasons.slice(0, REASONS_SHOWN)" :key="i" class="tw:flex-none tw:max-w-150 tw:truncate tw:py-0 tw:px-5 tw:rounded-r2 tw:bg-wash/6 tw:text-muted tw:text-[11px]">{{ reasonText(x) }}</span>
         <span v-if="r.reasons.length > REASONS_SHOWN" class="tw:flex-none tw:text-dim tw:text-[11px]">+{{ r.reasons.length - REASONS_SHOWN }}</span>
       </span>
     </button>

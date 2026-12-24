@@ -27,7 +27,7 @@ const show = (r: DocRun) => void openNoteAt(props.path, { line: r.line - 1, col:
 <template>
   <div class="tw:min-h-0 tw:overflow-y-auto tw:flex tw:flex-col tw:gap-2">
     <p v-if="!runs.length" class="tw:m-0 tw:text-muted tw:text-[12px]">Запусков пока нет. Здесь появится, кто и какой блок запускал: вы, ИИ, проверки harness, расписание.</p>
-    <div v-for="r in latestFirst" :key="r.id" class="tw:flex tw:flex-col tw:gap-2 tw:py-5 tw:px-8 tw:rounded-[8px] tw:hover:bg-white/4">
+    <div v-for="r in latestFirst" :key="r.id" class="tw:flex tw:flex-col tw:gap-2 tw:py-5 tw:px-8 tw:rounded-[8px] tw:hover:bg-wash/4">
       <div class="tw:flex tw:items-center tw:gap-8 tw:min-w-0 tw:whitespace-nowrap tw:text-[12px]">
         <Icon :name="r.outcome === 'ok' ? 'check' : 'x'" :size="12" class="tw:flex-none" :class="r.outcome === 'ok' ? 'tw:text-up-fg' : 'tw:text-down-fg'" />
         <span class="tw:flex-none tw:font-data tw:text-muted tw:text-[11.5px]">{{ when(r.at) }}</span>

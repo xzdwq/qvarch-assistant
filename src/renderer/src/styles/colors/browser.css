@@ -42,6 +42,8 @@
   --viz-7: #9085e9;
   --viz-8: #e66767;
   --viz-rest: #6e7681;
+  /* words on a slot's fill */
+  --on-viz: #fff;
   /* a request's source in the inspector's log (the slots in REQ_CATS' order) */
   --req-doc: var(--viz-1);
   --req-js: var(--viz-2);
@@ -52,7 +54,52 @@
   --req-media: var(--viz-7);
   --req-ws: var(--viz-8);
   --req-other: var(--viz-rest);
+  /* the line over the current one of two panes; how much is left of a tab put to sleep */
+  --pane-current: color-mix(in oklab, var(--accent) 80%, transparent);
+  --tab-asleep-opacity: 0.55;
   /* the device preview: the backdrop's stripes, the frame's shadow */
   --device-stripe: rgb(255 255 255 / 0.015);
   --device-frame-shadow: 0 8px 30px rgb(0 0 0 / 0.45);
+}
+
+/* the light scheme (the marks 3:1 and the words 4.5:1 on every light surface) */
+:root[data-scheme='light'] {
+  --block-browser: #366094;
+  --block-pw: #116a5f;
+  --timing-dcl: #366094;
+  --timing-load: #9a4343;
+  --timing-request: #166b4c;
+  --caution: #78590b;
+  --history-off: #7e5700;
+  --hook-live: #125a40;
+  --hook-paused: #9a4343;
+  --hook-saved: #1f6b3b;
+  --hook-match: #725c04;
+  --tab-group-blue: #366094;
+  --tab-group-green: #1f6b3b;
+  --tab-group-yellow: #725c04;
+  --tab-group-red: #9a4343;
+  --tab-group-purple: #734d98;
+  --tab-group-cyan: #0b6876;
+  --tab-group-orange: #8c4f1d;
+  --tab-group-grey: #5a5e66;
+  --api-method-get: #0e6d31;
+  --api-method-post: #855303;
+  --api-method-put: #1a6586;
+  --api-method-patch: #65539a;
+  --api-method-delete: #ae2f2f;
+  --viz-1: #3680da;
+  --viz-2: #d55725;
+  --viz-3: #169066;
+  --viz-4: #ae7300;
+  --viz-5: #d35080;
+  --viz-6: #0a940a;
+  --viz-7: #7d74cc;
+  --viz-8: #cd5b5b;
+  --viz-rest: #6e7681;
+  --on-viz: #000;
+  --pane-current: var(--accent-edge);
+  --tab-asleep-opacity: 0.85;
+  --device-stripe: rgb(11 21 36 / 0.03);
+  --device-frame-shadow: 0 8px 30px rgb(15 23 42 / 0.22);
 }

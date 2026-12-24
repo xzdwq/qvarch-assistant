@@ -24,6 +24,6 @@ const id = `sp${shortId(6)}`
       </linearGradient>
     </defs>
     <polygon v-if="area" :points="area" :fill="`url(#${id})`" />
-    <polyline v-if="pts" :points="pts" fill="none" :style="{ stroke: color }" stroke-width="1.4" vector-effect="non-scaling-stroke" stroke-linejoin="round" />
+    <polyline v-if="pts" :points="pts" fill="none" :style="{ '--c': color }" class="tw:text-data tw:stroke-current" stroke-width="1.4" vector-effect="non-scaling-stroke" stroke-linejoin="round" />
   </svg>
 </template>

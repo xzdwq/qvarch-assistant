@@ -62,13 +62,13 @@ onMounted(() => {
 onBeforeUnmount(() => ro?.disconnect())
 const tint = (c: string) => ({ '--c': c })
 const NOW = 'var(--daystrip-now)'
-const NEXT = 'var(--accent)'
+const NEXT = 'var(--accent-edge)'
 const SOON = 'var(--daystrip-soon)'
 </script>
 
 <template>
   <div class="ds tw:relative tw:flex tw:items-center tw:border-t tw:border-t-border">
-    <button v-if="canL" class="arr l tw:absolute tw:top-[50%] tw:z-2 tw:inline-flex tw:items-center tw:justify-center tw:w-30 tw:h-30 tw:-mt-15 tw:p-0 tw:border-0 tw:rounded-[50%] tw:bg-border-2 tw:text-text-2 tw:[box-shadow:0_4px_14px_rgba(0,0,0,0.45)] tw:left-6 tw:hover:enabled:bg-hover tw:hover:enabled:border-border-3" @click="scrollBy(-1)"><Icon name="chevronLeft" :size="16" /></button>
+    <button v-if="canL" class="arr l tw:absolute tw:top-[50%] tw:z-2 tw:inline-flex tw:items-center tw:justify-center tw:w-30 tw:h-30 tw:-mt-15 tw:p-0 tw:border-0 tw:rounded-[50%] tw:bg-border-2 tw:text-text-2 tw:[box-shadow:0_4px_14px_rgb(var(--shadow-rgb)/calc(0.45*var(--shadow-k)))] tw:left-6 tw:hover:enabled:bg-hover tw:hover:enabled:border-border-3" @click="scrollBy(-1)"><Icon name="chevronLeft" :size="16" /></button>
     <div ref="row" class="chain tw:flex-1 tw:min-w-0 tw:flex tw:items-center tw:py-7 tw:px-10 tw:overflow-x-auto tw:scrollbar-none tw:[&::-webkit-scrollbar]:hidden" @scroll="measure">
       <!-- what was: faded, a dotted line on to the next -->
       <template v-for="e in past" :key="e.id">
@@ -81,7 +81,7 @@ const SOON = 'var(--daystrip-soon)'
 
       <!-- now -->
       <div class="card now tw:[--c:var(--accent)] tw:flex-none tw:flex tw:items-center tw:gap-9 tw:max-w-260 tw:h-40 tw:box-border tw:pt-0 tw:pr-14 tw:pb-0 tw:pl-8 tw:rounded-r2 tw:border-l-3 tw:border-l-(--c) tw:bg-panel-2" :style="tint(NOW)">
-        <span class="ic tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:rounded-[50%] tw:text-text-hi tw:[background:var(--c)]"><Icon name="clock" :size="15" :stroke="2.2" /></span>
+        <span class="ic tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:rounded-[50%] tw:text-on-data tw:[background:var(--c)]"><Icon name="clock" :size="15" :stroke="2.2" /></span>
         <span class="tx tw:min-w-0 tw:flex tw:flex-col tw:leading-[1.2]"><b class="big tw:font-semibold tw:whitespace-nowrap tw:overflow-hidden tw:text-ellipsis tw:text-[14px] tw:tabular-nums tw:font-data">{{ formatHM(now) }}</b><small class="tw:text-muted tw:text-[11px] tw:tabular-nums tw:font-data tw:whitespace-nowrap tw:overflow-hidden tw:text-ellipsis">Сейчас</small></span>
       </div>
 
@@ -113,6 +113,6 @@ const SOON = 'var(--daystrip-soon)'
       </template>
       <span v-if="!upcoming.length && !target" class="none tw:ml-14 tw:text-muted tw:text-[12px]">Дальше событий нет</span>
     </div>
-    <button v-if="canR" class="arr r tw:absolute tw:top-[50%] tw:z-2 tw:inline-flex tw:items-center tw:justify-center tw:w-30 tw:h-30 tw:-mt-15 tw:p-0 tw:border-0 tw:rounded-[50%] tw:bg-border-2 tw:text-text-2 tw:[box-shadow:0_4px_14px_rgba(0,0,0,0.45)] tw:right-6 tw:hover:enabled:bg-hover tw:hover:enabled:border-border-3" @click="scrollBy(1)"><Icon name="chevronRight" :size="16" /></button>
+    <button v-if="canR" class="arr r tw:absolute tw:top-[50%] tw:z-2 tw:inline-flex tw:items-center tw:justify-center tw:w-30 tw:h-30 tw:-mt-15 tw:p-0 tw:border-0 tw:rounded-[50%] tw:bg-border-2 tw:text-text-2 tw:[box-shadow:0_4px_14px_rgb(var(--shadow-rgb)/calc(0.45*var(--shadow-k)))] tw:right-6 tw:hover:enabled:bg-hover tw:hover:enabled:border-border-3" @click="scrollBy(1)"><Icon name="chevronRight" :size="16" /></button>
   </div>
 </template>

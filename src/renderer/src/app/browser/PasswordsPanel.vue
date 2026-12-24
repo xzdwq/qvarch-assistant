@@ -22,7 +22,7 @@ const cap = 'tw:text-muted tw:font-data tw:text-[10.5px] tw:tracking-[0.06em] tw
     <div class="tw:flex-none tw:flex tw:items-center tw:gap-6 tw:h-40 tw:px-10 tw:border-b tw:border-b-border">
       <!-- a site's passwords: its name, × — all of them -->
       <span v-if="pwSite" class="tw:inline-flex tw:items-center tw:gap-6 tw:min-w-0 tw:h-24 tw:pl-8 tw:pr-2 tw:rounded-r2 tw:bg-accent/18 tw:text-text-hi tw:text-[12px]" :title="pwSite"><Icon name="lock" :size="11" class="tw:flex-none" /><span class="tw:truncate">{{ hostOf(pwSite) }}</span><button :class="actBtn" class="tw:w-20 tw:h-20" title="Все сайты" @click="pwSite = ''"><Icon name="x" :size="11" /></button></span>
-      <label class="tw:flex tw:flex-1 tw:items-center tw:gap-6 tw:min-w-0 tw:h-28 tw:px-8 tw:border tw:border-border-2 tw:rounded-r2 tw:bg-bg tw:text-muted tw:focus-within:border-accent/60">
+      <label class="tw:flex tw:flex-1 tw:items-center tw:gap-6 tw:min-w-0 tw:h-28 tw:px-8 tw:border tw:border-line-control tw:rounded-r2 tw:bg-bg tw:text-muted tw:focus-within:border-accent/60">
         <Icon name="search" :size="12" class="tw:flex-none" />
         <input v-model="pwQ" class="tw:flex-1 tw:min-w-0 tw:h-26 tw:p-0 tw:border-0 tw:bg-transparent tw:text-text tw:text-[12.5px] tw:outline-none" placeholder="Сайт или логин" spellcheck="false" />
       </label>

@@ -12,6 +12,6 @@ const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).p
     <b class="tw:min-w-36 tw:text-text-hi tw:font-data">{{ fmt(props.sec) }}</b>
     <span class="meter tw:w-90 tw:h-6 tw:rounded-[3px] tw:bg-panel-3 tw:overflow-hidden"><i class="tw:block tw:h-full tw:bg-stop tw:[transition:width_0.08s]" :style="{ width: `${Math.round(props.level * 100)}%` }"></i></span>
     <span class="muted tw:overflow-hidden tw:text-muted tw:text-ellipsis">Идёт запись — запись встанет здесь</span>
-    <button class="tw:inline-flex tw:items-center tw:gap-5 tw:h-26 tw:py-0 tw:px-10 tw:border-0 tw:rounded-[6px] tw:bg-stop tw:text-white tw:text-[12px] tw:hover:enabled:brightness-110" @mousedown.prevent @click="props.onStop()"><Icon name="stop" :size="11" />Остановить</button>
+    <button class="tw:inline-flex tw:items-center tw:gap-5 tw:h-26 tw:py-0 tw:px-10 tw:border-0 tw:rounded-[6px] tw:bg-stop tw:text-on-solid tw:text-[12px] tw:hover:enabled:brightness-110" @mousedown.prevent @click="props.onStop()"><Icon name="stop" :size="11" />Остановить</button>
   </div>
 </template>

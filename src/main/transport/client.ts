@@ -1,4 +1,4 @@
-import { FAIL_TEXT, FRAME_MAX, parseServerFrame, PROTOCOL_VERSION, type ClientFrame, type DeviceInfo, type FailCode, type MethodName, type RpcError, type ServerFrame, type TransportEvent, type TransportMethods } from '../../shared/transport/protocol'
+import { FAIL_TEXT, FRAME_MAX, parseServerFrame, PROTOCOL_VERSION, UNANSWERED_TEXT, type ClientFrame, type DeviceInfo, type FailCode, type MethodName, type RpcError, type ServerFrame, type TransportEvent, type TransportMethods } from '../../shared/transport/protocol'
 import { retryDelay, type TransportStatus } from '../../shared/transport/constants'
 import type { Signer } from './keys'
 
@@ -70,7 +70,7 @@ export class TransportClient {
   /** A method of the server; offline, refused or unanswered — a TransportError. */
   request<M extends MethodName>(m: M, p: TransportMethods[M]['p']): Promise<TransportMethods[M]['r']> {
     const ws = this.ws
-    if (this.state.status !== 'online' || !ws) return Promise.reject(new TransportError('offline', 'Нет связи с сервером'))
+    if (this.state.status !== 'online' || !ws) return Promise.reject(new TransportError('offline', UNANSWERED_TEXT.offline))
     const id = this.nextId++
     const frame = JSON.stringify({ t: 'req', id, m, p } satisfies ClientFrame)
     // too big for the socket: refused here (sent, it would close the connection — and be sent again on reconnecting)
@@ -78,7 +78,7 @@ export class TransportClient {
     return new Promise((ok, fail) => {
       const timer = setTimeout(() => {
         this.pending.delete(id)
-        fail(new TransportError('timeout', 'Сервер не ответил'))
+        fail(new TransportError('timeout', UNANSWERED_TEXT.timeout))
       }, REQUEST_MS)
       this.pending.set(id, { ok: ok as (r: unknown) => void, fail, timer })
       if (ws.readyState === 1) ws.send(frame)
@@ -107,7 +107,7 @@ export class TransportClient {
     ws.onclose = () => {
       if (this.ws !== ws) return
       this.drop()
-      if (!this.stopped && !final) this.lost('Нет связи с сервером')
+      if (!this.stopped && !final) this.lost(UNANSWERED_TEXT.offline)
     }
     ws.onerror = () => undefined
   }
@@ -161,7 +161,7 @@ export class TransportClient {
     if (ws && ws.readyState <= 1) ws.close()
     for (const p of this.pending.values()) {
       clearTimeout(p.timer)
-      p.fail(new TransportError('offline', 'Связь с сервером прервалась'))
+      p.fail(new TransportError('offline', UNANSWERED_TEXT.lost))
     }
     this.pending.clear()
   }

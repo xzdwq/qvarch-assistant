@@ -1,7 +1,11 @@
 import type { SFTPWrapper, Stats } from 'ssh2'
 import { SSH_NO_ACCESS } from '../../shared/ssh/api'
-import { joinRemote, normRemote, parentRemote } from '../../shared/ssh/remotePath'
+import { eachLimited } from '../../shared/eachLimited'
+import { entryPath, isEntryName, normRemote, parentRemote } from '../../shared/ssh/remotePath'
 import { kindOfMode, LISTING_MAX, rightsOf, sortEntries, type RemoteEntry, type RemoteListing } from '../../shared/ssh/remoteFiles'
+
+/** How many files of a folder are removed at once. */
+const REMOVE_PARALLEL = 16
 
 /** SFTP's status codes in plain words (the rest — as the server says it). */
 const SFTP_ERRORS: Record<number, string> = {
@@ -32,8 +36,8 @@ export async function listDir(sftp: SFTPWrapper, path0: string): Promise<RemoteL
     throw sftpError(e, path)
   }
   const entries: RemoteEntry[] = raw
-    .filter((r) => r.filename !== '.' && r.filename !== '..')
-    .map((r) => ({ name: r.filename, path: joinRemote(path, r.filename), kind: kindOfMode(r.attrs.mode), size: r.attrs.size, mtime: r.attrs.mtime * 1000, rights: rightsOf(r.attrs.mode) }))
+    .filter((r) => isEntryName(r.filename))
+    .map((r) => ({ name: r.filename, path: entryPath(path, r.filename), kind: kindOfMode(r.attrs.mode), size: r.attrs.size, mtime: r.attrs.mtime * 1000, rights: rightsOf(r.attrs.mode) }))
   // a link: where it leads (a broken one stays a link)
   await Promise.all(
     entries
@@ -106,17 +110,32 @@ export async function renamePath(sftp: SFTPWrapper, from: string, to: string): P
   }
 }
 
-/** A file, or a folder with everything in it (a link — itself, never what it leads to). The root is never removed. */
+/**
+ * A file, or a folder with everything in it (a link — itself, never what it leads to). The root is never removed; a
+ * path that goes up by '..' is refused (it would remove something else than it looks).
+ */
 export async function removePath(sftp: SFTPWrapper, path0: string): Promise<void> {
+  if (path0.split('/').some((seg) => seg === '.' || seg === '..')) throw new Error(`Недопустимый путь: «${path0}»`)
   const path = normRemote(path0)
   if (parentRemote(path) === path) throw new Error('Корень удалить нельзя')
+  const st = await lstatOf(sftp, path).catch((e: unknown) => Promise.reject(sftpError(e, path)))
+  await removeEntry(sftp, path, st.mode)
+}
+/** An entry removed by its kind (`mode` — from its folder's listing; not told there — asked). */
+async function removeEntry(sftp: SFTPWrapper, path: string, mode0: number | undefined): Promise<void> {
   try {
-    const st = await lstatOf(sftp, path)
-    if (kindOfMode(st.mode) === 'dir') {
-      for (const r of await readDir(sftp, path)) if (r.filename !== '.' && r.filename !== '..') await removePath(sftp, joinRemote(path, r.filename))
-      await callVoid((cb) => sftp.rmdir(path, cb))
-    } else await callVoid((cb) => sftp.unlink(path, cb))
+    const mode = mode0 || (await lstatOf(sftp, path)).mode
+    if (kindOfMode(mode) !== 'dir') return await callVoid((cb) => sftp.unlink(path, cb))
+    const inside = (await readDir(sftp, path)).filter((r) => r.filename !== '.' && r.filename !== '..')
+    const isDir = (r: { attrs: Stats }) => !!r.attrs.mode && kindOfMode(r.attrs.mode) === 'dir'
+    await eachLimited(inside.filter((r) => !isDir(r)), REMOVE_PARALLEL, (r) => removeEntry(sftp, entryPath(path, r.filename), r.attrs.mode))
+    // (folders one after another: each removes its own files several at once)
+    for (const r of inside.filter(isDir)) await removeEntry(sftp, entryPath(path, r.filename), r.attrs.mode)
+    await callVoid((cb) => sftp.rmdir(path, cb))
   } catch (e) {
-    throw e instanceof Error && e.message.startsWith(path) ? e : sftpError(e, path)
+    // (an entry inside told its own path already)
+    throw e instanceof RemoveError ? e : new RemoveError(sftpError(e, path).message)
   }
 }
+/** A removal's failure, told with the path it failed at. */
+class RemoveError extends Error {}

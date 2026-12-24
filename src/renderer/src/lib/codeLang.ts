@@ -1,7 +1,7 @@
 import type { Extension } from '@codemirror/state'
 import { escapeText } from '@shared/html'
 import type { StreamParser } from '@codemirror/language'
-import { formatCode } from './codeblocks'
+import { formatCode, markdownSourceHighlighting } from './codeblocks'
 
 /**
  * The code kinds the tools know (the notebook's code blocks + XML and YAML): their highlighting, a guess of
@@ -30,7 +30,10 @@ const legacyMode =
     return new LanguageSupport(StreamLanguage.define(await load()))
   }
 const javascript: LanguageLoader = async () => (await import('@codemirror/lang-javascript')).javascript()
-const markdown: LanguageLoader = async () => (await import('@codemirror/lang-markdown')).markdown()
+const markdown: LanguageLoader = async () => {
+  const m = await import('@codemirror/lang-markdown')
+  return [m.markdown(), markdownSourceHighlighting(m.markdownLanguage)]
+}
 /** The highlightings by a kind's name (its aliases too), each loaded when first needed. */
 const LANGUAGES: Record<string, LanguageLoader> = {
   js: javascript,

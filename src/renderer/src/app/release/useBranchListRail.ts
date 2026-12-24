@@ -21,10 +21,10 @@ export function useBranchListRail(listEl: Ref<HTMLElement | undefined>, collapse
     const x = 11
     let svg = ''
     rs.branches.forEach((b, i) => {
-      if (i > 0 && centers[i] !== undefined) svg += `<line x1="${x}" y1="${centers[i - 1]}" x2="${x}" y2="${centers[i]}" stroke="${colors.colorFor(b.name)}" stroke-width="2" />`
+      if (i > 0 && centers[i] !== undefined) svg += `<line x1="${x}" y1="${centers[i - 1]}" x2="${x}" y2="${centers[i]}" style="stroke:${colors.lineFor(b.name)}" stroke-width="2" />`
     })
     rs.branches.forEach((b, i) => {
-      if (centers[i] !== undefined) svg += `<circle cx="${x}" cy="${centers[i]}" r="4" fill="${colors.colorFor(b.name)}" />`
+      if (centers[i] !== undefined) svg += `<circle cx="${x}" cy="${centers[i]}" r="4" style="fill:${colors.lineFor(b.name)}" />`
     })
     listRail.value = { svg, h: last.offsetTop + last.offsetHeight }
   }

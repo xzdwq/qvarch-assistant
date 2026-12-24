@@ -2,6 +2,7 @@ import { ref, type ComputedRef, type Ref, type ShallowRef } from 'vue'
 import { apiMapMd, type ApiEndpoint } from '@shared/apiMap'
 import { httpRequestText, type HttpExample } from '@shared/httpBlock'
 import type { ApiOp } from '@shared/openapi'
+import { editNote } from '@nb/workspace/noteDocs'
 import { appendToNote, authFor, blocksOf } from '../../lib/apiCopy'
 import { openNote } from '../../lib/mentions'
 import { useFlash } from '../../lib/useFlash'
@@ -84,7 +85,8 @@ export function useApiMapExport(o: {
           () => true,
           () => false,
         ))
-      const path = has ? (await window.qa.vaultWrite(want, text), want) : await window.qa.vaultCreate(NOTES_DIR, 'note', name, text)
+      // (through the note: open, it shows the new map — its own save would put the old one back)
+      const path = has ? (await editNote(want, () => text), want) : await window.qa.vaultCreate(NOTES_DIR, 'note', name, text)
       if (onlyPicked) picked.value = new Set()
       made.value = { path, name: noteName(path) }
       void openNote(path)

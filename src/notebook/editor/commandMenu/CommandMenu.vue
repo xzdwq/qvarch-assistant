@@ -123,7 +123,7 @@ async function removeChat(r: ChatRoom): Promise<void> {
             <span v-if="homeless(r.chatRoom)" class="pk-m">Ни в одной заметке — документ удалён · {{ r.chatRoom.members.map((m) => m.name).join(', ') }} — вставить сюда или удалить</span>
             <span v-else class="pk-m">Чат · {{ r.chatRoom.members.map((m) => m.name).join(', ') }} — встанет в заметку, писать можно прямо здесь</span>
           </span>
-          <span v-if="homeless(r.chatRoom)" class="tw:inline-flex tw:items-center tw:justify-center tw:w-24 tw:h-24 tw:rounded-r2 tw:text-muted tw:hover:bg-white/10 tw:hover:text-down-fg" title="Удалить чат" @click.stop="removeChat(r.chatRoom)"><Icon name="trash" :size="13" /></span>
+          <span v-if="homeless(r.chatRoom)" class="tw:inline-flex tw:items-center tw:justify-center tw:w-24 tw:h-24 tw:rounded-r2 tw:text-muted tw:hover:bg-wash/10 tw:hover:text-down-fg" title="Удалить чат" @click.stop="removeChat(r.chatRoom)"><Icon name="trash" :size="13" /></span>
           <span v-else></span>
         </button>
         <button v-else-if="'newChat' in r" class="pk" :class="{ on: rowIndex(r) === menu.pickIdx }" @mouseenter="menu.pickIdx = rowIndex(r)" @click="menu.pickAt(rowIndex(r))">
@@ -135,7 +135,7 @@ async function removeChat(r: ChatRoom): Promise<void> {
           <span></span>
         </button>
         <button v-else-if="'ev' in r" class="pk" :class="{ on: rowIndex(r) === menu.pickIdx }" @mouseenter="menu.pickIdx = rowIndex(r)" @click="menu.pickAt(rowIndex(r))">
-          <span class="pk-ic" :style="{ color: kindColor(r.ev.kind), background: `color-mix(in srgb, ${kindColor(r.ev.kind)} 16%, transparent)` }"><Icon :name="kindIcon(r.ev.kind)" :size="14" /></span>
+          <span class="pk-ic tw:text-data" :style="{ '--c': kindColor(r.ev.kind), background: `color-mix(in srgb, ${kindColor(r.ev.kind)} 16%, transparent)` }"><Icon :name="kindIcon(r.ev.kind)" :size="14" /></span>
           <span class="pk-b">
             <span class="pk-t">{{ r.ev.label || 'Без названия' }}</span>
             <span class="pk-m">{{ kindLabel(r.ev.kind) }}<template v-if="r.ev.outlook"> · Outlook</template> · {{ periodText(r.ev, chipClock) }} · {{ durText(r.ev.end - r.ev.start) }}<template v-if="r.ev.created"> · созд. {{ shortDate(r.ev.created) }}</template></span>

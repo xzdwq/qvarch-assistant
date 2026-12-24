@@ -3,6 +3,7 @@ import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemir
 import { createApp, h, type App } from 'vue'
 import { moveProp, propsOf, renameProp, withFrontMatter, withProp, type PropValue } from '@shared/notebook/noteProps'
 import { MARK_LINE } from '@shared/notebook/noteEmbed'
+import { BLOCK_READONLY } from '../ui/blockReadonly'
 import NotePropsView from '../ui/NotePropsView.vue'
 import { editorHost } from './editorHost'
 import { chatMd, chatRoomOf } from '../blocks/chat/model'
@@ -36,6 +37,7 @@ const showRaw = StateEffect.define<boolean>()
 const rawField = StateField.define<boolean>({
   create: () => false,
   update(v, tr) {
+    if (tr.state.readOnly) return false
     for (const e of tr.effects) if (e.is(showRaw)) return e.value
     if (!v || !tr.selection) return v
     const f = tr.state.field(frontField)
@@ -104,6 +106,7 @@ class PropsWidget extends WidgetType {
           },
         }),
     })
+    app.provide(BLOCK_READONLY, view.state.facet(editorHost).readonly)
     app.mount(dom)
     apps.set(dom, app)
     return dom

@@ -125,7 +125,7 @@ const item = 'tw:flex tw:items-center tw:gap-8 tw:py-6 tw:px-10 tw:border-0 tw:r
         <div
           v-for="row in part.rows"
           :key="row.room.id"
-          class="tw:group tw:relative tw:flex tw:flex-col tw:items-stretch tw:gap-1 tw:w-full tw:py-5 tw:pr-6 tw:rounded-r2 tw:cursor-pointer tw:hover:bg-white/5 tw:[&.on]:bg-accent/16"
+          class="tw:group tw:relative tw:flex tw:flex-col tw:items-stretch tw:gap-1 tw:w-full tw:py-5 tw:pr-6 tw:rounded-r2 tw:cursor-pointer tw:hover:bg-wash/5 tw:[&.on]:bg-accent/16"
           :class="{ on: isPicked(row.room) }"
           :style="{ paddingLeft: `${padOf(row)}px` }"
           :title="tip(row.room)"
@@ -140,7 +140,7 @@ const item = 'tw:flex tw:items-center tw:gap-8 tw:py-6 tw:px-10 tw:border-0 tw:r
       <p v-if="linked && !linkedRoom" class="tw:m-8 tw:text-muted tw:text-[12px]">Чата по этой ссылке нет среди ваших: вы не в нём или он удалён</p>
       <p v-if="chatOnline && !rooms.length" class="tw:m-8 tw:text-muted tw:text-[12px]">{{ empty }}</p>
     </div>
-    <Popover v-model:open="menuOpen" :anchor="menu" :place="atPoint" class="tw:fixed tw:z-5000 tw:min-w-200 tw:p-5 tw:rounded-[4px] tw:border tw:border-white/10 tw:bg-panel-2 tw:[box-shadow:var(--shadow-menu)] tw:flex tw:flex-col" @pointerdown.stop>
+    <Popover v-model:open="menuOpen" :anchor="menu" :place="atPoint" class="tw:fixed tw:z-5000 tw:min-w-200 tw:p-5 tw:rounded-[4px] tw:border tw:border-wash/10 tw:bg-panel-2 tw:[box-shadow:var(--shadow-menu)] tw:flex tw:flex-col" @pointerdown.stop>
       <template v-if="menu">
         <button :class="item" @click="run((r) => emit('pick', r))"><Icon name="eye" :size="13" />{{ isPicked(menu.r) ? 'Скрыть' : 'Показать' }}</button>
         <button :class="item" title="Ссылка откроет чат у тех, кто в нём; путей компьютера в ней нет" @click="run(copyChatLink)"><Icon name="link" :size="13" />Копировать ссылку</button>
@@ -149,7 +149,7 @@ const item = 'tw:flex tw:items-center tw:gap-8 tw:py-6 tw:px-10 tw:border-0 tw:r
         <button v-else :class="item" title="Новая заметка в корне Блокнота с этим чатом" @click="run(acts.makeNote)"><Icon name="filePlus" :size="13" />Создать заметку</button>
         <template v-if="!isComment(menu.r) && !menu.r.space">
           <button :class="item" title="Новый чат с этой историей — пойдёт своим путём" @click="run(acts.fork)"><Icon name="fork" :size="13" />Создать форк</button>
-          <div class="tw:h-1 tw:my-4 tw:mx-6 tw:bg-white/8"></div>
+          <div class="tw:h-1 tw:my-4 tw:mx-6 tw:bg-wash/8"></div>
           <button :class="item" class="tw:text-down-fg" @click="run(acts.remove)"><Icon name="trash" :size="13" />{{ menu.r.members.length > 1 ? 'Выйти из чата' : 'Удалить' }}</button>
         </template>
       </template>

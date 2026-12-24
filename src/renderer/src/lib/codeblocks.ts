@@ -11,7 +11,8 @@ import { GFM, parser as markdownParser } from '@lezer/markdown'
 const fencedMarkdownData = defineLanguageFacet()
 // (a bare Language does not tag its tree: the facet goes on the top node, or a scoped style never matches)
 const FENCED_MARKDOWN = new Language(fencedMarkdownData, markdownParser.configure([GFM, { props: [languageDataProp.add({ Document: fencedMarkdownData })] }]), [], 'markdown')
-export const fencedMarkdownHighlighting = syntaxHighlighting(
+/** Markdown shown as a source (a fence, a code field), for one language's text only. */
+export const markdownSourceHighlighting = (scope: Language) => syntaxHighlighting(
   HighlightStyle.define(
     [
       { tag: [t.heading1, t.heading2, t.heading3, t.heading4, t.heading5, t.heading6, t.heading], color: 'var(--syntax-function)', fontWeight: '700' },
@@ -24,9 +25,10 @@ export const fencedMarkdownHighlighting = syntaxHighlighting(
       { tag: t.labelName, color: 'var(--syntax-type)' },
       { tag: t.contentSeparator, color: 'var(--syntax-meta)' },
     ],
-    { scope: FENCED_MARKDOWN },
+    { scope },
   ),
 )
+export const fencedMarkdownHighlighting = markdownSourceHighlighting(FENCED_MARKDOWN)
 
 /**
  * Code blocks of the notebook: the languages inside ``` fences (highlighting, folding) and formatting.

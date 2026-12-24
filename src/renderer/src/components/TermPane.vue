@@ -11,7 +11,8 @@ import { shellQuote } from '@shared/ssh/remoteShell'
 import { formatDuration } from '@shared/timeline'
 import { openWhile } from '../lib/usePopover'
 import { ancestorsZoom } from '../lib/cssZoom'
-import { termTheme } from '../lib/terminal'
+import { termLook } from '../lib/terminal'
+import { themeVersion } from '../lib/themeSignal'
 import Icon from './Icon.vue'
 import Popover from './Popover.vue'
 import ContextMenu from './ContextMenu.vue'
@@ -29,16 +30,24 @@ let term: Terminal | undefined
 let fit: FitAddon | undefined
 let ro: ResizeObserver | undefined
 let off: (() => void) | undefined
+/** The pane is closed (what was asked for meanwhile comes to nothing). */
+let gone = false
 
 /** Keys that delete the selected piece of the command being typed. */
 const DELETE_KEYS: ReadonlySet<string> = new Set(['Backspace', 'Delete'])
 /** Keys that only modify others (pressed alone they type nothing). */
 const MODIFIER_KEYS: ReadonlySet<string> = new Set(['Control', 'Shift', 'Alt', 'Meta'])
 
-/** The clipboard's text typed into the shell (the selection shown goes). */
+/**
+ * The clipboard's text typed into the shell (the selection shown goes) — by the terminal's own paste: Windows' line
+ * ends made Enter, a program that tells a paste from typing (bash, vim) told so.
+ */
 function paste(): void {
   term?.clearSelection()
-  void navigator.clipboard.readText().then((t) => t && window.qa.termWrite(props.session.id, t))
+  void navigator.clipboard.readText().then(
+    (t) => t && !gone && term?.paste(t),
+    () => undefined,
+  )
 }
 /** The right click's menu: the link under the pointer, copy, paste. */
 const { linkHover, menu: ctxMenu, openMenu, closeMenu } = useTermMenu({ term: () => term, paste })
@@ -59,15 +68,33 @@ function undoZoom(): void {
 }
 function fitNow(): void {
   const el = box.value
-  // hidden (another section is open) — nothing to measure
-  if (!term || !fit || !el || !el.clientWidth || !el.clientHeight) return
+  // its output so far not drawn yet, or hidden (another section is open) — nothing to measure
+  if (!drawn || gone || !term || !fit || !el || !el.clientWidth || !el.clientHeight) return
   undoZoom()
   try {
     fit.fit()
-    window.qa.termResize(props.session.id, term.cols, term.rows)
+    tellSize(term.cols, term.rows)
   } catch {
     // not laid out yet
   }
+}
+/** The shell's output so far is drawn (at the size it was printed at): from here on the pane has its own size. */
+let drawn = false
+/** An edge being dragged: the shell is told the size once it rests this long (its console redraws at every one), ms. */
+const SIZE_REST_MS = 60
+let toldSize = ''
+let sizeTimer: ReturnType<typeof setTimeout> | undefined
+/** The shell told the pane's size: the first one at once, then each new one (the same — not again). */
+function tellSize(cols: number, rows: number): void {
+  clearTimeout(sizeTimer)
+  const size = `${cols}x${rows}`
+  if (size === toldSize) return
+  const tell = () => {
+    toldSize = size
+    window.qa.termResize(props.session.id, cols, rows)
+  }
+  if (toldSize) sizeTimer = setTimeout(tell, SIZE_REST_MS)
+  else tell()
 }
 onMounted(async () => {
   undoZoom()
@@ -80,7 +107,7 @@ onMounted(async () => {
     cursorStyle: 'bar',
     allowProposedApi: true,
     scrollback: 10000,
-    theme: termTheme(),
+    ...termLook(),
   })
   fit = new FitAddon()
   term.loadAddon(fit)
@@ -99,23 +126,21 @@ onMounted(async () => {
     else if (end > upto) term?.write(end - d.length < upto ? d.slice(upto - (end - d.length)) : d)
   })
   const r = await window.qa.termReplay(props.session.id)
-  if (!term) return
-  if (r.buf) term.write(r.buf)
+  if (gone) return
+  // (in the grid it was printed for: what stands by the cursor's place keeps it; then the pane's own size)
+  term.resize(r.cols, r.rows)
   upto = r.upto
-  for (const [d, end] of early) if (end > upto) term.write(end - d.length < upto ? d.slice(upto - (end - d.length)) : d)
-  early.length = 0
-  term.onData((d) => window.qa.termWrite(props.session.id, d))
-  // Ctrl+A in the shell: the typed line (its length, the cursor's place in it) — shown selected here too
-  term.parser.registerOscHandler(633, (data) => {
-    const m = /^QA;(\d+);(\d+)$/.exec(data)
-    if (!m || !term) return false
-    const len = Number(m[1])
-    const at = Number(m[2])
-    const b = term.buffer.active
-    const start = (b.baseY + b.cursorY) * term.cols + b.cursorX - at
-    if (len > 0 && start >= 0) term.select(start % term.cols, Math.floor(start / term.cols), len)
-    return true
+  await new Promise<void>((done) => {
+    // (the shell hears the terminal only from here: the questions in its old output were answered then)
+    term?.write(r.buf, () => {
+      hearTerminal()
+      done()
+    })
+    for (const [d, end] of early) if (end > upto) term?.write(end - d.length < upto ? d.slice(upto - (end - d.length)) : d)
+    early.length = 0
   })
+  if (gone) return
+  drawn = true
   // Ctrl+C with a selection — copy; Ctrl+V — paste (the shell gets the text)
   term.attachCustomKeyEventHandler((e) => {
     if (e.type !== 'keydown') return true
@@ -125,6 +150,8 @@ onMounted(async () => {
       return false
     }
     if (e.ctrlKey && e.code === 'KeyV') {
+      // (the page's own paste would type it once more)
+      e.preventDefault()
       paste()
       return false
     }
@@ -156,6 +183,21 @@ onMounted(async () => {
   fitNow()
   if (props.active) term.focus()
 })
+/** What the terminal says (typing, a paste, answers to a program's questions) goes to the shell; its own marks are read. */
+function hearTerminal(): void {
+  term?.onData((d) => window.qa.termWrite(props.session.id, d))
+  // Ctrl+A in the shell: the typed line (its length, the cursor's place in it) — shown selected here too
+  term?.parser.registerOscHandler(633, (data) => {
+    const m = /^QA;(\d+);(\d+)$/.exec(data)
+    if (!m || !term) return false
+    const len = Number(m[1])
+    const at = Number(m[2])
+    const b = term.buffer.active
+    const start = (b.baseY + b.cursorY) * term.cols + b.cursorX - at
+    if (len > 0 && start >= 0) term.select(start % term.cols, Math.floor(start / term.cols), len)
+    return true
+  })
+}
 // ---------- the command line with the mouse: the cursor by a click, a selected piece deleted ----------
 /** The rows of the command being typed: the cursor's row and the ones wrapped with it. */
 function inputRows(): { first: number; last: number } | undefined {
@@ -206,8 +248,10 @@ function cutSelection(copy: boolean): boolean {
   return true
 }
 onBeforeUnmount(() => {
+  gone = true
   off?.()
   ro?.disconnect()
+  clearTimeout(sizeTimer)
   term?.dispose()
 })
 watch(
@@ -218,6 +262,10 @@ watch(
     fitNow()
   },
 )
+// another theme: an open terminal is repainted with its colours (its output stays)
+watch(themeVersion, () => {
+  if (term) Object.assign(term.options, termLook())
+})
 watch(
   () => props.active,
   (a) => a && term?.focus(),

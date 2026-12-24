@@ -51,7 +51,8 @@ export function browserTools(c: ToolCtx): McpTool[] {
       run: async (a) => {
         const t = await (await c.page()).go(str(a.target, 'target', 4000), opt(a.tabId))
         await c.ui('navigate', { section: 'browser', target: { tabId: t.id } }).catch(() => undefined)
-        return `Вкладка ${t.id}: «${t.title}» ${t.url}`
+        // (not opened — said: else the title of nothing reads as a page that is there)
+        return t.error ? `Вкладка ${t.id}: страница не открылась — ${t.error.desc} (${t.error.code}), адрес ${t.error.url}` : `Вкладка ${t.id}: «${t.title}» ${t.url}`
       },
     },
     {

@@ -54,7 +54,7 @@ async function applyOpacity(): Promise<void> {
           <label class="opacity tw:flex tw:flex-col tw:gap-4 tw:mt-8 tw:text-[12px] tw:text-muted" title="Только фон свёрнутого мини-острова">
             Непрозрачность фона
             <span class="orow tw:flex tw:items-center tw:gap-10">
-              <input class="tw:flex-1 tw:[accent-color:var(--accent)] tw:[.secret_&]:flex-1" v-model.number="f.pillOpacity" type="range" min="20" max="100" step="5" @change="applyOpacity" />
+              <input class="tw:flex-1 tw:[accent-color:var(--accent-edge)] tw:[.secret_&]:flex-1" v-model.number="f.pillOpacity" type="range" min="20" max="100" step="5" @change="applyOpacity" />
               <b class="tw:min-w-40 tw:tabular-nums tw:font-data">{{ f.pillOpacity }}%</b>
             </span>
           </label>

@@ -153,7 +153,7 @@ const when = (at: number) => new Date(at).toLocaleString('ru-RU', { day: 'numeri
           <span v-if="gone.has(focusLeaf.id)" class="tw:text-warn-fg">Этого уже нет в документе — здесь след прошлого хода (журнал — история, а не текущее состояние)</span>
           <button v-if="canOpen(focusLeaf)" class="tw:self-start tw:inline-flex tw:items-center tw:gap-4 tw:h-24 tw:py-0 tw:px-10 tw:rounded-full tw:text-[11.5px]" @click="click(focusLeaf)"><Icon name="external" :size="11" />Открыть</button>
           <span class="tw:mt-4 tw:text-muted">Ходы ({{ focusLeaf.turns.length }}) — клик: показать только его</span>
-          <button v-for="id in [...focusLeaf.turns].reverse()" :key="id" class="tw:flex tw:flex-col tw:items-start tw:gap-1 tw:w-full tw:h-auto tw:py-4 tw:px-6 tw:border-0 tw:rounded-[6px] tw:bg-transparent tw:text-left tw:hover:bg-white/6 tw:[&.on]:bg-accent/15" :class="{ on: only === id }" @click="only = only === id ? '' : id">
+          <button v-for="id in [...focusLeaf.turns].reverse()" :key="id" class="tw:flex tw:flex-col tw:items-start tw:gap-1 tw:w-full tw:h-auto tw:py-4 tw:px-6 tw:border-0 tw:rounded-[6px] tw:bg-transparent tw:text-left tw:hover:bg-wash/6 tw:[&.on]:bg-accent/15" :class="{ on: only === id }" @click="only = only === id ? '' : id">
             <span class="tw:text-muted tw:font-data tw:text-[10.5px]">{{ byId.get(id) ? when(byId.get(id)!.at) : '' }} · {{ byId.get(id)?.agent }}</span>
             <span class="tw:max-w-full tw:truncate tw:text-text-2">{{ byId.get(id)?.asker }}: {{ byId.get(id)?.question }}</span>
           </button>

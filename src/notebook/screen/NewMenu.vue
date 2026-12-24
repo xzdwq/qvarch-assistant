@@ -28,7 +28,7 @@ function make(item: (typeof ITEMS)[number]): void {
 
 <template>
   <span ref="btn" class="tw:inline-flex">
-    <button class="tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:not-[&.on]:bg-white/7 tw:hover:not-[&.on]:text-text tw:[&.on]:bg-accent/22 tw:[&.on]:text-accent-fg" :class="{ on: open }" :title="`Создать ${where}: заметку, доску, раздел`" @click="open = !open"><Icon name="plus" :size="16" /></button>
+    <button class="tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:not-[&.on]:bg-wash/7 tw:hover:not-[&.on]:text-text tw:[&.on]:bg-accent/22 tw:[&.on]:text-accent-fg" :class="{ on: open }" :title="`Создать ${where}: заметку, доску, раздел`" @click="open = !open"><Icon name="plus" :size="16" /></button>
   </span>
   <Popover v-model:open="open" :anchor="btn" :width="240" class="tw:fixed tw:z-5000 tw:flex tw:flex-col tw:gap-1 tw:p-5 tw:border tw:border-border-2 tw:rounded-r3 tw:bg-pop tw:shadow-pop tw:text-[12.5px]">
     <div class="tw:flex tw:items-center tw:gap-6 tw:h-22 tw:px-8 tw:text-muted tw:text-[11px] tw:whitespace-nowrap" :title="where"><Icon name="folder" :size="11" class="tw:flex-none" /><span class="tw:min-w-0 tw:truncate">Создать {{ where }}</span></div>

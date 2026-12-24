@@ -29,9 +29,12 @@ export function readOpenAiReply(body: unknown): { step: ModelStep; message: Open
   if (!choice?.message) throw new Error('Пустой ответ модели')
   const m = choice.message
   const text = typeof m.content === 'string' ? m.content : ''
-  const calls = (m.tool_calls ?? []).map((c, i) => ({ id: c.id || `call_${i}`, name: c.function?.name ?? '', input: args(c.function?.arguments) }))
-  const message: OpenAiMessage = { role: 'assistant', content: m.content ?? null, ...(m.tool_calls?.length ? { tool_calls: m.tool_calls } : {}) }
-  if (choice.finish_reason === 'length' && !calls.length) return { step: { text, calls: [], stopped: 'Ответ обрезан по длине' }, message }
+  // (a server that gives its calls no ids: the ones made here kept in the history too — the results answer to them)
+  const toolCalls = (m.tool_calls ?? []).map((c, i) => ({ ...c, id: c.id || `call_${i}` }))
+  const calls = toolCalls.map((c) => ({ id: c.id, name: c.function?.name ?? '', input: args(c.function?.arguments) }))
+  const message: OpenAiMessage = { role: 'assistant', content: m.content ?? null, ...(toolCalls.length ? { tool_calls: toolCalls } : {}) }
+  // (a call's arguments cut off by the size limit are never run)
+  if (choice.finish_reason === 'length') return { step: { text, calls: [], stopped: calls.length ? 'Ответ модели оборван (лимит длины)' : 'Ответ обрезан по длине' }, message }
   if (choice.finish_reason === 'content_filter') return { step: { text, calls: [], stopped: 'Модель отказалась отвечать' }, message }
   return { step: { text, calls }, message }
 }
