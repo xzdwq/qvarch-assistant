@@ -48,13 +48,18 @@ describe('a Claude Code turn: its command line', () => {
     expect(valuesOf(args, '--tools')).toEqual([''])
     expect(args).not.toContain('--allowedTools')
   })
+  it('the settings of the turn (its reasoning) — a file; an older one without the option runs as before', () => {
+    expect(valuesOf(claudeArgs({ ...files, settingsFile: 'set.json' }, all), '--settings')).toEqual(['set.json'])
+    expect(claudeArgs(files, all)).not.toContain('--settings')
+    expect(claudeArgs({ ...files, settingsFile: 'set.json' }, new Set())).not.toContain('--settings')
+  })
   it('through cmd: an empty argument kept as "", one with spaces quoted', () => {
     expect(shellArg('')).toBe('""')
     expect(shellArg('C:\\My Folder')).toBe('"C:\\My Folder"')
     expect(shellArg('Read,Grep,Glob')).toBe('Read,Grep,Glob')
   })
   it('the options read from its help: as options, not as parts of others', () => {
-    const help = '  --allowedTools, --allowed-tools <tools...>\n  --disallowedTools, --disallowed-tools <tools...>\n  --exclude-dynamic-system-prompt-sections\n  --tools <tools...>   Specify the list'
+    const help = '  --allowedTools, --allowed-tools <tools...>\n  --disallowedTools, --disallowed-tools <tools...>\n  --exclude-dynamic-system-prompt-sections\n  --tools <tools...>   Specify the list\n  --settings <file-or-json>'
     expect([...flagsIn(help)].sort()).toEqual([...CLAUDE_FLAGS].sort())
     expect(flagsIn('  --allowedTools, --allowed-tools <tools...>\n  --disallowed-tools <tools...>').size).toBe(0)
   })

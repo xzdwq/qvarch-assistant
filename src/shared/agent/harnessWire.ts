@@ -1,3 +1,5 @@
+import { thoughtOf } from './thought'
+
 /**
  * An agent harness spoken to over a streamed Chat Completions (Hermes, Atomic Agent and the like): its answer comes as
  * Server-Sent Events — pieces of its text (`chat.completion.chunk`), its tools' work (an event of its own name:
@@ -51,7 +53,7 @@ export class SseReader {
 
 /** What an event says: a piece of the answer, a tool's work, the end, an error — or nothing of use. */
 export type HarnessEvent =
-  | { kind: 'text'; text: string }
+  | { kind: 'text'; text: string; thought?: string }
   | { kind: 'tool'; phase: 'start' | 'done'; name: string; id?: string; args?: string; result?: string; failed?: boolean }
   | { kind: 'done' }
   | { kind: 'error'; message: string }
@@ -94,8 +96,9 @@ export function harnessEventOf(e: SseEvent, toolEvent?: string): HarnessEvent {
   const err = o.error as { message?: unknown } | string | undefined
   if (err) return { kind: 'error', message: typeof err === 'string' ? err : String(err.message ?? JSON.stringify(err)) }
   const choice = (o.choices as Array<{ delta?: { content?: unknown }; message?: { content?: unknown } }> | undefined)?.[0]
-  const text = asText(choice?.delta?.content ?? choice?.message?.content)
-  return text ? { kind: 'text', text } : NONE
+  const text = asText(choice?.delta?.content ?? choice?.message?.content) ?? ''
+  const thought = thoughtOf(choice?.delta ?? choice?.message)
+  return text || thought ? { kind: 'text', text, ...(thought ? { thought } : {}) } : NONE
 }
 
 /** A whole answer given in one JSON (a server that does not stream): its text. */

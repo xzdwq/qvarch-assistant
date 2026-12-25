@@ -7,6 +7,8 @@ import type { HarnessSettings } from '@shared/agent/harness/constants'
 import type { HarnessGuide, PlanGuides } from '@shared/agent/harness/guides'
 import type { PlanDraft } from '@shared/agent/harness/planDraft'
 import type { AgentWorking } from '@shared/agent/steer'
+import type { TurnMemo, WorkItem } from '@shared/agent/workFeed'
+import type { WorkShown } from '@shared/agent/workPrefs'
 
 /**
  * What a chat's parts (its messages, what one writes, the files and the voices in it) need of the chats — one
@@ -51,8 +53,17 @@ export interface ChatPort {
   follow(link: NoteLinkRef): Promise<void>
   /** A received note / folder put into the notebook and opened (`own` — sent by this person: its original, when here): what was done, in words. */
   takeNotes(room: string, f: ChatFile, own: boolean): Promise<string>
+  /** The agents' work as it goes and after (the main window only: elsewhere — the tools a message carries). */
+  readonly work?: WorkPort
   /** The harness (the main window only: it leads the runs). */
   readonly harness?: HarnessPort
+}
+/** The work of one's agents in a chat: what is shown of it, the turns going on, the record behind a message. */
+export interface WorkPort {
+  shownIn(room: string): WorkShown
+  liveIn(room: string): Array<{ turn: string; items: WorkItem[] }>
+  turnOf(m: ChatMessage): TurnMemo | undefined
+  itemsOf(turn: string): Promise<WorkItem[] | undefined>
 }
 /** A chat's harness: its run, started by a message (its goal), led by the buttons of its panel. */
 export interface HarnessPort {

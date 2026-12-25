@@ -11,6 +11,9 @@
 export const AGENT_PROTOCOLS = ['claude-code', 'anthropic', 'openai', 'harness'] as const
 export type AgentProtocol = (typeof AGENT_PROTOCOLS)[number]
 
+/** A piece of a request (or of Claude Code's settings). */
+export type JsonObject = Record<string, unknown>
+
 /** Whether a key is asked for. */
 export type KeyNeed = 'required' | 'optional' | 'none'
 
@@ -32,6 +35,8 @@ export interface AgentProvider {
   sessionHeader?: string
   /** A harness: the name of the streamed event that tells its tools' work (none — not told). */
   toolEvent?: string
+  /** What turns its model's reasoning on and off (none — it has no such setting; the person may write one). */
+  think?: { on: JsonObject; off: JsonObject }
   /** It runs as a program on this computer: the profile may give it environment variables (shared/agent/agentEnv). */
   env?: true
 }
@@ -39,13 +44,16 @@ export interface AgentProvider {
 export const AGENT_PROVIDER_IDS = ['claude-code', 'anthropic', 'openai', 'openrouter', 'ollama', 'custom', 'hermes', 'harness'] as const
 export type AgentProviderId = (typeof AGENT_PROVIDER_IDS)[number]
 
+/** Reasoning by its effort (OpenAI's own field, taken by Ollama too). */
+const EFFORT = { on: { reasoning_effort: 'medium' }, off: { reasoning_effort: 'none' } } as const
+
 export const AGENT_PROVIDERS: Record<AgentProviderId, AgentProvider> = {
-  'claude-code': { title: 'Claude Code', protocol: 'claude-code', key: 'none', env: true, budget: 200_000, hint: 'Использует вход Claude Code (подписка или ключ — его настройка). Нужна команда claude и включённый MCP-сервер.' },
-  anthropic: { title: 'Anthropic API', protocol: 'anthropic', baseUrl: 'https://api.anthropic.com', key: 'required', model: 'claude-opus-5-5', budget: 200_000, hint: 'Ключ из console.anthropic.com.' },
-  openai: { title: 'OpenAI', protocol: 'openai', baseUrl: 'https://api.openai.com/v1', key: 'required', budget: 120_000, hint: 'Ключ из platform.openai.com.' },
-  openrouter: { title: 'OpenRouter', protocol: 'openai', baseUrl: 'https://openrouter.ai/api/v1', key: 'required', headers: { 'X-Title': 'Qvarch Assistant' }, budget: 120_000, hint: 'Ключ из openrouter.ai; модели любых поставщиков.' },
-  ollama: { title: 'Ollama', protocol: 'openai', baseUrl: 'http://localhost:11434/v1', key: 'none', budget: 24_000, hint: 'Локальные модели: Ollama должна быть запущена. Инструменты — только у моделей, которые их поддерживают.' },
-  custom: { title: 'Свой сервер', protocol: 'openai', key: 'optional', budget: 32_000, hint: 'Любой OpenAI-совместимый сервер (LM Studio, vLLM…): адрес до /v1.' },
+  'claude-code': { title: 'Claude Code', protocol: 'claude-code', key: 'none', env: true, budget: 200_000, think: { on: { alwaysThinkingEnabled: true, showThinkingSummaries: true }, off: { alwaysThinkingEnabled: false } }, hint: 'Использует вход Claude Code (подписка или ключ — его настройка). Нужна команда claude и включённый MCP-сервер.' },
+  anthropic: { title: 'Anthropic API', protocol: 'anthropic', baseUrl: 'https://api.anthropic.com', key: 'required', model: 'claude-opus-5-5', budget: 200_000, think: { on: { thinking: { type: 'adaptive', display: 'summarized' } }, off: { thinking: { type: 'disabled' } } }, hint: 'Ключ из console.anthropic.com.' },
+  openai: { title: 'OpenAI', protocol: 'openai', baseUrl: 'https://api.openai.com/v1', key: 'required', budget: 120_000, think: EFFORT, hint: 'Ключ из platform.openai.com.' },
+  openrouter: { title: 'OpenRouter', protocol: 'openai', baseUrl: 'https://openrouter.ai/api/v1', key: 'required', headers: { 'X-Title': 'Qvarch Assistant' }, budget: 120_000, think: { on: { reasoning: { enabled: true } }, off: { reasoning: { effort: 'none' } } }, hint: 'Ключ из openrouter.ai; модели любых поставщиков.' },
+  ollama: { title: 'Ollama', protocol: 'openai', baseUrl: 'http://localhost:11434/v1', key: 'none', budget: 24_000, think: EFFORT, hint: 'Локальные модели: Ollama должна быть запущена. Инструменты — только у моделей, которые их поддерживают.' },
+  custom: { title: 'Свой сервер', protocol: 'openai', key: 'optional', budget: 32_000, think: { on: { chat_template_kwargs: { enable_thinking: true } }, off: { chat_template_kwargs: { enable_thinking: false } } }, hint: 'Любой OpenAI-совместимый сервер (LM Studio, vLLM…): адрес до /v1.' },
   hermes: {
     title: 'Hermes Agent',
     protocol: 'harness',

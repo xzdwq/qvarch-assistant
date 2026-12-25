@@ -17,6 +17,7 @@ import { turnRequestFor } from './agentContext'
 import { refreshHidden } from '@nb/engine'
 import { noteRunsLoaded } from './noteRunAccess'
 import { takeTurnWrites } from './agentWrites'
+import { endWork, rememberTurn, tellWork } from './agent/workFeed'
 import { parseDocLink, withPlaces, type NoteLinkRef } from '@shared/notebook/links'
 import { resolveWiki } from '@shared/vault'
 import { docPaths } from '@nb/workspace/sharedDocs'
@@ -246,6 +247,7 @@ async function runTurn(agent: string, now: NonNullable<Queue['now']>): Promise<v
     clearInterval(ticker)
     agentWork.value = without(agentWork.value, turn)
     if (agentSteps.value.has(turn)) agentSteps.value = without(agentSteps.value, turn)
+    endWork(turn)
   }
   // messages written meanwhile that its model never read — answered by a turn of their own, after this one: called by
   // the last of them, the others in its context (stopped by the person — dropped, as the ones waiting in line)
@@ -262,7 +264,8 @@ async function runTurn(agent: string, now: NonNullable<Queue['now']>): Promise<v
   // (the notes it made or changed are the chat's from now on: their properties get its link)
   void bindWritten(roomOf(room.id) ?? room, notesWritten(answer.touches ?? []).filter((p) => files.value.includes(p)))
   if (job.harness) return job.harness.done(answer)
-  await post({ id: agent, name }, room, job.message, { ...answer, text: withPlaces(answer.text, placesOf(wrote.places)) })
+  const posted = await post({ id: agent, name }, room, job.message, { ...answer, text: withPlaces(answer.text, placesOf(wrote.places)) })
+  if (posted) rememberTurn(posted, turn, answer.steps ?? [])
   // (a fork's work done: its result back where it was sent from)
   if (job.reportTo && roomOf(job.reportTo)) await reportFork(job.reportTo, agent, nameIn(job.reportTo, agent, profile.name), forkReportText(roomOf(room.id) ?? room, answer).slice(0, CHAT_TEXT_MAX))
   if (job.caller === 'owner' && !job.reaction && !answer.error && !answer.stopped && answer.text.trim()) nameRoom(room.id, profile.id, job.message.text, answer.text)
@@ -300,7 +303,7 @@ const placesOf =
 const nameIn = (room: string, agent: string, fallback: string) => roomOf(room)?.agents?.find((a) => a.id === agent)?.name ?? fallback
 
 /** The answer as the agent's message: its words (an error said plainly), a note under them, its steps folded. */
-async function post(agent: { id: string; name: string }, room: ChatRoom, asked: ChatMessage, a: TurnAnswer): Promise<void> {
+async function post(agent: { id: string; name: string }, room: ChatRoom, asked: ChatMessage, a: TurnAnswer): Promise<ChatMessage | void> {
   const words = a.text.trim() || (a.error ? `Не получилось ответить: ${a.error}` : 'Ответа нет.')
   const note = a.note && a.text.trim() ? `\n\n(${a.note})` : ''
   const text = `${words}${note}`.slice(0, CHAT_TEXT_MAX)
@@ -309,10 +312,10 @@ async function post(agent: { id: string; name: string }, room: ChatRoom, asked: 
   const attach = traceAttach(a.trace)
   // (the message comes back to the listeners: another agent it mentions is called then)
   // (an answer to the message that called it — as people answer in a chat)
-  await postKept(room.id, { text, agent, chain: chainAfter(asked), reply: replyOf(asked), ...(mentions.length ? { mentions } : {}), ...(attach ? { attach } : {}) })
+  return postKept(room.id, { text, agent, chain: chainAfter(asked), reply: replyOf(asked), ...(mentions.length ? { mentions } : {}), ...(attach ? { attach } : {}) })
 }
 /** An agent's message posted; refused by the server — kept in the room with why (the work behind it is not lost). */
-const postKept = (room: string, p: LocalPost): Promise<unknown> => postMessage(room, p).catch((e: unknown) => keepRefused(room, p, e))
+const postKept = (room: string, p: LocalPost): Promise<ChatMessage | void> => postMessage(room, p).catch((e: unknown) => keepRefused(room, p, e))
 /** The steps as an attachment (the last ones dropped to fit). */
 function traceAttach(trace: TraceLine[]): ChatAttach | undefined {
   for (let n = trace.length; n > 0; n--) {
@@ -381,6 +384,8 @@ export function startAgents(): void {
     if (!agentWork.value.has(s.turn)) return
     agentSteps.value = new Map(agentSteps.value).set(s.turn, s)
   })
+  // (a step told after the turn's end — not shown)
+  window.qa.onAgentWork((n) => agentWork.value.has(n.turn) && tellWork(n))
   // (questions of the last run still waiting to go, their answers after them: not answered again once they are sent)
   for (const o of answeredBefore()) seen.add(o.clientId)
   onRoomMessage(consider)

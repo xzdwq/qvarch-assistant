@@ -9,13 +9,15 @@ import { setPagesSandboxed, switchesAtStart } from './browser/processOptions'
 import { findOnPage, stopFindOnPage } from './browser/findOnPage'
 import { selectedText } from './browser/findMarks'
 import type { TabStats } from '../shared/browser/tabStats'
+import type { FreedMemory } from '../shared/browser/pageMemory'
+import { PageMemory } from './browser/pageMemory'
 import type { FieldEditState } from '../shared/browser/api'
 import type { FolderAnchor, FolderMenuPick } from '../shared/browser/bookmarkMenu'
 import type { FolderPopup } from './browser/folderPopup'
 import type { ClosedPlace, ClosedTab } from '../shared/browser/closedTabs'
 import { cleanSignInDomains } from '../shared/browser/signInDomains'
 import { allowSignIn } from './browser/siteSignIn'
-import type { Tab } from './browser/tab'
+import { KEEPS_AWAKE, type Tab } from './browser/tab'
 import { addressMenu, chooseMenu } from './browser/nativeMenus'
 import { clearSiteData, readLocalStorage } from './browser/pageTools'
 import { findSwagger, type SwaggerFound } from './browser/swaggerFind'
@@ -109,6 +111,18 @@ export class Browser extends BrowserCore implements BrowserApi {
   async tabStats(id: string): Promise<TabStats | undefined> {
     const t = this.tabs.get(id)
     return t && !t.asleep && !t.view.webContents.isDestroyed() ? this.traffic.stats(t.view.webContents) : undefined
+  }
+  private memory = new PageMemory(this, this.traffic)
+  async freeMemory(id: string): Promise<FreedMemory | undefined> {
+    const t = this.tabs.get(id)
+    return t && this.memory.free(t)
+  }
+  async renewPage(id: string): Promise<void> {
+    const t = this.tabs.get(id)
+    if (!t || t.asleep) return
+    // (its page closed would lose that work)
+    if (KEEPS_AWAKE.some((o) => t.dbg.has(o))) throw new Error('Во вкладке идёт запись, сценарий, работа ИИ или включён режим устройства')
+    this.renew(t)
   }
   async selectionText(id: string): Promise<string> {
     const t = this.tabs.get(id)

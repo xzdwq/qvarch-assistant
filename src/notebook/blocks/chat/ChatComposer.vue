@@ -14,6 +14,7 @@ import { useDraft } from '@renderer/lib/drafts'
 import Popover from '@renderer/components/Popover.vue'
 import { useNarrow } from '@renderer/lib/useNarrow'
 import ChatComposerTools from './ChatComposerTools.vue'
+import ChatSendButton from './ChatSendButton.vue'
 import { useChatPort } from './chatPort'
 import { draftIcon, draftName, draftPicture, useChatDrafts, type ChatDraft } from './useChatDrafts'
 import { useMentionInput } from './useMentionInput'
@@ -177,10 +178,15 @@ const voice = useVoiceRecord((blob, sec) =>
   }),
 )
 useEscLayer(voice.recording, voice.cancel)
+/** An agent at work here: the send button is its orb. */
+const working = computed(() => chat.workingIn(props.room))
 const canVoice = computed(() => !chat.isHeld(props.room) && chatOnline.value)
 const empty = computed(() => !text.value.trim() && !drafts.value.length)
 /** Nothing typed but mentions (`@Имя`): a voice message may go — with them. */
 const onlyMentions = computed(() => !drafts.value.length && !members.value.reduce((t, m) => t.split(`@${m.name}`).join(''), text.value).trim())
+/** What the round button does now: nothing to send — a voice message. */
+const act = computed(() => (onlyMentions.value && canVoice.value ? 'voice' : 'send'))
+const press = (): void => void (act.value === 'voice' ? voice.start() : submit())
 // (an answer picked: the input is where one writes it)
 watch(reply, (r) => r && void nextTick(() => input.value?.focus()))
 
@@ -276,16 +282,7 @@ const placeholder = computed(() => (harnessOn.value ? 'Цель работы · 
         @keyup="mention.track"
       ></textarea>
       <button v-if="voice.recording.value" class="tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-36 tw:h-36 tw:p-0 tw:border-0 tw:rounded-full tw:bg-accent tw:text-on-accent-btn tw:hover:brightness-110" title="Отправить голосовое" @click="voice.finish"><Icon name="send" :size="15" /></button>
-      <button
-        v-else-if="onlyMentions && canVoice"
-        class="tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-36 tw:h-36 tw:p-0 tw:border-0 tw:rounded-full tw:bg-transparent tw:text-muted tw:hover:bg-hover tw:hover:text-text"
-        title="Записать голосовое"
-        :disabled="sending"
-        @click="voice.start"
-      >
-        <Icon name="mic" :size="16" />
-      </button>
-      <button v-else class="tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-36 tw:h-36 tw:p-0 tw:border-0 tw:rounded-full tw:bg-accent tw:text-on-accent-btn tw:hover:enabled:brightness-110 tw:disabled:opacity-50" :title="sending ? 'Отправляется…' : 'Отправить'" :disabled="sending || empty" @click="submit"><Icon name="send" :size="15" /></button>
+      <ChatSendButton v-else :act="act" :working="working" :sending="sending" :disabled="sending || (act === 'send' && empty)" @press="press" />
     </div>
   </div>
 </template>

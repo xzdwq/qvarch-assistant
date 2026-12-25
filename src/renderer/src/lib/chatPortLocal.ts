@@ -3,6 +3,7 @@ import type { PlaceFound, PlacedDoc } from '@shared/docBundle'
 import type { ChatPort } from '@nb/blocks/chat/chatPort'
 import { openNoteAt } from '@nb/workspace/noteGoto'
 import { files, loadTree } from '@nb/workspace/vaultTreeStore'
+import { liveWorkIn, turnOfMessage, workOfTurn, workShownIn } from './agent/workFeed'
 import { stopAgentIn, workingIn } from './agentTurns'
 import { chatMe, chatOnline, chatPrefs, discardMessage, isComplete, isHeld, loadOlder, messagesOf, pendingOf, retryMessage, roomOf, sendMessage, showRoom, tellTyping, toggleReaction, typingIn } from './chat'
 import { notesToNotebook, sendFile, sendNotes, sendVoice } from './chatFiles'
@@ -55,6 +56,7 @@ export const chatPortLocal: ChatPort = {
     if (r.main) await openNote(r.main)
     return PLACED_SAID[r.found ?? 'made'](r)
   },
+  work: { shownIn: workShownIn, liveIn: liveWorkIn, turnOf: turnOfMessage, itemsOf: workOfTurn },
   harness: {
     runOf: harnessRunOf,
     busy: isBusy,

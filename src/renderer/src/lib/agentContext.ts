@@ -6,6 +6,7 @@ import { notesInFolder, type ChatBound } from '@shared/agent/chatDocTabs'
 import type { ChatDocsSaid, PackMessage } from '@shared/agent/contextPack'
 import { openNotePath, snapshotNow } from './agent/appContextSources'
 import { placesOf, places } from './agent/places'
+import { thinkIn } from './agent/workFeed'
 import { boundOf } from './agent/roomDocs'
 import { markRoomSection } from './agent/roomSections'
 import { turnPlaces } from '@shared/agent/places'
@@ -167,6 +168,7 @@ export async function turnRequestFor(o: { turn: string; room: ChatRoom; message:
     messages,
     question: asked,
     surface,
+    think: thinkIn(o.room.id, o.profile.think),
     ...(scope.app ? { app: snapshotNow() } : {}),
     // (the chat's folders of the computer and the pinned ones the message names: read by the owner's calls only — main checks it again)
     ...(o.caller === 'owner' ? placesField(turnPlaces(placesOf(o.room.id), places.value, o.message.text)) : {}),

@@ -25,6 +25,8 @@ export interface ToolResult {
 /** What a model said in one step: its words and the tools it calls (none — it is done). */
 export interface ModelStep {
   text: string
+  /** Its reasoning before them (none — it did not reason, or its provider does not say). */
+  thought?: string
   calls: ToolCall[]
   /** It stopped by itself before answering (refused, cut off): the turn ends with this said. */
   stopped?: string
@@ -63,6 +65,7 @@ const short = (s: string) => (s.length > SHORT ? `${s.slice(0, SHORT)}…` : s)
 /** A step of the model as the turn's trajectory takes it: its words, how many tools it called, how long it thought. */
 export interface ModelTrace {
   text: string
+  thought?: string
   calls: number
   ms: number
 }
@@ -103,7 +106,7 @@ export async function runAgentLoop(o: {
       if (o.signal.aborted) return { text: said, trace, note: STOPPED }
       throw e
     }
-    o.onModel?.({ text: step.text.trim(), calls: step.calls.length, ms: Date.now() - t0 })
+    o.onModel?.({ text: step.text.trim(), ...(step.thought ? { thought: step.thought } : {}), calls: step.calls.length, ms: Date.now() - t0 })
     if (step.text.trim()) said = step.text.trim()
     if (step.stopped) return { text: said, trace, note: step.stopped }
     if (!step.calls.length) return { text: said, trace }

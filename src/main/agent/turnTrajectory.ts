@@ -1,7 +1,7 @@
 import type { ModelTrace } from '../../shared/agent/agentLoop'
 import type { Pack } from '../../shared/agent/contextPack'
 import { placeName } from '../../shared/agent/places'
-import type { TrajStep } from '../../shared/agent/trajectory'
+import { modelText, type TrajStep } from '../../shared/agent/trajectory'
 import type { McpTool } from '../mcp'
 import type { RemoteTool } from './sessions/harnessSession'
 
@@ -36,7 +36,7 @@ export class TurnTrajectory {
   }
   /** A step of the model ended: it took `ms`, said `text`, asked for `calls` tools. */
   model(m: ModelTrace): void {
-    this.steps.push({ kind: 'model', at: this.since() - m.ms, ms: m.ms, text: m.text || (m.calls ? `(только вызов инструментов: ${m.calls})` : '(без слов)') })
+    this.steps.push({ kind: 'model', at: this.since() - m.ms, ms: m.ms, text: modelText(m.text, m.calls), ...(m.thought ? { thought: m.thought } : {}) })
   }
   /** The turn's tools, each call timed. */
   timed(tools: McpTool[]): McpTool[] {

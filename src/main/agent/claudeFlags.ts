@@ -6,7 +6,7 @@ import { commandOf, viaShell, type ClaudeBin } from './claudePath'
  * The options of Claude Code a turn is run with when this one takes them (an older one lacks some — run without
  * them, never failing on «unknown option»): read once from its `--help`, again when its file changes (an update).
  */
-export const CLAUDE_FLAGS = ['--tools', '--exclude-dynamic-system-prompt-sections'] as const
+export const CLAUDE_FLAGS = ['--tools', '--exclude-dynamic-system-prompt-sections', '--settings'] as const
 export type ClaudeFlag = (typeof CLAUDE_FLAGS)[number]
 
 const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&')

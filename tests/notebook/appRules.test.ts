@@ -22,7 +22,7 @@ describe('the app\'s rules', () => {
     expect(usersOf(/qa\.onServer\(/)).toEqual(['renderer/src/lib/serverEvents.ts'])
   })
   it('the chat parts the island shows too reach the chats only through their port (never the main window’s state)', () => {
-    const parts = ['ChatThread.vue', 'ChatComposer.vue', 'ChatMessageItem.vue', 'AttachView.vue', 'AttachFileView.vue', 'AttachVoiceView.vue', 'AttachShotView.vue', 'AttachTraceView.vue', 'ReactionPicker.vue', 'ChatAttachMenu.vue', 'useChatDrafts.ts', 'useVoiceRecord.ts', 'useMentionInput.ts']
+    const parts = ['ChatThread.vue', 'ChatComposer.vue', 'ChatMessageItem.vue', 'AttachView.vue', 'AttachFileView.vue', 'AttachVoiceView.vue', 'AttachShotView.vue', 'ChatMessageWork.vue', 'ChatWorkItems.vue', 'ReactionPicker.vue', 'ChatAttachMenu.vue', 'useChatDrafts.ts', 'useVoiceRecord.ts', 'useMentionInput.ts']
     const mainOnly = /from '@renderer\/lib\/(chat|chatFiles|chatActions|agentTurns|agents|mentions|notebook)'|from '@nb\/workspace\/(?!vaultTreeStore')/
     const offenders = parts.filter((p) => mainOnly.test(readFileSync(join(ROOT, 'notebook/blocks/chat', p), 'utf8')))
     expect(offenders).toEqual([])

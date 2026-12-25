@@ -11,7 +11,7 @@ const EVERY_MS = 2000
  * open (nothing asked otherwise); none — no page there (the start page, asleep).
  */
 export function useTabStats() {
-  const stats = ref<TabStats>()
+  const stats = ref<TabStats & { id: string }>()
   const now = ref(Date.now())
   let timer: ReturnType<typeof setInterval> | undefined
   const curTab = () => bLayout.panes[bLayout.cur]?.active
@@ -22,7 +22,7 @@ export function useTabStats() {
     if (!id || !t || !/^https?:/i.test(t.url)) return void (stats.value = undefined)
     const got = await window.qa.browser('tabStats', id).catch(() => undefined)
     // (another tab shown meanwhile: its own answer comes next)
-    if (curTab() === id) stats.value = got
+    if (curTab() === id) stats.value = got && { ...got, id }
   }
   watch(
     () => [isShown('browser'), curTab()] as const,
@@ -36,5 +36,5 @@ export function useTabStats() {
     { immediate: true },
   )
   onBeforeUnmount(() => clearInterval(timer))
-  return { stats, now }
+  return { stats, now, ask }
 }

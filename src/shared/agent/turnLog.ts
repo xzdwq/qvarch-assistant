@@ -46,6 +46,7 @@ export function turnLogOf(x: unknown): TurnLog | undefined {
         ...(typeof t.tool === 'string' ? { tool: t.tool } : {}),
         ...(typeof t.result === 'string' ? { result: capped(t.result) } : {}),
         ...(t.failed ? { failed: true } : {}),
+        ...(typeof t.thought === 'string' ? { thought: capped(t.thought) } : {}),
       },
     ]
   })
@@ -76,7 +77,7 @@ export function stepParts(step: TrajStep, full: TrajStep | undefined, log: TurnL
   const s = full ?? step
   const own = step.kind === 'system' ? log?.system : step.kind === 'context' ? log?.prompt : undefined
   const text = own || s.text
-  const parts: StepPart[] = [{ flow: TRAJ_TEXT_FLOW[step.kind], what: TEXT_WHAT[step.kind], text }]
+  const parts: StepPart[] = [...(s.thought ? [{ flow: 'fromAi' as const, what: 'рассуждения', text: s.thought }] : []), { flow: TRAJ_TEXT_FLOW[step.kind], what: TEXT_WHAT[step.kind], text }]
   if (step.kind === 'tool' && s.result !== undefined) parts.push({ flow: 'toAi', what: s.failed ? 'ошибка инструмента' : 'ответ инструмента', text: s.result })
   return { parts, whole: !!full || !!own }
 }

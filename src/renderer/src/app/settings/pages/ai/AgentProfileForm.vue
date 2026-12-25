@@ -2,15 +2,17 @@
 /**
  * One AI agent's settings: its name in the chats, the provider and model it runs on, its key (kept encrypted, never
  * shown back), what it is told, the folders it searches, a project it may read (Claude Code), where it makes its work,
- * the environment variables of a provider run as a program here.
+ * the environment variables of a provider run as a program here, whether its model reasons (AgentThinkField).
  * «Проверить» — the models the provider offers (the connection and the key checked).
  */
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { AGENT_PROVIDER_IDS, AGENT_PROVIDERS } from '@shared/agent/providers'
 import { ENV_MAX, INSTRUCTIONS_MAX, type AgentProfile, type AgentProfileView } from '@shared/agent/profiles'
 import { remoteError } from '@shared/remoteError'
 import SuggestInput from '../../../../components/SuggestInput.vue'
 import { saveAgent } from '../../../../lib/agents'
+import AgentThinkField from './AgentThinkField.vue'
+import type { ThinkChoice } from '@shared/agent/thinkJson'
 
 const props = defineProps<{ profile: AgentProfileView }>()
 const emit = defineEmits<{ done: [] }>()
@@ -26,9 +28,22 @@ const provider = computed(() => AGENT_PROVIDERS[form.provider])
 const harness = computed(() => provider.value.protocol === 'harness')
 const field ='tw:flex tw:flex-col tw:gap-4 tw:text-[12px] tw:text-muted'
 
+/** The reasoning setting as its field takes it. */
+const think = computed<ThinkChoice>({
+  get: () => ({ think: form.think, thinkOn: form.thinkOn, thinkOff: form.thinkOff }),
+  set: (c) => Object.assign(form, { think: c.think, thinkOn: c.thinkOn, thinkOff: c.thinkOff }),
+})
+const thinkBad = ref(false)
+// (a JSON written for one provider means nothing to another)
+watch(
+  () => form.provider,
+  () => Object.assign(form, { thinkOn: undefined, thinkOff: undefined }),
+)
+
 /** Saved; the key — only when typed (empty — the kept one stays). */
 async function save(): Promise<boolean> {
-  error.value = ''
+  error.value = thinkBad.value ? 'Исправьте JSON рассуждений' : ''
+  if (thinkBad.value) return false
   try {
     await saveAgent({ ...form, folders: folders.value.split(',').map((f) => f.trim()).filter(Boolean) }, key.value.trim() || undefined)
     key.value = ''
@@ -91,6 +106,7 @@ async function saveAndClose(): Promise<void> {
       Переменные окружения (по строке «ИМЯ=значение»)
       <textarea v-model="form.env" rows="3" :maxlength="ENV_MAX" spellcheck="false" class="tw:font-data" placeholder="ANTHROPIC_BASE_URL=http://localhost:8080" />
     </label>
+    <AgentThinkField v-model="think" v-model:bad="thinkBad" :provider="form.provider" />
     <label :class="field">
       Указания (роль, манера, что важно)
       <textarea v-model="form.instructions" rows="4" :maxlength="INSTRUCTIONS_MAX" placeholder="Например: ты аналитик, отвечай со ссылками на требования" />

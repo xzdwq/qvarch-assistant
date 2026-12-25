@@ -338,8 +338,8 @@ export class BrowserCore implements TabEventsHost {
     }
     this.close(id)
   }
-  /** A tab asleep made again: its page loads at the address it had (zoomed as its site — when it is there). */
-  wake(t: Tab): void {
+  /** A tab asleep made again: its page loads at the address it had (zoomed as its site — when it is there), or with the `history` given back. */
+  wake(t: Tab, history?: Electron.RestoreOptions): void {
     if (!t.asleep) return
     t.view = this.makeView()
     // (an extension's page in the background never slowed down — its new view too)
@@ -367,7 +367,8 @@ export class BrowserCore implements TabEventsHost {
     t.t.zoom = this.store.siteZoom(t.t.url)
     const ua = this.store.settings.ua
     if (ua) t.view.webContents.setUserAgent(ua)
-    void t.view.webContents.loadURL(t.t.url).catch(() => undefined)
+    const wc = t.view.webContents
+    void (history ? wc.navigationHistory.restore(history) : wc.loadURL(t.t.url)).catch(() => undefined)
     this.changed()
   }
   /**
@@ -377,19 +378,7 @@ export class BrowserCore implements TabEventsHost {
    * stays signed in), and made anew, as a tab waking up.
    */
   private async restartPage(t: Tab): Promise<void> {
-    if (!t.asleep) {
-      this.devTools.close(t)
-      this.cancelLogins(t.t.id)
-      // (asleep first: its page closing is ours, not the page's own)
-      t.asleep = true
-      try {
-        this.win?.contentView.removeChildView(t.view)
-        t.view.webContents.close()
-      } catch {
-        // gone already
-      }
-      this.pages.forget(t.t.id)
-    }
+    if (!t.asleep) this.closePage(t)
     t.t.error = undefined
     // (loading while the caches go: not put to sleep; opened meanwhile — it wakes as usual, this wake then does nothing)
     t.t.loading = true
@@ -397,6 +386,29 @@ export class BrowserCore implements TabEventsHost {
     await clearSiteCaches(this.ses, t.t.url)
     if (!this.tabs.has(t.t.id)) return
     this.wake(t)
+    this.pages.relayout()
+  }
+  /** A tab's page (its process with it) closed, the tab staying: made again by `wake`. */
+  private closePage(t: Tab): void {
+    this.devTools.close(t)
+    this.cancelLogins(t.t.id)
+    // (asleep first: its page closing is ours, not the page's own)
+    t.asleep = true
+    try {
+      this.win?.contentView.removeChildView(t.view)
+      t.view.webContents.close()
+    } catch {
+      // gone already
+    }
+    this.pages.forget(t.t.id)
+  }
+  /** A heavy page given a new process: the same address, the tab's history kept (the site's caches too). */
+  protected renew(t: Tab): void {
+    const h = t.view.webContents.navigationHistory
+    const history = { entries: h.getAllEntries(), index: h.getActiveIndex() }
+    this.closePage(t)
+    this.wake(t, history.entries.length ? history : undefined)
+    t.t.loading = true
     this.pages.relayout()
   }
   /** A tab opened by the app itself (a recording, a link, a trace): made the shown one of its pane. */

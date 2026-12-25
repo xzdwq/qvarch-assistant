@@ -14,6 +14,8 @@ import ChatHarnessPanel from './ChatHarnessPanel.vue'
 import ChatApprovalCard from './ChatApprovalCard.vue'
 import ChatAgentStatus from './ChatAgentStatus.vue'
 import ChatSendFailed from './ChatSendFailed.vue'
+import ChatWorkItems from './ChatWorkItems.vue'
+import { itemsShown } from '@shared/agent/workFeed'
 
 /**
  * `readonly` — the messages only (one who may read, not write: a reader of a shared note); `also` — the branches
@@ -36,6 +38,16 @@ const pending = computed(() => chat.pendingOf(props.room))
 const typing = computed(() => chat.typingIn(props.room))
 /** One's own agent working here (it may be stopped). */
 const working = computed(() => chat.workingIn(props.room))
+/** Its work as it goes, what the chat shows of it (a turn with nothing to show yet — none). */
+const liveWork = computed(() => {
+  const work = chat.work
+  if (!work) return []
+  const shown = work.shownIn(props.room)
+  return work
+    .liveIn(props.room)
+    .map((w) => ({ turn: w.turn, items: itemsShown(w.items, shown) }))
+    .filter((w) => w.items.length)
+})
 const complete = computed(() => chat.isComplete(props.room))
 const me = chat.me
 const online = chat.online
@@ -84,7 +96,7 @@ const keyAt = (i: number) => {
   return m && messageKey(m)
 }
 watch(
-  [() => keyAt(-1), () => pending.value.length, typing],
+  [() => keyAt(-1), () => pending.value.length, typing, liveWork],
   () => {
     const stick = atBottom()
     void nextTick(() => stick && toBottom())
@@ -165,6 +177,10 @@ async function showMessage(room: string, seq: number): Promise<void> {
         </span>
       </div>
       </template>
+      <!-- one's agents at work: their steps as they go (then folded under the answer) -->
+      <div v-for="w in liveWork" :key="w.turn" class="tw:mt-8 tw:py-6 tw:px-8 tw:min-w-0 tw:rounded-[8px] tw:border-l-2 tw:border-l-accent/45 tw:bg-bg/50">
+        <ChatWorkItems :items="w.items" live />
+      </div>
     </div>
     <ChatAgentStatus :working="working" :typing="typing" @stop="chat.stopAgent(room)" />
     <ChatApprovalCard v-if="!readonly" :room="room" />

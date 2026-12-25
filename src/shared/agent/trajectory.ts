@@ -22,7 +22,16 @@ export interface TrajStep {
   result?: string
   /** A tool failed. */
   failed?: boolean
+  /** The model's reasoning in this step: in the owner's own record only, never in the shared journal (`trajStep` drops it). */
+  thought?: string
 }
+
+/** What a model's step says when the model said nothing. */
+const NO_WORDS = '(без слов)'
+const ONLY_CALLS = '(только вызов инструментов'
+export const modelText = (text: string, calls: number): string => text || (calls ? `${ONLY_CALLS}: ${calls})` : NO_WORDS)
+/** The model's own words of a step ('' — it said none). */
+export const saidWords = (s: Pick<TrajStep, 'text'>): string => (s.text === NO_WORDS || s.text.startsWith(ONLY_CALLS) ? '' : s.text)
 
 /** A turn keeps this many steps (a long one — its first ones and its end). */
 export const TRAJ_STEPS_MAX = 40

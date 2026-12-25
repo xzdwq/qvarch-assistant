@@ -1,7 +1,7 @@
 <script setup lang="ts">
 const version = __APP_VERSION__
 import { computed } from 'vue'
-import { agoShort, memoryShort } from '@shared/browser/tabStats'
+import { agoShort } from '@shared/browser/tabStats'
 import { clockText } from '@shared/timeText'
 import { useDay } from '../lib/useDay'
 import { todayKey } from '../lib/today'
@@ -15,6 +15,7 @@ import { useTabStats } from '../lib/useTabStats'
 import { aiPulseNow } from '../lib/agent/aiPulse'
 import { agentPanelIfAny } from '../app/agent/agentPanelContext'
 import Icon from './Icon.vue'
+import TabMemory from './TabMemory.vue'
 
 /**
  * The window's bottom line (a terminal's status bar): the call, the terminal (always: its light, a click — its bottom
@@ -28,7 +29,7 @@ const terms = useTermSessions()
 /** The server's version, by the app's (the last known; none — never connected). */
 const transport = useTransport()
 const { live, now } = useDay(todayKey)
-const { stats: tab, now: tabNow } = useTabStats()
+const { stats: tab, now: tabNow, ask: askTab } = useTabStats()
 const clock = computed(() => clockText(now.value, { seconds: true }))
 const panel = agentPanelIfAny()
 /** The AI's light: every chat's (the panel there), else the notes' (a harness run in a note). */
@@ -72,7 +73,7 @@ const date = computed(() => new Date(now.value).toLocaleDateString('ru-RU', { da
     </button>
     <template v-if="tab">
       <span class="sep tw:flex-none tw:w-1 tw:h-12 tw:bg-border-2"></span>
-      <span class="it n tw:inline-flex tw:items-center tw:gap-6 tw:flex-none tw:tabular-nums" title="Память процесса страницы активной вкладки">ПАМЯТЬ <b class="tw:text-text tw:font-semibold">{{ memoryShort(tab.memoryKb) }}</b></span>
+      <TabMemory :id="tab.id" :kb="tab.memoryKb" @changed="askTab" />
       <span class="it n tw:inline-flex tw:items-center tw:gap-6 tw:flex-none tw:tabular-nums" title="Запросов с открытия страницы">ЗАПРОСЫ <b class="tw:text-text tw:font-semibold">{{ tab.requests }}</b></span>
       <span class="it n tw:inline-flex tw:items-center tw:gap-6 tw:flex-none tw:tabular-nums tw:[&&]:@max-[760px]:hidden" title="Сколько прошло с последнего XHR / fetch">HTTP <b class="tw:text-text tw:font-semibold">{{ agoShort(tab.lastHttp, tabNow) }}</b></span>
       <span class="it n tw:inline-flex tw:items-center tw:gap-6 tw:flex-none tw:tabular-nums tw:[&&]:@max-[760px]:hidden" title="Сколько прошло с последнего подключения WebSocket (сообщения внутри соединения не видны)">WS <b class="tw:text-text tw:font-semibold">{{ agoShort(tab.lastWs, tabNow) }}</b></span>

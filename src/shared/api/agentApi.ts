@@ -3,6 +3,7 @@ import type { TurnAnswer, TurnRequest } from '../agent/turn'
 import type { TurnLog } from '../agent/turnLog'
 import type { OpenTurn } from '../agent/openTurn'
 import type { AgentStepNote } from '../agent/steer'
+import type { AgentWorkNote } from '../agent/workFeed'
 import type { HarnessSettings } from '../agent/harness/constants'
 import type { HarnessRun } from '../agent/harness/model'
 import type { HarnessGuide } from '../agent/harness/guides'
@@ -29,6 +30,8 @@ export interface QaAgentApi {
   agentSteer(turn: string, name: string, text: string): Promise<boolean>
   /** What an agent's turn is doing now (calls a tool, thinks, waits for a yes). */
   onAgentStep(cb: (s: AgentStepNote) => void): () => void
+  /** An agent's work as it goes: its reasoning, its words between the tools, each tool (as it begins, as it ends). */
+  onAgentWork(cb: (n: AgentWorkNote) => void): () => void
   /** The turns the last run's closing cut (once: the next call — none). */
   agentLeftOver(): Promise<OpenTurn[]>
   /** The harness: its settings (a new chat's), each room's own (set in its chat), each room's last run (kept after every step). */

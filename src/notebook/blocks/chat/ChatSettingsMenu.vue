@@ -2,7 +2,8 @@
 /**
  * A chat's settings, one button: its notifications (its own way — on / off; as all chats until set) and whether the
  * room's others may call one's own AI here (off by default: one's AI answers oneself only), whether one's AI does
- * risky steps here unasked (on by default). A local chat has no others.
+ * risky steps here unasked (on by default), what is shown of its work and whether it reasons (ChatWorkPrefs). A local
+ * chat has no others.
  */
 import { computed, ref } from 'vue'
 import { notifiesIn } from '@shared/transport/constants'
@@ -14,6 +15,7 @@ import { setMyAgentsOpen } from '@renderer/lib/agents'
 import { chatMe, chatPrefs } from '@renderer/lib/chat'
 import { setChatNotify } from '@renderer/lib/chatActions'
 import { autoApproveIn, setAutoApprove } from '@renderer/lib/agent/approvals'
+import ChatWorkPrefs from './ChatWorkPrefs.vue'
 
 const props = defineProps<{ room: ChatRoom; live: boolean; local: boolean }>()
 const btn = ref<HTMLElement>()
@@ -74,6 +76,7 @@ async function act(fn: () => Promise<unknown>, box: EventTarget | null, now: () 
       <span class="tw:flex-1 tw:min-w-0 tw:truncate">Авторазрешение действий ИИ</span>
       <input type="checkbox" :checked="autoApprove" @change="setAutoApprove(room.id, !autoApprove)" />
     </label>
+    <ChatWorkPrefs v-if="mine.length" :room="room.id" />
     <span v-if="error" class="tw:text-down-fg">{{ error }}</span>
   </Popover>
 </template>

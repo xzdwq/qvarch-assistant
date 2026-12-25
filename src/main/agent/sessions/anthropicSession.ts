@@ -1,5 +1,7 @@
 import type Anthropic from '@anthropic-ai/sdk'
 import type { ModelSession, ModelStep, ToolResult, ToolSpec } from '../../../shared/agent/agentLoop'
+import type { ThinkSend } from '../../../shared/agent/thinkJson'
+import { joinThoughts, THINK_NOT_TAKEN, thinkRefused } from '../../../shared/agent/thought'
 
 /** A conversation with Claude over the Messages API (the official SDK): its history kept as the API takes it. */
 const anthropicTools = (tools: ToolSpec[]): Anthropic.Tool[] => tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.schema as Anthropic.Tool.InputSchema }))
@@ -29,10 +31,15 @@ export class AnthropicSession implements ModelSession {
   private tools: Anthropic.Tool[]
   /** The first step's tools: the later steps' lists begin with them (the loaded ones come after). */
   private firstTools?: readonly string[]
+  /** What its requests say of reasoning (none — as the model does). */
+  private think?: ThinkSend
+  /** Why its reasoning is not as asked (said under the answer). */
+  thinkNote?: string
 
   constructor(
-    private readonly o: { key: string; baseUrl?: string; model: string; system: string; prompt: string; tools: ToolSpec[] },
+    private readonly o: { key: string; baseUrl?: string; model: string; system: string; prompt: string; tools: ToolSpec[]; think?: ThinkSend },
   ) {
+    this.think = o.think
     this.messages = [{ role: 'user', content: o.prompt }]
     this.tools = anthropicTools(o.tools)
   }
@@ -60,10 +67,33 @@ export class AnthropicSession implements ModelSession {
     }
   }
 
+  /**
+   * One request. The ready reasoning setting refused (a model that always reasons, or never does) — asked again
+   * without it; the person's own JSON refused — the error as it is. Only the first request tells: later ones may be
+   * refused for the reasoning in the history, not for the setting.
+   */
+  private async send(client: Anthropic, signal: AbortSignal): Promise<Anthropic.Message> {
+    // (max_tokens may be the person's: a reasoning budget must fit in it)
+    const body = () => ({ max_tokens: 16000, ...this.think?.json, model: this.o.model, ...this.request() }) as Anthropic.MessageCreateParamsNonStreaming
+    try {
+      return await client.messages.create(body(), { signal })
+    } catch (e) {
+      const { status, message } = e as { status?: number; message?: string }
+      if (!this.think || this.think.own || this.messages.length > 1 || !thinkRefused(status ?? 0, message ?? '')) throw e
+      this.think = undefined
+      this.thinkNote = THINK_NOT_TAKEN
+      return client.messages.create(body(), { signal })
+    }
+  }
+
   async step(signal: AbortSignal): Promise<ModelStep> {
     const client = (this.client ??= await makeClient(this.o.key, this.o.baseUrl))
+    let reasoned = ''
     for (;;) {
-      const r = await client.messages.create({ model: this.o.model, max_tokens: 16000, ...this.request() }, { signal })
+      const r = await this.send(client, signal)
+      // (hidden by the model's default — the blocks come empty)
+      reasoned = joinThoughts(reasoned, ...r.content.map((b) => (b.type === 'thinking' ? b.thinking : '')))
+      const thought = reasoned ? { thought: reasoned } : {}
       const text = r.content
         .filter((b): b is Anthropic.TextBlock => b.type === 'text')
         .map((b) => b.text)
@@ -73,12 +103,12 @@ export class AnthropicSession implements ModelSession {
         this.messages.push({ role: 'assistant', content: r.content })
         continue
       }
-      if (r.stop_reason === 'refusal') return { text, calls: [], stopped: 'Модель отказалась отвечать' }
+      if (r.stop_reason === 'refusal') return { text, ...thought, calls: [], stopped: 'Модель отказалась отвечать' }
       const uses = r.content.filter((b): b is Anthropic.ToolUseBlock => b.type === 'tool_use')
       // (a tool's arguments cut off by the size limit are never run)
-      if (r.stop_reason === 'max_tokens') return { text, calls: [], stopped: uses.length ? 'Ответ модели оборван (лимит длины)' : 'Ответ обрезан по длине' }
+      if (r.stop_reason === 'max_tokens') return { text, ...thought, calls: [], stopped: uses.length ? 'Ответ модели оборван (лимит длины)' : 'Ответ обрезан по длине' }
       this.messages.push({ role: 'assistant', content: r.content })
-      return { text, calls: uses.map((u) => ({ id: u.id, name: u.name, input: (u.input ?? {}) as Record<string, unknown> })) }
+      return { text, ...thought, calls: uses.map((u) => ({ id: u.id, name: u.name, input: (u.input ?? {}) as Record<string, unknown> })) }
     }
   }
 

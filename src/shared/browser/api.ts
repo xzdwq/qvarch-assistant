@@ -1,4 +1,5 @@
 import type { TabStats } from './tabStats'
+import type { FreedMemory } from './pageMemory'
 import type { ApiEndpoint } from '../apiMap'
 import type { CheckProblem, CheckSettings, CheckState } from '../check'
 import type { ExtensionEvents } from '../extensions/api'
@@ -108,6 +109,10 @@ export interface BrowserApi {
   selectionText(id: string): Promise<string>
   /** A tab's page at a glance: its memory, its requests (none — asleep or gone). */
   tabStats(id: string): Promise<TabStats | undefined>
+  /** What a tab's page no longer needs freed, the page left as it is (none — asleep or gone). */
+  freeMemory(id: string): Promise<FreedMemory | undefined>
+  /** A tab's page started anew in a process of its own, its history kept. */
+  renewPage(id: string): Promise<void>
   go(id: string, url: string): void
   nav(id: string, action: NavAction): void
   zoom(id: string, percent: number): void
@@ -204,4 +209,4 @@ export interface BrowserApi {
   /** An element of the log (its CSS path) shown on the page (`scroll` — brought into view); no path — the mark taken off. */
   inspectShow(id: string, selector?: string, scroll?: boolean): Promise<boolean>
 }
-export const BROWSER_METHODS: Array<keyof BrowserApi> = ['pwRecStart', 'pwRecStop', 'pwRecState', 'list', 'takeSession', 'saveSession', 'create', 'close', 'closedTabs', 'takeClosed', 'find', 'findStop', 'selectionText', 'tabStats', 'go', 'nav', 'zoom', 'focusPage', 'mute', 'trust', 'loginReply', 'bookmarks', 'setBookmarks', 'suggest', 'typed', 'clearHistory', 'visits', 'visitsDelete', 'settings', 'setSettings', 'defaultUa', 'switchesAtStart', 'device', 'folderMenuPrepare', 'folderMenu', 'choose', 'addressMenu', 'recState', 'rec', 'recClear', 'recList', 'recFull', 'reveal', 'resetSite', 'passwords', 'pwAnswer', 'pwReveal', 'pwCopy', 'pwDelete', 'pwFill', 'importSources', 'importBookmarks', 'importPasswords', 'neverList', 'neverRemove', 'certInfo', 'ruler', 'swaggerFind', 'savePage', 'viewSource', 'apiMapHosts', 'apiMapList', 'apiMapAuth', 'apiMapClear', 'checkState', 'checkList', 'checkSet', 'checkClear', 'checkMute', 'checkNote', 'checkShow', 'checkShot', 'inspect', 'inspectView', 'inspectClear', 'inspectRequest', 'inspectPassport', 'inspectReport', 'inspectShow']
+export const BROWSER_METHODS: Array<keyof BrowserApi> = ['pwRecStart', 'pwRecStop', 'pwRecState', 'list', 'takeSession', 'saveSession', 'create', 'close', 'closedTabs', 'takeClosed', 'find', 'findStop', 'selectionText', 'tabStats', 'freeMemory', 'renewPage', 'go', 'nav', 'zoom', 'focusPage', 'mute', 'trust', 'loginReply', 'bookmarks', 'setBookmarks', 'suggest', 'typed', 'clearHistory', 'visits', 'visitsDelete', 'settings', 'setSettings', 'defaultUa', 'switchesAtStart', 'device', 'folderMenuPrepare', 'folderMenu', 'choose', 'addressMenu', 'recState', 'rec', 'recClear', 'recList', 'recFull', 'reveal', 'resetSite', 'passwords', 'pwAnswer', 'pwReveal', 'pwCopy', 'pwDelete', 'pwFill', 'importSources', 'importBookmarks', 'importPasswords', 'neverList', 'neverRemove', 'certInfo', 'ruler', 'swaggerFind', 'savePage', 'viewSource', 'apiMapHosts', 'apiMapList', 'apiMapAuth', 'apiMapClear', 'checkState', 'checkList', 'checkSet', 'checkClear', 'checkMute', 'checkNote', 'checkShow', 'checkShot', 'inspect', 'inspectView', 'inspectClear', 'inspectRequest', 'inspectPassport', 'inspectReport', 'inspectShow']

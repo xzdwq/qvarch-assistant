@@ -8,6 +8,7 @@ import type { TurnHarness } from './harness/report'
 import type { HarnessTold } from './harness/model'
 import type { TurnUsage } from './usage'
 import type { AppContextSnapshot } from './appContext'
+import type { ThinkMode } from './workPrefs'
 
 /**
  * An agent's turn as the window asks main for it (the window knows the chat and the note) and as main answers it
@@ -48,6 +49,8 @@ export interface TurnRequest {
   app?: AppContextSnapshot
   /** Folders of the owner's computer the chat was given (its agent reads there; its owner's call only). */
   places?: string[]
+  /** Whether its model is asked to reason (the chat's, the AI's or the common setting; none — as the model does). */
+  think?: ThinkMode
   /** A fork's work (sent by `chat_fork`): it sends no forks of its own. */
   forked?: boolean
 }

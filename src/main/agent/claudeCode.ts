@@ -7,7 +7,8 @@ import { appEnvVars } from '../app/appEnvironment'
 import { claudeCodeUsage, type TurnUsage } from '../../shared/agent/usage'
 import { CLAUDE_MISSING, commandOf, findClaude, viaShell } from './claudePath'
 import { claudeFlags, type ClaudeFlag } from './claudeFlags'
-import { ClaudeStream, type StreamTool } from '../../shared/agent/claudeStream'
+import { ClaudeStream, type StreamTold, type StreamTool } from '../../shared/agent/claudeStream'
+import type { JsonObject } from '../../shared/agent/providers'
 import { STOPPED } from '../../shared/agent/agentLoop'
 
 /**
@@ -28,7 +29,11 @@ export interface ClaudeTurn {
   env?: Record<string, string>
   /** The app's MCP server for this turn (none — a plain call: no tools at all, a chat's name, a summary). */
   mcp?: { url: string; token: string }
+  /** Settings of this turn over the person's own (its reasoning). */
+  settings?: JsonObject
   signal: AbortSignal
+  /** Its model's steps and its own tools' beginnings, as they come. */
+  told?: StreamTold
   /** Each of its own tools (Read, Grep, Glob) as it ended — timed by `clock`. */
   onTool?: (t: StreamTool) => void
   /** The turn's clock, ms (none — from this call's start). */
@@ -48,7 +53,7 @@ const PROJECT_TOOLS = ['Read', 'Grep', 'Glob']
 export const shellArg = (s: string) => (s === '' ? '""' : /[\s"&|<>^]/.test(s) ? `"${s.replace(/"/g, '\\"')}"` : s)
 
 /** The command line of a turn: the options this Claude Code takes (`flags`) — the others left out. */
-export function claudeArgs(t: Pick<ClaudeTurn, 'project' | 'dirs' | 'model'> & { mcpFile?: string; systemFile: string }, flags: ReadonlySet<ClaudeFlag>): string[] {
+export function claudeArgs(t: Pick<ClaudeTurn, 'project' | 'dirs' | 'model'> & { mcpFile?: string; systemFile: string; settingsFile?: string }, flags: ReadonlySet<ClaudeFlag>): string[] {
   const own = t.project ? PROJECT_TOOLS : []
   return [
     '-p',
@@ -60,6 +65,7 @@ export function claudeArgs(t: Pick<ClaudeTurn, 'project' | 'dirs' | 'model'> & {
     // (no MCP config given: no servers at all — not the person's own ones either)
     '--strict-mcp-config',
     ...(t.mcpFile ? ['--mcp-config', t.mcpFile] : []),
+    ...(t.settingsFile && flags.has('--settings') ? ['--settings', t.settingsFile] : []),
     '--append-system-prompt-file',
     t.systemFile,
     // only these of its own tools are sent to the model (our MCP tools are given besides, whole — no tool search)
@@ -81,7 +87,10 @@ export async function claudeCodeTurn(t: ClaudeTurn): Promise<ClaudeTurnOut> {
   const systemFile = join(dir, 'system.md')
   if (mcpFile && t.mcp) writeFileSync(mcpFile, JSON.stringify({ mcpServers: { qvarch: { type: 'http', url: t.mcp.url, headers: { Authorization: `Bearer ${t.mcp.token}` } } } }))
   writeFileSync(systemFile, t.system)
-  const args = claudeArgs({ project: t.project, dirs: t.dirs, model: t.model, mcpFile, systemFile }, flags)
+  // (a file, not the JSON itself: the shell would break its quotes)
+  const settingsFile = t.settings ? join(dir, 'settings.json') : undefined
+  if (settingsFile) writeFileSync(settingsFile, JSON.stringify(t.settings))
+  const args = claudeArgs({ project: t.project, dirs: t.dirs, model: t.model, mcpFile, systemFile, settingsFile }, flags)
   return new Promise<ClaudeTurnOut>((ok, fail) => {
     // stopped before it started: nothing is run (an 'abort' already gone would never reach the listener)
     if (t.signal.aborted) {
@@ -93,7 +102,7 @@ export async function claudeCodeTurn(t: ClaudeTurn): Promise<ClaudeTurnOut> {
     const rulesEnv: Record<string, string> = t.dirs?.length ? { CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD: '1' } : {}
     const p = spawn(commandOf(bin), shell ? args.map(shellArg) : args, { shell, windowsHide: true, cwd: t.project || dir, env: withEnv(withEnv(withEnv(bin.env, appEnvVars()), rulesEnv), t.env ?? {}) })
     const t0 = Date.now()
-    const stream = new ClaudeStream(t.clock ?? (() => Date.now() - t0))
+    const stream = new ClaudeStream(t.clock ?? (() => Date.now() - t0), t.told)
     const told = (tools: StreamTool[]) => tools.forEach((x) => t.onTool?.(x))
     let tail = ''
     let err = ''

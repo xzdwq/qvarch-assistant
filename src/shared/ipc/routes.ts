@@ -303,6 +303,7 @@ export const QA_ROUTES = {
   agentLeftOver: invoke('qa:agentLeftOver'),
   agentSteer: invoke('qa:agentSteer'),
   onAgentStep: event('qa:agentStep'),
+  onAgentWork: event('qa:agentWork'),
   harnessState: invoke('qa:harnessState'),
   harnessSaveSettings: invoke('qa:harnessSaveSettings'),
   harnessSaveRoomSettings: invoke('qa:harnessSaveRoomSettings'),

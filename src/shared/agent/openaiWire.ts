@@ -1,4 +1,5 @@
 import type { ModelStep, ToolResult, ToolSpec } from './agentLoop'
+import { joinThoughts, splitThink, thoughtFields, thoughtOf } from './thought'
 
 /**
  * Chat Completions (OpenAI, OpenRouter, Ollama, any compatible server) as plain data: the tools as it takes them, a
@@ -28,15 +29,17 @@ export function readOpenAiReply(body: unknown): { step: ModelStep; message: Open
   const choice = (body as { choices?: Array<{ message?: OpenAiMessage; finish_reason?: string }> })?.choices?.[0]
   if (!choice?.message) throw new Error('Пустой ответ модели')
   const m = choice.message
-  const text = typeof m.content === 'string' ? m.content : ''
+  const { text, thought: tagged } = splitThink(typeof m.content === 'string' ? m.content : '')
+  const thought = joinThoughts(thoughtOf(m), tagged)
+  const said = { text, ...(thought ? { thought } : {}) }
   // (a server that gives its calls no ids: the ones made here kept in the history too — the results answer to them)
   const toolCalls = (m.tool_calls ?? []).map((c, i) => ({ ...c, id: c.id || `call_${i}` }))
   const calls = toolCalls.map((c) => ({ id: c.id, name: c.function?.name ?? '', input: args(c.function?.arguments) }))
-  const message: OpenAiMessage = { role: 'assistant', content: m.content ?? null, ...(toolCalls.length ? { tool_calls: toolCalls } : {}) }
+  const message: OpenAiMessage = { role: 'assistant', content: m.content ?? null, ...thoughtFields(m), ...(toolCalls.length ? { tool_calls: toolCalls } : {}) }
   // (a call's arguments cut off by the size limit are never run)
-  if (choice.finish_reason === 'length') return { step: { text, calls: [], stopped: calls.length ? 'Ответ модели оборван (лимит длины)' : 'Ответ обрезан по длине' }, message }
-  if (choice.finish_reason === 'content_filter') return { step: { text, calls: [], stopped: 'Модель отказалась отвечать' }, message }
-  return { step: { text, calls }, message }
+  if (choice.finish_reason === 'length') return { step: { ...said, calls: [], stopped: calls.length ? 'Ответ модели оборван (лимит длины)' : 'Ответ обрезан по длине' }, message }
+  if (choice.finish_reason === 'content_filter') return { step: { ...said, calls: [], stopped: 'Модель отказалась отвечать' }, message }
+  return { step: { ...said, calls }, message }
 }
 export const openAiResults = (results: ToolResult[]): OpenAiMessage[] => results.map((r) => ({ role: 'tool', tool_call_id: r.id, content: r.error ? `Ошибка: ${r.text}` : r.text }))
 

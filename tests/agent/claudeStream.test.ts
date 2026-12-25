@@ -28,7 +28,7 @@ describe('Claude Code stream: its own tools', () => {
     expect(s.feed(`${use('a', 'Read', { file_path: 'C:\\p\\banner.php' })}\n`)).toEqual([])
     tick(40)
     const [t] = s.feed(`${answer('a', '<?php\nsecret=1\n')}\n`)
-    expect(t).toEqual({ name: 'Read', args: '{"file_path":"C:\\\\p\\\\banner.php"}', result: 'готово · строк: 3', at: 0, ms: 40 })
+    expect(t).toEqual({ key: 'a', name: 'Read', args: '{"file_path":"C:\\\\p\\\\banner.php"}', result: 'готово · строк: 3', at: 0, ms: 40 })
     expect(t.result).not.toContain('secret')
   })
   it('lines split between pieces are joined; the result line kept', () => {
@@ -47,7 +47,7 @@ describe('Claude Code stream: its own tools', () => {
     const [bad] = s.feed(`${use('a', 'Read', {})}\n${answer('a', 'File does not exist', true)}\n${use('b', 'Glob', { pattern: '*.php' })}\n`)
     expect(bad).toMatchObject({ failed: true, result: 'File does not exist' })
     tick(10)
-    expect(s.end()).toEqual([{ name: 'Glob', args: '{"pattern":"*.php"}', result: STREAM_NO_RESULT, failed: true, at: 0, ms: 10 }])
+    expect(s.end()).toEqual([{ key: 'b', name: 'Glob', args: '{"pattern":"*.php"}', result: STREAM_NO_RESULT, failed: true, at: 0, ms: 10 }])
   })
   it('not JSON (a warning printed) — skipped', () => {
     const { s } = reader()

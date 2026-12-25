@@ -64,6 +64,9 @@
   --orb-day-filled: #f9a8d4;
   --orb-off-hours: #7dd3fc;
   --orb-working: #86efac;
+  --orb-think: #c4b5fd;
+  --orb-tool: #86efac;
+  --orb-wait: #ffcc80;
   /* the typing combo: its number heats from the text colour to this one */
   --combo-hot: #ef4444;
   --combo-cold: #e2e8f0;
@@ -124,6 +127,9 @@
   --orb-day-filled: #a56e8c;
   --orb-off-hours: #4d86a1;
   --orb-working: #4c8c63;
+  --orb-think: #8378aa;
+  --orb-tool: #4c8c63;
+  --orb-wait: #a5751f;
   --combo-hot: #ae2f2f;
   --combo-cold: var(--text);
   --daystrip-now: #ee3838;

@@ -1,3 +1,6 @@
+import type { ModelTrace } from './agentLoop'
+import { joinThoughts } from './thought'
+
 /**
  * Claude Code's `--output-format stream-json` read as it comes: its own tools (Read, Grep, Glob…) each with what it was
  * called with and how it ended, timed by the reader's clock; and its result line (the answer, its usage). Tools of
@@ -6,6 +9,8 @@
 
 /** A tool of its own, ended: what with, what came of it, when (the reader's clock) and how long. */
 export interface StreamTool {
+  /** Its call. */
+  key: string
   name: string
   args: string
   result: string
@@ -20,12 +25,18 @@ export interface StreamResult {
   [k: string]: unknown
 }
 
+/** What is told as it is read, besides the tools ended: a step of its model, a tool of its own begun. */
+export interface StreamTold {
+  onModel?: (m: ModelTrace) => void
+  onBegun?: (t: Pick<StreamTool, 'key' | 'name' | 'args'>) => void
+}
+
 /** Our tools' prefix as Claude Code names them (recorded by the app itself). */
 const OURS = 'mcp__'
 /** What an unanswered call is said to have given (the turn was stopped meanwhile). */
 export const STREAM_NO_RESULT = '(без ответа — ход прерван)'
 
-type Block = { type?: string; id?: string; name?: string; input?: unknown; tool_use_id?: string; content?: unknown; is_error?: boolean; text?: string }
+type Block = { type?: string; id?: string; name?: string; input?: unknown; tool_use_id?: string; content?: unknown; is_error?: boolean; text?: string; thinking?: string }
 type Line = { type?: string; message?: { content?: unknown }; parent_tool_use_id?: string | null } & StreamResult
 
 const blocksOf = (l: Line): Block[] => (Array.isArray(l.message?.content) ? (l.message.content as Block[]) : [])
@@ -49,7 +60,20 @@ export class ClaudeStream {
   /** Its last words so far (a turn stopped before its result keeps them; a sub-agent's are not its own). */
   said = ''
 
-  constructor(private readonly now: () => number) {}
+  /** Its model's step going on: the reasoning and the words so far, since when. */
+  private step = { thought: '', text: '', since: 0 }
+
+  constructor(
+    private readonly now: () => number,
+    private readonly told: StreamTold = {},
+  ) {}
+
+  /** The model's step ended (by a tool it calls, by the answer): told, when it said anything. */
+  private stepEnded(calls: number): void {
+    const { thought, text, since } = this.step
+    if (thought || text) this.told.onModel?.({ text, ...(thought ? { thought } : {}), calls, ms: this.now() - since })
+    this.step = { thought: '', text: '', since: this.now() }
+  }
 
   /** A piece of the output: the tools it ended. */
   feed(chunk: string): StreamTool[] {
@@ -63,8 +87,9 @@ export class ClaudeStream {
     const last = this.carry
     this.carry = ''
     const done = this.line(last)
+    this.stepEnded(0)
     const at = this.now()
-    const cut = [...this.open.values()].map((o) => ({ name: o.name, args: o.args, result: STREAM_NO_RESULT, failed: true, at: o.at, ms: at - o.at }))
+    const cut = [...this.open].map(([key, o]) => ({ key, name: o.name, args: o.args, result: STREAM_NO_RESULT, failed: true, at: o.at, ms: at - o.at }))
     this.open.clear()
     return [...done, ...cut]
   }
@@ -78,7 +103,10 @@ export class ClaudeStream {
     } catch {
       return []
     }
-    if (l.type === 'result') this.result = l
+    if (l.type === 'result') {
+      this.result = l
+      this.stepEnded(0)
+    }
     if (l.type === 'assistant' && !l.parent_tool_use_id) {
       const words = blocksOf(l)
         .flatMap((b) => (b.type === 'text' && b.text ? [b.text] : []))
@@ -87,14 +115,24 @@ export class ClaudeStream {
       if (words) this.said = words
     }
     const out: StreamTool[] = []
+    // (a sub-agent's words and reasoning are not its own)
+    const own = !l.parent_tool_use_id
     for (const b of blocksOf(l)) {
-      if (b.type === 'tool_use' && b.id && b.name && !b.name.startsWith(OURS)) this.open.set(b.id, { name: b.name, args: JSON.stringify(b.input ?? {}), at: this.now() })
+      if (own && l.type === 'assistant' && b.type === 'thinking') this.step.thought = joinThoughts(this.step.thought, b.thinking ?? '')
+      if (own && l.type === 'assistant' && b.type === 'text') this.step.text = joinThoughts(this.step.text, b.text ?? '')
+      if (own && b.type === 'tool_use') this.stepEnded(1)
+      if (b.type === 'tool_use' && b.id && b.name && !b.name.startsWith(OURS)) {
+        const begun = { name: b.name, args: JSON.stringify(b.input ?? {}) }
+        this.open.set(b.id, { ...begun, at: this.now() })
+        this.told.onBegun?.({ key: b.id, ...begun })
+      }
+      if (own && b.type === 'tool_result') this.step.since = this.now()
       if (b.type === 'tool_result' && b.tool_use_id) {
         const o = this.open.get(b.tool_use_id)
         if (!o) continue
         this.open.delete(b.tool_use_id)
         const failed = !!b.is_error
-        out.push({ name: o.name, args: o.args, result: resultSaid(textOf(b.content), failed), ...(failed ? { failed } : {}), at: o.at, ms: this.now() - o.at })
+        out.push({ key: b.tool_use_id, name: o.name, args: o.args, result: resultSaid(textOf(b.content), failed), ...(failed ? { failed } : {}), at: o.at, ms: this.now() - o.at })
       }
     }
     return out

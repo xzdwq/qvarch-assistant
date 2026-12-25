@@ -1,10 +1,11 @@
 import { AGENT_PROVIDERS, isAgentProvider, type AgentProviderId } from './providers'
+import { cleanThinkChoice, type ThinkChoice } from './thinkJson'
 
 /**
  * An agent of this person: its name in the chats, the model it runs on, what it knows (folders of the notebook, a
  * project's folder) and how it works. Its key is kept apart (encrypted in main), never in the profile.
  */
-export interface AgentProfile {
+export interface AgentProfile extends ThinkChoice {
   id: string
   name: string
   provider: AgentProviderId
@@ -63,6 +64,7 @@ export function cleanProfile(x: unknown, owner: string): AgentProfile {
     ...(sessionHeader && (sessionHeader === '-' || HEADER_NAME.test(sessionHeader)) ? { sessionHeader } : {}),
     ...(headers ? { headers } : {}),
     ...(env ? { env } : {}),
+    ...cleanThinkChoice(p, provider),
   }
 }
 /** A header's name as HTTP allows it. */
