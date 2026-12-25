@@ -18,6 +18,7 @@ import { registerMcpIpc } from './ipc/mcpIpc'
 import { makeCronSchedule, registerCronIpc } from './ipc/cronIpc'
 import { registerAgentIpc } from './ipc/agentIpc'
 import { registerNotebookIpc } from './ipc/notebookIpc'
+import { registerSafeIpc } from './ipc/safeIpc'
 import { registerReleaseIpc } from './ipc/releaseIpc'
 import { registerRunnersIpc } from './ipc/runnersIpc'
 import { registerTabletIpc } from './ipc/tabletIpc'
@@ -233,6 +234,7 @@ function registerIpc(activity: Activity): void {
   registerAppIpc(ctx)
   registerIslandChatIpc(ctx)
   registerNotebookIpc(ctx)
+  registerSafeIpc(ctx)
   stopRuns = registerRunnersIpc(ctx)
   const crons = makeCronSchedule(ctx)
   const host = registerMcpIpc(ctx, crons)

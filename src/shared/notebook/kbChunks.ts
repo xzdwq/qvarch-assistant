@@ -1,4 +1,5 @@
 import { FENCE_OPEN, fenceLinesOf, findFenceClose } from './fenceLines'
+import { maskHiddenColumns } from './hiddenColumns'
 
 /**
  * A note cut for the knowledge base: by headings, each fenced block a piece of its own (its kind and name), a long
@@ -23,6 +24,7 @@ export const PRIVATE_BLOCKS = ['chat', 'chatfeed'] as const
 const isPrivate = (kind: string) => (PRIVATE_BLOCKS as readonly string[]).includes(kind)
 /** A block whose info line hides values (`hide`, `hide=…`): its body is the owner's secret. */
 const HIDE_MARK = /(?:^|\s)hide(?:=|\s|$)/
+const HIDDEN = '[скрыто]'
 
 /**
  * What stands for a closed block's body (none — the block is open to the knowledge base and the AI): a conversation,
@@ -31,12 +33,12 @@ const HIDE_MARK = /(?:^|\s)hide(?:=|\s|$)/
 function closedAs(openLine: string): string | undefined {
   const m = FENCE_OPEN.exec(openLine.trimStart())
   if (isPrivate((m?.[2] ?? '').toLowerCase())) return '[чат]'
-  return HIDE_MARK.test(m?.[3] ?? '') ? '[скрыто]' : undefined
+  return HIDE_MARK.test(m?.[3] ?? '') ? HIDDEN : undefined
 }
 
 /** A note's text with its closed blocks' contents taken out (every line kept where it was: lines stay true). */
 export function maskPrivateBlocks(text: string): string {
-  const lines = text.split('\n')
+  const lines = maskHiddenColumns(text, HIDDEN).split('\n')
   for (const f of fenceLinesOf(lines)) {
     const mark = closedAs(lines[f.open])
     if (!mark) continue
@@ -79,7 +81,7 @@ function piecesOf(lines: readonly string[], from: number, to: number, heading: s
 
 /** A note's text as the knowledge base's pieces, in order (blank pieces skipped). */
 export function chunksOf(text: string): KbChunk[] {
-  const lines = text.split(/\r?\n/)
+  const lines = maskHiddenColumns(text.replace(/\r\n/g, '\n'), HIDDEN).split('\n')
   const out: KbChunk[] = []
   let heading = ''
   let from = 0

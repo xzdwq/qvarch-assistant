@@ -1,7 +1,6 @@
 import { summary } from '@nb/domain/values'
-import { hiddenMask, isLoopItem, noteReport, noteRun, noteRunsSettled, refreshHidden, runAll, runItemNamed, runItemWhereItStands, runWaitsIn, syncNoteData } from '@nb/engine'
-import { fencedBlocksOf } from '@nb/domain/noteBlocks'
-import { maskValue, restoreHidden } from '@shared/notebook/hiddenFields'
+import { hiddenMask, isLoopItem, noteMaskers, noteReport, noteRun, noteRunsSettled, refreshHidden, runAll, runItemNamed, runItemWhereItStands, runWaitsIn, syncNoteData } from '@nb/engine'
+import { restoreHidden } from '@shared/notebook/hiddenFields'
 import type { RunTrigger } from '@shared/cronJobs'
 import { docLinkPath, shareLinkOf } from '@nb/workspace/docLinks'
 import { docs, files, loadTree, openFile, save, setText } from './notebook'
@@ -44,11 +43,8 @@ const CHAT_READ_MAX = 200
 function vars(path: string, text: string): string {
   const ctx = noteRun(path).ctx
   const keys = Object.keys(ctx)
-  const hides = new Map(fencedBlocksOf(text).flatMap((b) => (b.info.name && b.info.hide ? [[b.info.name, b.info.hide] as const] : [])))
-  const shown = (k: string) => {
-    const p = hides.get(k)
-    return hiddenMask().value(p ? maskValue(ctx[k].value, p) : ctx[k].value)
-  }
+  const maskers = noteMaskers(text)
+  const shown = (k: string) => hiddenMask().value(maskers.get(k)?.(ctx[k].value) ?? ctx[k].value)
   return keys.length ? `Переменные: ${keys.map((k) => `${k} = ${summary(shown(k))}`).join('; ')}` : ''
 }
 

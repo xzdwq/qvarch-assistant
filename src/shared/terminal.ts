@@ -43,6 +43,8 @@ export interface TermPreset {
   run: boolean
   /** A PowerShell script kept in the preset itself: `{{ script }}` in the command is its file (written when run). */
   script?: string
+  /** The group it is listed in (none — above the groups). */
+  group?: string
 }
 /** The command of a preset that has only a script: run that script past the execution policy, without the profile. */
 export const SCRIPT_PRESET_CMD = 'powershell -NoProfile -ExecutionPolicy Bypass -File {{ quote(script) }}'
@@ -269,15 +271,6 @@ export interface ScanHit {
   line: string
   /** [key, lines, the last such line]. */
   keys: Array<[string, number, string]>
-}
-
-/** The `ask('Вопрос', 'по умолчанию')` calls of a command — asked before it runs. */
-export function presetAsks(cmd: string): Array<{ label: string; def: string }> {
-  const out: Array<{ label: string; def: string }> = []
-  for (const m of cmd.matchAll(/ask\(\s*(['"`])((?:\\.|(?!\1).)*)\1\s*(?:,\s*(['"`])((?:\\.|(?!\3).)*)\3)?\s*\)/g)) {
-    if (!out.some((x) => x.label === m[2])) out.push({ label: m[2], def: m[4] ?? '' })
-  }
-  return out
 }
 
 /** A path → its crumbs: C:\Users\me → [{ name: 'C:', path: 'C:\\' }, { name: 'Users', … }, …]. */

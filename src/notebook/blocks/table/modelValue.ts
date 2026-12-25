@@ -2,7 +2,9 @@
  * A table as a value of the note (what code, templates and queries read under its name): its rows as objects, the
  * head their keys. Every row whole — a merged cell's text in each cell it covers; every key there and its own.
  */
+import { HIDDEN_ON_SCREEN } from '../../../shared/notebook/hiddenFields'
 import type { TableModel } from './model'
+import { hiddenColumns, isHiddenCell } from './modelColumns'
 import { cellAt, coveredBy } from './modelMerges'
 
 /**
@@ -29,4 +31,14 @@ const valueCell = (t: TableModel, r: number, c: number) => {
 export function tableValue(t: TableModel): Array<Record<string, string>> {
   const keys = tableKeys(t)
   return t.rows.map((_, r) => Object.fromEntries(keys.map((k, c) => [k, valueCell(t, r, c)])))
+}
+/** The same as the screen shows it: the hidden cells — dots. */
+export function shownValue(t: TableModel): Array<Record<string, string>> {
+  const keys = tableKeys(t)
+  return tableValue(t).map((row, r) => Object.fromEntries(keys.map((k, c) => [k, isHiddenCell(t, r, c) && row[k].trim() ? HIDDEN_ON_SCREEN : row[k]])))
+}
+/** The keys of the hidden columns. */
+export function hiddenKeys(t: TableModel): string[] {
+  const keys = tableKeys(t)
+  return hiddenColumns(t).map((c) => keys[c])
 }

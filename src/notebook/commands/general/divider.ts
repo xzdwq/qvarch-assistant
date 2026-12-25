@@ -3,6 +3,7 @@ import type { GeneralCommand } from '../command'
 /** A horizontal rule (plain Markdown). */
 export const command: GeneralCommand = {
   id: 'divider',
+  safe: true,
   order: 330,
   group: 'text',
   title: 'Разделитель',

@@ -8,8 +8,8 @@ export const insertOf = (name: string): string => '{{ ' + name + ' }}'
  * command runs it; no name — named by the command.
  */
 export function presetToKeep(p: TermPreset): TermPreset | undefined {
-  const { script, ...rest } = p
-  const out: TermPreset = script?.trim() ? { ...rest, script } : rest
+  const { script, group, ...rest } = p
+  const out: TermPreset = { ...rest, ...(script?.trim() ? { script } : {}), ...(group?.trim() ? { group: group.trim() } : {}) }
   if (!out.cmd.trim()) {
     if (!out.script) return undefined
     out.cmd = SCRIPT_PRESET_CMD

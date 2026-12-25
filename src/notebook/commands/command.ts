@@ -96,5 +96,7 @@ export type FieldPick = (typeof FIELD_PICKS)[number]
  * (its `command`). It says what the AI is told of it — a block kind's command is told by its spec.
  */
 export interface GeneralCommand extends NoteCommand {
+  /** Offered in a document of the safe too (a block kind's command — by its spec). */
+  safe?: true
   ai: AiPart
 }

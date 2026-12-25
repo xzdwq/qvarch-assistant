@@ -9,6 +9,7 @@ import { CALLOUT_FENCE, CALLOUT_START, CALLOUTS, calloutMd, parseCallout } from 
  */
 export const spec: BlockSpec<'callout'> = {
   kind: 'callout',
+  safe: true,
   title: 'Выноска',
   detect: {
     by: 'lines',

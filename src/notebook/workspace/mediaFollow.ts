@@ -1,3 +1,4 @@
+import { safeImageOf } from '@shared/safe/safePath'
 import { mediaWaitsOf, type MediaReport, type MediaWait } from '@shared/transport/space'
 
 /**
@@ -8,10 +9,13 @@ import { mediaWaitsOf, type MediaReport, type MediaWait } from '@shared/transpor
  * is told as the note's sync learns it. No timers, no polling: events, and a sync at each connection.
  */
 
+/** A picture's bytes: a note's — from the vault; a document of the safe's — decrypted while it is open. */
+export const readImageBytes = (rel: string): Promise<Uint8Array> => (safeImageOf(rel) ? window.qa.safeReadImage(rel) : window.qa.vaultReadImage(rel))
+
 // ---------- addresses (read once per run; the only reads of the media for showing) ----------
 const urls = { image: new Map<string, Promise<string>>(), audio: new Map<string, Promise<string>>() }
 const READS: Record<keyof typeof urls, (rel: string) => Promise<string>> = {
-  image: (rel) => window.qa.vaultReadImage(rel).then((b) => URL.createObjectURL(new Blob([b as BlobPart]))),
+  image: (rel) => readImageBytes(rel).then((b) => URL.createObjectURL(new Blob([b as BlobPart]))),
   audio: (rel) => window.qa.vaultReadAudio(rel).then((b) => URL.createObjectURL(new Blob([b as BlobPart], { type: 'audio/webm' }))),
 }
 function urlOf(kind: keyof typeof urls, rel: string): Promise<string> {
@@ -27,6 +31,11 @@ function urlOf(kind: keyof typeof urls, rel: string): Promise<string> {
 export function forgetImage(rel: string): void {
   void urls.image.get(rel)?.then(URL.revokeObjectURL, () => undefined)
   urls.image.delete(rel)
+}
+
+/** A document of the safe locked: its pictures let go. */
+export function forgetSafeImages(id: string): void {
+  for (const rel of [...urls.image.keys()]) if (safeImageOf(rel)?.id === id) forgetImage(rel)
 }
 
 // ---------- a file's coming ----------

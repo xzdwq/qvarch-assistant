@@ -1,6 +1,7 @@
 import { reactive } from 'vue'
 import type { SortMode } from '@shared/vaultTree'
 import { doc, save } from './noteDocs'
+import { isSafePath } from '@shared/safe/safePath'
 import { isBoard } from '@shared/whiteboard'
 import { isViewTab } from './viewTabs'
 import { storeLater } from '@renderer/lib/storedRef'
@@ -45,6 +46,8 @@ interface Layout {
   sideHidden?: boolean
   /** The note's text over the whole width (margins at its sides), else a column of 820 px. */
   wide?: boolean
+  /** The same for the safe's documents (their own). */
+  safeWide?: boolean
   /** The note's minimap shown beside its text. */
   minimap?: boolean
   /** The note templates' panel at the note's left is hidden. */
@@ -66,6 +69,14 @@ function readLayout(): Layout {
 }
 export const layout = reactive<Layout>(readLayout())
 storeLater(KEY, layout)
+
+/** The text's width is chosen apart for the notes and for the safe's documents. */
+const wideKey = (path: string | undefined) => (isSafePath(path) ? 'safeWide' : 'wide')
+export const isWide = (path: string | undefined): boolean => !!layout[wideKey(path)]
+export const toggleWide = (path: string | undefined): void => void (layout[wideKey(path)] = !isWide(path))
+/** The text over the whole width as the styles take it (none — the column). */
+export const wideStyle = (path: string): Record<string, string> => (isWide(path) ? { '--note-max': 'none', '--note-pad': '32px' } : {})
+export const wideHint = (path: string | undefined): string => (isWide(path) ? 'Обычная ширина текста (820 px)' : 'Текст на всю ширину (с отступами по краям)')
 export const curPane = () => layout.panes[layout.cur] ?? layout.panes[0]
 const tabOf = (p: Pane | undefined, path: string | undefined) => p?.tabs.find((t) => t.path === path)
 /** A note of a pane is in the reading mode (its tab's own: the same note in the other pane — its own way). */

@@ -1,3 +1,4 @@
+import { safeIdOf } from '@shared/safe/safePath'
 import { audiosOf, imagesOf } from '@shared/vault'
 import { remoteError } from '../../shared/remoteError'
 import { forgetImage } from './mediaFollow'
@@ -65,23 +66,30 @@ export function syncMediaFiles(before: string, after: string): void {
 }
 
 const IMAGE_FILE = /^image\/(png|jpeg|gif|webp|bmp)$/
+/** Where a note's pictures are kept: the vault; a document of the safe's — encrypted, with it. */
+function imageStoreOf(notePath: string): { save: (bytes: Uint8Array) => Promise<string>; fetch: (url: string) => Promise<string> } {
+  const id = safeIdOf(notePath)
+  if (id === undefined) return { save: (b) => window.qa.vaultSaveImage(b), fetch: (url) => window.qa.vaultFetchImage(url) }
+  return { save: (b) => window.qa.safeSaveImage(id, b), fetch: (url) => window.qa.safeFetchImage(id, url) }
+}
 /**
- * Pictures from a drop / a paste / a file picker → the vault: their paths (each picture that could not be
+ * Pictures from a drop / a paste / a file picker for a note (`notePath`; a board — '') → where its pictures are kept: their paths (each picture that could not be
  * taken is reported, the rest still go in). Files first; else an image's address (dragged from a web page).
  */
-export async function takeImages(dt: { files?: FileList | File[] | null; uri?: string }, warn: (msg: string) => void): Promise<string[]> {
+export async function takeImages(dt: { files?: FileList | File[] | null; uri?: string }, notePath: string, warn: (msg: string) => void): Promise<string[]> {
+  const store = imageStoreOf(notePath)
   const out: string[] = []
   const files = [...(dt.files ?? [])].filter((f) => IMAGE_FILE.test(f.type))
   for (const f of files) {
     try {
-      out.push(await window.qa.vaultSaveImage(new Uint8Array(await f.arrayBuffer())))
+      out.push(await store.save(new Uint8Array(await f.arrayBuffer())))
     } catch (e) {
       warn(`«${f.name}»: ${remoteError(e)}`)
     }
   }
   if (!files.length && dt.uri) {
     try {
-      out.push(await window.qa.vaultFetchImage(dt.uri))
+      out.push(await store.fetch(dt.uri))
     } catch (e) {
       warn(remoteError(e))
     }

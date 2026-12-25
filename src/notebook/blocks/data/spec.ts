@@ -6,6 +6,7 @@ import { DATA_GUIDE } from './ai'
 /** Data of the note (```json name=… / ```yaml name=…): published as soon as it parses. */
 export const spec: BlockSpec<'data'> = {
   kind: 'data',
+  safe: true,
   title: 'Данные',
   detect: { by: 'fence', matches: ({ info }) => (info.lang === 'json' || info.lang === 'yaml') && !!info.name && info.ref === undefined },
   estimateHeight: fixedHeight(90),

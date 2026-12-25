@@ -3,6 +3,7 @@ import type { GeneralCommand } from '../command'
 /** A currency's sign picked from the «@» sub-menu by its name, code or country (₽, $, €, ₸…). */
 export const command: GeneralCommand = {
   id: 'currency',
+  safe: true,
   order: 345,
   group: 'text',
   title: 'Валюта',

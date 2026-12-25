@@ -6,6 +6,7 @@ import { CODE_GUIDE } from './ai'
 /** JS / TS run apart from the app (```js run), or the note's shared functions (```ts lib — never run alone). */
 export const spec: RunnableBlockSpec<'code'> = {
   kind: 'code',
+  safe: true,
   title: 'Код',
   detect: { by: 'fence', matches: ({ info }) => isCodeLang(info.lang) && (info.run || info.lib) && !(info.pw && !info.lib) },
   estimateHeight: heightPerLine(140, 20),

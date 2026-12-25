@@ -4,6 +4,7 @@ import type { GeneralCommand } from '../command'
 /** Today's date (and time) in the format the person chose last. */
 export const command: GeneralCommand = {
   id: 'date',
+  safe: true,
   order: 340,
   group: 'text',
   title: 'Дата',

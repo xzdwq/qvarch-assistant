@@ -2,10 +2,9 @@ import type { Range } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from '@codemirror/view'
 import { AUDIO_EMBED, IMAGE_EMBED } from '@shared/vault'
 import { inlineValue, resolvePath, TEMPLATE, type Values } from '@nb/domain/values'
-import { envResolver, hiddenMask, type RunEnv } from '@nb/engine'
-import { fencedBlocksOf } from '@nb/domain/noteBlocks'
+import { envResolver, hiddenMask, noteMaskers, type RunEnv } from '@nb/engine'
 import { docText } from '@nb/domain/noteParse'
-import { HIDDEN_ON_SCREEN, maskValue } from '@shared/notebook/hiddenFields'
+import { HIDDEN_ON_SCREEN } from '@shared/notebook/hiddenFields'
 import { codeFencesField } from './codeBlocks'
 import { componentRanges } from './components/componentField'
 import { readingMode } from './readingMode'
@@ -45,12 +44,12 @@ class ValueChip extends WidgetType {
 class LineValues {
   envOfLine?: (line: number) => RunEnv
   readonly byEnv = new Map<RunEnv, Values>()
-  /** The note's values hidden by their blocks (`hide`): by name, their patterns. */
-  hides?: Map<string, string[]>
+  /** The note's values that hide something (a block's `hide`, a table's hidden columns), by name. */
+  maskers?: ReturnType<typeof noteMaskers>
   constructor(readonly view: EditorView) {}
   at(line: number): Values {
     this.envOfLine ??= envResolver(this.view.state.facet(editorHost).notePath(), docText(this.view.state.doc))
-    this.hides ??= new Map(fencedBlocksOf(docText(this.view.state.doc)).flatMap((b) => (b.info.name && b.info.hide ? [[b.info.name, b.info.hide] as const] : [])))
+    this.maskers ??= noteMaskers(docText(this.view.state.doc))
     const env = this.envOfLine(line)
     let vals = this.byEnv.get(env)
     if (!vals) this.byEnv.set(env, (vals = this.masked(env.values())))
@@ -58,9 +57,9 @@ class LineValues {
   }
   /** The values as the text shows them: a hiding block's hidden fields masked. */
   private masked(vals: Values): Values {
-    if (!this.hides?.size) return vals
+    if (!this.maskers?.size) return vals
     const out = { ...vals }
-    for (const [name, p] of this.hides) if (name in out) out[name] = maskValue(out[name], p, HIDDEN_ON_SCREEN)
+    for (const [name, masked] of this.maskers) if (name in out) out[name] = masked(out[name], HIDDEN_ON_SCREEN)
     return out
   }
 }

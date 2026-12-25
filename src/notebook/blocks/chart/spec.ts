@@ -8,6 +8,7 @@ const list = (xs: ReadonlyArray<{ id: string; title: string }>) => xs.map((x) =>
 /** A chart drawn from its own table of data or a table of the note (```chart), by an analysis of its cells. */
 export const spec: BlockSpec<'chart'> = {
   kind: 'chart',
+  safe: true,
   title: 'График',
   detect: fenceOfLang('chart'),
   estimateHeight: fixedHeight(400),

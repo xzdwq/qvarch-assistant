@@ -8,7 +8,7 @@ import { blockRunKey } from '../domain/noteBlocks'
 import { envAtLine, NoteEnv, type RunEnv } from './runEnv'
 import { stopItem } from './runItem'
 import { runJournaled } from './runJournal'
-import { itemError, itemIsSoft, itemName, runItemsIn, type BlockItem, type RunItem } from './runItems'
+import { isLoopItem, itemError, itemIsSoft, itemName, runItemsIn, type BlockItem, type RunItem } from './runItems'
 import { stopLoopRun } from './runLoop'
 import { isGone, loadedNoteRun, noteRun, pathOfRun } from './runStore'
 import type { NoteRun } from './runTypes'
@@ -90,6 +90,15 @@ export function stopRunAllOf(n: NoteRun): void {
   stopEpoch.set(id, epochOf(id) + 1)
   const cur = runAllCurrent.get(id)
   if (cur) stopItem(cur.item, cur.env)
+}
+
+/** Everything of the note going on stopped (its document is being locked). */
+export function stopNoteRuns(path: string, text: string): void {
+  const n = loadedNoteRun(path)
+  if (!n) return
+  stopRunAllOf(n)
+  const env = new NoteEnv(path)
+  for (const x of runItemsIn(text)) if ((isLoopItem(x) ? n.loops : n.runs)[x.key]?.state === 'run') stopItem(x, env)
 }
 
 /** A runnable block as its component holds it now (its text may be ahead of the note's): what runs. */

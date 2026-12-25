@@ -19,6 +19,7 @@ import { linkCardOf, linkChipOf } from '@shared/notebook/linkCards'
 import { noteEmbedOf } from '@shared/notebook/noteEmbed'
 import { NoteEmbedWidget } from './noteEmbeds'
 import { frontField } from './frontMatter'
+import { privateText } from './privateText'
 import { readingMode } from './readingMode'
 import { tagSpans } from '@nb/domain/graph/tags'
 
@@ -108,6 +109,9 @@ const HIGHLIGHT = /==(?=[^\s=])[^=\n]*?[^\s=]==|==[^\s=]==/g
 export function decorate(s: EditorState, tree: Tree, ranges: readonly { from: number; to: number }[], focus: boolean): DecorationSet {
   const out: Range<Decoration>[] = []
   const sels = s.selection.ranges
+  /** A text of the safe: only its own marks drawn, nothing looked up outside it. */
+  const alone = s.facet(privateText)
+  const chipFor = (href: string, text?: string) => (alone ? undefined : linkChipOf(href, text))
   /** The cursor / selection touches this place (raw Markdown is shown there). */
   const touched = (from: number, to: number) => focus && sels.some((r) => r.from <= to && r.to >= from)
   const lineOf = (pos: number) => s.doc.lineAt(pos)
@@ -170,7 +174,7 @@ export function decorate(s: EditorState, tree: Tree, ranges: readonly { from: nu
   /** A link alone on its line, drawn as a card (the cursor not on it): its line's card. */
   const cardAt = (pos: number) => {
     const l = lineOf(pos)
-    return touched(l.from, l.to) || inCode(l.from) || inComp(l.from) ? undefined : linkCardOf(l.text)
+    return alone || touched(l.from, l.to) || inCode(l.from) || inComp(l.from) ? undefined : linkCardOf(l.text)
   }
 
   for (const { from, to } of ranges) {
@@ -238,7 +242,7 @@ export function decorate(s: EditorState, tree: Tree, ranges: readonly { from: nu
             if (touched(n.from, n.to) || cardAt(n.from)) return false
             const marks = n.node.getChildren('LinkMark')
             const url = n.node.getChild('URL')
-            const ev = url ? parseNoteLink(s.sliceDoc(url.from, url.to)) : undefined
+            const ev = url && !alone ? parseNoteLink(s.sliceDoc(url.from, url.to)) : undefined
             if (ev && marks.length >= 2) {
               out.push(Decoration.replace({ widget: new EventChip(ev, s.sliceDoc(marks[0].to, marks[1].from), chipStamp()) }).range(n.from, n.to))
               return false
@@ -246,7 +250,7 @@ export function decorate(s: EditorState, tree: Tree, ranges: readonly { from: nu
             if (marks.length >= 2 && url && marks[1].from > marks[0].to) {
               const href = s.sliceDoc(url.from, url.to)
               // a page / a task / an e-mail: its chip; else (a file, a relative address) — its text as a link
-              const chip = linkChipOf(href, s.sliceDoc(marks[0].to, marks[1].from))
+              const chip = chipFor(href, s.sliceDoc(marks[0].to, marks[1].from))
               if (chip) {
                 out.push(Decoration.replace({ widget: new LinkChipWidget(chip, chip.kind === 'jira' ? chipStamp() : '') }).range(n.from, n.to))
                 return false
@@ -262,7 +266,7 @@ export function decorate(s: EditorState, tree: Tree, ranges: readonly { from: nu
             const p = n.node.parent
             if (p?.name === 'Link' || touched(p?.name === 'Autolink' ? p.from : n.from, p?.name === 'Autolink' ? p.to : n.to) || cardAt(n.from)) break
             const href = s.sliceDoc(n.from, n.to)
-            const chip = linkChipOf(href)
+            const chip = chipFor(href)
             const [a, b] = p?.name === 'Autolink' ? [p.from, p.to] : [n.from, n.to]
             if (chip) out.push(Decoration.replace({ widget: new LinkChipWidget(chip, chip.kind === 'jira' ? chipStamp() : '') }).range(a, b))
             else out.push(Decoration.mark({ class: 'cm-lp-link', attributes: { 'data-url': href } }).range(n.from, n.to))
@@ -278,11 +282,11 @@ export function decorate(s: EditorState, tree: Tree, ranges: readonly { from: nu
     // recordings, pictures and [[links]] — not Markdown nodes: by the text of the lines
     for (let pos = from; pos <= to; ) {
       const line = lineOf(pos)
-      const m = line.text.match(AUDIO_EMBED)
-      const im = imageEmbedOf(line.text)
+      const m = alone ? null : line.text.match(AUDIO_EMBED)
+      const im = alone ? undefined : imageEmbedOf(line.text)
       if (inCode(line.from) || inComp(line.from) || inFront(line.from)) {
         // code — as it is
-      } else if (line.number === 1 && sharedDocOf(line.text)) {
+      } else if (!alone && line.number === 1 && sharedDocOf(line.text)) {
         // a shared note's mark: a small sign instead (its text with the cursor on it)
         if (!touched(line.from, line.to)) out.push(Decoration.replace({ widget: sharedSign }).range(line.from, line.to))
       } else if (cardAt(line.from)) {
@@ -293,13 +297,13 @@ export function decorate(s: EditorState, tree: Tree, ranges: readonly { from: nu
         else out.push(Decoration.replace({ widget: new ImageWidget(im, false) }).range(line.from, line.to))
       } else if (m) {
         if (!touched(line.from, line.to) && line.length) out.push(Decoration.replace({ widget: new AudioWidget(m[1], transcribing.get(m[1]) ?? '') }).range(line.from, line.to))
-      } else if (!touched(line.from, line.to) && noteEmbedOf(line.text)) {
+      } else if (!alone && !touched(line.from, line.to) && noteEmbedOf(line.text)) {
         // another note (or its section) shown in place; the cursor on the line — its text
         out.push(Decoration.replace({ widget: new NoteEmbedWidget(noteEmbedOf(line.text)!) }).range(line.from, line.to))
       } else {
         WIKI_LINK.lastIndex = 0
         let w: RegExpExecArray | null
-        while ((w = WIKI_LINK.exec(line.text))) {
+        while (!alone && (w = WIKI_LINK.exec(line.text))) {
           const a = line.from + w.index
           const b = a + w[0].length
           if (touched(a, b)) out.push(Decoration.mark({ class: 'cm-wiki' }).range(a, b))
@@ -311,7 +315,7 @@ export function decorate(s: EditorState, tree: Tree, ranges: readonly { from: nu
           }
         }
         // #tags: a chip each (its text stays — typed into as any text)
-        for (const t of tagSpans(line.text)) out.push(Decoration.mark({ class: 'cm-tag', attributes: { 'data-tag': t.name, title: `#${t.name} · Ctrl+клик — заметки с тегом` } }).range(line.from + t.at, line.from + t.at + t.len))
+        for (const t of alone ? [] : tagSpans(line.text)) out.push(Decoration.mark({ class: 'cm-tag', attributes: { 'data-tag': t.name, title: `#${t.name} · Ctrl+клик — заметки с тегом` } }).range(line.from + t.at, line.from + t.at + t.len))
         // ==a marker==: the text on a highlighter's stripe, its signs hidden (with the cursor on it — shown)
         if (line.text.includes('==')) {
           HIGHLIGHT.lastIndex = 0

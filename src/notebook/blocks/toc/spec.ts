@@ -7,6 +7,7 @@ const TOC_MD = '```toc\n```'
 /** The note's table of contents (its headings; a click goes to the section). */
 export const spec: BlockSpec<'toc'> = {
   kind: 'toc',
+  safe: true,
   ai: { sample: true },
   title: 'Оглавление',
   detect: fenceOfLang('toc'),

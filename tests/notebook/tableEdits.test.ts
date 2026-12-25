@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addColumn, clearRange, fillFromValue, mergeCells, rangeText, removeColumn, sortRowsBy, tableHash, tableText, tableValue, textHash, setColumnTotal, type TableModel } from '../../src/notebook/blocks/table/model'
+import { addColumn, clearRange, fillFromValue, rangeText, removeColumn, sortRowsBy, tableHash, tableText, tableValue, textHash, setColumnTotal, type TableModel } from '../../src/notebook/blocks/table/model'
 
 const table = (): TableModel => ({ head: ['A', 'B'], rows: [['10', 'x'], ['2', 'y\tz'], ['', 'w']], align: [undefined, 'right'] })
 
@@ -34,12 +34,10 @@ describe('the table block: columns, sums, order', () => {
     setColumnTotal(t, 1, 'max')
     expect(t.totals).toBeUndefined()
   })
-  it('sorts numbers as numbers; merged cells hold the rows', () => {
+  it('sorts numbers as numbers', () => {
     const t = table()
-    expect(sortRowsBy(t, 0, 1)).toBe(true)
+    sortRowsBy(t, 0, 1)
     expect(t.rows.map((r) => r[0])).toEqual(['', '2', '10'])
-    mergeCells(t, 0, 0, 1, 0)
-    expect(sortRowsBy(t, 0, -1)).toBe(false)
   })
 })
 

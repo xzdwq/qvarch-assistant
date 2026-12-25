@@ -3,6 +3,7 @@ import type { GeneralCommand } from '../command'
 /** An emoji picked from the «@» sub-menu by its name. */
 export const command: GeneralCommand = {
   id: 'emoji',
+  safe: true,
   order: 20,
   group: 'text',
   title: 'Эмодзи',

@@ -11,6 +11,7 @@ import type { BatchToggle } from './batchToggle'
 import VarNameField from './VarNameField.vue'
 import BlockSettingsButton from './BlockSettingsButton.vue'
 import type { BlockSettings } from './blockSettings'
+import { useBlockPrivate } from './blockPrivate'
 
 /**
  * The head of a runnable block: what it is, its name (what it publishes into the note's context — {{name}}),
@@ -22,8 +23,9 @@ import type { BlockSettings } from './blockSettings'
 /** `settings` — the block's settings behind the gear (blockSettings; none — no gear). */
 /** `fold` — the block folds to its head: the chevron and its kind are one button at the start (as the chat's). */
 const props = withDefaults(defineProps<{ icon: string; kind: string; name?: string; run?: BlockRun; canRun?: boolean; namePlaceholder?: string; report?: () => string; send?: ShotKind; src?: string; named?: boolean; batch?: BatchToggle; settings?: BlockSettings; fold?: { open: boolean; set(open: boolean): void } }>(), { canRun: true, src: '', named: true, batch: undefined, settings: undefined, fold: undefined })
-/** «В чат» shown: a result to send (a run done), or a kind that goes as written. */
-const sendable = computed(() => !!props.send && (sendsUnrun(props.send) || (!!props.run && props.run.state !== 'run')))
+/** «В чат» shown: a result to send (a run done), or a kind that goes as written; never out of the safe. */
+const kept = useBlockPrivate()
+const sendable = computed(() => !kept && !!props.send && (sendsUnrun(props.send) || (!!props.run && props.run.state !== 'run')))
 const emit = defineEmits<{ rename: [name: string | undefined]; run: []; stop: [] }>()
 const draft = ref(props.name ?? '')
 watch(

@@ -9,6 +9,7 @@ import { SHELL_GUIDE } from './ai'
  */
 export const spec: RunnableBlockSpec<'shell'> = {
   kind: 'shell',
+  safe: true,
   title: 'Оболочка',
   detect: { by: 'fence', matches: ({ info }) => !!shellKindOf(info.lang) && info.run },
   estimateHeight: heightPerLine(150, 20),

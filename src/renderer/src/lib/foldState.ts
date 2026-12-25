@@ -1,4 +1,5 @@
 import { ref, watch, type Ref } from 'vue'
+import { namesSafe } from '@shared/safe/safePath'
 import { isRecord, readStored } from './storedRef'
 
 /**
@@ -17,7 +18,8 @@ function persist(): void {
     // (the oldest go past the limit)
     for (const k of keys.slice(0, Math.max(0, keys.length - MAX))) delete folds[k]
     try {
-      localStorage.setItem(KEY, JSON.stringify(folds))
+      // (a document of the safe: its blocks' names are not written outside it — kept for this session)
+      localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(Object.entries(folds).filter(([k]) => !namesSafe(k)))))
     } catch {
       // (no room — kept for this session)
     }

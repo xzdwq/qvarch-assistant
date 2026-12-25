@@ -1,4 +1,4 @@
-import type { NoteCommandId } from '../../commands/registry'
+import { isSafeCommand, type NoteCommandId } from '../../commands/registry'
 import { linkEdit, setHeading, toggleLines, toggleMark, wikiLinkEdit, type FormatEdit } from './formatEdits'
 
 /**
@@ -92,3 +92,24 @@ export const TOOLBAR: readonly ToolGroup[] = [
   { id: 'components', entries: [{ kind: 'components' }] },
 ]
 
+/** An action a document of the safe has: its text's own edits, the commands that may be there; no links to notes. */
+function isSafeAction(a: ToolAction): boolean {
+  switch (a.kind) {
+    case 'history':
+      return true
+    case 'edit':
+      return a.edit !== wikiLinkEdit
+    case 'command':
+      return isSafeCommand(a.id)
+  }
+}
+/** The toolbar of a document of the safe. */
+export const SAFE_TOOLBAR: readonly ToolGroup[] = TOOLBAR.flatMap((g) => {
+  const entries = g.entries.flatMap((e): ToolEntry[] => {
+    if (e.kind === 'components') return [e]
+    if (e.kind === 'button') return isSafeAction(e.item.action) ? [e] : []
+    const items = e.items.filter((i) => isSafeAction(i.action))
+    return items.length ? [{ ...e, items }] : []
+  })
+  return entries.length ? [{ ...g, entries }] : []
+})

@@ -97,15 +97,25 @@ export class ClipLog {
     // one look at a time (the clipboard answers asynchronously)
     if (this.busy) return
     this.busy = true
+    const quiet = this.quiet
     try {
       const t = await this.current()
       if (t === undefined || t === this.last) return
       this.last = t
       if (!t.trim() || t.length > MAX_TEXT) return
+      if (quiet) return
       this.add(t)
     } finally {
       this.busy = false
     }
+  }
+  /** What is copied now is not for the history (a document of the safe is in front). */
+  private quiet = false
+  setQuiet(on: boolean): void {
+    if (on === this.quiet) return
+    // (one look at each turn: what was copied before it is kept, what was copied meanwhile is passed over)
+    if (this.timer) void this.poll()
+    this.quiet = on
   }
   private add(text: string): void {
     const items = this.state.items

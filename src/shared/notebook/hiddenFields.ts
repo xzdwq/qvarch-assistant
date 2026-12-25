@@ -7,6 +7,8 @@
  * `*` — any one field. A field hidden hides all under it.
  */
 
+import { maskHiddenColumns, restoreHiddenColumns } from './hiddenColumns'
+
 /** What the AI reads in place of a hidden value. */
 export const HIDDEN_FOR_MODEL = '‹скрыто›'
 /** What the screen shows in place of a hidden value (a fixed length: its own length not told). */
@@ -222,8 +224,11 @@ function maskedBody(f: HiddenFence, mark: string): string {
 /** Kinds whose body is its value (a data block): the rest hide what their run gives, not what they say. */
 const VALUE_BODY_LANGS = new Set(['json', 'yaml', 'yml'])
 
-/** A note's text as the AI reads it: the hidden fields of its data blocks masked. */
+/** A note's text as the AI reads it: the hidden fields of its data blocks and its tables' hidden columns masked. */
 export function maskNoteText(text: string, mark = HIDDEN_FOR_MODEL): string {
+  return maskHiddenColumns(maskDataBlocks(text, mark), mark)
+}
+function maskDataBlocks(text: string, mark: string): string {
   const fences = hiddenFences(text).filter((f) => VALUE_BODY_LANGS.has(f.lang))
   let out = ''
   let at = 0
@@ -235,9 +240,12 @@ export function maskNoteText(text: string, mark = HIDDEN_FOR_MODEL): string {
 }
 /**
  * A note written back by the AI over what it read masked: a hidden block it left as it read it gets its real body
- * back (a block it changed keeps the change).
+ * back (a block it changed keeps the change); a table's hidden cells — each its own.
  */
 export function restoreHidden(before: string, after: string, mark = HIDDEN_FOR_MODEL): string {
+  return restoreHiddenColumns(before, restoreDataBlocks(before, after, mark), mark)
+}
+function restoreDataBlocks(before: string, after: string, mark: string): string {
   const real = new Map<string, string>()
   for (const f of hiddenFences(before)) if (VALUE_BODY_LANGS.has(f.lang)) real.set(maskedBody(f, mark), f.body)
   if (!real.size) return after

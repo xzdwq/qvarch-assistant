@@ -6,6 +6,7 @@ import type { AttrDef, EntryAttrs } from './tracker/attributes'
 import type { LoggedSource } from './tracker/activity'
 import type { ChatPrefs, TransportPrefs } from './transport/constants'
 import type { IslandPanelView, OrbMode } from './islandChat'
+import type { SafePrefs } from './safe/safe'
 /** Epoch milliseconds. */
 export type Ms = number
 
@@ -221,6 +222,8 @@ export interface Settings {
   /** The transport server (the access code is kept encrypted, not here) and the chat (shared/transport/constants). */
   transport: TransportPrefs
   chat: ChatPrefs
+  /** «Сейф»: when an opened document locks by itself. */
+  safe: SafePrefs
   idleThresholdSec: number
   sampleIntervalMs: number
   autoStart: boolean
@@ -246,6 +249,7 @@ export interface SettingsPatch {
   voice?: { enabled?: boolean; autoTranscribe?: boolean; model?: string; micId?: string }
   transport?: Partial<TransportPrefs>
   chat?: Partial<ChatPrefs>
+  safe?: Partial<SafePrefs>
   idleThresholdSec?: number
   sampleIntervalMs?: number
   autoStart?: boolean

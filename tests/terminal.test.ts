@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { compileWatch, crumbs, presetAsks, scanBatch } from '../src/shared/terminal'
+import { compileWatch, crumbs, scanBatch } from '../src/shared/terminal'
 
 describe('terminal', () => {
   it('a path → its crumbs (the drive has its root)', () => {
@@ -11,13 +11,6 @@ describe('terminal', () => {
     ])
     expect(crumbs('C:\\')).toEqual([{ name: 'C:', path: 'C:\\' }])
     expect(crumbs('')).toEqual([])
-  })
-  it("a preset's questions: each once, with the default", () => {
-    expect(presetAsks(`git commit -m "[{{ task }}] {{ ask('Текст') }}" && echo {{ ask("Текст") }} {{ ask('Ключ', 'ABC-') }}`)).toEqual([
-      { label: 'Текст', def: '' },
-      { label: 'Ключ', def: 'ABC-' },
-    ])
-    expect(presetAsks('git status')).toEqual([])
   })
 })
 

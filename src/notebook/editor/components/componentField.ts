@@ -1,7 +1,9 @@
 import { EditorState, StateField } from '@codemirror/state'
+import { blockSpec } from '../../blocks/specs'
 import type { BlockKind } from '../../domain/blockSpec'
 import { loopAt } from '../../domain/loop'
 import { docText, noteParseOf } from '../../domain/noteParse'
+import { privateText } from '../privateText'
 
 /**
  * Where the note's components are (a table, a chart, a runnable block, a loop's start…): their ranges in the text,
@@ -41,7 +43,9 @@ function headingsOf(state: EditorState): Heading[] {
   return out
 }
 function findComponentRanges(state: EditorState): ComponentRange[] {
-  const { blocks: found, loops, depth } = noteParseOf(docText(state.doc))
+  const { blocks, loops, depth } = noteParseOf(docText(state.doc))
+  // (a document of the safe: the kinds that may be there; the others — their text)
+  const found = state.facet(privateText) ? blocks.filter((b) => blockSpec(b.kind).safe) : blocks
   const heads = found.some((b) => b.kind === 'toc') ? JSON.stringify(headingsOf(state)) : ''
   return found.map((b) => ({
     kind: b.kind,

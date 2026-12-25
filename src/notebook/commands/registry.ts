@@ -10,6 +10,14 @@ import { GENERAL_COMMANDS } from './generalCommands'
  */
 export const NOTE_COMMANDS: readonly NoteCommand[] = [...ALL_BLOCK_SPECS.flatMap((s) => s.commands ?? []), ...GENERAL_COMMANDS].sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
 
+/** The commands of a document of the safe: of the modules that say they may be there. */
+export const SAFE_COMMANDS: readonly NoteCommand[] = (() => {
+  const ok = new Set<NoteCommand>([...ALL_BLOCK_SPECS.flatMap((s) => (s.safe ? (s.commands ?? []) : [])), ...GENERAL_COMMANDS.filter((c) => c.safe)])
+  return NOTE_COMMANDS.filter((c) => ok.has(c))
+})()
+const SAFE_IDS = new Set(SAFE_COMMANDS.map((c) => c.id))
+export const isSafeCommand = (id: NoteCommandId): boolean => SAFE_IDS.has(id)
+
 const BY_ID = new Map<string, NoteCommand>(NOTE_COMMANDS.map((c) => [c.id, c]))
 
 /** An «@» command's id (a block kind's or a general one's). */
@@ -41,17 +49,18 @@ function matchWeight(c: NoteCommand, q: string): number {
 const filledIn = (c: NoteCommand, m: RegExpExecArray): NoteCommand => ({ ...c, title: c.withArg!.title(m), run: (ctx) => c.withArg!.run(ctx, m) })
 
 /**
- * The commands a query names (all of them for an empty one): the ones typed with their argument first, then by how
+ * The commands a query names (all of `from` for an empty one): the ones typed with their argument first, then by how
  * well the query names them (the menu's order between equals).
  */
-export function matchCommands(query: string): readonly NoteCommand[] {
+export function matchCommands(query: string, from: readonly NoteCommand[] = NOTE_COMMANDS): readonly NoteCommand[] {
   const q = query.trim().toLowerCase()
-  if (!q) return NOTE_COMMANDS
-  const typed = NOTE_COMMANDS.flatMap((c) => {
+  if (!q) return from
+  const typed = from.flatMap((c) => {
     const m = c.withArg?.pattern.exec(query.trim())
     return m ? [filledIn(c, m)] : []
   })
-  const named = NOTE_COMMANDS.map((c, i) => ({ c, w: matchWeight(c, q), i }))
+  const named = from
+    .map((c, i) => ({ c, w: matchWeight(c, q), i }))
     .filter((x) => x.w > 0)
     .sort((a, b) => b.w - a.w || a.i - b.i)
     .map((x) => x.c)
@@ -77,3 +86,6 @@ export function pickerMode(query: string): PickerMode | undefined {
   if (t) return { mode: 'table', c: t[2] ? Number(t[2]) : undefined, r: t[3] ? Number(t[3]) : undefined }
   return undefined
 }
+/** The sub-menus of things kept in the notebook, not in the text (a document of the safe has none of them). */
+const NOTEBOOK_PICKERS: ReadonlyArray<PickerMode['mode']> = ['board', 'chat']
+export const isNotebookPicker = (m: PickerMode): boolean => NOTEBOOK_PICKERS.includes(m.mode)

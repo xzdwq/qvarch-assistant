@@ -7,7 +7,8 @@
 import { computed, ref } from 'vue'
 import Icon from '@renderer/components/Icon.vue'
 import Markdown from '@renderer/components/Markdown.vue'
-import type { TableModel } from './model'
+import { HIDDEN_ON_SCREEN } from '@shared/notebook/hiddenFields'
+import { isHiddenColumn, type TableModel } from './model'
 import { boardLanes, columnType, dateText, isChecked, optionTone, type ColumnType } from './modelTypes'
 
 const props = defineProps<{ table: TableModel; by: number }>()
@@ -22,7 +23,7 @@ function facts(r: number): string {
   return props.table.head
     .map((h, c) => ({ h, c, v: (row[c] ?? '').trim() }))
     .filter((x) => x.c !== props.by && x.c !== titleCol.value && x.v)
-    .map((x) => FACT_TEXT[columnType(props.table, x.c)]?.(x.v, x.h) ?? x.v)
+    .map((x) => (isHiddenColumn(props.table, x.c) ? HIDDEN_ON_SCREEN : undefined) ?? FACT_TEXT[columnType(props.table, x.c)]?.(x.v, x.h) ?? x.v)
     .join(' · ')
 }
 /** A cell on a card, by its column's type (the rest — as typed). */
@@ -71,7 +72,7 @@ function drop(e: DragEvent, value: string): void {
       </div>
       <div class="tw:flex tw:flex-col tw:gap-6 tw:min-h-30 tw:overflow-y-auto">
         <div v-for="r in l.rows" :key="r" draggable="true" class="tw:flex tw:flex-col tw:gap-2 tw:min-w-0 tw:py-6 tw:px-8 tw:border tw:border-border-2 tw:rounded-r2 tw:bg-panel tw:cursor-grab tw:hover:border-accent-line" @dragstart="start($event, r)" @click="emit('open', r)">
-          <span class="tw:min-w-0 tw:truncate tw:text-text tw:text-[12.5px]"><Markdown v-if="table.rows[r][titleCol]?.trim()" inline :text="table.rows[r][titleCol]" /><span v-else class="tw:text-muted">без названия</span></span>
+          <span class="tw:min-w-0 tw:truncate tw:text-text tw:text-[12.5px]"><Markdown v-if="table.rows[r][titleCol]?.trim()" inline :text="isHiddenColumn(table, titleCol) ? HIDDEN_ON_SCREEN : table.rows[r][titleCol]" /><span v-else class="tw:text-muted">без названия</span></span>
           <span v-if="facts(r)" class="tw:min-w-0 tw:truncate tw:text-muted tw:text-[11px]">{{ facts(r) }}</span>
         </div>
       </div>

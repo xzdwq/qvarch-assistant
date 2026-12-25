@@ -3,6 +3,7 @@ import type { GeneralCommand } from '../command'
 /** A checklist item (plain Markdown). */
 export const command: GeneralCommand = {
   id: 'todo',
+  safe: true,
   order: 310,
   group: 'text',
   title: 'Чек-лист',

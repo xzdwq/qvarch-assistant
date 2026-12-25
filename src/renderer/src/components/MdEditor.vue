@@ -32,7 +32,8 @@ import { valueChips } from '@nb/editor/valueChips'
 import { dateChips } from '@nb/editor/dateChips'
 import { textAccentMarks } from '@nb/editor/textAccents'
 import { eventChipsClock } from '@nb/editor/eventChips'
-import { noteCompletion } from '@nb/editor/fenceLanguages'
+import { noteCompletion, privateCompletion } from '@nb/editor/fenceLanguages'
+import { privateText } from '@nb/editor/privateText'
 import { linkClicks } from '@nb/editor/links'
 import { imagePasteAndDrop, insertImages } from '@nb/editor/images'
 import { noteComponents } from '@nb/editor/components/componentWidget'
@@ -66,8 +67,8 @@ import { eventsNow, eventsTick } from '../lib/noteEvents'
  */
 // several roots (the editor, its menus): the classes it is given go onto the editor's box
 defineOptions({ inheritAttrs: false })
-/** `rec`: a recording into this note is going on (its place is shown in the text); `reading` — the reading mode (nothing edited, shown as it reads). */
-const props = defineProps<{ text: string; rec?: { sec: number; level: number }; path?: string; readonly?: boolean; reading?: boolean }>()
+/** `rec`: a recording into this note is going on (its place is shown in the text); `reading` — the reading mode (nothing edited, shown as it reads); `safe` — a document of the safe (nothing of it looked up or linked). */
+const props = defineProps<{ text: string; rec?: { sec: number; level: number }; path?: string; readonly?: boolean; reading?: boolean; safe?: boolean }>()
 const emit = defineEmits<{ change: [text: string]; wiki: [target: string]; transcribe: [audio: string]; dropAudio: [audio: string]; toEvent: [text: string, at: { from: number; to: number }]; exitUp: []; warn: [text: string]; record: []; pickImage: []; stopRec: []; ready: [view: EditorView]; gone: [view: EditorView] }>()
 
 const host = ref<HTMLElement>()
@@ -121,7 +122,7 @@ function exitUpFromFirstLine(v: EditorView): boolean {
 /** The editing's part of the editor: after every other key binding (the «@» menu's first). */
 const editingView = Prec.low([
   highlightActiveLineGutter(),
-  placeholder('Пишите… # заголовок, **жирный**, - список, - [ ] задача, [[другая заметка]]'),
+  placeholder(props.safe ? 'Пишите… # заголовок, **жирный**, - список, @ — вставить компонент' : 'Пишите… # заголовок, **жирный**, - список, - [ ] задача, [[другая заметка]]'),
   keymap.of([{ key: 'ArrowUp', run: exitUpFromFirstLine }]),
   keymap.of([{ key: 'Mod-b', run: markKey('bold') }, { key: 'Mod-i', run: markKey('italic') }, indentWithTab, ...defaultKeymap, ...historyKeymap, ...searchKeymap, ...foldKeymap]),
 ])
@@ -135,6 +136,7 @@ onMounted(() => {
       doc: props.text,
       extensions: [
         hostApi,
+        privateText.of(!!props.safe),
         mode.of(modeOf()),
         readOnlyGuard,
         readonlyBlocks,
@@ -149,7 +151,7 @@ onMounted(() => {
         codeFolding({ placeholderText: '…' }),
         foldGutter({ openText: '▾', closedText: '▸' }),
         indentFold,
-        noteCompletion,
+        props.safe ? privateCompletion : noteCompletion,
         highlightSelectionMatches(),
         search({ top: true }),
         editorLook(),

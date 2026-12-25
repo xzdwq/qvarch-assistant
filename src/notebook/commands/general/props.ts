@@ -3,6 +3,7 @@ import type { GeneralCommand } from '../command'
 /** The note's properties (front matter): their panel made at the note's start. */
 export const command: GeneralCommand = {
   id: 'props',
+  safe: true,
   order: 210,
   group: 'data',
   title: 'Свойства',

@@ -1,6 +1,6 @@
 import type { EditorState, Text } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
-import { autocompletion, startCompletion, type Completion, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete'
+import { autocompletion, startCompletion, type Completion, type CompletionContext, type CompletionResult, type CompletionSource } from '@codemirror/autocomplete'
 import { FENCE_PICK } from '@renderer/lib/codeblocks'
 import { closedBelow, fenceNameAt, type FenceName } from '../domain/fenceName'
 import { codeFencesField } from './codeBlocks'
@@ -69,5 +69,8 @@ const offerOnClick = EditorView.domEventHandlers({
   },
 })
 
+const completionOf = (...sources: CompletionSource[]) => [autocompletion({ override: sources, activateOnTyping: true, selectOnOpen: false, icons: false, closeOnBlur: true }), offerOnClick]
 /** The note's one completion: a fence's languages, the notes after «[[», the tags after «#». */
-export const noteCompletion = [autocompletion({ override: [fenceLanguages, wikiNotes, noteTags], activateOnTyping: true, selectOnOpen: false, icons: false, closeOnBlur: true }), offerOnClick]
+export const noteCompletion = completionOf(fenceLanguages, wikiNotes, noteTags)
+/** A document of the safe: the languages only (it is linked with nothing). */
+export const privateCompletion = completionOf(fenceLanguages)

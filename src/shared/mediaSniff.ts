@@ -31,6 +31,16 @@ export const imageType = (b: Uint8Array): string | undefined => {
   return m?.kind === 'image' ? m.ext : undefined
 }
 
+/** A picture or a recording taken into the app: no bigger than this. */
+export const MAX_MEDIA = 30 * 1024 * 1024
+/** A picture's format, checked before it is kept: too big, or not a picture — an error. */
+export function pictureExt(b: Uint8Array): string {
+  if (b.byteLength > MAX_MEDIA) throw new Error(`Изображение больше ${MAX_MEDIA / 1024 / 1024} МБ`)
+  const ext = imageType(b)
+  if (!ext) throw new Error('Это не изображение (поддерживаются PNG, JPEG, GIF, WebP, BMP)')
+  return ext
+}
+
 /** A `data:` address's bytes (none — not one, or not base64). */
 export function dataUrlBytes(url: string): Uint8Array | undefined {
   const m = /^data:[\w.+-]+\/[\w.+-]+(?:;[\w=.+-]+)*;base64,(.*)$/s.exec(url)

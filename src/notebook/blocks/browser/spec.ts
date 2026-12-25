@@ -8,6 +8,7 @@ const browserHeightOf = (src: string) => Number(/height:\s*(\d+)/.exec(src)?.[1]
 /** Live pages in tabs right in the note (```browser, any attributes: name=…; a new one — browser1: `browser` is Playwright's own). */
 export const spec: BlockSpec<'browser'> = {
   kind: 'browser',
+  safe: true,
   title: 'Браузер',
   detect: { by: 'fence', matches: (h) => h.lang === 'browser' },
   estimateHeight: (src) => 128 + browserHeightOf(src),

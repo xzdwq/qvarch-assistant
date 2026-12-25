@@ -3,6 +3,7 @@ import { userInfo } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import vm from 'node:vm'
 import { BUILTIN_VARS, builtinValues, psQuote, VAR_NAME, type BuiltinVarFacts, type TermInfo, type TermVar } from '../../shared/terminal'
+import { fieldInsert } from '../../shared/terminalPresets'
 import type { PresetNotes } from './presetNotes'
 import { presetScriptFile } from './presetScriptFile'
 import { findUp } from './projectInfo'
@@ -16,10 +17,12 @@ export function insertText(v: unknown): string {
   if (Array.isArray(v)) v = v.length > 1 ? v[v.length - 1] : v[0]
   return v === null || v === undefined || v === false ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v)
 }
-/** A text with its `{{ js }}` inserts worked out in a scope; `empty` collects the inserts that came out empty (not the questions). */
+/** A text with its `{{ js }}` inserts worked out in a scope (`{{?name}}` — the value given for it, as `ask` has it); `empty` collects the inserts that came out empty (not the questions). */
 export function fillInserts(text: string, ctx: vm.Context, empty?: string[]): string {
   return text.replace(/\{\{([\s\S]+?)\}\}/g, (_, expr: string) => {
     try {
+      const asked = fieldInsert(expr)
+      if (asked) return insertText((ctx.ask as (label: string, def?: string) => unknown)(asked.label, asked.def))
       const v = insertText(vm.runInContext(`(${expr})`, ctx, { timeout: EVAL_LIMIT_MS }))
       if (!v && empty && !/\bask\s*\(/.test(expr)) empty.push(expr.trim())
       return v

@@ -1,5 +1,6 @@
 import type { SqlMode } from '../../shared/sql'
 import type { RunTrigger } from '../../shared/cronJobs'
+import { isSafePath } from '../../shared/safe/safePath'
 import { docRunOf, runWhoOf, type DocRun } from '../../shared/agent/docRuns'
 import { runnableSpec } from '../blocks/specs'
 import type { RunEnv } from './runEnv'
@@ -38,6 +39,7 @@ export async function runJournaled(item: RunItem, env: RunEnv, noteText: string,
   const waited = takeRunWaited(notePath, item.key)
   // (renamed meanwhile — the journal of the note it is now)
   const now = env.notePath
-  if (host) host.record(isGone(now) ? notePath : now, docRunOf({ at, ms: Date.now() - at, who: runWhoOf(trigger, host.person()), block: itemLabel(item), line: item.line, all: opts.all, ok, error: ok ? undefined : itemError(item, env), waited }))
+  // (a document of the safe has no journal: it would tell its blocks' names)
+  if (host && !isSafePath(now)) host.record(isGone(now) ? notePath : now, docRunOf({ at, ms: Date.now() - at, who: runWhoOf(trigger, host.person()), block: itemLabel(item), line: item.line, all: opts.all, ok, error: ok ? undefined : itemError(item, env), waited }))
   return ok
 }

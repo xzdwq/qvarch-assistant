@@ -8,7 +8,7 @@ import { aiSignalOf } from '@renderer/lib/aiSignals'
 import { noteReport, noteRun, runAll, stopRunAll } from '@nb/engine'
 import { docs, isDirty } from '@nb/workspace/noteDocs'
 import { computed } from 'vue'
-import { closeTab, isReadingTab, layout, splitAt, toggleReading, toggleSplit, type Pane } from '@nb/workspace/paneLayout'
+import { closeTab, isReadingTab, isWide, layout, splitAt, toggleReading, toggleSplit, toggleWide, wideHint, type Pane } from '@nb/workspace/paneLayout'
 import SideMenuButton from '@renderer/components/SideMenuButton.vue'
 import { areaAtTopEdge, PANEL_SIDE_LOOK, PANEL_SIDES, type RowSide } from '@shared/panelSides'
 import { noteName } from '@nb/domain/notePaths'
@@ -61,7 +61,7 @@ async function copyNoteReport(path: string): Promise<void> {
         :key="t.path"
         class="tab tw:group/tab tw:flex-[0_1_190px] tw:min-w-90 tw:flex tw:items-center tw:gap-6 tw:h-31 tw:pt-0 tw:pr-6 tw:pb-0 tw:pl-10 tw:text-[12.5px] tw:cursor-pointer tw:select-none tw:[&.dragging]:opacity-45"
         :class="[DOC_TAB, { on: p.active === t.path, dragging: tabDrag?.path === t.path && tabDrag?.pane === pi }]"
-        :title="t.path"
+        :title="isViewTab(t.path) ? viewTitle(t.path) : t.path"
         draggable="true"
         @click="p.active = t.path"
         @mousedown.middle.prevent="closeTab(pi, t.path)"
@@ -108,7 +108,7 @@ async function copyNoteReport(path: string): Promise<void> {
         <button v-else class="tb nrun tw:justify-center tw:h-28 tw:border-0 tw:hover:enabled:bg-wash/7 tw:hover:enabled:text-text tw:disabled:opacity-35 tw:[.zoom_&]:justify-center tw:[.zoom_&]:h-20 tw:[.zoom_&]:min-w-20 tw:[.zoom_&]:border-0 tw:[.zoom_&]:hover:not-enabled:bg-wash/8 tw:[.zoom_&]:hover:not-enabled:text-text tw:inline-flex tw:items-center tw:gap-5 tw:w-auto tw:py-0 tw:px-9 tw:rounded-r2 tw:bg-accent tw:text-on-accent tw:text-[12px] tw:hover:enabled:not-[.zoom_&]:border-border-3" title="Выполнить всё: запускаемые блоки и циклы сверху вниз (данные — сразу); первая ошибка останавливает" @click="runAll(p.active!, docs.get(p.active!)!.text)"><Icon name="play" :size="11" />Выполнить всё</button>
       </template>
     </template>
-    <button v-if="pi === corner" class="tb tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:[&&]:hover:enabled:bg-wash/7 tw:[&&]:hover:enabled:text-text tw:[&.on]:bg-accent/22 tw:[&.on]:text-accent-fg tw:disabled:opacity-35 tw:[.zoom_&]:inline-flex tw:[.zoom_&]:items-center tw:[.zoom_&]:justify-center tw:[.zoom_&]:h-20 tw:[.zoom_&]:min-w-20 tw:[.zoom_&]:py-0 tw:[.zoom_&]:px-4 tw:[.zoom_&]:border-0 tw:[.zoom_&]:rounded-none tw:[.zoom_&]:not-[&.on]:bg-transparent tw:[.zoom_&]:not-[&.on]:text-muted tw:[.zoom_&]:text-[11px] tw:[.zoom_&]:hover:not-enabled:bg-wash/8 tw:[.zoom_&]:hover:not-enabled:text-text tw:hover:enabled:not-[.zoom_&]:border-border-3" :class="{ on: layout.wide }" :title="layout.wide ? 'Обычная ширина текста (820 px)' : 'Текст на всю ширину (с отступами по краям)'" @click="layout.wide = !layout.wide"><Icon name="expand" :size="14" class="tw:rotate-90" /></button>
+    <button v-if="pi === corner" class="tb tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:[&&]:hover:enabled:bg-wash/7 tw:[&&]:hover:enabled:text-text tw:[&.on]:bg-accent/22 tw:[&.on]:text-accent-fg tw:disabled:opacity-35 tw:[.zoom_&]:inline-flex tw:[.zoom_&]:items-center tw:[.zoom_&]:justify-center tw:[.zoom_&]:h-20 tw:[.zoom_&]:min-w-20 tw:[.zoom_&]:py-0 tw:[.zoom_&]:px-4 tw:[.zoom_&]:border-0 tw:[.zoom_&]:rounded-none tw:[.zoom_&]:not-[&.on]:bg-transparent tw:[.zoom_&]:not-[&.on]:text-muted tw:[.zoom_&]:text-[11px] tw:[.zoom_&]:hover:not-enabled:bg-wash/8 tw:[.zoom_&]:hover:not-enabled:text-text tw:hover:enabled:not-[.zoom_&]:border-border-3" :class="{ on: isWide(p.active) }" :title="wideHint(p.active)" @click="toggleWide(p.active)"><Icon name="expand" :size="14" class="tw:rotate-90" /></button>
     <template v-if="pi === corner">
       <SideMenuButton :sides="PANEL_SIDES" :side="split ? layout.splitAt : undefined" icon="columns" :active="split" :title="split ? `Разделено: вторая область ${PANEL_SIDE_LOOK[layout.splitAt].label.toLowerCase()} (Ctrl+\\ — без разделения)` : 'Разделить: где вторая область (Ctrl+\\)'" :after="splitAfter" btn-class="tw:[&&]:w-28 tw:[&&]:h-28 tw:[&&]:rounded-r2" @pick="splitAt" />
       <button v-if="showSideAt('right')" class="tb tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:enabled:bg-wash/7 tw:hover:enabled:text-text tw:disabled:opacity-35 tw:[.zoom_&]:inline-flex tw:[.zoom_&]:items-center tw:[.zoom_&]:justify-center tw:[.zoom_&]:h-20 tw:[.zoom_&]:min-w-20 tw:[.zoom_&]:py-0 tw:[.zoom_&]:px-4 tw:[.zoom_&]:border-0 tw:[.zoom_&]:rounded-none tw:[.zoom_&]:bg-transparent tw:[.zoom_&]:text-muted tw:[.zoom_&]:text-[11px] tw:[.zoom_&]:hover:not-enabled:bg-wash/8 tw:[.zoom_&]:hover:not-enabled:text-text tw:hover:enabled:not-[.zoom_&]:border-border-3" title="Показать панель" @click="layout.sideHidden = false"><Icon name="panelRight" :size="14" /></button>

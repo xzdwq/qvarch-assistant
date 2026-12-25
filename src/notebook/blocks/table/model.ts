@@ -7,11 +7,14 @@
 import { rangeBounds, tsvRows, type CellRange } from '../../../shared/gridRange'
 import { valueGrid } from '../../../shared/valueGrid'
 import { isName } from '../../domain/blockInfo'
-import { cellAt, deleteColAt, hasBodyMerges, insertColAt, overlaps } from './modelMerges'
-import { cellNumber, parseTotals, totalsFitted, totalsMd, type ColumnTotal } from './modelTotals'
+import { columnsDelete, columnsInsert, columnsMd, parseHidden, parseVAligns, type VAlign } from './modelColumns'
+import { cellAt, coveredBy, deleteColAt, deleteRowAt, insertColAt, overlaps } from './modelMerges'
+import { parseTotals, totalsFitted, totalsMd, type ColumnTotal } from './modelTotals'
 import { parseTypes, typesDeleteCol, typesInsertCol, typesMd, type ColumnType } from './modelTypes'
 
+export * from './modelColumns'
 export * from './modelMerges'
+export * from './modelSort'
 export * from './modelTotals'
 export * from './modelValue'
 export * from './modelTypes'
@@ -48,6 +51,10 @@ export interface TableModel {
   head: string[]
   rows: string[][]
   align: Align[]
+  /** Where the text stands in a cell's height, by column (modelColumns; none — not set). */
+  valign?: Array<VAlign | undefined>
+  /** The columns hidden (modelColumns): dots on the screen, masked for the AI. */
+  hidden?: boolean[]
   /** Column widths, px (0 — by the content); none — all by the content. */
   widths?: number[]
   /** The columns with a total under them (a sum, an average…), by column. */
@@ -120,6 +127,8 @@ export function parseTable(src: string): TableModel {
     if (kv.src) t.srcHash = kv.src
     if (kv.wrap === '1') t.wrap = true
     if (kv.types) t.types = parseTypes(kv.types, n)
+    if (kv.valign) t.valign = parseVAligns(kv.valign, n)
+    if (kv.hide) t.hidden = parseHidden(kv.hide, n)
     if (kv.board && /^\d+$/.test(kv.board) && t.types?.[Number(kv.board)] === 'select') t.board = Number(kv.board)
     if (kv.lanes) t.lanes = kv.lanes.split('|').map(decodeURIComponent).filter(Boolean)
     if (kv.merge) {
@@ -157,6 +166,7 @@ export function tableMd(t: TableModel): string {
     ...(t.merges?.length ? [`merge=${t.merges.map((m) => `${m.r}.${m.c}.${m.rs}.${m.cs}`).join(';')}`] : []),
     ...(t.wrap ? ['wrap=1'] : []),
     ...(typesMd(t.types, n) ? [`types=${typesMd(t.types, n)}`] : []),
+    ...columnsMd(t, n),
     ...(t.board !== undefined && t.board < n ? [`board=${t.board}`] : []),
     ...(t.lanes?.length ? [`lanes=${t.lanes.map(encodeURIComponent).join('|')}`] : []),
     ...(t.from ? [`var=${t.from}`, ...(t.filled ? [`fill=${t.filled}`] : []), ...(t.srcHash ? [`src=${t.srcHash}`] : [])] : []),
@@ -200,6 +210,7 @@ export function addColumn(t: TableModel, at: number): void {
   t.align.splice(at, 0, undefined)
   t.widths?.splice(at, 0, 0)
   typesInsertCol(t, at)
+  columnsInsert(t, at)
   insertColAt(t, at)
 }
 /** The column `at` deleted (the last one stays); false — nothing done. */
@@ -211,16 +222,30 @@ export function removeColumn(t: TableModel, at: number): boolean {
   t.align.splice(at, 1)
   t.widths?.splice(at, 1)
   typesDeleteCol(t, at)
+  columnsDelete(t, at)
   return true
 }
-/** The rows sorted by a column: numbers as numbers, the rest as text; merged cells hold rows together — false, not sorted. */
-export function sortRowsBy(t: TableModel, c: number, dir: 1 | -1): boolean {
-  if (hasBodyMerges(t)) return false
-  t.rows.sort((a, b) => {
-    const x = cellNumber(a[c] ?? '')
-    const y = cellNumber(b[c] ?? '')
-    return dir * (x !== undefined && y !== undefined ? x - y : (a[c] ?? '').localeCompare(b[c] ?? '', 'ru', { numeric: true }))
-  })
+/** The rows and columns chosen cells touch: a merged cell among them — all it stands over (no rows — the head alone). */
+export function touchedBy(t: TableModel, x: CellRange): { rows: number[]; cols: number[] } {
+  const b = rangeBounds(x)
+  const rows = new Set<number>()
+  const cols = new Set<number>()
+  for (let r = b.top; r <= b.bottom; r++)
+    for (let c = b.left; c <= b.right; c++) {
+      const m = coveredBy(t, r, c) ?? t.merges?.find((o) => o.r === r && o.c === c) ?? { r, c, rs: 1, cs: 1 }
+      for (let i = 0; i < m.rs; i++) if (m.r + i >= 0) rows.add(m.r + i)
+      for (let i = 0; i < m.cs; i++) cols.add(m.c + i)
+    }
+  const inOrder = (s: Set<number>) => [...s].sort((a, z) => a - z)
+  return { rows: inOrder(rows), cols: inOrder(cols) }
+}
+export function removeRows(t: TableModel, rows: readonly number[]): void {
+  for (const r of [...rows].sort((a, z) => z - a)) if (t.rows[r]) deleteRowAt(t, r)
+}
+/** Several columns deleted; all of them — nothing done (a table has a column). */
+export function removeColumns(t: TableModel, cols: readonly number[]): boolean {
+  if (cols.length >= t.head.length) return false
+  for (const c of [...cols].sort((a, z) => z - a)) removeColumn(t, c)
   return true
 }
 
@@ -256,7 +281,7 @@ export function fillFromValue(t: TableModel, value: unknown, sourceKey: string |
   t.head = vt.head
   t.rows = vt.rows.length ? vt.rows : [vt.head.map(() => '')]
   t.align = same ? t.align : vt.head.map(() => undefined)
-  if (!same) ((t.widths = undefined), (t.types = undefined), (t.board = undefined))
+  if (!same) ((t.widths = undefined), (t.types = undefined), (t.board = undefined), (t.valign = undefined), (t.hidden = undefined))
   totalsFitted(t, vt.head.length)
   t.merges = undefined
   t.filled = tableHash(t)

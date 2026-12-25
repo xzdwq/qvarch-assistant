@@ -5,6 +5,7 @@ import { fixedHeight, singleLine } from '../detectors'
 /** A picture embedded on a line of its own (![[.images/….png]], at a width — ![[.images/….png|300]]); «@изображение» picks a file. */
 export const spec: BlockSpec<'image'> = {
   kind: 'image',
+  safe: true,
   ai: {
     guide: 'Картинка заметки — отдельная строка ![[.images/<файл>]]. Ширина показа в пикселях — после черты: ![[.images/<файл>|300]] (без числа — её собственная, не шире заметки; пропорции сохраняются, файл не меняется); правя заметку, ширину не теряй. Файл кладёт в хранилище media_add (по ссылке http(s), data: или снимок страницы page_shot); картинка, что уже есть в другой заметке, — та же строка.',
   },

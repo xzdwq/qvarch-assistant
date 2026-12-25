@@ -52,7 +52,7 @@ export function useBoardImages(b: BoardCtx, imgInput: Ref<HTMLInputElement | und
   }
   async function onImagesPicked(): Promise<void> {
     const files = [...(imgInput.value?.files ?? [])]
-    if (files.length) await addImages(await takeImages({ files }, b.warn))
+    if (files.length) await addImages(await takeImages({ files }, '', b.warn))
   }
 
   function onDragOver(e: DragEvent): void {
@@ -74,7 +74,7 @@ export function useBoardImages(b: BoardCtx, imgInput: Ref<HTMLInputElement | und
     e.preventDefault()
     const files = [...dt.files]
     const at = viewport.toWorld(...b.local(e))
-    await addImages(await takeImages({ files, uri }, b.warn), at)
+    await addImages(await takeImages({ files, uri }, '', b.warn), at)
   }
 
   return { dropping, addImages, pickImages, onImagesPicked, onDragOver, onDragLeave, onDrop }

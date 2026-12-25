@@ -1,4 +1,5 @@
 import { curPane } from '@nb/workspace/paneLayout'
+import { isSafePath } from '@shared/safe/safePath'
 import { cutLine } from '@shared/agent/appContext'
 import { lazyView } from '../../lib/lazyView'
 import { openNote } from '../../lib/mentions'
@@ -14,6 +15,8 @@ export const view: SectionView = {
   open: () => {
     const path = curPane()?.active
     if (!path) return 'заметка не открыта'
+    // (the safe: neither its document's name nor what is selected in it)
+    if (isSafePath(path)) return 'открыт закрытый документ — ИИ он недоступен'
     const selection = String(window.getSelection() ?? '').trim()
     return `открыта заметка «${noteName(path)}» (${path})${selection ? `, выделено: «${cutLine(selection, SELECTION_MAX)}»` : ''}`
   },

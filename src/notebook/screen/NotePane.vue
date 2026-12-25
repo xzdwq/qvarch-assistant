@@ -7,11 +7,12 @@ import PaneTabs from './PaneTabs.vue'
 import NoteBody from './NoteBody.vue'
 import NotebookGraph from './graph/NotebookGraph.vue'
 import ErTab from '@nb/blocks/sql/er/ErTab.vue'
+import SafeView from './safe/SafeView.vue'
 import { viewKindOf, type ViewKind } from '@nb/workspace/viewTabs'
 import { reactive, watch, type Component } from 'vue'
 
 /** What each kind of view tab shows. */
-const VIEW_BODY: Record<ViewKind, Component> = { graph: NotebookGraph, er: ErTab }
+const VIEW_BODY: Record<ViewKind, Component> = { graph: NotebookGraph, er: ErTab, safe: SafeView }
 
 /**
  * One pane of the notes: its tab row, its open file (or what to do when there is none), and — while a tab is

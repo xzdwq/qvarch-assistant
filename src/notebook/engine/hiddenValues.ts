@@ -1,8 +1,10 @@
 import { shallowRef } from 'vue'
 import { HIDDEN_FOR_MODEL, hiddenLeaves, isHiddenPath, maskValue, patternsUnder, SecretMask } from '../../shared/notebook/hiddenFields'
 import { isRunnableKind } from '../blocks/specs'
+import { hiddenColumns, hiddenKeys } from '../blocks/table/model'
 import type { BlockInfo } from '../domain/blockInfo'
 import { fencedBlocksOf } from '../domain/noteBlocks'
+import { tableVars } from '../domain/tableVars'
 import { noteSource } from './noteSource'
 import { runnerOf } from './runners'
 import { loadedNoteRun, loadedNotePaths, onRunsChanged } from './runStore'
@@ -32,9 +34,26 @@ export function maskRun(r: BlockRun, patterns: readonly string[], mark = HIDDEN_
   return out
 }
 
-/** The hidden texts of a note: each hiding block's value (published, or what its last run gave) by its patterns. */
+/**
+ * The note's values that hide something, by name: each masks its own — a block's by its patterns, a table's hidden
+ * columns. (`mark` — what stands for a hidden value: the AI's or the screen's.)
+ */
+export function noteMaskers(text: string): Map<string, (v: unknown, mark?: string) => unknown> {
+  const out = new Map<string, (v: unknown, mark?: string) => unknown>()
+  if (!text.includes('hide')) return out
+  for (const { info } of fencedBlocksOf(text)) if (info.name && info.hide) out.set(info.name, (v, mark) => maskValue(v, info.hide!, mark))
+  for (const { name, table, clash } of tableVars(text)) {
+    const keys = new Set(hiddenKeys(table))
+    if (clash || !keys.size) continue
+    const maskRow = (row: Record<string, unknown>, mark: string) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k, keys.has(k) && v !== '' ? mark : v]))
+    out.set(name, (v, mark = HIDDEN_FOR_MODEL) => (Array.isArray(v) ? v.map((row: Record<string, unknown>) => maskRow(row, mark)) : v))
+  }
+  return out
+}
+
+/** The hidden texts of a note: each hiding block's value (published, or what its last run gave) by its patterns, the tables' hidden cells. */
 export function noteHiddenLeaves(text: string, n: NoteRun): string[] {
-  const out: string[] = []
+  const out: string[] = tableVars(text).flatMap(({ table }) => hiddenColumns(table).flatMap((c) => table.rows.flatMap((r) => hiddenLeaves(r[c].trim(), []))))
   for (const b of fencedBlocksOf(text)) {
     const p = b.info.hide
     if (!p) continue
@@ -85,8 +104,10 @@ let watching = false
 export function watchHidden(): void {
   if (watching) return
   watching = true
-  onRunsChanged(() => {
-    clearTimeout(timer)
-    timer = setTimeout(() => void refreshHidden(), REFRESH_MS)
-  })
+  onRunsChanged(refreshHiddenSoon)
+}
+/** Gathered anew in a moment (what is hidden changed). */
+export function refreshHiddenSoon(): void {
+  clearTimeout(timer)
+  timer = setTimeout(() => void refreshHidden(), REFRESH_MS)
 }

@@ -5,6 +5,7 @@ import { mermaidMd, NEW_MERMAID } from './model'
 /** A diagram (```mermaid): flowchart, sequence, states, ER, Gantt. */
 export const spec: BlockSpec<'mermaid'> = {
   kind: 'mermaid',
+  safe: true,
   title: 'Схема',
   detect: fenceOfLang('mermaid'),
   estimateHeight: fixedHeight(300),

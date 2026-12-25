@@ -7,14 +7,15 @@ import type { QaNotebookApi } from './api/notebookApi'
 import type { QaBrowserApi } from './api/browserApi'
 import type { QaRunnersApi } from './api/runnersApi'
 import type { QaAgentApi } from './api/agentApi'
+import type { QaSafeApi } from './api/safeApi'
 
 export type { IslandLayout, AppCommand } from './api/appApi'
 export type { McpClient, McpInfoView } from './api/integrationsApi'
 export type { PwStep, PwTarget, NoteRunFrame, PwResult } from './runner/pwJob'
-export type { QaAppApi, QaTrackerApi, QaToolsApi, QaIntegrationsApi, QaTransportApi, QaNotebookApi, QaBrowserApi, QaRunnersApi, QaAgentApi }
+export type { QaAppApi, QaTrackerApi, QaToolsApi, QaIntegrationsApi, QaTransportApi, QaNotebookApi, QaBrowserApi, QaRunnersApi, QaAgentApi, QaSafeApi }
 
 /**
  * Everything a renderer can ask the main process for. Exposed as `window.qa`. Each area's methods live in its own
  * interface (`shared/api/<area>Api.ts`); a new method — its area's interface + a line in QA_ROUTES.
  */
-export interface QaApi extends QaAppApi, QaTrackerApi, QaToolsApi, QaIntegrationsApi, QaTransportApi, QaNotebookApi, QaBrowserApi, QaRunnersApi, QaAgentApi {}
+export interface QaApi extends QaAppApi, QaTrackerApi, QaToolsApi, QaIntegrationsApi, QaTransportApi, QaNotebookApi, QaBrowserApi, QaRunnersApi, QaAgentApi, QaSafeApi {}

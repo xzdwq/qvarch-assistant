@@ -5,6 +5,7 @@ import { parseToggle, TOGGLE_CLOSE, TOGGLE_OPEN, toggleMd } from './model'
 /** A fold: `<details>` … `</details>` (an unclosed one is plain text). */
 export const spec: BlockSpec<'toggle'> = {
   kind: 'toggle',
+  safe: true,
   title: 'Свёртка',
   detect: {
     by: 'lines',

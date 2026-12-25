@@ -1,4 +1,5 @@
 import { markRaw, reactive, toRaw } from 'vue'
+import { safeIdOf } from '../../shared/safe/safePath'
 import type { ValueSource } from '../domain/blockInfo'
 import { jsonClone, type Values } from '../domain/values'
 import { runApi } from './runApi'
@@ -66,11 +67,17 @@ export function pathOfRun(n: NoteRun, startPath: string): string {
 }
 /** The path is a deleted note's (pathOfRun). */
 export const isGone = (path: string) => path.startsWith(GONE)
+/** Where a note's runs are kept: beside the notes; a document of the safe's — encrypted, with it. */
+function runsFileOf(path: string): { load: () => Promise<string | undefined>; save: (json: string) => Promise<void> } {
+  const id = safeIdOf(path)
+  if (id === undefined) return { load: () => runApi().runLoad(path), save: (json) => runApi().runSave(path, json) }
+  return { load: () => runApi().safeLoadRuns(id), save: (json) => runApi().safeSaveRuns(id, json) }
+}
 /** The runs file read into a note's runs: what was going on when the app closed failed; what a run already wrote wins. */
 async function loadSavedRuns(path: string, into: NoteRun): Promise<void> {
   try {
     if (isGone(path)) return
-    const json = await runApi().runLoad(path)
+    const json = await runsFileOf(path).load()
     if (!json) return
     const d = JSON.parse(json) as Partial<NoteRun>
     for (const r of Object.values(d.runs ?? {})) if (r.state === 'run') r.state = 'error'
@@ -212,8 +219,8 @@ function writeRuns(path: string): Promise<void> {
   } catch {
     return Promise.resolve()
   }
-  return runApi()
-    .runSave(path, json)
+  return runsFileOf(path)
+    .save(json)
     .catch(() => undefined)
 }
 /** A loop's passes but the last `keep` (and the one shown): their blocks' runs dropped, their values kept. */

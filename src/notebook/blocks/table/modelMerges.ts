@@ -20,8 +20,6 @@ export function coveredBy(t: TableModel, r: number, c: number): Merge | undefine
 }
 /** The merge whose first cell is (r, c). */
 export const mergeAt = (t: TableModel, r: number, c: number) => t.merges?.find((m) => m.r === r && m.c === c)
-/** The table has merged cells in its body (rows held together — they are not sorted). */
-export const hasBodyMerges = (t: TableModel) => !!t.merges?.some((m) => m.r >= 0)
 
 /** Merges the rectangle of the body (the cells inside other merges join it); as in Excel, only the first value stays (the first non-empty one, row by row). */
 export function mergeCells(t: TableModel, r0: number, c0: number, r1: number, c1: number): void {

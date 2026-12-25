@@ -2,6 +2,7 @@ import type { AppContextSnapshot, AreaSnapshot } from '@shared/agent/appContext'
 import type { AppSection } from '@shared/appSections'
 import { focusedArea, split } from '../appSplit'
 import { curPane } from '@nb/workspace/paneLayout'
+import { isViewTab } from '@nb/workspace/viewTabs'
 import { view } from '../views'
 import { isAppSection, sectionOf } from '../../app/sectionModules'
 import { viewOf } from '../../app/sectionViews'
@@ -24,5 +25,8 @@ export function sectionNow(): AppSection {
   const s = split.section
   return s && isAppSection(s) && s !== view.value && focusedArea.value === 'split' ? s : view.value
 }
-/** The note open in the notebook now (none — none open). */
-export const openNotePath = (): string | undefined => curPane()?.active
+/** The note open in the notebook now (none — none open, or a view: the graph, a document of the safe). */
+export const openNotePath = (): string | undefined => {
+  const path = curPane()?.active
+  return isViewTab(path) ? undefined : path
+}

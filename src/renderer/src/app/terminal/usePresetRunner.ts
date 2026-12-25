@@ -1,23 +1,24 @@
 import { nextTick, ref } from 'vue'
-import { presetAsks, type TermPreset } from '@shared/terminal'
+import type { TermPreset } from '@shared/terminal'
+import { presetFields, type PresetField } from '@shared/terminalPresets'
 import { remoteError } from '../../../../shared/remoteError'
 import type { TermShells } from './useTermShells'
 
 /**
- * Running a preset: its ask(…) questions first, then the command worked out (in the main process, for the shell in
+ * Running a preset: the values it asks for first ({{?name}}, ask(…)), then the command worked out (in the main process, for the shell in
  * front) and typed into that shell; an insert that came out empty is shown first (the command would be cut).
  */
 export function usePresetRunner(shells: TermShells) {
-  const asking = ref<{ preset: TermPreset; fields: Array<{ label: string; value: string }> }>()
+  const asking = ref<{ preset: TermPreset; fields: Array<PresetField & { value: string }> }>()
   const emptyAsk = ref<{ preset: TermPreset; id: string; text: string; empty: string[] }>()
   /** The last failure of a preset or of the variables' values. */
   const runError = ref('')
 
   async function runPreset(p: TermPreset): Promise<void> {
     runError.value = ''
-    const asks = presetAsks(p.cmd)
-    if (asks.length) {
-      asking.value = { preset: p, fields: asks.map((a) => ({ label: a.label, value: a.def })) }
+    const fields = presetFields(p.cmd)
+    if (fields.length) {
+      asking.value = { preset: p, fields: fields.map((f) => ({ ...f, value: f.def })) }
       return
     }
     await typePreset(p, {})
@@ -48,7 +49,7 @@ export function usePresetRunner(shells: TermShells) {
   /** The questions answered: the preset goes on. */
   async function submitAsk(): Promise<void> {
     const a = asking.value
-    if (!a) return
+    if (!a || a.fields.some((f) => f.required && !f.value)) return
     asking.value = undefined
     await typePreset(a.preset, Object.fromEntries(a.fields.map((f) => [f.label, f.value])))
   }

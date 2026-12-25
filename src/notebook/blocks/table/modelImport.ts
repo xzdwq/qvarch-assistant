@@ -4,6 +4,7 @@
  */
 import { rectangular, type CellGrid, type GridMerge } from '../../../shared/tableData'
 import { type Merge, type TableModel } from './model'
+import { columnsFit } from './modelColumns'
 import { totalsFitted } from './modelTotals'
 
 /** A generated column name (as a new table and a new column have). */
@@ -62,6 +63,7 @@ export function tableShape(grid: CellGrid, headRow: boolean): Pick<TableModel, '
 function fitColumns(t: TableModel, n: number): void {
   t.align = Array.from({ length: n }, (_, i) => t.align[i])
   if (t.widths) t.widths = Array.from({ length: n }, (_, i) => t.widths?.[i] ?? 0)
+  columnsFit(t, n)
   totalsFitted(t, n)
 }
 

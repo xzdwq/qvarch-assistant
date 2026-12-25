@@ -2,15 +2,17 @@ import { onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { EditorView, ViewPlugin } from '@codemirror/view'
 import { canComment, newComment } from '@nb/workspace/noteComments'
 import { editorHost } from '../editorHost'
+import { privateText } from '../privateText'
 import { isReading } from '../readingMode'
 import { shownSelection } from '../shownText'
+import { wordAt } from '@shared/wordAt'
 import { runEdit, selectionToCode } from '../formatting'
 import { setHeading, toggleLines, toggleMark } from '../toolbar/formatEdits'
 import { copyLink, editLink, linkTargetAt, openLinkHere, type LinkTarget } from './linkMenu'
 
 /**
  * The editor's right-click menu: cut / copy / paste / select all, and for a selection — «В событие» and Markdown
- * styles (code, bold, heading, list); on a link drawn in place (a chip, a card) — copy, edit, open here. Its state
+ * styles (code, bold, heading, list); with nothing selected «copy» takes the word clicked on; on a link drawn in place (a chip, a card) — copy, edit, open here. Its state
  * for EditorContextMenu (a popover at the click: closed by a press elsewhere, Esc, scrolling), its opening as an
  * editor extension.
  */
@@ -21,10 +23,22 @@ export interface ContextMenuOpen {
   x: number
   y: number
   sel: boolean
+  /** The word clicked on (copied when nothing is selected). */
+  word?: string
   comment: boolean
+  /** An event may be made of it (never of a document of the safe). */
+  event: boolean
   /** The note is only read: what edits it is not offered. */
   readonly: boolean
   link?: LinkTarget
+}
+
+/** The word under the click (none — the click is beside the line's text). */
+function wordUnder(v: EditorView, at: number | null, x: number): string | undefined {
+  if (at === null) return undefined
+  const line = v.state.doc.lineAt(at)
+  const end = at === line.to ? v.coordsAtPos(at, -1) : null
+  return end && x > end.right + 4 ? undefined : wordAt(line.text, at - line.from)
 }
 
 export function useEditorContextMenu(getView: () => EditorView | undefined, toEvent: (text: string, at: { from: number; to: number }) => void) {
@@ -36,7 +50,7 @@ export function useEditorContextMenu(getView: () => EditorView | undefined, toEv
       const link = linkTargetAt(v, e.target)
       if (!link) return
       e.preventDefault()
-      open.value = { x: e.clientX, y: e.clientY, sel: false, comment: false, readonly: v.state.readOnly, link }
+      open.value = { x: e.clientX, y: e.clientY, sel: false, comment: false, event: false, readonly: v.state.readOnly, link }
     }
     v.contentDOM.addEventListener('contextmenu', onMenu)
     return { destroy: () => v.contentDOM.removeEventListener('contextmenu', onMenu) }
@@ -47,10 +61,11 @@ export function useEditorContextMenu(getView: () => EditorView | undefined, toEv
       e.preventDefault()
       // a right click outside the selection puts the cursor there (as in any text editor)
       const at = v.posAtCoords({ x: e.clientX, y: e.clientY })
+      const word = wordUnder(v, at, e.clientX)
       const r = v.state.selection.main
       if (at != null && (r.empty || at < r.from || at > r.to)) v.dispatch({ selection: { anchor: at } })
       v.focus()
-      open.value = { x: e.clientX, y: e.clientY, sel: !v.state.selection.main.empty, comment: canComment(v.state.facet(editorHost).notePath()), readonly: v.state.readOnly }
+      open.value = { x: e.clientX, y: e.clientY, sel: !v.state.selection.main.empty, word, comment: canComment(v.state.facet(editorHost).notePath()), event: !v.state.facet(privateText), readonly: v.state.readOnly }
       return true
     },
   })
@@ -64,14 +79,14 @@ export function useEditorContextMenu(getView: () => EditorView | undefined, toEv
   /** An action carried out; the menu closes, the focus goes back to the text. */
   function act(what: ContextAction): void {
     const v = getView()
-    const { link, readonly } = open.value ?? {}
+    const { link, readonly, word } = open.value ?? {}
     close()
     if (!v) return
     const r = v.state.selection.main
     const text = isReading(v) ? shownSelection(v) : v.state.sliceDoc(r.from, r.to)
     switch (what) {
       case 'copy':
-        void navigator.clipboard.writeText(text)
+        void navigator.clipboard.writeText(r.empty ? (word ?? '') : text)
         break
       case 'cut':
         void navigator.clipboard.writeText(text)

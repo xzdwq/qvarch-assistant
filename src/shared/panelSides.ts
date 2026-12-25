@@ -34,3 +34,18 @@ export function areaAtTopEdge(edge: RowSide, areas: number, splitAt: PanelSide):
   if (sideAxis(splitAt) === 'column') return splitAt === 'top' ? 1 : 0
   return edge === splitAt ? 1 : 0
 }
+
+/**
+ * Which bottom corners of the window's block an area reaches (its own frame is rounded there as the block is): of one
+ * or two areas split at `splitAt`, with a side panel at `panel` (none — hidden) as tall as the block.
+ */
+export function bottomCornersOf(area: number, areas: number, splitAt: PanelSide, panel: RowSide | undefined): Record<RowSide, boolean> {
+  const reaches = (edge: RowSide): boolean => {
+    if (panel === edge) return false
+    if (areas < 2) return true
+    // one over the other: the lower one reaches both corners
+    if (sideAxis(splitAt) === 'column') return area === (splitAt === 'bottom' ? 1 : 0)
+    return area === (edge === splitAt ? 1 : 0)
+  }
+  return { left: reaches('left'), right: reaches('right') }
+}

@@ -10,7 +10,7 @@ import { spaceOfPath } from '@nb/workspace/sharedDocs'
 import { NEW_TABLE_SIZE, newTable, tableMd } from '@nb/blocks/table/model'
 import { TABLE_VAR_BASE } from '@nb/domain/tableVars'
 import type { CommandEffect, NoteCommand } from '@nb/commands/command'
-import { pickerMode } from '@nb/commands/registry'
+import { isNotebookPicker, pickerMode } from '@nb/commands/registry'
 import { eventsNow } from '@renderer/lib/noteEvents'
 import { searchEmoji, useEmoji, type Emoji } from '@renderer/lib/emoji'
 import { focusNewBlock } from '../components/componentWidget'
@@ -20,6 +20,7 @@ import { commandContext, loadDbConnections } from './commandContext'
 import { createBoard, createChat, makeThing } from './menuCreate'
 import { useMenuRows } from './menuRows'
 import { addFrontMatter } from '../frontMatter'
+import { privateText } from '../privateText'
 
 /**
  * The note's «@» menu (as Notion's «/»): opened by «@» in the text, it offers what to insert (the commands), emoji,
@@ -152,7 +153,12 @@ export function useCommandMenu(getView: () => EditorView | undefined) {
 
   // ---------- what it offers ----------
   /** «@эмодзи …» / «@таблица» / «@доска»: a sub-menu of its own. */
-  const mode = computed(() => (place.value ? pickerMode(place.value.query) : undefined))
+  const mode = computed(() => {
+    const m = place.value && pickerMode(place.value.query)
+    return m && !(alone() && isNotebookPicker(m)) ? m : undefined
+  })
+  /** A document of the safe: only what may be in it. */
+  const alone = () => !!getView()?.state.facet(privateText)
   /** The space of the note being edited (a shared note's). */
   function noteSpace() {
     const v = getView()
@@ -162,6 +168,7 @@ export function useCommandMenu(getView: () => EditorView | undefined) {
     () => place.value?.query,
     () => mode.value,
     noteSpace,
+    alone,
   )
   /** The rows that can be picked (not the group heads). */
   const pickable = computed(() => rows.value.filter((r) => !('head' in r)))

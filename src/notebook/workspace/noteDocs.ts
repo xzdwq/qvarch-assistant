@@ -2,6 +2,7 @@ import { reactive } from 'vue'
 import { mergeText, type MergedText } from '@shared/textMerge'
 import { withLf } from '@shared/textSplice'
 import { retryDelay } from '@shared/transport/constants'
+import { isSafePath } from '@shared/safe/safePath'
 import { isBoard } from '@shared/whiteboard'
 import { remoteError } from '../../shared/remoteError'
 import { syncMediaFiles } from './noteMedia'
@@ -20,6 +21,19 @@ export interface Doc {
   error?: string
 }
 export const docs = reactive(new Map<string, Doc>())
+
+/**
+ * The safe's documents (safeDocs): their components ask for their text by the path, as a note's — but they are never
+ * among `docs`, so nothing that goes through the notes (the tree, sharing, the AI, links) meets them.
+ */
+export interface SafeDocSource {
+  of(path: string): Doc | undefined
+  setText(path: string, text: string): void
+}
+let safeSource: SafeDocSource | undefined
+export const setSafeDocSource = (s: SafeDocSource): void => void (safeSource = s)
+/** A locked one, as its components see it: nothing, never read. */
+const LOCKED: Doc = Object.freeze({ text: '', saved: '', loaded: false })
 const timers = new Map<string, ReturnType<typeof setTimeout>>()
 const SAVE_MS = 350
 
@@ -27,6 +41,7 @@ const SAVE_MS = 350
 const reads = new Map<string, Promise<void>>()
 /** The document of a path (read from disk the first time it is asked for). */
 export function doc(path: string): Doc {
+  if (isSafePath(path)) return safeSource?.of(path) ?? LOCKED
   let d = docs.get(path)
   if (!d) {
     docs.set(path, { text: '', saved: '', loaded: false })
@@ -50,6 +65,8 @@ export function doc(path: string): Doc {
 }
 /** The document once it is read (for those that work in a note not open: the AI, a recording); unreadable — an error. */
 export async function loadedDoc(path: string): Promise<Doc> {
+  // (whoever works in notes from outside — the AI, a schedule, a link — never in the safe)
+  if (isSafePath(path)) throw new Error('Документ под ПИН доступен только в своём окне')
   const open = docs.has(path)
   const d = doc(path)
   await reads.get(path)
@@ -74,6 +91,7 @@ function saveLater(path: string, wait = SAVE_MS): void {
 }
 /** Typed: kept in memory at once, written to disk shortly after the last key (its line ends — `\n`, as the editor's). */
 export function setText(path: string, raw: string): void {
+  if (isSafePath(path)) return safeSource?.setText(path, withLf(raw))
   const d = doc(path)
   const text = withLf(raw)
   if (d.text === text) return

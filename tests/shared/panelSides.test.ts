@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { areaAtTopEdge, PANEL_SIDE_LOOK, PANEL_SIDES, ROW_SIDES, sideAxis, sideOr } from '../../src/shared/panelSides'
+import { areaAtTopEdge, bottomCornersOf, PANEL_SIDE_LOOK, PANEL_SIDES, ROW_SIDES, sideAxis, sideOr } from '../../src/shared/panelSides'
 
 describe('panel sides', () => {
   it('lay a panel along the width or the height', () => {
@@ -15,6 +15,25 @@ describe('panel sides', () => {
     expect(sideOr(ROW_SIDES, 'right', 'left')).toBe('right')
     expect(sideOr(ROW_SIDES, 'top', 'left')).toBe('left')
     expect(sideOr(PANEL_SIDES, undefined, 'right')).toBe('right')
+  })
+})
+
+describe('the bottom corners an area reaches', () => {
+  it('one area — both, but for the side panel’s', () => {
+    expect(bottomCornersOf(0, 1, 'right', undefined)).toEqual({ left: true, right: true })
+    expect(bottomCornersOf(0, 1, 'right', 'left')).toEqual({ left: false, right: true })
+    expect(bottomCornersOf(0, 1, 'right', 'right')).toEqual({ left: true, right: false })
+  })
+  it('side by side — each its own; the second one may stand on the left', () => {
+    expect(bottomCornersOf(0, 2, 'right', undefined)).toEqual({ left: true, right: false })
+    expect(bottomCornersOf(1, 2, 'right', undefined)).toEqual({ left: false, right: true })
+    expect(bottomCornersOf(1, 2, 'left', undefined)).toEqual({ left: true, right: false })
+    expect(bottomCornersOf(1, 2, 'right', 'right')).toEqual({ left: false, right: false })
+  })
+  it('one over the other — the lower one', () => {
+    expect(bottomCornersOf(1, 2, 'bottom', 'left')).toEqual({ left: false, right: true })
+    expect(bottomCornersOf(0, 2, 'bottom', undefined)).toEqual({ left: false, right: false })
+    expect(bottomCornersOf(0, 2, 'top', undefined)).toEqual({ left: true, right: true })
   })
 })
 

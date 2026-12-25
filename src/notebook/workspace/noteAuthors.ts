@@ -1,5 +1,6 @@
 import { reactive } from 'vue'
 import { agentLineMarks, followMarks, keptOfMarks, marksAfterAgent, marksOfKept, type AgentLines, type LineMarks } from '@shared/notebook/agentLines'
+import { isSafePath } from '@shared/safe/safePath'
 import { withLf } from '@shared/textSplice'
 import type { LineAuthor } from '@shared/transport/sharedText'
 import { doc } from './noteDocs'
@@ -86,6 +87,8 @@ export function forgetAgentLines(path: string): void {
 
 /** Each line's author (0-based line); none known — an empty map. */
 export function lineAuthorsOf(path: string): Map<number, LineAuthor> {
+  // (one person's only; nothing of it is kept among the notes' records)
+  if (isSafePath(path)) return new Map()
   void sharedTick.n
   const shared = sharedLineAuthors(path)
   if (shared) return shared

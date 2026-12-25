@@ -1,16 +1,14 @@
-import { clipboard, net, shell } from 'electron'
+import { clipboard, shell } from 'electron'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createHash, randomUUID } from 'node:crypto'
 import { dirname } from 'node:path'
 import { IMAGE_REL } from '../../shared/vault'
-import { dataUrlBytes, imageType, mediaOf, type MediaKind } from '../../shared/mediaSniff'
+import { mediaOf, pictureExt, type MediaKind } from '../../shared/mediaSniff'
+import { fetchMediaBytes } from './fetchMedia'
 import type { VaultFiles } from './vaultFiles'
 
 /** A voice recording of a note: vault/.audio/<file>.webm. */
 export const AUDIO_REL = /^\.audio\/[\w.-]+\.webm$/
-const MAX_IMAGE = 30 * 1024 * 1024
-/** How long a medium taken by its address may load. */
-const FETCH_MS = 20_000
 
 /** A dated, unique name under a media folder: `.audio/2026-10-19-1a2b3c4d.webm`. */
 const mediaName = (folder: string, ext: string) => `${folder}/${new Date().toISOString().slice(0, 10)}-${randomUUID().slice(0, 8)}.${ext}`
@@ -89,10 +87,7 @@ export class VaultMedia {
   // ---------- pictures ----------
   /** A picture's bytes → vault/.images (its type by the bytes, not by a name). */
   saveImage(bytes: Uint8Array): string {
-    if (bytes.byteLength > MAX_IMAGE) throw new Error(`Изображение больше ${MAX_IMAGE / 1024 / 1024} МБ`)
-    const ext = imageType(bytes)
-    if (!ext) throw new Error('Это не изображение (поддерживаются PNG, JPEG, GIF, WebP, BMP)')
-    const rel = mediaName('.images', ext)
+    const rel = mediaName('.images', pictureExt(bytes))
     this.writeNew(rel, bytes)
     return rel
   }
@@ -123,7 +118,7 @@ export class VaultMedia {
   }
   /** A picture dragged from a web page (its address): downloaded into the vault. */
   async fetchImage(url: string): Promise<string> {
-    return this.saveImage(await this.fetchBytes(url))
+    return this.saveImage(await fetchMediaBytes(url))
   }
 
   // ---------- any medium (what the bytes are decides where it goes) ----------
@@ -140,29 +135,6 @@ export class VaultMedia {
   }
   /** A medium by its address (http(s) or data:) downloaded into the vault. */
   async fetchMedia(url: string): Promise<string> {
-    return this.saveMedia(await this.fetchBytes(url))
-  }
-
-  /** The bytes at an address: a `data:` one read, an http(s) one downloaded (size and time held). */
-  private async fetchBytes(url: string): Promise<Uint8Array> {
-    if (url.startsWith('data:')) {
-      const b = dataUrlBytes(url)
-      if (!b) throw new Error('Не удалось прочитать данные адреса data:')
-      return b
-    }
-    if (!/^https?:\/\//i.test(url)) throw new Error('Можно взять файл только по ссылке http(s) или data:')
-    const ctl = new AbortController()
-    const t = setTimeout(() => ctl.abort(), FETCH_MS)
-    try {
-      const r = await net.fetch(url, { signal: ctl.signal })
-      if (!r.ok) throw new Error(`Сайт ответил ${r.status}`)
-      const len = Number(r.headers.get('content-length') ?? 0)
-      if (len > MAX_IMAGE) throw new Error(`Файл больше ${MAX_IMAGE / 1024 / 1024} МБ`)
-      return new Uint8Array(await r.arrayBuffer())
-    } catch (e) {
-      throw new Error(ctl.signal.aborted ? `Файл не загрузился за ${FETCH_MS / 1000} секунд` : e instanceof Error ? e.message : String(e))
-    } finally {
-      clearTimeout(t)
-    }
+    return this.saveMedia(await fetchMediaBytes(url))
   }
 }

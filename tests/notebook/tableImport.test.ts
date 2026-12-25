@@ -91,7 +91,7 @@ describe('merged cells of the head', () => {
   })
   it('do not keep the rows from being sorted', () => {
     const t = parseTable([...md.split('\n'), '| 2 | Бета | 5 |'].join('\n'))
-    expect(sortRowsBy(t, 2, 1)).toBe(true)
+    sortRowsBy(t, 2, 1)
     expect(t.rows.map((r) => r[1])).toEqual(['Бета', 'Альфа'])
   })
 })

@@ -9,7 +9,7 @@ import { todayKey } from '@renderer/lib/today'
 import { loadEmoji, searchEmoji, type Emoji } from '@renderer/lib/emoji'
 import { searchCurrencies, type Currency } from '@shared/notebook/currencies'
 import type { NoteCommand } from '@nb/commands/command'
-import { matchCommands, type PickerMode } from '@nb/commands/registry'
+import { matchCommands, SAFE_COMMANDS, type PickerMode } from '@nb/commands/registry'
 import { tree } from '@nb/workspace/vaultTreeStore'
 import { chipClock } from '../eventChips'
 
@@ -112,9 +112,23 @@ function generalRows(query: string, emojiAll: Emoji[], jira: JiraIssue[], space:
   return out
 }
 
-/** The menu's rows for its query and mode (none — closed); the emoji list (its grid shows it too). */
-export function useMenuRows(query: () => string | undefined, mode: () => PickerMode | undefined, space: () => Space | undefined) {
-  const jiraHits = useJiraHits(() => query()?.trim())
+/** A document of the safe: what may be in it — its commands, emoji and currencies by name. */
+function safeRows(query: string, emojiAll: Emoji[]): MenuRow[] {
+  const q = query.trim()
+  const cmds = matchCommands(query, SAFE_COMMANDS)
+  const em = q.length >= 2 ? searchEmoji(emojiAll, q, 12) : []
+  const cur = q.length >= 3 ? searchCurrencies(q).slice(0, 3) : []
+  return [
+    ...(cmds.length ? [{ head: 'Вставить' }, ...cmds.map((cmd) => ({ cmd }))] : []),
+    ...(em.length ? [{ head: 'Эмодзи' }, { emojis: em }] : []),
+    ...(cur.length ? [{ head: 'Валюты' }, ...cur.map((currency) => ({ currency }))] : []),
+  ]
+}
+
+/** The menu's rows for its query and mode (none — closed); the emoji list (its grid shows it too). `alone` — a document of the safe. */
+export function useMenuRows(query: () => string | undefined, mode: () => PickerMode | undefined, space: () => Space | undefined, alone: () => boolean) {
+  // (nothing typed in a document of the safe is asked anywhere)
+  const jiraHits = useJiraHits(() => (alone() ? undefined : query()?.trim()))
   const emojiAll = useEmojiList(() => query() !== undefined)
   const rows = computed<MenuRow[]>(() => {
     void eventsTick.value
@@ -130,7 +144,7 @@ export function useMenuRows(query: () => string | undefined, mode: () => PickerM
         return currencyRows(m.q)
       // (the emoji grid and a table's size draw a sub-menu of their own over it)
       default:
-        return generalRows(q, emojiAll.value, jiraHits.value, space())
+        return alone() ? safeRows(q, emojiAll.value) : generalRows(q, emojiAll.value, jiraHits.value, space())
     }
   })
   return { rows, emojiAll }

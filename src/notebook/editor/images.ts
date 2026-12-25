@@ -122,8 +122,8 @@ export const imagePasteAndDrop = EditorView.domEventHandlers({
     if (v.state.readOnly || !dt || dt.getData('text/plain').trim() || !hasImages(dt)) return false
     e.preventDefault()
     const at = v.state.selection.main.head
-    const warn = v.state.facet(editorHost).warn
-    void takeImages({ files: [...dt.files] }, warn).then((rels) => insertImages(v, rels, at))
+    const { notePath, warn } = v.state.facet(editorHost)
+    void takeImages({ files: [...dt.files] }, notePath(), warn).then((rels) => insertImages(v, rels, at))
     return true
   },
   dragover(e) {
@@ -141,8 +141,8 @@ export const imagePasteAndDrop = EditorView.domEventHandlers({
     // (only read: the file is not taken — nor opened by the window)
     if (v.state.readOnly) return true
     const pos = v.posAtCoords({ x: e.clientX, y: e.clientY }) ?? v.state.selection.main.head
-    const warn = v.state.facet(editorHost).warn
-    void takeImages({ files: [...dt.files], uri }, warn).then((rels) => insertImages(v, rels, pos))
+    const { notePath, warn } = v.state.facet(editorHost)
+    void takeImages({ files: [...dt.files], uri }, notePath(), warn).then((rels) => insertImages(v, rels, pos))
     return true
   },
 })

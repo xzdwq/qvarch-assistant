@@ -3,10 +3,10 @@ import { ref } from 'vue'
 import Icon from '@renderer/components/Icon.vue'
 import Popover from '@renderer/components/Popover.vue'
 import { besidePlace, openWhile } from '@renderer/lib/usePopover'
-import { COLUMN_TYPE_INFO, COLUMN_TYPES, columnType, TOTAL_DEFS, TOTAL_KINDS, totalAt, type Align, type ColumnType, type TableModel, type TotalKind } from './model'
+import { COLUMN_TYPE_INFO, COLUMN_TYPES, columnType, columnVAlign, isHiddenColumn, TOTAL_DEFS, TOTAL_KINDS, totalAt, VALIGNS, type Align, type ColumnType, type TableModel, type TotalKind, type VAlign } from './model'
 
 /**
- * A column's ▾ menu (insert, align, sort, its total — a sum, an average…, delete) and a row's handle menu (insert, delete): over everything,
+ * A column's ▾ menu (insert, align, sort, its total — a sum, an average…, hide, delete) and a row's handle menu (insert, delete): over everything,
  * kept by the button it opened from (the page scrolled), closed when that is out of sight or on a click elsewhere.
  */
 defineProps<{ table: TableModel }>()
@@ -16,18 +16,30 @@ const emit = defineEmits<{
   addRow: [at: number]
   delRow: [at: number]
   align: [c: number, a: Align]
+  valign: [c: number, v: VAlign]
+  hide: [c: number]
   sort: [c: number, dir: 1 | -1]
   total: [c: number, kind: TotalKind]
   type: [c: number, type: ColumnType]
   board: [c: number]
 }>()
 
+const ALIGN_LOOK = [
+  { id: 'left', sign: '⇤', title: 'По левому краю' },
+  { id: 'center', sign: '↔', title: 'По центру' },
+  { id: 'right', sign: '⇥', title: 'По правому краю' },
+] as const
+const VALIGN_LOOK: Record<VAlign, { sign: string; title: string }> = {
+  top: { sign: '⤒', title: 'По верхнему краю' },
+  middle: { sign: '↕', title: 'По середине высоты' },
+  bottom: { sign: '⤓', title: 'По нижнему краю' },
+}
 const menu = ref<{ kind: 'col' | 'row'; i: number }>()
 const menuOpen = openWhile(menu)
 /** The button the menu opened from (the menu stays by it). */
 const menuAnchor = ref<HTMLElement>()
 const MENU_W = 250
-const menuPlace = besidePlace(MENU_W, 330)
+const menuPlace = besidePlace(MENU_W, 400)
 /** Opened by a column's ▾ or a row's handle; the same one again — closed. */
 function open(kind: 'col' | 'row', i: number, e: MouseEvent): void {
   if (menu.value?.kind === kind && menu.value.i === i) return void (menu.value = undefined)
@@ -56,17 +68,20 @@ defineExpose({ open })
         <button v-if="columnType(table, menu.i) === 'select'" class="tw:flex tw:items-center tw:gap-8 tw:h-30 tw:py-0 tw:px-8 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text tw:text-[12.5px] tw:text-left tw:whitespace-nowrap tw:hover:enabled:bg-hover" @click="act(() => emit('board', menu!.i))"><Icon name="columns" :size="13" />Показать доской по столбцу</button>
         <div class="bt-al tw:flex tw:items-center tw:gap-2 tw:py-2 tw:px-8 tw:text-text-2 tw:text-[12px]">
           <span class="tw:flex-1">Выравнивание</span>
-          <button class="tw:flex tw:items-center tw:gap-8 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text tw:text-[12.5px] tw:text-left tw:whitespace-nowrap tw:hover:enabled:bg-hover tw:disabled:opacity-40 tw:justify-center tw:w-28 tw:h-26 tw:p-0 tw:[&.on]:bg-accent/20 tw:[&.on]:text-accent-fg" :class="{ on: !table.align[menu.i] || table.align[menu.i] === 'left' }" title="По левому краю" @click="act(() => emit('align', menu!.i, undefined))">⇤</button>
-          <button class="tw:flex tw:items-center tw:gap-8 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text tw:text-[12.5px] tw:text-left tw:whitespace-nowrap tw:hover:enabled:bg-hover tw:disabled:opacity-40 tw:justify-center tw:w-28 tw:h-26 tw:p-0 tw:[&.on]:bg-accent/20 tw:[&.on]:text-accent-fg" :class="{ on: table.align[menu.i] === 'center' }" title="По центру" @click="act(() => emit('align', menu!.i, 'center'))">↔</button>
-          <button class="tw:flex tw:items-center tw:gap-8 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text tw:text-[12.5px] tw:text-left tw:whitespace-nowrap tw:hover:enabled:bg-hover tw:disabled:opacity-40 tw:justify-center tw:w-28 tw:h-26 tw:p-0 tw:[&.on]:bg-accent/20 tw:[&.on]:text-accent-fg" :class="{ on: table.align[menu.i] === 'right' }" title="По правому краю" @click="act(() => emit('align', menu!.i, 'right'))">⇥</button>
+          <button v-for="a in ALIGN_LOOK" :key="a.id" class="tw:flex tw:items-center tw:justify-center tw:w-28 tw:h-26 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text tw:text-[12.5px] tw:hover:enabled:bg-hover tw:[&.on]:bg-accent/20 tw:[&.on]:text-accent-fg" :class="{ on: (table.align[menu.i] ?? 'left') === a.id }" :title="a.title" @click="act(() => emit('align', menu!.i, a.id === 'left' ? undefined : a.id))">{{ a.sign }}</button>
         </div>
-        <button class="tw:flex tw:items-center tw:gap-8 tw:h-30 tw:py-0 tw:px-8 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text tw:text-[12.5px] tw:text-left tw:whitespace-nowrap tw:hover:enabled:bg-hover tw:disabled:opacity-40" :disabled="!!table.merges?.length" :title="table.merges?.length ? 'В таблице есть объединённые ячейки' : ''" @click="act(() => emit('sort', menu!.i, 1))"><Icon name="sort" :size="13" />Сортировать по возрастанию</button>
-        <button class="tw:flex tw:items-center tw:gap-8 tw:h-30 tw:py-0 tw:px-8 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text tw:text-[12.5px] tw:text-left tw:whitespace-nowrap tw:hover:enabled:bg-hover tw:disabled:opacity-40" :disabled="!!table.merges?.length" :title="table.merges?.length ? 'В таблице есть объединённые ячейки' : ''" @click="act(() => emit('sort', menu!.i, -1))"><Icon name="sort" :size="13" />Сортировать по убыванию</button>
+        <div class="tw:flex tw:items-center tw:gap-2 tw:py-2 tw:px-8 tw:text-text-2 tw:text-[12px]">
+          <span class="tw:flex-1">По высоте</span>
+          <button v-for="v in VALIGNS" :key="v" class="tw:flex tw:items-center tw:justify-center tw:w-28 tw:h-26 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text tw:text-[12.5px] tw:hover:enabled:bg-hover tw:[&.on]:bg-accent/20 tw:[&.on]:text-accent-fg" :class="{ on: columnVAlign(table, menu.i) === v }" :title="VALIGN_LOOK[v].title" @click="act(() => emit('valign', menu!.i, v))">{{ VALIGN_LOOK[v].sign }}</button>
+        </div>
+        <button class="tw:flex tw:items-center tw:gap-8 tw:h-30 tw:py-0 tw:px-8 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text tw:text-[12.5px] tw:text-left tw:whitespace-nowrap tw:hover:enabled:bg-hover tw:disabled:opacity-40" :title="table.merges?.length ? 'Объединённые строки остаются вместе: сортируются группами и внутри группы' : undefined" @click="act(() => emit('sort', menu!.i, 1))"><Icon name="sort" :size="13" />Сортировать по возрастанию</button>
+        <button class="tw:flex tw:items-center tw:gap-8 tw:h-30 tw:py-0 tw:px-8 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text tw:text-[12.5px] tw:text-left tw:whitespace-nowrap tw:hover:enabled:bg-hover tw:disabled:opacity-40" :title="table.merges?.length ? 'Объединённые строки остаются вместе: сортируются группами и внутри группы' : undefined" @click="act(() => emit('sort', menu!.i, -1))"><Icon name="sort" :size="13" />Сортировать по убыванию</button>
         <div class="bt-tot tw:flex tw:items-center tw:gap-2 tw:py-2 tw:px-8 tw:text-text-2 tw:text-[12px]" title="Итог под столбцом: нажмите ещё раз — убрать">
           <span class="tw:flex-1">Итог</span>
           <button v-for="k in TOTAL_KINDS" :key="k" class="tw:flex tw:items-center tw:justify-center tw:min-w-28 tw:h-26 tw:py-0 tw:px-4 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text tw:font-data tw:text-[11.5px] tw:whitespace-nowrap tw:hover:enabled:bg-hover tw:[&.on]:bg-accent/20 tw:[&.on]:text-accent-fg" :class="{ on: totalAt(table, menu.i)?.kind === k }" :title="TOTAL_DEFS[k].label" @click="act(() => emit('total', menu!.i, k))">{{ TOTAL_DEFS[k].sign }}</button>
         </div>
         <hr class="tw:my-4 tw:mx-0 tw:border-0 tw:[&&]:border-t tw:[&&]:border-t-border" />
+        <button class="tw:flex tw:items-center tw:gap-8 tw:h-30 tw:py-0 tw:px-8 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text tw:text-[12.5px] tw:text-left tw:whitespace-nowrap tw:hover:enabled:bg-hover" title="Значения — точками на экране и скрыты от ИИ; справа — кнопка копирования" @click="act(() => emit('hide', menu!.i))"><Icon :name="isHiddenColumn(table, menu.i) ? 'eye' : 'eyeOff'" :size="13" />{{ isHiddenColumn(table, menu.i) ? 'Показать столбец' : 'Скрыть столбец' }}</button>
         <button class="danger tw:flex tw:items-center tw:gap-8 tw:h-30 tw:py-0 tw:px-8 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-[12.5px] tw:text-left tw:whitespace-nowrap tw:hover:enabled:bg-hover tw:text-down-fg tw:disabled:opacity-40" :disabled="table.head.length <= 1" @click="act(() => emit('delCol', menu!.i))"><Icon name="trash" :size="13" />Удалить столбец</button>
       </template>
       <template v-else>

@@ -4,6 +4,7 @@ import type { GeneralCommand } from '../command'
 /** A code fence with highlighting: its language picked from the completion list. */
 export const command: GeneralCommand = {
   id: 'code',
+  safe: true,
   order: 320,
   group: 'text',
   title: 'Код',

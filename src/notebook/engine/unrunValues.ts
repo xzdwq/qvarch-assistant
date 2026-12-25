@@ -1,10 +1,11 @@
 import { blockSpec, isRunnableKind } from '../blocks/specs'
-import { tableValue } from '../blocks/table/model'
+import { hiddenKeys, tableValue } from '../blocks/table/model'
 import type { BlockInfo } from '../domain/blockInfo'
 import type { BlockKind } from '../domain/blockSpec'
 import { findLoops, loopAt } from '../domain/loop'
 import { blockRunKey, fencedBlocksOf } from '../domain/noteBlocks'
 import { tableVars } from '../domain/tableVars'
+import { refreshHiddenSoon } from './hiddenValues'
 import { noteRun, noteValues, publishToNote, saveRunsSoon } from './runStore'
 
 /**
@@ -57,6 +58,7 @@ export function syncTemplates(path: string, text: string): void {
  * that no table gives now (renamed, deleted) taken away — the values of other blocks are never touched.
  */
 function syncTables(path: string, text: string): void {
+  tellHiddenColumns(path, text)
   const ctx = noteRun(path).ctx
   const live = new Set<string>()
   for (const v of tableVars(text)) {
@@ -69,4 +71,13 @@ function syncTables(path: string, text: string): void {
   const gone = Object.keys(ctx).filter((k) => ctx[k].from === 'table' && !live.has(k))
   for (const k of gone) delete ctx[k]
   if (gone.length) saveRunsSoon(path)
+}
+/** Which columns each note's tables hide, as last told. */
+const hiddenTold = new Map<string, string>()
+/** A column hidden or shown changes no value: the hidden texts are gathered anew for it here. */
+function tellHiddenColumns(path: string, text: string): void {
+  const now = text.includes('hide=') ? JSON.stringify(tableVars(text).map((v) => hiddenKeys(v.table))) : ''
+  if ((hiddenTold.get(path) ?? '') === now) return
+  hiddenTold.set(path, now)
+  refreshHiddenSoon()
 }

@@ -5,6 +5,7 @@ import { readJsonOrThrow, writeAtomic } from './fsAtomic'
 import { join } from 'node:path'
 import { DEFAULT_KINDS } from '../shared/kinds'
 import { DEFAULT_UI, mergeUi } from '../shared/ui'
+import { cleanSafePrefs, DEFAULT_SAFE } from '../shared/safe/safe'
 import { attrRemovals, cleanAttrs, withoutRemoved } from '../shared/tracker/attributes'
 import { cleanChat, cleanTransport, DEFAULT_CHAT, DEFAULT_TRANSPORT } from '../shared/transport/constants'
 import { dayKey, unnest } from '../shared/timeline'
@@ -26,6 +27,7 @@ const DEFAULT_SETTINGS: Settings = {
   voice: { enabled: true, autoTranscribe: true, model: 'small' },
   transport: DEFAULT_TRANSPORT,
   chat: DEFAULT_CHAT,
+  safe: DEFAULT_SAFE,
   idleThresholdSec: 300,
   sampleIntervalMs: 2000,
   autoStart: true,
@@ -77,6 +79,7 @@ export class Store {
       activityLog: { ...DEFAULT_ACTIVITY_LOG, ...raw.activityLog },
       transport: cleanTransport(raw.transport),
       chat: cleanChat(raw.chat),
+      safe: cleanSafePrefs(raw.safe),
       ui: mergeUi(DEFAULT_UI, raw.ui),
       env: typeof raw.env === 'string' ? raw.env : '',
     }
@@ -239,6 +242,7 @@ export class Store {
     if (patch.voice) s.voice = { ...s.voice, ...patch.voice }
     if (patch.transport) s.transport = cleanTransport({ ...s.transport, ...patch.transport })
     if (patch.chat) s.chat = cleanChat({ ...s.chat, ...patch.chat })
+    if (patch.safe) s.safe = cleanSafePrefs({ ...s.safe, ...patch.safe })
     if (patch.island) s.island = { ...s.island, ...patch.island }
     if (patch.ui) s.ui = mergeUi(s.ui, patch.ui)
     if (patch.idleThresholdSec !== undefined) s.idleThresholdSec = patch.idleThresholdSec

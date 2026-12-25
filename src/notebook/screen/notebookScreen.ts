@@ -48,7 +48,9 @@ function createNotebookScreen() {
   useNotebookKeys({ newNote: () => actions.newNote(), openSearch: () => search.toggleSearch(true), curEditor: () => editors.of(curPane()) })
   /** What a board says about itself (shown in its status line), by path. */
   const boardInfo = ref<Record<string, string>>({})
-  return { toast, editors, editing, actions, transfer, voice, search, tabs, events, vars, menu, images, boardInfo }
+  /** The window of a new document of the safe is open. */
+  const safeNew = ref(false)
+  return { toast, editors, editing, actions, transfer, voice, search, tabs, events, vars, menu, images, boardInfo, safeNew }
 }
 export type NotebookScreen = ReturnType<typeof createNotebookScreen>
 

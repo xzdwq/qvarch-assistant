@@ -5,6 +5,7 @@ import type { LoopOutMode } from '@nb/domain/blockInfo'
 import { blockSpec, isRunnableKind } from '@nb/blocks/specs'
 import { joinFence, splitFence } from '@nb/domain/fence'
 import { blockRunKey } from '@nb/domain/noteBlocks'
+import { isSafePath } from '@shared/safe/safePath'
 import Icon from '@renderer/components/Icon.vue'
 import Popover from '@renderer/components/Popover.vue'
 import { besidePlace } from '@renderer/lib/usePopover'
@@ -16,6 +17,7 @@ import LoopOut from './LoopOut.vue'
 import { blockViewOf } from './blockViews'
 import { pickHostProps } from './blockView'
 import { provideBlockFold } from './blockFold'
+import { provideBlockPrivate } from './blockPrivate'
 import { onReadonlyStart, useBlockReadonly } from './blockReadonly'
 
 /**
@@ -55,6 +57,7 @@ const spec = computed(() => blockSpec(props.kind))
 const fenceInfo = computed(() => (/^(`{3,}|~{3,})/.test(props.src) ? splitFence(props.src).info : undefined))
 /** Open or folded, kept per block: by its id or name (they follow it when lines move), else its kind and line. */
 provideBlockFold(() => `${props.path}#fold#${props.kind}:${fenceInfo.value?.id ?? fenceInfo.value?.name ?? `@${props.line}`}`)
+provideBlockPrivate(isSafePath(props.path))
 const view = computed(() => blockViewOf(props.kind))
 // ---------- the note only read ----------
 const readonly = useBlockReadonly()

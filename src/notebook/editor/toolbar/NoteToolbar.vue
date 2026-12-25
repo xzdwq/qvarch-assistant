@@ -7,11 +7,14 @@
 import { computed, ref } from 'vue'
 import Icon from '@renderer/components/Icon.vue'
 import Popover from '@renderer/components/Popover.vue'
-import { NOTE_COMMANDS } from '../../commands/registry'
+import { NOTE_COMMANDS, SAFE_COMMANDS } from '../../commands/registry'
 import { COMPONENT_GROUP_TITLE, COMPONENT_GROUPS } from '../../commands/commandGroups'
-import { TOOLBAR, type ToolAction, type ToolbarWidth, type ToolItem } from './toolbarItems'
+import { SAFE_TOOLBAR, TOOLBAR, type ToolAction, type ToolbarWidth, type ToolItem } from './toolbarItems'
 
+/** `safe` — over a document of the safe: only what may be in it. */
+const props = defineProps<{ safe?: boolean }>()
 const emit = defineEmits<{ act: [a: ToolAction] }>()
+const groups = computed(() => (props.safe ? SAFE_TOOLBAR : TOOLBAR))
 /** A group hidden under a pane's width (the toolbar's own container query). */
 const HIDE_BELOW: Record<ToolbarWidth, string> = { 560: 'tw:@max-[560px]:hidden', 420: 'tw:@max-[420px]:hidden' }
 
@@ -25,7 +28,7 @@ const menuOpen = computed({
   set: (on) => void (on || (menu.value = undefined)),
 })
 const openItems = computed(() => {
-  for (const g of TOOLBAR) for (const e of g.entries) if (e.kind === 'menu' && e.id === menu.value?.id) return e.items
+  for (const g of groups.value) for (const e of g.entries) if (e.kind === 'menu' && e.id === menu.value?.id) return e.items
   return []
 })
 function run(a: ToolAction): void {
@@ -35,13 +38,16 @@ function run(a: ToolAction): void {
 const hint = (it: Pick<ToolItem, 'title' | 'keys'>) => (it.keys ? `${it.title} (${it.keys})` : it.title)
 
 /** Every component by its group. */
-const components = COMPONENT_GROUPS.map((g) => ({ id: g, title: COMPONENT_GROUP_TITLE[g], cmds: NOTE_COMMANDS.filter((c) => c.group === g) }))
+const components = computed(() => {
+  const all = props.safe ? SAFE_COMMANDS : NOTE_COMMANDS
+  return COMPONENT_GROUPS.map((g) => ({ id: g, title: COMPONENT_GROUP_TITLE[g], cmds: all.filter((c) => c.group === g) })).filter((g) => g.cmds.length)
+})
 </script>
 
 <template>
   <div class="tw:@container tw:sticky tw:top-0 tw:z-5 tw:flex-none tw:bg-bg tw:border-b tw:border-border">
     <div class="tw:box-border tw:w-full tw:max-w-(--note-max,820px) tw:mx-auto tw:pl-[calc(48px+var(--note-pad,0px))] tw:@max-[420px]:pl-8 tw:pr-[calc(24px+var(--note-pad,0px))] tw:@max-[420px]:pr-8 tw:flex tw:items-center tw:h-32 tw:gap-2 tw:overflow-hidden tw:whitespace-nowrap">
-      <template v-for="(g, gi) in TOOLBAR" :key="g.id">
+      <template v-for="(g, gi) in groups" :key="g.id">
         <div class="tw:flex tw:flex-none tw:items-center tw:gap-1" :class="g.hideBelow && HIDE_BELOW[g.hideBelow]">
           <template v-for="e in g.entries" :key="e.kind === 'button' ? e.item.id : e.kind === 'menu' ? e.id : 'components'">
             <button
@@ -78,7 +84,7 @@ const components = COMPONENT_GROUPS.map((g) => ({ id: g, title: COMPONENT_GROUP_
             </button>
           </template>
           <!-- (after the group: one hidden takes its own along) -->
-          <i v-if="gi < TOOLBAR.length - 1" class="tw:w-1 tw:h-16 tw:mx-4 tw:bg-border"></i>
+          <i v-if="gi < groups.length - 1" class="tw:w-1 tw:h-16 tw:mx-4 tw:bg-border"></i>
         </div>
       </template>
     </div>

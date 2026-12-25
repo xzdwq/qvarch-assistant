@@ -10,7 +10,9 @@ import { atPoint, openWhile } from '../../lib/usePopover'
 import { useTablet } from '../../lib/tablet'
 import { pointerTravel } from '../../lib/cssZoom'
 import { closeTab, doc, files, layout, loadTree, openFile, saveAll } from '../../lib/notebook'
+import { isSafeInFront, startSafe } from '@nb/workspace/safeDocs'
 import { isViewTab } from '@nb/workspace/viewTabs'
+import { remoteError } from '@shared/remoteError'
 import { provideNotebookScreen } from '@nb/screen/notebookScreen'
 import NoteSidebar from '@nb/screen/NoteSidebar.vue'
 import NotePane from '@nb/screen/NotePane.vue'
@@ -30,6 +32,13 @@ watch(
   () => props.active,
   (on) => on === false && void saveAll(),
 )
+// an opened document of the safe is worked in here: what is copied stays out of the clipboard's history
+watch(
+  () => props.active !== false && isSafeInFront(),
+  (on) => window.qa.safeInFront(on),
+  { immediate: true },
+)
+onBeforeUnmount(() => window.qa.safeInFront(false))
 const { toast, actions, events, vars, menu, images } = provideNotebookScreen()
 const { msg } = toast
 const { eventText, onEventMade, evCard, refCard } = events
@@ -40,6 +49,8 @@ const emojiOpen = openWhile(emojiFor)
 const { setImageInput, onImagesPicked } = images
 
 onMounted(async () => {
+  // (with the side hidden too: the safe's tabs need their names)
+  startSafe().catch((e) => toast.say(remoteError(e)))
   await loadTree()
   // tabs remembered from last time: gone files close, the rest load
   const all = new Set(files.value)

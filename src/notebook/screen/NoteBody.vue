@@ -4,7 +4,7 @@ import Icon from '@renderer/components/Icon.vue'
 import ZoomChip from '@renderer/components/ZoomChip.vue'
 import BoardView from '@renderer/components/BoardView.vue'
 import { docs, isDirty, setText } from '@nb/workspace/noteDocs'
-import { layout, type Pane } from '@nb/workspace/paneLayout'
+import { layout, wideStyle, type Pane } from '@nb/workspace/paneLayout'
 import { noteName } from '@nb/domain/notePaths'
 import { useNotebookScreen } from './notebookScreen'
 import { useTextStats } from './useTextStats'
@@ -32,7 +32,7 @@ const statusBar = ref<HTMLElement>()
 </script>
 
 <template>
-  <div class="pbody tw:group/pbody tw:relative tw:flex-1 tw:min-h-0 tw:flex tw:flex-col" :class="{ paired: !!pairOf(path) }" :style="layout.wide ? { '--note-max': 'none', '--note-pad': '32px' } : undefined">
+  <div class="pbody tw:group/pbody tw:relative tw:flex-1 tw:min-h-0 tw:flex tw:flex-col" :class="{ paired: !!pairOf(path) }" :style="wideStyle(path)">
     <div v-if="pairOf(path)" class="pairsw tw:group-[.paired]/pbody:[&:not(.pairsw)]:mr-26 tw:absolute tw:top-0 tw:right-0 tw:bottom-0 tw:z-6 tw:w-26 tw:flex tw:flex-col tw:items-stretch tw:justify-center tw:gap-4 tw:border-l tw:border-l-border tw:bg-wash/1.5">
       <button class="pswap tw:[.zoom_&]:justify-center tw:[.zoom_&]:h-20 tw:[.zoom_&]:min-w-20 tw:flex tw:flex-col tw:items-center tw:gap-4 tw:my-0 tw:mx-2 tw:py-7 tw:px-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-accent-fg tw:text-[10.5px] tw:cursor-pointer tw:hover:bg-accent/18 tw:hover:text-text-hi" :title="`Показать ${isBoard(path) ? 'заметку' : 'доску'} «${noteName(pairOf(path)!)}» здесь`" @click="showPair(pi)">
         <Icon :name="isBoard(path) ? 'note' : 'presentation'" :size="13" /><span class="tw:[writing-mode:vertical-rl]">{{ isBoard(path) ? 'Текст' : 'Доска' }}</span>

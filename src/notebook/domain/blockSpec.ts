@@ -64,6 +64,11 @@ export interface BlockSpec<K extends BlockKind = BlockKind> {
   alsoDetect?: Extract<BlockDetector, { by: 'lines' }>
   /** Its height before it is drawn (px), from its text — the editor's scroll estimate. */
   estimateHeight(src: string): number
+  /**
+   * It may be in a document of the safe: what it shows and makes stays with the note (its text, its pictures, its
+   * results) — nothing of it goes to a server, another note or the notebook's lists. In such a document the others are plain text.
+   */
+  safe?: true
   /** It runs: a step of «Выполнить всё» and of a loop's pass (its runner is in the run engine). */
   runnable?: boolean
   /** Its text as it is seen, for a copy of the note in the reading mode; none given — a fenced block's body, else nothing. */

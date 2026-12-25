@@ -1,6 +1,6 @@
 import { nextTick, ref, type Ref } from 'vue'
 import { isFieldHeld } from '../../editor/fieldInsert'
-import { addColumn, deleteRowAt, insertRowAt, removeColumn, setColumnTotal, sortRowsBy, type Align, type TableModel, type TotalKind } from './model'
+import { addColumn, insertRowAt, removeColumns, removeRows, setColumnTotal, setVAlign, sortRowsBy, toggleHidden, type Align, type TableModel, type TotalKind, type VAlign } from './model'
 
 /**
  * Typing in the table: only the cell being typed in is a field — the others are their text (a table of hundreds of
@@ -83,17 +83,18 @@ export function useTableEditing(t: Ref<TableModel>, save: (now?: boolean) => voi
     insertRowAt(t.value, at)
     save(true)
   }
-  function delRow(at: number): void {
-    if (!t.value.rows.length) return
-    deleteRowAt(t.value, at)
+  function delRows(rows: readonly number[]): void {
+    edit.value = undefined
+    removeRows(t.value, rows)
     save(true)
   }
   function addCol(at: number): void {
     addColumn(t.value, at)
     save(true)
   }
-  function delCol(at: number): void {
-    if (removeColumn(t.value, at)) save(true)
+  function delCols(cols: readonly number[]): void {
+    edit.value = undefined
+    if (removeColumns(t.value, cols)) save(true)
   }
   /** The total under a column set (the same one again — taken away). */
   function setTotal(c: number, kind: TotalKind | undefined): void {
@@ -104,8 +105,18 @@ export function useTableEditing(t: Ref<TableModel>, save: (now?: boolean) => voi
     t.value.align[c] = a
     save(true)
   }
-  function sortBy(c: number, dir: 1 | -1): void {
-    if (sortRowsBy(t.value, c, dir)) save(true)
+  function setAlignV(c: number, v: VAlign): void {
+    setVAlign(t.value, c, v)
+    save(true)
   }
-  return { edit, isEdit, leaveCell, blurCell, focusCell, onKey, setCell, addRow, delRow, addCol, delCol, setTotal, setAlign, sortBy }
+  /** The column's cells shown as dots, or as they are again. */
+  function hideCol(c: number): void {
+    toggleHidden(t.value, c)
+    save(true)
+  }
+  function sortBy(c: number, dir: 1 | -1): void {
+    sortRowsBy(t.value, c, dir)
+    save(true)
+  }
+  return { edit, isEdit, leaveCell, blurCell, focusCell, onKey, setCell, addRow, delRows, addCol, delCols, setTotal, setAlign, setAlignV, hideCol, sortBy }
 }
