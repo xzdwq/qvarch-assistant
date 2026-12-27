@@ -11,6 +11,9 @@ import TermSessionDialog from './TermSessionDialog.vue'
 import SshPasswordDialog from './SshPasswordDialog.vue'
 import SudoPasswordDialog from './SudoPasswordDialog.vue'
 import SftpEditorDialog from './SftpEditorDialog.vue'
+import ServerBar from './ServerBar.vue'
+import { dockOn } from '../../lib/termDock'
+import { shownServer } from '../../lib/serverStats'
 import { provideTermView } from './termViewContext'
 
 /**
@@ -30,6 +33,11 @@ const { sideW, sideHidden } = prefs
     <section class="tm tw:flex tw:flex-col tw:min-w-0 tw:min-h-0">
       <!-- the reactions' notices -->
       <TermAlerts />
+
+      <!-- the server of the tab in front (in the bottom panel — in its head) -->
+      <div v-if="shownServer && !dockOn" class="tw:flex-none tw:flex tw:items-center tw:h-24 tw:px-10 tw:border-b tw:border-b-border tw:bg-panel tw:text-muted tw:font-data tw:text-[10.5px]">
+        <ServerBar :key="shownServer.id" :server="shownServer" />
+      </div>
 
       <!-- one or two panes, each with its tabs -->
       <TermPanes />

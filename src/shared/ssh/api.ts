@@ -1,6 +1,8 @@
 import type { AccessChange } from './remoteAccess'
 import type { RemoteListing } from './remoteFiles'
 import type { DirSummary, RemoteProps } from './remoteProps'
+import type { MetricDetail, ServerMetricId } from './serverMetrics'
+import type { ServerStats } from './serverStats'
 import type { ForwardStatus } from './forwards'
 import type { SshSession, SshSessionInput } from './sessions'
 import type { SecretKind } from './signIn'
@@ -79,8 +81,12 @@ export interface SshApi {
   cancel(transferId?: string, sessionId?: string): void
   /** The ended transfers dropped from the list (a session's, or all). */
   clearEnded(sessionId?: string): void
+  /** The server whose figures are on screen (none — nobody's): they come as `stats` while its connection is there. */
+  watchStats(id?: string): void
+  /** More about one of its figures (over the connection that is there). */
+  statsDetail(id: string, metric: ServerMetricId): Promise<MetricDetail>
 }
-export const SSH_METHODS: Array<keyof SshApi> = ['sessions', 'saveSession', 'deleteSession', 'connect', 'forwards', 'setForward', 'pickKeyFile', 'startDir', 'list', 'mkdir', 'rename', 'remove', 'upload', 'download', 'downloadAsk', 'reveal', 'props', 'countDir', 'open', 'readText', 'writeText', 'backup', 'setAccess', 'sudoPassword', 'saveLocal', 'pickFiles', 'pickFolder', 'transfers', 'cancel', 'clearEnded']
+export const SSH_METHODS: Array<keyof SshApi> = ['sessions', 'saveSession', 'deleteSession', 'connect', 'forwards', 'setForward', 'pickKeyFile', 'startDir', 'list', 'mkdir', 'rename', 'remove', 'upload', 'download', 'downloadAsk', 'reveal', 'props', 'countDir', 'open', 'readText', 'writeText', 'backup', 'setAccess', 'sudoPassword', 'saveLocal', 'pickFiles', 'pickFolder', 'transfers', 'cancel', 'clearEnded', 'watchStats', 'statsDetail']
 
 /** The SSH side's news to the window. */
 export interface SshEvents {
@@ -89,6 +95,8 @@ export interface SshEvents {
   forwards: ForwardStatus[]
   /** A session's connection ended (the server, the network, closed by the app). */
   closed: { id: string; reason: string }
+  /** The watched server's figures (null — it does not tell them). */
+  stats: { id: string; stats: ServerStats | null }
 }
 export type SshEventName = keyof SshEvents
 export type SshEventArgs = { [K in SshEventName]: [type: K, payload: SshEvents[K]] }[SshEventName]

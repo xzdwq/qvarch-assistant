@@ -48,6 +48,12 @@
   --new-kind-8: #a855f7;
   --new-kind-9: #ef4444;
   --new-kind-10: #94a3b8;
+
+  /* how loaded a server is (the line over its terminal), as words: green, yellow, orange, red */
+  --load-low: #5fe39c;
+  --load-mid: #ffe14d;
+  --load-high: #ff9838;
+  --load-full: #ff6060;
 }
 
 /* the light scheme (--new-watch-*, --new-kind-* are kept in the user's data: the same in both) */
@@ -70,4 +76,9 @@
   --on-accent-pick: var(--on-accent);
   --mcp-ok: #1f6b3b;
   --mcp-bad: #9a4343;
+
+  --load-low: #00652d;
+  --load-mid: #6b5900;
+  --load-high: #a03f00;
+  --load-full: #b3152a;
 }

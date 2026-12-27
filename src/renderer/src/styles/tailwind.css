@@ -92,6 +92,10 @@
   --color-down-fg: var(--down-fg);
   --color-warn: var(--warn);
   --color-warn-fg: var(--warn-fg);
+  --color-load-low: var(--load-low);
+  --color-load-mid: var(--load-mid);
+  --color-load-high: var(--load-high);
+  --color-load-full: var(--load-full);
   /* (`text-warn` — a word of it, `bg-warn` — a fill: as with the accent) */
   --text-color-cyan: var(--cyan-text);
   --text-color-info: var(--info-text);

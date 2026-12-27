@@ -1,6 +1,7 @@
 import { shallowRef } from 'vue'
 import { needsPassword, needsSudo, SSH_NEEDS, type SecretAsk, type SecretGiven, type SshEventArgs } from '@shared/ssh/api'
 import type { ForwardStatus } from '@shared/ssh/forwards'
+import type { ServerStats } from '@shared/ssh/serverStats'
 import type { SshSession } from '@shared/ssh/sessions'
 import type { SecretKind } from '@shared/ssh/signIn'
 import type { Transfer } from '@shared/ssh/transfers'
@@ -10,6 +11,8 @@ import { remoteError } from '@shared/remoteError'
 const sessions = shallowRef<SshSession[]>([])
 const transfers = shallowRef<Transfer[]>([])
 const forwards = shallowRef<ForwardStatus[]>([])
+/** The servers' latest figures (session id → them; null — the server does not tell). */
+const stats = shallowRef<Record<string, ServerStats | null>>({})
 /** Connections that ended (session id → why), until the next one is made. */
 export const sshClosed = shallowRef<Record<string, string>>({})
 let started = false
@@ -27,6 +30,7 @@ const SSH_EVENTS: { [K in SshEventArgs[0]]: (p: Extract<SshEventArgs, [K, unknow
   transfers: (l) => (transfers.value = [...l]),
   forwards: (l) => (forwards.value = l),
   closed: ({ id, reason }) => (sshClosed.value = { ...sshClosed.value, [id]: reason }),
+  stats: (s) => (stats.value = { ...stats.value, [s.id]: s.stats }),
 }
 export function useSshSessions() {
   start()
@@ -40,6 +44,12 @@ export function useSshTransfers() {
 export function useSshForwards() {
   start()
   return forwards
+}
+
+/** The servers' figures (see lib/serverStats: which one is watched). */
+export function useSshStats() {
+  start()
+  return stats
 }
 
 /** The password, or the key's passphrase, asked for a session (the dialog shows it; answered — the promise settles). */

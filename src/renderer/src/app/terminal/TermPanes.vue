@@ -9,6 +9,7 @@ import SftpPanel from './SftpPanel.vue'
 import ZoomChip from '../../components/ZoomChip.vue'
 import { vFocusSelect as vFocus } from '../../lib/focusSelect'
 import { termLayout } from '../../lib/terminal'
+import { serverBarOn } from '../../lib/serverStats'
 import { pointerTravel } from '../../lib/cssZoom'
 import { useTermView } from './termViewContext'
 import { useTermTabDrag } from './useTermTabDrag'
@@ -79,6 +80,9 @@ function onSplitResize(e: PointerEvent): void {
               </div>
               <button class="tb tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:enabled:bg-wash/7 tw:hover:enabled:text-text tw:[&.on]:bg-accent/22 tw:[&.on]:text-accent-fg tw:disabled:opacity-35 tw:hover:enabled:border-border-3" :class="{ on: termLayout.panes.length > 1 }" :title="termLayout.panes.length > 1 ? 'Одна колонка (вкладки соберутся слева)' : 'Разделить: вторая колонка со своими вкладками'" @click="toggleSplit">
                 <Icon name="columns" :size="14" />
+              </button>
+              <button v-if="byId(p.active)?.ssh" class="tb tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:enabled:bg-wash/7 tw:hover:enabled:text-text tw:[&.on]:bg-accent/22 tw:[&.on]:text-accent-fg" :class="{ on: serverBarOn }" :title="serverBarOn ? 'Скрыть состояние сервера' : 'Показать состояние сервера: процессор, память, сеть, диски'" @click="serverBarOn = !serverBarOn">
+                <Icon name="gauge" :size="14" />
               </button>
               <button v-if="byId(p.active)?.ssh" class="tb tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:enabled:bg-wash/7 tw:hover:enabled:text-text tw:[&.on]:bg-accent/22 tw:[&.on]:text-accent-fg" :class="{ on: !files.hidden.value }" :title="files.hidden.value ? 'Показать проводник файлов сервера' : 'Скрыть проводник файлов сервера'" @click="files.hidden.value = !files.hidden.value">
                 <Icon name="folderOpen" :size="14" />

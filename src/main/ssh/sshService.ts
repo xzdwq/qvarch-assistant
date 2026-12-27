@@ -8,6 +8,10 @@ import { accessArgs, cleanAccessChange, type AccessChange } from '../../shared/s
 import { ACCESS_SCRIPT } from '../../shared/ssh/sudo'
 import { runError, SudoRunner } from './sudoRunner'
 import { countDir, readProps } from './remoteProps'
+import { execText } from './execText'
+import { ServerMonitor } from './serverMonitor'
+import { isServerMetric, metricDetail, metricScript, type MetricDetail, type ServerMetricId } from '../../shared/ssh/serverMetrics'
+import { shCommand } from '../../shared/ssh/serverStats'
 import { SSH_OTHERS_VIA, type SecretAsk, type SecretGiven, type SshApi, type SshEmit } from '../../shared/ssh/api'
 import type { ForwardStatus } from '../../shared/ssh/forwards'
 import type { RemoteListing } from '../../shared/ssh/remoteFiles'
@@ -24,6 +28,9 @@ import { WorkLog } from './workLog'
 import { newOpenDir, sweepOpened } from './openedFiles'
 import { TransferQueue } from './transferQueue'
 
+/** A figure's details come within this. */
+const DETAIL_MS = 10_000
+
 /**
  * SSH for the window: the saved sessions, their connections (a terminal tab's shell comes from `connections`), the
  * file explorer's operations and the transfers. Answers the window's calls by name (SshApi).
@@ -35,6 +42,7 @@ export class SshService implements SshApi {
   private readonly sudo: SudoRunner
   private readonly tunnels: PortForwards
   private readonly work: WorkLog
+  private readonly monitor: ServerMonitor
 
   constructor(
     root: string,
@@ -58,6 +66,7 @@ export class SshService implements SshApi {
     this.tunnels = new PortForwards(this.connections, (list) => emit('forwards', list))
     this.sudo = new SudoRunner(this.connections, this.store)
     this.queue = new TransferQueue(this.connections, (list) => emit('transfers', list))
+    this.monitor = new ServerMonitor(this.connections, (id, stats) => emit('stats', { id, stats }))
   }
 
   // ---------- sessions ----------
@@ -247,8 +256,20 @@ export class SshService implements SshApi {
     this.queue.clearEnded(sessionId)
   }
 
+  // ---------- the server's figures ----------
+  watchStats(id?: string): void {
+    this.monitor.watch(typeof id === 'string' && id ? id : undefined)
+  }
+  async statsDetail(id: string, metric: ServerMetricId): Promise<MetricDetail> {
+    if (!isServerMetric(metric)) throw new Error('Нет такого показателя')
+    const out = await execText(() => this.connections.execThere(String(id), shCommand(metricScript(metric))), DETAIL_MS)
+    if (out === undefined) throw new Error('Сервер не ответил')
+    return metricDetail(metric, out)
+  }
+
   /** On quit: transfers and forwards stopped, connections closed. */
   stop(): void {
+    this.monitor.watch()
     this.queue.cancel()
     this.tunnels.stopAll()
     this.connections.closeAll()

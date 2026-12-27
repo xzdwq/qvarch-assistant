@@ -306,6 +306,17 @@ export class SshConnections {
     return new Promise((ok, fail) => client.exec(command, (e, ch) => (e ? fail(e) : ok(ch))))
   }
 
+  /** A working connection is there (nothing is made). */
+  connected(id: string): boolean {
+    return !!this.conns.get(id)?.up
+  }
+  /** A command over the connection that is there (none — refused: nothing is made or asked); not the person's work: it does not keep it. */
+  async execThere(id: string, command: string): Promise<ClientChannel> {
+    const c = this.conns.get(id)
+    if (!c?.up) throw new Error('Нет соединения')
+    return new Promise((ok, fail) => c.client.exec(command, (e, ch) => (e ? fail(e) : ok(ch))))
+  }
+
   /** A command run in a terminal (as `ssh -t`: it may ask and read the answer; one output stream) — a `tty` block. */
   async execTty(id: string, command: string): Promise<ClientChannel> {
     const client = await this.connect(id)
