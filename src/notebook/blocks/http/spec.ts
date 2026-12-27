@@ -1,6 +1,7 @@
 import type { RunnableBlockSpec } from '../../domain/blockSpec'
 import { heightPerLine } from '../detectors'
 import { HTTP_GUIDE } from './ai'
+import { GRAPHQL } from './httpText'
 import { BODILESS_METHODS, type HttpMethod } from '../../../shared/http'
 
 /**
@@ -12,6 +13,8 @@ function httpMd(name: string, method: string, url: string): string {
   const lines = [`${method} ${url}`, 'Authorization: Bearer {{ token }}', ...(sendsBody ? ['Content-Type: application/json', '', '{', '  ', '}'] : [])]
   return `\`\`\`http name=${name}\n${lines.join('\n')}\n\`\`\``
 }
+
+const graphqlMd = (name: string): string => `\`\`\`http name=${name}\n${GRAPHQL} https://\n\nquery {\n  \n}\n\`\`\``
 
 /** An HTTP request run from the note (```http / ```rest); its answer published under its name. */
 export const spec: RunnableBlockSpec<'http'> = {
@@ -41,6 +44,16 @@ export const spec: RunnableBlockSpec<'http'> = {
         title: (m) => `HTTP: ${m[1].toUpperCase()} ${m[2]}`,
         run: (c, m) => ({ kind: 'insertBlock', markdown: httpMd(c.freeName('resp'), m[1].toUpperCase(), m[2]) }),
       },
+    },
+    {
+      id: 'graphql',
+      order: 31,
+      group: 'run',
+      title: 'GraphQL',
+      hint: 'Запрос, переменные и схема сервера; вход — из встроенного браузера',
+      icon: 'api',
+      keys: ['graphql', 'gql', 'mutation', 'схема'],
+      run: (c) => ({ kind: 'insertBlock', markdown: graphqlMd(c.freeName('gql')) }),
     },
   ],
 }

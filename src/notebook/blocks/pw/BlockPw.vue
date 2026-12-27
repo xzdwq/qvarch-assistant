@@ -14,7 +14,7 @@ import Icon from '@renderer/components/Icon.vue'
 import RunHead from '../../ui/RunHead.vue'
 import { useBlockRun } from '../../ui/useBlockRun'
 import { useFenceSource } from '../../ui/useFenceSource'
-import { valueBlockSettings } from '../../ui/blockSettings'
+import { runBlockSettings } from '../../ui/blockSettings'
 import { batchToggle } from '../../ui/batchToggle'
 import MatrixEditor from './MatrixEditor.vue'
 import FuzzEditor from './FuzzEditor.vue'
@@ -35,7 +35,7 @@ const props = defineProps<{ src: string; path: string; line: number; onChange?: 
 const fold = useBlockFold()
 const fence = useFenceSource(props)
 /** Its settings behind the gear (what it hides from the AI). */
-const settings = valueBlockSettings(fence, () => props.path)
+const settings = runBlockSettings(fence, props)
 const { info, body: code } = fence
 const { key, run, start, stop, report, values } = useBlockRun(props, 'pw', fence)
 const ts = computed(() => isTsLang(info.value.lang))

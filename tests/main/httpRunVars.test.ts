@@ -69,7 +69,7 @@ describe('the variables of a run in the collection', () => {
     // after the first step has written its value, it is edited by hand
     meanwhile = () => asked.length === 2 && edit((d) => (d.vars[0].value = 'typed'))
     const steps: HttpRunResult[] = []
-    await http.chain(items.map((x) => x.id), http.load(), '', 'run', (_i, _id, out) => steps.push(out))
+    await http.chain({ ids: items.map((x) => x.id), stopOn: '' }, http.load(), {}, (s) => steps.push(s.out))
     expect(asked).toEqual(['https://api.test/a', 'https://api.test/b', 'https://api.test/b'])
     expect(steps.map((s) => s.vars)).toEqual([{ tok: 'b' }, {}, { n: 'b!' }])
     expect(rows()).toEqual(['tok=typed', 'n=b!'])

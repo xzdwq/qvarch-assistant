@@ -10,10 +10,10 @@ import { saveRunsSoon } from './runStore'
  * One thing run in its env: a block by its kind's runner, a loop with all its passes. What is thrown before a run
  * begins (a broken request text, no connections list…) becomes the item's error — a run never throws.
  */
-export async function runItem(item: RunItem, env: RunEnv, noteText: string, opts: { sqlMode?: SqlMode; recheck?: string[] } = {}): Promise<boolean> {
+export async function runItem(item: RunItem, env: RunEnv, noteText: string, opts: { sqlMode?: SqlMode; recheck?: string[]; limited?: boolean } = {}): Promise<boolean> {
   try {
     if (isLoopItem(item)) return await runLoop(item.loop, env, noteText, { runChild: runItem, stopChild: stopItem })
-    return await runnerOf(item.kind).run({ env, item, noteText, sqlMode: opts.sqlMode, ...(opts.recheck?.length ? { recheck: opts.recheck } : {}) })
+    return await runnerOf(item.kind).run({ env, item, noteText, sqlMode: opts.sqlMode, limited: opts.limited || !!env.id, ...(opts.recheck?.length ? { recheck: opts.recheck } : {}) })
   } catch (e) {
     recordItemError(item, env, errorText(e))
     saveRunsSoon(env.notePath)

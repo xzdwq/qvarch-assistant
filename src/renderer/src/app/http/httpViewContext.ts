@@ -1,5 +1,5 @@
-import { inject, provide, ref, watch, type InjectionKey } from 'vue'
-import type { RequestTab } from '@shared/httpCollection'
+import { computed, inject, provide, ref, watch, type InjectionKey } from 'vue'
+import { FOLDER_TABS, REQUEST_TABS } from './httpFeatures'
 import { useHttpCollection } from './useHttpCollection'
 import { useHttpRunner } from './useHttpRunner'
 import { pointerTravel } from '../../lib/cssZoom'
@@ -19,10 +19,12 @@ function useHttpSide() {
       // fine
     }
   })
-  /** The variables drawer under the tree. */
-  const varsOpen = ref(false)
-  /** The «for all requests» drawer under the tree. */
-  const setOpen = ref(false)
+  /** The feature whose page is in the request's place, and the one whose drawer is under the tree (their ids). */
+  const page = ref<string>()
+  const drawer = ref<string>()
+  const openOf = (at: typeof page) => (id: string) => computed({ get: () => at.value === id, set: (on) => void (at.value = on ? id : at.value === id ? undefined : at.value) })
+  /** Whose variables are shown: an environment's (its id), none — the common ones. */
+  const varsOf = ref<string>()
   function dragSide(e: PointerEvent): void {
     e.preventDefault()
     const d = pointerTravel(e)
@@ -42,7 +44,7 @@ function useHttpSide() {
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
   }
-  return { sideW, sideHidden, varsOpen, setOpen, dragSide }
+  return { sideW, sideHidden, page, drawer, pageOpen: openOf(page), drawerOpen: openOf(drawer), varsOf, dragSide }
 }
 
 /** Everything the HTTP section's parts share: the collection, the runs, the side panel, the open tab. */
@@ -50,9 +52,12 @@ function createHttpView() {
   const collection = useHttpCollection()
   const runner = useHttpRunner(collection)
   const side = useHttpSide()
-  /** The request's open tab (kept while other nodes are selected). */
-  const tab = ref<RequestTab>('params')
-  return { collection, runner, side, tab }
+  // (whatever way a request is opened — a new one, a pasted one, a chain's step — it is what is shown)
+  watch(collection.sel, () => (side.page.value = undefined))
+  /** The open tab of a request and of a folder (kept while other nodes are selected). */
+  const tab = ref(REQUEST_TABS[0].id)
+  const folderTab = ref(FOLDER_TABS[0].id)
+  return { collection, runner, side, tab, folderTab }
 }
 export type HttpView = ReturnType<typeof createHttpView>
 const HTTP_VIEW: InjectionKey<HttpView> = Symbol('httpView')

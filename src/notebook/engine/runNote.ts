@@ -5,6 +5,7 @@ import type { RunnableKind } from '../blocks/specs'
 import { TRIGGER_NAME, type BlockInfo } from '../domain/blockInfo'
 import { findLoops } from '../domain/loop'
 import { blockRunKey } from '../domain/noteBlocks'
+import { cutReactions, dropReactions, reactionsSettled } from './reactions'
 import { envAtLine, NoteEnv, type RunEnv } from './runEnv'
 import { stopItem } from './runItem'
 import { runJournaled } from './runJournal'
@@ -73,6 +74,11 @@ async function runAllNow(n: NoteRun, askedAs: string, text: string, trigger: Run
         n.all = { at: x.key, done: i, total: list.length, error: itemError(x, env) }
         return
       }
+      const failed = await reactionsSettled(env)
+      if (failed) {
+        n.all = { at: failed.key, done: i, total: list.length, error: failed.error }
+        return
+      }
     }
     n.all = undefined
   } finally {
@@ -89,7 +95,9 @@ export function stopRunAllOf(n: NoteRun): void {
   const id = toRaw(n)
   stopEpoch.set(id, epochOf(id) + 1)
   const cur = runAllCurrent.get(id)
-  if (cur) stopItem(cur.item, cur.env)
+  if (!cur) return
+  cutReactions(n, cur.env)
+  stopItem(cur.item, cur.env)
 }
 
 /** Everything of the note going on stopped (its document is being locked). */
@@ -97,6 +105,7 @@ export function stopNoteRuns(path: string, text: string): void {
   const n = loadedNoteRun(path)
   if (!n) return
   stopRunAllOf(n)
+  cutReactions(n)
   const env = new NoteEnv(path)
   for (const x of runItemsIn(text)) if ((isLoopItem(x) ? n.loops : n.runs)[x.key]?.state === 'run') stopItem(x, env)
 }
@@ -123,7 +132,9 @@ export function runBlockAt(path: string, noteText: string, block: BlockAtLine, o
 }
 /** A block's run going on where it stands stopped (in a loop — the pass shown's). */
 export function stopBlockAt(path: string, noteText: string, block: Omit<BlockAtLine, 'body'>): void {
-  stopItem(itemOf({ ...block, body: '' }), envAtLine(path, block.line, noteText))
+  const item = itemOf({ ...block, body: '' })
+  dropReactions(noteRun(path), item.key)
+  stopItem(item, envAtLine(path, block.line, noteText))
 }
 /** A block run in the note's own env even when it stands in a loop (a regression runs every test as the note's). */
 export function runBlockInNote(path: string, noteText: string, block: BlockAtLine): Promise<boolean> {

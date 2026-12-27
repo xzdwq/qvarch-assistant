@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { emptyHttpDoc, newRequest, type HttpDoc } from '../../src/shared/http'
-import { httpOutline, httpRequestOf, httpRequestText, httpRunText, removeHttpNode, upsertHttpRequest } from '../../src/shared/httpAgent'
+import { httpRequestOf } from '../../src/renderer/src/app/http/agentArgs'
+import { httpOutline, httpRequestText, httpRunText, removeHttpNode, upsertHttpRequest } from '../../src/renderer/src/app/http/agentRequest'
 import { termTail } from '../../src/shared/shell/termText'
 
 const doc = (): HttpDoc => ({ ...emptyHttpDoc(), items: [], vars: [{ on: true, key: 'token', value: 's', secret: true }] })
@@ -16,6 +17,9 @@ describe('HTTP for an agent', () => {
     expect(httpOutline(d)).toContain(`- POST List — {{base}}/users (${r.id})`)
     expect(httpOutline(d)).toContain('token (секрет)')
     expect(httpOutline(d)).not.toContain(': s')
+    const env = { id: 'e1', name: 'Test', vars: [{ on: true, key: 'base', value: 'http://secret.host' }] }
+    expect(httpOutline({ ...d, envs: [env], env: 'e1' })).toContain('→ Test (base)')
+    expect(httpOutline({ ...d, envs: [env], env: 'e1' })).not.toContain('secret.host')
   })
   it('a request changed by its id: only the fields given', () => {
     const d = doc()
@@ -28,6 +32,11 @@ describe('HTTP for an agent', () => {
   it('bad values and unknown requests are said', () => {
     const d = doc()
     expect(() => upsertHttpRequest(d, { method: 'FETCH' })).toThrow(/Метод/)
+    expect(() => upsertHttpRequest(d, { auth: { type: 'oauth2', oauth: { flow: 'nope' as never } } })).toThrow(/Способ входа/)
+    const o = upsertHttpRequest(d, { name: 'O', auth: { type: 'oauth2', oauth: { realm: 'r', flow: 'client' } } })
+    expect(o.auth.oauth).toMatchObject({ server: 'keycloak', realm: 'r', flow: 'client' })
+    upsertHttpRequest(d, { id: o.id, auth: { oauth: { clientId: 'c' } } })
+    expect(o.auth.oauth).toMatchObject({ realm: 'r', clientId: 'c', flow: 'client' })
     expect(() => upsertHttpRequest(d, { id: 'nope' })).toThrow(/Нет запроса/)
     d.items.push({ ...newRequest('Same') }, { ...newRequest('Same') })
     expect(() => httpRequestOf(d, 'Same')).toThrow(/несколько/)

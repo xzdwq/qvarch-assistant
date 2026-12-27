@@ -1,4 +1,4 @@
-import { parseHttpText } from '../../blocks/http/httpText'
+import { GRAPHQL, parseHttpText } from '../../blocks/http/httpText'
 
 /**
  * The addresses a note works with, made comparable: `{{base}}/orders/{{id}}`, `https://x.test/orders/42?a=1` and
@@ -50,7 +50,7 @@ export function httpEndpoints(body: string): Array<Endpoint & { line: number }> 
   let line = 0
   for (const part of body.split(/^###.*$/m)) {
     const r = parseHttpText(part)
-    const e = r.url ? endpointOf(r.url, r.method) : undefined
+    const e = r.url ? endpointOf(r.url, r.method === GRAPHQL ? 'POST' : r.method) : undefined
     const at = part.split('\n').findIndex((l) => l.includes(r.url.split(/\s/)[0] || '\0'))
     if (e) out.push({ ...e, line: line + Math.max(0, at) })
     // (a part ends on the `###` line, the next starts on it)

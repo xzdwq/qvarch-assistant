@@ -20,7 +20,7 @@ import ValueView from '../../ui/ValueView.vue'
 import { batchToggle } from '../../ui/batchToggle'
 import { useBlockRun } from '../../ui/useBlockRun'
 import { useFenceSource } from '../../ui/useFenceSource'
-import { valueBlockSettings } from '../../ui/blockSettings'
+import { runBlockSettings } from '../../ui/blockSettings'
 import { liveText, sendLiveInput } from '@nb/engine/shellLive'
 import { blockPasswordAskOf } from '@nb/engine/sshPasswordAsks'
 import ShellPasswordAsk from './ShellPasswordAsk.vue'
@@ -31,7 +31,7 @@ import HeightGrip from '../../ui/HeightGrip.vue'
 const props = defineProps<{ src: string; path: string; line: number; onChange?: (src: string) => void }>()
 const fence = useFenceSource(props)
 /** Its settings behind the gear (what it hides from the AI). */
-const settings = valueBlockSettings(fence, () => props.path)
+const settings = runBlockSettings(fence, props)
 const { info } = fence
 const { key, run, start, stop, report } = useBlockRun(props, 'shell', fence)
 const batch = batchToggle(fence)

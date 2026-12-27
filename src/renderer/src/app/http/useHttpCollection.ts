@@ -1,8 +1,10 @@
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
-import { allRequests, DEFAULT_HTTP_SETTINGS, findNode, newFolder, newRequest, type HttpDoc, type HttpNode } from '@shared/http'
-import { cloneWithNewIds, importInto, moveNode, parentListOf, parseCopiedRequest, targetListFor, treeRows, varMapOf } from '@shared/httpCollection'
+import { allRequests, DEFAULT_HTTP_SETTINGS, findNode, newFolder, newRequest, type HttpDoc, type HttpNode, type HttpRequest } from '@shared/http'
+import { cloneWithNewIds, importInto, moveNode, parentListOf, parseCopiedRequest, targetListFor, searchRows } from '@shared/httpCollection'
+import { docVarMap } from '@shared/httpEnv'
+import { isCurl, parseCurl } from '@shared/httpCurl'
 import { postmanImport } from '@shared/httpPostman'
-import { firstRequestOf, holdHttpDoc } from '../../lib/httpImport'
+import { firstRequestOf, holdHttpDoc, httpDocChanged } from '../../lib/httpImport'
 import { backTo } from '../../lib/httpRuns'
 import { remoteError } from '@shared/remoteError'
 
@@ -13,7 +15,7 @@ const SEL_KEY = 'qa.http.sel'
  * the tree of requests and folders, the selected node, adding / copying / removing / moving nodes.
  */
 export function useHttpCollection() {
-  const doc = reactive<HttpDoc>({ v: 1, items: [], vars: [], settings: { ...DEFAULT_HTTP_SETTINGS } })
+  const doc = reactive<HttpDoc>({ v: 1, items: [], vars: [], envs: [], settings: { ...DEFAULT_HTTP_SETTINGS } })
   const loaded = ref(false)
   const sel = ref<string | undefined>(localStorage.getItem(SEL_KEY) ?? undefined)
   watch(sel, (v) => {
@@ -36,6 +38,8 @@ export function useHttpCollection() {
     (d) => {
       doc.items = d.items
       doc.vars = d.vars
+      doc.envs = d.envs ?? []
+      doc.env = d.env
       doc.settings = { ...DEFAULT_HTTP_SETTINGS, ...d.settings }
       loaded.value = true
       if (!sel.value || !findNode(doc.items, sel.value)) sel.value = allRequests(doc.items)[0]?.req.id
@@ -52,7 +56,10 @@ export function useHttpCollection() {
   let saveTimer: ReturnType<typeof setTimeout> | undefined
   const saveNow = () =>
     void window.qa.httpSave(JSON.parse(JSON.stringify(doc)) as HttpDoc).then(
-      () => void (failure.value = undefined),
+      () => {
+        failure.value = undefined
+        void httpDocChanged()
+      },
       (e: unknown) => void (failure.value = `Изменения не сохранены: ${remoteError(e)}`),
     )
   watch(
@@ -76,14 +83,18 @@ export function useHttpCollection() {
   const req = computed(() => (selectedNode.value?.type === 'request' ? selectedNode.value : undefined))
   /** The selected folder, if a folder is selected. */
   const folder = computed(() => (selectedNode.value?.type === 'folder' ? selectedNode.value : undefined))
-  const rows = computed(() => treeRows(doc.items))
-  const varMap = computed(() => varMapOf(doc.vars))
+  /** What is looked for in the tree. */
+  const query = ref('')
+  const rows = computed(() => searchRows(doc.items, query.value))
+  const varMap = computed(() => docVarMap(doc))
   /** The node whose name is being typed. */
   const renaming = ref<string>()
 
   /** A new node where the selection is, selected and named at once. */
   function addNode(n: HttpNode): void {
     targetListFor(doc.items, sel.value).push(n)
+    // (a new one is not what is looked for: it would not be seen)
+    query.value = ''
     sel.value = n.id
     renaming.value = n.id
   }
@@ -106,11 +117,29 @@ export function useHttpCollection() {
     p.splice(p.indexOf(n) + 1, 0, c)
     sel.value = c.id
   }
-  /** «Вставить»: a request copied with «Весь запрос» becomes a new one here. */
+  /** Nothing put into it yet: may be filled in place. */
+  const isBlank = (r: HttpRequest) => !r.url.trim() && r.body.mode === 'none' && ![...r.params, ...r.headers].some((x) => x.key || x.value)
+  /** A cURL command: into the blank request it is pasted in, else a new one beside (what is filled is not lost). */
+  function takeCurl(text: string, into?: HttpRequest): void {
+    try {
+      const { request, notes } = parseCurl(text)
+      if (into && isBlank(into)) Object.assign(into, request, { id: into.id, pre: into.pre, post: into.post, checks: into.checks })
+      else {
+        targetListFor(doc.items, into?.id ?? sel.value).push(request)
+        sel.value = request.id
+      }
+      if (notes.length) alert(`Из команды cURL не всё перенеслось:\n\n· ${notes.join('\n· ')}`)
+    } catch (e) {
+      alert(e instanceof Error ? e.message : String(e))
+    }
+  }
+  /** «Вставить»: a cURL command, or a request copied with «Весь запрос», becomes a new one here. */
   async function paste(): Promise<void> {
-    const copied = parseCopiedRequest(await navigator.clipboard.readText().catch(() => ''))
+    const text = await navigator.clipboard.readText().catch(() => '')
+    if (isCurl(text)) return takeCurl(text)
+    const copied = parseCopiedRequest(text)
     if (!copied) {
-      alert('В буфере нет запроса — скопируйте его кнопкой «Копировать → Весь запрос»')
+      alert('В буфере нет ни команды cURL, ни запроса, скопированного кнопкой «Копировать → Весь запрос»')
       return
     }
     const r = cloneWithNewIds({ ...newRequest(), ...copied })
@@ -142,6 +171,6 @@ export function useHttpCollection() {
   /** A node dropped onto another one (or onto the empty space — undefined). */
   const dropNode = (id: string, target?: HttpNode) => void moveNode(doc.items, id, target)
 
-  return { doc, loaded, failure, sel, req, folder, rows, varMap, renaming, addRequest, addFolder, remove, duplicate, paste, importPostman, onRowClick, dropNode }
+  return { doc, loaded, failure, sel, req, folder, query, rows, varMap, renaming, addNode, addRequest, addFolder, remove, duplicate, paste, takeCurl, importPostman, onRowClick, dropNode }
 }
 export type HttpCollection = ReturnType<typeof useHttpCollection>

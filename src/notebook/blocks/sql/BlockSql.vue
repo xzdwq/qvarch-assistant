@@ -14,7 +14,7 @@ import Icon from '@renderer/components/Icon.vue'
 import RunHead from '../../ui/RunHead.vue'
 import { useBlockRun } from '../../ui/useBlockRun'
 import { useFenceSource } from '../../ui/useFenceSource'
-import { valueBlockSettings } from '../../ui/blockSettings'
+import { runBlockSettings } from '../../ui/blockSettings'
 import { batchToggle } from '../../ui/batchToggle'
 import DbConnections from './DbConnections.vue'
 import SqlLibrary from './SqlLibrary.vue'
@@ -38,9 +38,9 @@ const props = defineProps<{ src: string; path: string; line: number; onChange?: 
 const fold = useBlockFold()
 const fence = useFenceSource(props)
 /** Its settings behind the gear (what it hides from the AI). */
-const settings = valueBlockSettings(fence, () => props.path)
+const settings = runBlockSettings(fence, props)
 const { parts, body } = fence
-const { key, run, start, stop, report } = useBlockRun(props, 'sql', fence)
+const { key, run, shown, start, stop, report } = useBlockRun(props, 'sql', fence)
 const rename = (name: string | undefined) => fence.patchInfo({ name })
 const batch = batchToggle(fence)
 const setDb = (db: string) => fence.patchInfo({ db })
@@ -121,14 +121,14 @@ const conns = ref(false)
 // ---------- the rows ----------
 // (folded or open — as it was left, back from another tab too)
 const open = useFold(() => `${props.path}#${key.value}#result`, true)
-const table = computed(() => run.value?.table)
+const table = computed(() => shown.value?.table)
 const grid = useGrid(table, () => title.value || parts.value.info.name || 'Результат', undefined, () => parts.value.info.hide)
 const { selCount, copied, exportItems } = grid
 /** The cells' text wrapped (kept per block, as the fold is — how it is looked at, not the note's text). */
 const wrap = useFold(() => `${props.path}#${key.value}#wrap`, false)
 
 // ---------- the plan ----------
-const plan = computed(() => run.value?.plan)
+const plan = computed(() => shown.value?.plan)
 const rawOpen = ref(false)
 /** The tree flat, each step with its depth (shown as an indented list; a step's bar — its own share of the time). */
 const flat = computed(() => {
@@ -165,7 +165,7 @@ const RES_HEAD = 34
 const dragH = ref<number>()
 const outH = computed(() => dragH.value ?? parts.value.info.h ?? OUT_H)
 const hasEr = computed(() => er.phase.value !== 'idle')
-const hasRes = computed(() => !!run.value && run.value.state !== 'run' && !!(table.value || plan.value || run.value.error))
+const hasRes = computed(() => !!(table.value || plan.value || shown.value?.error))
 /** Both shown — the diagram 60 %, the rows 40 %; one — all of it. */
 const erH = computed(() => (hasRes.value ? Math.round(outH.value * 0.6) : outH.value) - ER_BAR)
 /** The rows' room (no height kept and no diagram — as before: the grid's own). */
@@ -207,12 +207,12 @@ const planItems = computed<MenuItem[]>(() => [
     <p v-if="run?.sql?.missing.length" class="bs-miss tw:m-0 tw:text-down-fg tw:text-[12.5px] tw:whitespace-pre-wrap">Нет значения: <code v-for="m in run.sql.missing" :key="m">{{ '{' }}{{ '{' }}{{ m }}{{ '}' }}{{ '}' }}</code> — выполните блок, который его даёт</p>
 
     <SqlEr v-if="hasEr" :er="er" :height="erH" @tab="openErTab(er, parts.info.db ?? '', body)" />
-    <div v-if="run && run.state !== 'run' && (table || plan || run.error)" class="bs-res tw:border tw:border-border-2 tw:rounded-[8px] tw:overflow-hidden tw:bg-bg tw:min-w-0 tw:max-w-full tw:contain-[inline-size]">
+    <div v-if="shown && (table || plan || shown.error)" class="bs-res tw:border tw:border-border-2 tw:rounded-[8px] tw:overflow-hidden tw:bg-bg tw:min-w-0 tw:max-w-full tw:contain-[inline-size]">
       <div class="bs-rh tw:flex tw:items-center tw:gap-8 tw:min-w-0 tw:whitespace-nowrap tw:py-4 tw:px-8 tw:border-b tw:border-b-border tw:[background:var(--bg-2,transparent)] tw:text-[12.5px]">
         <button class="fold tw:inline-grid tw:place-items-center tw:w-20 tw:h-20 tw:p-0 tw:border-0 tw:[background:none] tw:text-muted tw:hover:enabled:bg-hover tw:hover:enabled:border-border-3" :title="open ? 'Свернуть' : 'Показать'" @mousedown.prevent @click="open = !open"><Icon name="chevronRight" :size="12" :style="open ? 'transform: rotate(90deg)' : ''" /></button>
         <template v-if="table">
           <b>строк {{ table.rows.length }}{{ table.more ? '+' : '' }}</b>
-          <span class="muted tw:text-muted tw:overflow-hidden tw:text-ellipsis">{{ durationText(table.ms) }} · {{ run.server }}</span>
+          <span class="muted tw:text-muted tw:overflow-hidden tw:text-ellipsis">{{ durationText(table.ms) }} · {{ shown.server }}</span>
           <span v-if="table.more" class="warn tw:text-warn-fg tw:text-[12px]">прочитано не больше {{ table.rows.length }} — остальные не забирались</span>
           <span class="grow tw:flex-1"></span>
           <span v-if="copied" class="muted tw:text-muted tw:overflow-hidden tw:text-ellipsis">скопировано</span>
@@ -222,14 +222,14 @@ const planItems = computed<MenuItem[]>(() => [
         </template>
         <template v-else-if="plan">
           <b>{{ plan.analyzed ? 'План с выполнением' : 'План (без выполнения)' }}</b>
-          <span class="muted tw:text-muted tw:overflow-hidden tw:text-ellipsis">{{ plan.executionMs !== undefined ? `выполнение ${durationText(plan.executionMs)}` : '' }}{{ plan.planningMs !== undefined ? ` · планирование ${durationText(plan.planningMs)}` : '' }} · {{ run.server }}</span>
+          <span class="muted tw:text-muted tw:overflow-hidden tw:text-ellipsis">{{ plan.executionMs !== undefined ? `выполнение ${durationText(plan.executionMs)}` : '' }}{{ plan.planningMs !== undefined ? ` · планирование ${durationText(plan.planningMs)}` : '' }} · {{ shown.server }}</span>
           <span class="grow tw:flex-1"></span>
           <button class="pill tw:inline-flex tw:flex-none tw:items-center tw:gap-4 tw:h-24 tw:py-0 tw:px-10 tw:border tw:border-border-2 tw:rounded-[12px] tw:bg-transparent tw:text-text-2 tw:text-[12px] tw:[&.on]:border-accent tw:hover:enabled:border-accent tw:[&.on]:text-text tw:hover:enabled:text-text tw:disabled:opacity-50 tw:[&.on]:overflow-hidden tw:[&.on]:text-ellipsis tw:hover:enabled:bg-hover" :class="{ on: rawOpen }" title="План так, как его отдал сервер" @click="rawOpen = !rawOpen">как есть</button>
         </template>
         <b v-else class="err tw:text-down-fg">Ошибка</b>
       </div>
       <template v-if="open">
-        <p v-if="run.error" class="bs-err tw:m-0 tw:text-down-fg tw:text-[12.5px] tw:whitespace-pre-wrap tw:py-6 tw:px-10">{{ run.error }}</p>
+        <p v-if="shown.error" class="bs-err tw:m-0 tw:text-down-fg tw:text-[12.5px] tw:whitespace-pre-wrap tw:py-6 tw:px-10">{{ shown.error }}</p>
         <DataGrid v-if="table" :grid="grid" :max-height="resH" :wrap="wrap" />
         <div v-if="plan" class="bs-plan tw:pt-6 tw:pr-8 tw:pb-8 tw:pl-8 tw:overflow-y-auto" :style="resH ? { maxHeight: `${resH}px` } : undefined">
           <ul v-if="plan.findings.length" class="finds tw:mt-0 tw:mr-0 tw:mb-8 tw:ml-0 tw:p-0 tw:[list-style:none]">
@@ -253,7 +253,7 @@ const planItems = computed<MenuItem[]>(() => [
               <div v-for="(d, j) in x.n.detail" :key="j" class="pn-d tw:pl-12 tw:overflow-hidden tw:text-muted tw:text-ellipsis tw:whitespace-nowrap">{{ d }}</div>
             </div>
           </div>
-          <pre v-if="rawOpen" class="raw tw:max-h-300 tw:mt-8 tw:mr-0 tw:mb-0 tw:ml-0 tw:p-6 tw:overflow-auto tw:border tw:border-border tw:rounded-[4px] tw:text-[11.5px]">{{ run.planRaw }}</pre>
+          <pre v-if="rawOpen" class="raw tw:max-h-300 tw:mt-8 tw:mr-0 tw:mb-0 tw:ml-0 tw:p-6 tw:overflow-auto tw:border tw:border-border tw:rounded-[4px] tw:text-[11.5px]">{{ shown.planRaw }}</pre>
         </div>
       </template>
     </div>

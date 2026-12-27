@@ -4,6 +4,8 @@ import type { BlockInfo } from '../domain/blockInfo'
 /** Whether a block takes part in the batch runs, and how that is switched (RunHead's toggle). */
 export interface BatchToggle {
   inBatch: boolean
+  /** The values that run it (none — it runs in its place). */
+  on?: readonly string[]
   set(on: boolean): void
 }
 
@@ -11,6 +13,7 @@ export interface BatchToggle {
 export function batchToggle(fence: { info: Ref<BlockInfo>; patchInfo(p: Partial<BlockInfo>): void }) {
   return computed<BatchToggle>(() => ({
     inBatch: !fence.info.value.skip,
+    on: fence.info.value.on,
     set: (on) => fence.patchInfo({ skip: on ? undefined : true }),
   }))
 }

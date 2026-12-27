@@ -28,10 +28,12 @@ const props = defineProps<{
   apiBusy?: boolean
   apiError?: string
   apiTried?: string[]
+  /** The page's descriptions when it offers several. */
+  apiDocs?: Array<{ title: string; url: string }>
   /** A page is open (the search has something to look at). */
   canFind?: boolean
 }>()
-const emit = defineEmits<{ findSwagger: []; clearSwagger: []; swaggerToHttp: [ids: string[]]; toHttp: [endpoints: ApiEndpoint[]] }>()
+const emit = defineEmits<{ findSwagger: [url?: string]; clearSwagger: []; swaggerToHttp: [ids: string[]]; toHttp: [endpoints: ApiEndpoint[]] }>()
 /** What the panel shows: the traffic's map, or the site's Swagger. */
 const view = ref<'traffic' | 'swagger'>('traffic')
 const onlyNotCalled = ref(false)
@@ -184,7 +186,7 @@ const setWatching = (on: boolean) => window.qa.browser('checkSet', { on })
       </select>
       <span class="am-seg tw:inline-flex tw:flex-none tw:border tw:border-border-2 tw:rounded-[6px] tw:overflow-hidden">
         <button class="tw:h-24 tw:py-0 tw:px-9 tw:border-0 tw:bg-transparent tw:text-text-2 tw:text-[12px] tw:whitespace-nowrap tw:[.am-seg_button+&]:border-l tw:[.am-seg_button+&]:border-l-border-2 tw:[&.on]:bg-accent/16 tw:[&.on]:text-text" :class="{ on: view === 'traffic' }" title="Запросы, которые делают страницы сайта" @click="view = 'traffic'">Трафик</button>
-        <button class="tw:h-24 tw:py-0 tw:px-9 tw:border-0 tw:bg-transparent tw:text-text-2 tw:text-[12px] tw:whitespace-nowrap tw:[.am-seg_button+&]:border-l tw:[.am-seg_button+&]:border-l-border-2 tw:[&.on]:bg-accent/16 tw:[&.on]:text-text" :class="{ on: view === 'swagger' }" title="Swagger / OpenAPI сайта: найти, перенести в HTTP и в блокнот" @click="((view = 'swagger'), (onlyNotCalled = false))">Swagger<b v-if="api"> {{ api.info.ops.length }}</b></button>
+        <button class="tw:h-24 tw:py-0 tw:px-9 tw:border-0 tw:bg-transparent tw:text-text-2 tw:text-[12px] tw:whitespace-nowrap tw:[.am-seg_button+&]:border-l tw:[.am-seg_button+&]:border-l-border-2 tw:[&.on]:bg-accent/16 tw:[&.on]:text-text" :class="{ on: view === 'swagger' }" title="Скан API: найти на сайте описание Swagger, Scalar или Redoc, перенести запросы в HTTP и в блокнот" @click="((view = 'swagger'), (onlyNotCalled = false))">Скан API<b v-if="api"> {{ api.info.ops.length }}</b></button>
       </span>
       <span class="grow tw:flex-1"></span>
       <button v-if="checkState.settings.on" class="ib tw:inline-grid tw:flex-none tw:place-items-center tw:w-26 tw:h-26 tw:p-0 tw:border-0 tw:rounded-[5px] tw:bg-accent/14 tw:text-accent-fg tw:hover:enabled:bg-hover tw:hover:enabled:text-text" title="Карта пополняется: включено слежение «Проверки». Выключить слежение" @click="setWatching(false)"><Icon name="eye" :size="14" /></button>
@@ -196,7 +198,7 @@ const setWatching = (on: boolean) => window.qa.browser('checkSet', { on })
     <p v-if="made" class="am-made tw:flex tw:items-center tw:gap-6 tw:m-0"><Icon name="check" :size="12" />Заметка: <a href="#" @click.prevent="openNote(made.path)">{{ made.name }}</a><button class="ib tw:[.am-seg_button+&]:border-l tw:[.am-seg_button+&]:border-l-border-2 tw:inline-grid tw:place-items-center tw:w-26 tw:h-26 tw:p-0 tw:border-0 tw:rounded-[5px] tw:bg-transparent tw:text-text-2 tw:hover:enabled:bg-hover tw:hover:enabled:text-text tw:hover:enabled:not-[.am-seg_button+&]:border-border-3" @click="made = undefined"><Icon name="x" :size="11" /></button></p>
     <p v-if="mdErr" class="am-er tw:flex tw:items-center tw:gap-6 tw:m-0 tw:text-down-fg">{{ mdErr }}</p>
 
-    <SwaggerOps v-if="view === 'swagger'" :api="api" :busy="!!apiBusy" :error="apiError ?? ''" :tried="apiTried ?? []" :not-called="notCalledIds" :can-find="!!canFind" :only-not-called="onlyNotCalled" @find="emit('findSwagger')" @clear="emit('clearSwagger')" @to-http="(ids) => emit('swaggerToHttp', ids)" @made="(m) => (made = m)" />
+    <SwaggerOps v-if="view === 'swagger'" :api="api" :busy="!!apiBusy" :error="apiError ?? ''" :tried="apiTried ?? []" :not-called="notCalledIds" :can-find="!!canFind" :only-not-called="onlyNotCalled" :docs="apiDocs" @find="(u) => emit('findSwagger', u)" @clear="emit('clearSwagger')" @to-http="(ids) => emit('swaggerToHttp', ids)" @made="(m) => (made = m)" />
     <template v-else>
     <!-- the Swagger beside it -->
     <div v-if="host" class="am-spec tw:flex tw:items-center tw:gap-6 tw:min-w-0 tw:whitespace-nowrap tw:overflow-hidden">
@@ -206,8 +208,8 @@ const setWatching = (on: boolean) => window.qa.browser('checkSet', { on })
         <button v-if="cmp.notCalled.length" class="lnk tw:[.am-seg_button+&]:border-l tw:[.am-seg_button+&]:border-l-border-2 tw:p-0 tw:border-0 tw:[background:none] tw:text-accent tw:whitespace-nowrap tw:hover:enabled:bg-hover tw:hover:enabled:not-[.am-seg_button+&]:border-border-3" title="Методы Swagger, которые страницы ни разу не вызвали — непроверенное: открыть их список" @click="((onlyNotCalled = true), (view = 'swagger'))">не вызывались: {{ cmp.notCalled.length }}</button>
       </template>
       <template v-else>
-        <span class="muted tw:text-muted">Swagger не найден — карта только по трафику</span>
-        <button class="lnk tw:[.am-seg_button+&]:border-l tw:[.am-seg_button+&]:border-l-border-2 tw:p-0 tw:border-0 tw:[background:none] tw:text-accent tw:whitespace-nowrap tw:hover:enabled:bg-hover tw:hover:enabled:not-[.am-seg_button+&]:border-border-3" title="Поискать Swagger / OpenAPI на этом сайте" @click="((view = 'swagger'), emit('findSwagger'))">найти</button>
+        <span class="muted tw:text-muted">Описание API не найдено — карта только по трафику</span>
+        <button class="lnk tw:[.am-seg_button+&]:border-l tw:[.am-seg_button+&]:border-l-border-2 tw:p-0 tw:border-0 tw:[background:none] tw:text-accent tw:whitespace-nowrap tw:hover:enabled:bg-hover tw:hover:enabled:not-[.am-seg_button+&]:border-border-3" title="Скан API: поискать Swagger, Scalar или Redoc на этом сайте" @click="((view = 'swagger'), emit('findSwagger'))">найти</button>
       </template>
     </div>
 

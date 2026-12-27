@@ -43,6 +43,7 @@ function makeFakeQa() {
     httpLoad: vi.fn(async () => ({ items: [], vars: [] })),
     httpRun: vi.fn((req: Parameters<QaApi['httpRun']>[0], doc: Parameters<QaApi['httpRun']>[1], runId?: string) => h.httpRun(req, doc, runId)),
     httpAbort: vi.fn(async (_runId: string) => undefined),
+    onHttpFeed: vi.fn(() => () => undefined),
     sql: vi.fn((m: string, ...a: unknown[]) => h.sql(m, ...a)),
     runCode: vi.fn((runId: string, job: Parameters<QaApi['runCode']>[1]) => h.runCode(runId, job)),
     runCodeStop: vi.fn((_runId: string) => undefined),

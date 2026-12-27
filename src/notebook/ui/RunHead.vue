@@ -66,10 +66,10 @@ const ago = (t: number) => {
       v-if="batch"
       class="nb-edit rbatch tw:inline-flex tw:@max-[300px]/head:hidden tw:flex-none tw:items-center tw:justify-center tw:w-22 tw:h-22 tw:p-0 tw:border-0 tw:rounded-[5px] tw:bg-transparent tw:text-muted tw:hover:bg-hover tw:hover:text-text tw:[&.on]:text-accent-fg"
       :class="{ on: batch.inBatch }"
-      :title="batch.inBatch ? 'Участвует в «Выполнить всё» — нажмите, чтобы пропускать (ручной запуск работает всегда)' : 'Пропускается в «Выполнить всё» — нажмите, чтобы участвовал'"
+      :title="batch.on ? `Запускается сам от нового значения: ${batch.on.join(', ')} — нажмите, чтобы ${batch.inBatch ? 'выключить' : 'включить'}` : batch.inBatch ? 'Участвует в «Выполнить всё» — нажмите, чтобы пропускать (ручной запуск работает всегда)' : 'Пропускается в «Выполнить всё» — нажмите, чтобы участвовал'"
       @mousedown.prevent
       @click="batch.set(!batch.inBatch)"
-    ><Icon :name="batch.inBatch ? 'checkSquare' : 'pause'" :size="12" /></button>
+    ><Icon :name="!batch.inBatch ? 'pause' : batch.on ? 'zap' : 'checkSquare'" :size="12" /></button>
     <VarNameField v-if="named" v-model="draft" class="tw:[&&]:shrink tw:min-w-70" :bad="bad" :placeholder="namePlaceholder" :title="bad ? 'Имя — латиница, цифры, _ ; не с цифры' : 'Имя: под ним результат доступен другим блокам и тексту — {{ имя }}'" @commit="commit" @cancel="((draft = name ?? ''), (bad = false))" />
     <span class="tw:contents tw:@max-[400px]/head:hidden"><slot /></span>
     <span class="grow tw:flex-1"></span>

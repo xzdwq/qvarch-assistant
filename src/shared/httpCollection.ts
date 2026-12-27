@@ -1,3 +1,5 @@
+import { HTTP_CODE, HTTP_CODE_LANGS } from './httpCode'
+import { isSocketRequest, SOCKET_COLOR, SOCKET_METHOD } from './httpSocket'
 import { BODY_MODES, buildUrl, findNode, httpId, jsonSample, METHOD_COLOR, toCurl, type HttpDoc, type HttpFolder, type HttpKV, type HttpMethod, type HttpNode, type HttpRequest, type HttpSettings } from './http'
 
 // ---------- the tree ----------
@@ -33,6 +35,24 @@ export function treeRows(items: HttpNode[]): HttpTreeRow[] {
   }
   walk(items, 0)
   return out
+}
+/**
+ * The rows with what is looked for: every word is in a request's name, method or address — or in the name of a folder
+ * above it. The folders on the way are shown, whether open or not.
+ */
+export function searchRows(items: HttpNode[], query: string): HttpTreeRow[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  if (!words.length) return treeRows(items)
+  const walk = (list: HttpNode[], depth: number, above: string): HttpTreeRow[] =>
+    list.flatMap((node) => {
+      const row = { node, depth, parent: list }
+      const text = `${above} ${node.name}`.toLowerCase()
+      const has = (t: string) => words.every((w) => t.includes(w))
+      if (node.type === 'request') return has(`${text} ${node.method} ${node.url}`.toLowerCase()) ? [row] : []
+      const inside = walk(node.children, depth + 1, text)
+      return inside.length || has(text) ? [row, ...inside] : []
+    })
+  return walk(items, 0, '')
 }
 /** The list a node lives in. */
 export function parentListOf(items: HttpNode[], id: string): HttpNode[] | undefined {
@@ -89,19 +109,6 @@ export function moveNode(items: HttpNode[], id: string, target?: HttpNode): bool
 
 // ---------- the request ----------
 
-export type RequestTab = 'params' | 'headers' | 'auth' | 'body' | 'pre' | 'post'
-/** The request's tabs: their names and what the small counter beside a name counts. */
-export const REQUEST_TABS: Array<{ id: RequestTab; label: string; count: (r: HttpRequest) => number }> = [
-  { id: 'params', label: 'Параметры', count: (r) => r.params.filter((x) => x.on && x.key).length },
-  { id: 'headers', label: 'Заголовки', count: (r) => r.headers.filter((x) => x.on && x.key).length },
-  { id: 'auth', label: 'Авторизация', count: (r) => (r.auth.type === 'none' ? 0 : 1) },
-  { id: 'body', label: 'Тело', count: (r) => (r.body.mode === 'none' ? 0 : 1) },
-  { id: 'pre', label: 'Перед запросом', count: (r) => r.pre.requests.length + (r.pre.script.trim() ? 1 : 0) },
-  { id: 'post', label: 'Обработка ответа', count: (r) => (r.post.trim() ? 1 : 0) },
-]
-/** The counter of a request's tab (0 — not shown). */
-export const requestTabCount = (r: HttpRequest, tab: RequestTab): number => REQUEST_TABS.find((t) => t.id === tab)!.count(r)
-
 /** The collection's variables that are on, by name. */
 export const varMapOf = (vars: HttpKV[]): Record<string, string> => Object.fromEntries(vars.filter((v) => v.on && v.key).map((v) => [v.key, v.value]))
 /** What a run changed in its variables: the new and the changed ones, with their values now. */
@@ -143,14 +150,15 @@ export function prettyJson(text: string): { text: string; json: boolean } {
   }
 }
 
-/** The ways to copy a request (the «Копировать» menu). */
-export const HTTP_COPY_FORMATS: Array<{ id: string; label: string; get: (r: HttpRequest, vars: Record<string, string>, settings?: HttpSettings) => string }> = [
+/** The ways to copy a request (the «Копировать» menu); `asSent` — with what its folders give it. */
+export const HTTP_COPY_FORMATS: Array<{ id: string; label: string; asSent?: boolean; get: (r: HttpRequest, vars: Record<string, string>, settings?: HttpSettings) => string }> = [
   { id: 'all', label: 'Весь запрос (для вставки)', get: (r) => JSON.stringify({ qvarchHttp: 1, request: r }, null, 2) },
-  { id: 'curl', label: 'cURL', get: (r, vars, settings) => toCurl(r, vars, settings) },
-  { id: 'url', label: 'Адрес (с параметрами)', get: (r, vars) => buildUrl(r, vars) },
+  { id: 'curl', label: 'cURL', asSent: true, get: (r, vars, settings) => toCurl(r, vars, settings) },
+  ...HTTP_CODE_LANGS.map((id) => ({ id, label: HTTP_CODE[id].label, asSent: true, get: HTTP_CODE[id].make })),
+  { id: 'url', label: 'Адрес (с параметрами)', asSent: true, get: (r, vars) => buildUrl(r, vars) },
   { id: 'params', label: 'Параметры', get: (r) => r.params.filter((x) => x.key).map((x) => `${x.on ? '' : '# '}${x.key}=${x.value}`).join('\n') },
   { id: 'headers', label: 'Заголовки', get: (r) => r.headers.filter((x) => x.key).map((x) => `${x.on ? '' : '# '}${x.key}: ${x.value}`).join('\n') },
-  { id: 'body', label: 'Тело', get: (r) => (BODY_MODES[r.body.mode].isText ? r.body.text : r.body.rows.filter((x) => x.key).map((x) => `${x.key}=${x.value}`).join('\n')) },
+  { id: 'body', label: 'Тело', get: (r) => (r.body.mode === 'file' ? (r.body.file ?? '') : BODY_MODES[r.body.mode].isText ? r.body.text : r.body.rows.filter((x) => x.key).map((x) => `${x.key}=${x.value}`).join('\n')) },
   { id: 'pre', label: 'Скрипт «перед запросом»', get: (r) => r.pre.script },
   { id: 'post', label: 'Скрипт обработки', get: (r) => r.post },
 ]
@@ -172,6 +180,9 @@ const METHOD_SHORT: Partial<Record<HttpMethod, string>> = { DELETE: 'DEL', OPTIO
 export const methodShort = (m: HttpMethod): string => METHOD_SHORT[m] ?? m
 /** The method's colour. */
 export const methodColor = (m: HttpMethod): string => METHOD_COLOR[m] ?? 'var(--muted)'
+/** How a request is marked in a list: its method, or that it is a WebSocket. */
+export const requestMark = (r: Pick<HttpRequest, 'method' | 'url'>, vars: Record<string, string>): { label: string; color: string } =>
+  isSocketRequest(r, vars) ? { label: SOCKET_METHOD, color: SOCKET_COLOR } : { label: methodShort(r.method), color: methodColor(r.method) }
 /** A status's class: 2xx, 3xx, 4xx, 5xx. */
 export const statusClass = (s: number): string => (s >= 500 ? 'e5' : s >= 400 ? 'e4' : s >= 300 ? 's3' : 's2')
 /** A size in bytes in words. */

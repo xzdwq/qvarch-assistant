@@ -29,6 +29,8 @@ export interface McpTool {
   risk?: ToolMeta['risk']
   /** Always in the model's context, unloaded (see ToolMeta). */
   atHand?: ToolMeta['atHand']
+  /** How its feature works, in full (see ToolMeta). */
+  guide?: ToolMeta['guide']
   /** What a call touches, for the turn's journal (none — the tool itself). */
   touches?: ToolTouches
 }

@@ -1,8 +1,10 @@
 import type { WebContents } from 'electron'
+import { askFrame, framesOf } from './apiDocs/watch'
 
 /** A fetch with the site's cookies (as the page). */
 type Fetch = (url: string, init?: { signal?: AbortSignal; headers?: Record<string, string> }) => Promise<Response>
-export type SwaggerFound = { url: string; text: string } | { error: string; tried: string[] }
+/** `docs` — the page offers several: each by its address. */
+export type SwaggerFound = { url: string; text: string; docs?: Array<{ title: string; url: string }> } | { error: string; tried: string[] }
 
 /** A text that is an OpenAPI / Swagger description (JSON or YAML). */
 const looksLikeSpec = (s: string) => /"(openapi|swagger)"\s*:\s*"/.test(s.slice(0, 4000)) || /^\s*(openapi|swagger)\s*:/m.test(s.slice(0, 4000))
@@ -12,32 +14,10 @@ const ROOT_PLACES = ['/v3/api-docs', '/v2/api-docs', '/openapi.json', '/swagger.
 const nearPlaces = (path: string) => (path && path !== '/' ? [`${path}-json`, `${path}/swagger.json`, `${path}/openapi.json`, `${path}/v3/api-docs`, `${path.replace(/\/[^/]*$/, '')}/swagger.json`] : [])
 
 /**
- * Run in the page and each of its frames: Swagger UI knows its spec — the definition picked in «Select a definition» —
- * or already holds it; Redoc names it; else the scripts (a swagger-initializer.js names it).
- */
-const LOOK = `(() => {
-  try {
-    const ui = window.ui
-    if (ui) {
-      const sel = ui.specSelectors || {}
-      const spec = sel.specJson && sel.specJson()
-      const js = spec && spec.toJS ? spec.toJS() : null
-      const c = ui.getConfigs ? ui.getConfigs() : {}
-      const cur = (sel.url && sel.url()) || c.url || null
-      const named = c.urls && (c.urls.find((u) => u.name === c['urls.primaryName']) || c.urls[0])
-      return { spec: js && (js.openapi || js.swagger) ? JSON.stringify(js) : null, url: cur || (named && named.url) || null, here: location.href }
-    }
-  } catch (e) {}
-  const r = document.querySelector('redoc[spec-url]')
-  return { spec: null, url: r ? r.getAttribute('spec-url') : null, here: location.href, scripts: [...document.scripts].map((s) => s.src).filter(Boolean) }
-})()`
-type Found = { spec: string | null; url: string | null; here: string; scripts?: string[] }
-
-/**
- * The site's Swagger / OpenAPI description: what the page itself shows (Swagger UI, Redoc), else the usual
+ * The site's Swagger / OpenAPI description: what the page itself shows (Swagger UI, Scalar, Redoc), else the usual
  * places on its server. Fetched with the site's cookies (as the page).
  */
-export async function findSwagger(wc: WebContents, fetch: Fetch): Promise<SwaggerFound> {
+export async function findSwagger(wc: WebContents, fetch: Fetch, want?: string): Promise<SwaggerFound> {
   const page = wc.getURL()
   let origin: string
   try {
@@ -66,24 +46,26 @@ export async function findSwagger(wc: WebContents, fetch: Fetch): Promise<Swagge
     const text = await get(u)
     return text && looksLikeSpec(text) ? { url: u, text } : undefined
   }
-  // 1. the page and every frame in it (Swagger UI is often inside an iframe)
-  const frames = [wc.mainFrame, ...wc.mainFrame.framesInSubtree.filter((f) => f !== wc.mainFrame)]
-  const scripts: Array<{ src: string; base: string }> = []
-  for (const frame of frames) {
-    let found: Found | undefined
-    try {
-      found = (await frame.executeJavaScript(LOOK, true)) as Found
-    } catch {
-      continue
+  // one of the page's descriptions asked for by its address
+  if (want) return (await spec(want)) ?? { error: 'Описание по этому адресу не открылось', tried }
+  // 1. the page and every frame in it (a viewer is often inside an iframe): what it shows, then what it has loaded
+  const looks = (await Promise.all(framesOf(wc).map((f) => askFrame(f, false)))).filter((l) => !!l)
+  for (const l of [...looks.filter((x) => x.viewer), ...looks.filter((x) => !x.viewer)]) {
+    const at = (u: string) => (URL.canParse(u, l.here) ? new URL(u, l.here).href : undefined)
+    const named = l.docs.flatMap((d) => (d.url && at(d.url) ? [{ title: d.title || d.url, url: at(d.url)! }] : []))
+    const docs = named.length > 1 ? { docs: [...new Map(named.map((d) => [d.url, d])).values()] } : {}
+    for (const d of l.docs) {
+      const url = d.url && at(d.url)
+      if (d.spec && looksLikeSpec(d.spec)) return { url: url || l.here, text: d.spec, ...docs }
+      const hit = url && (await spec(url))
+      if (hit) return { ...hit, ...docs }
     }
-    if (!found) continue
-    if (found.spec) return { url: found.url ? new URL(found.url, found.here).href : found.here, text: found.spec }
-    if (found.url) {
-      const hit = await spec(new URL(found.url, found.here).href)
-      if (hit) return hit
+    for (const u of l.loaded) {
+      const hit = await spec(u)
+      if (hit) return { ...hit, ...docs }
     }
-    for (const s of found.scripts ?? []) if (/swagger|initializer/i.test(s)) scripts.push({ src: s, base: found.here })
   }
+  const scripts = looks.flatMap((l) => l.scripts.map((src) => ({ src, base: l.here })))
   // a swagger-initializer.js names it
   for (const s of scripts.slice(0, 4)) {
     const js = await get(s.src)

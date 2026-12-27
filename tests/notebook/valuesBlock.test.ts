@@ -36,7 +36,7 @@ const fence = (info: string, ...body: string[]) => ['```' + info, ...body, '```'
 describe('«Значения заметки»: a run', () => {
   const httpRun = vi.fn(async (req: Parameters<QaApi['httpRun']>[0]) => ({ response: { status: 200, statusText: 'OK', headers: [['Content-Type', 'application/json']] as Array<[string, string]>, body: '{"access_token":"T"}', time: 1, size: 20, url: req.url }, hasResult: false, logs: [], vars: {}, chain: [] }))
   beforeAll(() => {
-    setRunApi({ runLoad: async () => undefined, runSave: async () => undefined, httpLoad: async () => ({ items: [], vars: [] }), httpRun, httpAbort: async () => undefined } as unknown as Parameters<typeof setRunApi>[0])
+    setRunApi({ runLoad: async () => undefined, runSave: async () => undefined, httpLoad: async () => ({ items: [], vars: [] }), httpRun, httpAbort: async () => undefined, onHttpFeed: () => () => undefined } as unknown as Parameters<typeof setRunApi>[0])
     setNoteSource({ files: () => [...texts.keys()], text: async (p) => texts.get(p) ?? '', loadRuns: async () => undefined })
   })
   it('runs the linked note (its text untouched) and gives its values under the block’s name', async () => {

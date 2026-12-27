@@ -7,6 +7,16 @@ import { homeOfRun, noteRun, pathOfRun, publishIntoRun, valuesOfRun } from './ru
 import { keyNow, keyStarted, runSettled } from './runKeys'
 import type { BlockRun, LoopRun, NoteRun, PassRun } from './runTypes'
 
+/** A value a run gave: whose, what it was then (none — as it is in the note). */
+export interface ValueChange {
+  name: string
+  /** The block (its run's key) that gave it. */
+  block: string
+  value?: () => unknown
+  /** One of many that come one after another (a stream's message): never taken together with the next. */
+  each?: boolean
+}
+
 /**
  * Where a block runs: the values it sees, where what it publishes goes, where its run is kept, and the id its run
  * goes by in the main process (to stop it). The note's own (NoteEnv) — its context; a loop's pass (PassEnv) — the
@@ -29,8 +39,10 @@ export abstract class RunEnv {
   abstract readonly loops: Record<string, LoopRun>
   /** The values a block here sees, by name. */
   abstract values(): Values
-  /** A value a block here published (by its name, or set() of code). */
-  abstract publish(name: string, value: unknown, from: ValueSource, block: string): void
+  /** A value a block here published (by its name, or set() of code); `quiet` — its changes were told as they came. */
+  abstract publish(name: string, value: unknown, from: ValueSource, block: string, quiet?: boolean): void
+  /** A value changed: the blocks waiting for it run (reactions). */
+  abstract told(c: ValueChange): void
   /** The run it is part of: the note's env it started in (a pass's — its loop's). What emit() gathers lives as long. */
   abstract readonly root: RunEnv
   /** The number of the pass it is (the innermost loop's); none — the note's own. */
@@ -64,6 +76,8 @@ export abstract class RunEnv {
 export class NoteEnv extends RunEnv {
   readonly id = ''
   readonly note: NoteRun
+  /** Who is told of the values changed here (none — no one waits for them). */
+  onChange?: (c: ValueChange) => void
   constructor(path: string) {
     super(path)
     this.note = noteRun(path)
@@ -87,8 +101,13 @@ export class NoteEnv extends RunEnv {
   isPartial(name: string): boolean {
     return !!this.note.ctx[name]?.partial
   }
-  publish(name: string, value: unknown, from: ValueSource, block: string): void {
+  publish(name: string, value: unknown, from: ValueSource, block: string, quiet = false): void {
     publishIntoRun(this.note, this.notePath, name, value, from, block)
+    const given = toRaw(toRaw(this.note).ctx[name])?.value
+    if (!quiet) this.told({ name, block, value: () => given })
+  }
+  told(c: ValueChange): void {
+    this.onChange?.(c)
   }
 }
 
@@ -148,6 +167,10 @@ export class PassEnv extends RunEnv {
   publish(name: string, value: unknown, from: ValueSource, block: string): void {
     this.pass.values[name] = jsonClone(value)
     if (from === 'set' && this.serial) this.outer.publish(name, value, from, block)
+  }
+  // (what a pass publishes is its own; what emit() gathers — the note's)
+  told(c: ValueChange): void {
+    this.outer.told(c)
   }
   /** This pass is the one the loop shows (picked, or the last). */
   isShown(): boolean {

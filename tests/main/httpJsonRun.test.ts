@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { emptyHttpDoc, findNode, kv, newRequest, type HttpDoc, type HttpRequest } from '../../src/shared/http'
-import { upsertHttpRequest } from '../../src/shared/httpAgent'
+import { upsertHttpRequest } from '../../src/renderer/src/app/http/agentRequest'
 
 vi.mock('electron', () => ({ safeStorage: { isEncryptionAvailable: () => false } }))
 const { HttpClient } = await import('../../src/main/http')
@@ -35,7 +35,7 @@ describe('a JSON body with variables, run', () => {
   it('a value taken from an answer — into the next request of a chain', async () => {
     const items = [jsonReq('1', '{}', { post: "qa.set('name', res.json().name)" }), jsonReq('2', '{"name":"{{name}}"}')]
     const doc: HttpDoc = { ...emptyHttpDoc(), items }
-    await new HttpClient(dir).chain(items.map((x) => x.id), doc, 'error', 'run', () => {})
+    await new HttpClient(dir).chain({ ids: items.map((x) => x.id), stopOn: 'error' }, doc, {}, () => {})
     expect(JSON.parse(sent[1])).toEqual({ name: NASTY })
   })
   it('a request saved by the AI (an object or a text for its body) runs the same', async () => {

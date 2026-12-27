@@ -74,10 +74,12 @@ export function loadedText(tools: readonly FoundTool[], unknown: readonly string
     const req = new Set(t.inputSchema?.required ?? [])
     return props.length ? ` Параметры: ${props.map((p) => (req.has(p) ? `${p}*` : p)).join(', ')}.` : ''
   }
+  const guides = new Map(tools.flatMap((t) => (t.guide ? [[t.guide.id, t.guide.text] as const] : [])))
   const areas = [...new Set(tools.flatMap((t) => areasOf(t)))] as ToolArea[]
   return [
     tools.length ? `Подключены (вызывать со следующего шага):` : 'Ничего не подключено',
     ...tools.map((t) => `- ${t.name}: ${t.description}${params(t)}`),
+    ...[...guides].map(([id, text]) => `<guide of="${id}">\n${text}\n</guide>`),
     unknown.length ? `Нет таких: ${unknown.join(', ')} — tools_find` : '',
     rulesText(areaRules(areas, data.rules)),
     componentsText(areas, data),

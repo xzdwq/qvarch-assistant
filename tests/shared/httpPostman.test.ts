@@ -87,17 +87,17 @@ describe('Postman collection', () => {
     expect(form.body.mode).toBe('form')
     expect(form.body.rows[0]).toEqual({ on: true, key: 'a', value: '1' })
     expect(form.body.rows[1].on).toBe(false)
-    expect(JSON.parse(gql.body.text)).toEqual({ query: '{ me { id } }', variables: { a: 1 } })
+    expect(gql.body).toMatchObject({ mode: 'graphql', text: '{ me { id } }' })
+    expect(JSON.parse(gql.body.variables!)).toEqual({ a: 1 })
   })
 
   it('a port is not a path variable; an unknown one becomes {{name}}', () => {
     expect(form.url).toBe('http://localhost:8080/{{part}}/upload')
   })
 
-  it('keeps the scripts as comments and tells what did not come over', () => {
-    expect(one.post.startsWith('/*')).toBe(true)
+  it('carries the scripts as they are and tells what did not come over', () => {
+    expect(one.post.startsWith('/*')).toBe(false)
     expect(one.post).toContain('pm.test')
-    expect(one.post.match(/\*\//g)).toHaveLength(1)
     expect(odd.method).toBe('GET')
     expect(odd.body.mode).toBe('none')
     expect(got.notes.join('\n')).toMatch(/COPY/)

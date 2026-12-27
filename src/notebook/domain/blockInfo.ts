@@ -2,6 +2,11 @@
  * The info line of a fenced block (```lang key=value flag …): what a runnable block is and how it runs.
  *
  *   ```http name=login              a request (the .http format of JetBrains / VS Code REST Client)
+ *   ```http login=browser           sent in the name of whoever is signed in in the built-in browser (GraphQL — so by
+ *                                   itself; login=none — not)
+ *   ```http live                    an SSE / WebSocket one, run by hand, listened to till it is stopped
+ *   ```js run on=ws                 run by itself each time the note's `ws` changes (a stream — by every message)
+ *   ```http env=Test            its {{ variables }} from that environment of the HTTP section
  *   ```ts run name=total            code run apart from the app; its return value published as `total`
  *   ```ts lib                       shared functions put before every code block of the note
  *   ```ts playwright name=shot      a browser scenario (flags: headed, notrace, session, browser=chrome;
@@ -42,6 +47,10 @@ export type LoopOutMode = (typeof LOOP_OUT_MODES)[number]
 /** How a data value may be shown other than as JSON. */
 const DATA_VIEWS = ['table'] as const
 export type DataView = (typeof DATA_VIEWS)[number]
+
+/** Whose sign-in a request goes with when it has no authorization of its own. */
+export const HTTP_LOGINS = ['browser', 'none'] as const
+export type HttpLogin = (typeof HTTP_LOGINS)[number]
 
 /** One of a set of names (a guard for a value read from text). */
 const oneOf = <T extends string>(set: readonly T[], v: string): v is T => (set as readonly string[]).includes(v)
@@ -103,11 +112,19 @@ export interface BlockInfo {
   watch?: boolean
   /** What it gives is hidden from the AI (and masked on screen): these fields (shared/notebook/hiddenFields), [] — all of it. */
   hide?: string[]
+  /** Run by these values of the note: each time one of them changes (engine/reactions). */
+  on?: string[]
+  /** A request that streams, run by hand: listened to till it is stopped (else — `timeout`, or a default). */
+  live?: boolean
+  /** A request: the HTTP section's environment its variables come from, by name (none — the one picked there). */
+  env?: string
+  /** A request: the built-in browser's sign-in taken or not (none — a GraphQL one takes it, any other does not). */
+  login?: HttpLogin
 }
 
-/** A folder in the info line: its spaces as %20 (the line splits on them), a % as %25. */
-const cwdMd = (p: string) => p.replace(/%/g, '%25').replace(/ /g, '%20')
-const cwdOf = (v: string) => v.replace(/%20/g, ' ').replace(/%25/g, '%')
+/** A text in the info line (a folder, an environment): its spaces as %20 (the line splits on them), a % as %25. */
+const wordMd = (p: string) => p.replace(/%/g, '%25').replace(/ /g, '%20')
+const wordOf = (v: string) => v.replace(/%20/g, ' ').replace(/%25/g, '%')
 
 /** A shell block's `match=` as a pattern (`/source/flags`, a valid regex), else none. */
 export function matchOf(v: string | undefined): { source: string; flags: string } | undefined {
@@ -142,6 +159,7 @@ const FLAGS = new Map<string, keyof BlockInfo>([
   ['template', 'template'],
   ['chat', 'chat'],
   ['loop', 'loop'],
+  ['live', 'live'],
 ])
 
 /** The `key=value` words an info line may carry, each writing its field when the value fits it. */
@@ -167,6 +185,10 @@ const SETTINGS: Record<string, (out: BlockInfo, v: string) => void> = {
   browser: (out, v) => {
     if (oneOf(PW_BROWSERS, v)) out.browser = v
   },
+  on: (out, v) => {
+    const names = [...new Set(v.split(',').filter(isName))]
+    if (names.length) out.on = names
+  },
   in: (out, v) => {
     if (isName(v)) out.in = v
   },
@@ -180,7 +202,13 @@ const SETTINGS: Record<string, (out: BlockInfo, v: string) => void> = {
     out.keep = keepOf(v) ?? out.keep
   },
   cwd: (out, v) => {
-    if (v) out.cwd = cwdOf(v)
+    if (v) out.cwd = wordOf(v)
+  },
+  env: (out, v) => {
+    if (v) out.env = wordOf(v)
+  },
+  login: (out, v) => {
+    if (oneOf(HTTP_LOGINS, v)) out.login = v
   },
   ssh: (out, v) => {
     if (v) out.ssh = v
@@ -232,8 +260,12 @@ export function infoMd(i: BlockInfo): string {
     i.lib ? 'lib' : '',
     i.db !== undefined ? `db=${i.db}` : '',
     i.name ? `name=${i.name}` : '',
+    i.env ? `env=${wordMd(i.env)}` : '',
+    i.login ? `login=${i.login}` : '',
+    i.on?.length ? `on=${i.on.join(',')}` : '',
+    i.live ? 'live' : '',
     i.ssh ? `ssh=${i.ssh}` : '',
-    i.cwd ? `cwd=${cwdMd(i.cwd)}` : '',
+    i.cwd ? `cwd=${wordMd(i.cwd)}` : '',
     i.match ? `match=${i.match}` : '',
     i.ask && i.ask !== 'auto' ? `ask=${i.ask}` : '',
     i.tty ? 'tty' : '',

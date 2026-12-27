@@ -31,6 +31,13 @@ const endSuggestSoon = () => void setTimeout(endSuggest, 150)
 /** This pane's suggestions shown (the line owns the keys: Esc there ends the edit). */
 const sugOpen = computed({ get: () => suggestFor.value === props.p.id, set: (on) => void (on || endSuggest()) })
 const lineWidth = (el: HTMLElement) => el.getBoundingClientRect().width
+/** The page's API description (Swagger UI, Scalar, Redoc) read into «Карта API». */
+function showApiDocs(): void {
+  // (the search is about the current pane's page)
+  bLayout.cur = props.pi
+  view.side.showPanel('map')
+  void view.swagger.findSwagger()
+}
 /** The line's right-click menu («Вставить и перейти» — sent as typed). */
 const { openMenu } = useUrlFieldMenu((text) => typeUrl(props.pi, text))
 </script>
@@ -68,6 +75,7 @@ const { openMenu } = useUrlFieldMenu((text) => typeUrl(props.pi, text))
           </button>
       </Popover>
     </div>
+    <button v-if="byId(p.active)?.apiDocs && pageShown(p.active)" class="tb tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-accent/16 tw:text-accent-fg tw:hover:enabled:bg-accent/22" :title="`Страница ${byId(p.active)?.apiDocs}: показать операции — перенести в HTTP или в заметку`" @click="showApiDocs"><Icon name="api" :size="14" /></button>
     <button v-if="bounced[p.id]" class="bounce tw:inline-flex tw:flex-none tw:items-center tw:gap-5 tw:h-26 tw:py-0 tw:px-8 tw:border tw:border-caution/50 tw:rounded-[13px] tw:bg-caution/12 tw:text-warn-fg tw:text-[12px] tw:whitespace-nowrap tw:hover:enabled:bg-hover tw:hover:enabled:border-border-3" :title="bounced[p.id]" @click="bounced[p.id] = undefined"><Icon name="undo" :size="12" />сайт вернул адрес</button>
     <ZoomChip v-if="p.active && pageShown(p.active)" :model-value="byId(p.active)?.zoom ?? PAGE_ZOOM.base" :min="PAGE_ZOOM.min" :max="PAGE_ZOOM.max" title="Масштаб страницы · колесо, Ctrl+колесо над страницей · клик — 100%" @update:model-value="(z) => p.active && zoom(p.active, z)" />
     <button class="tb tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:enabled:bg-wash/7 tw:hover:enabled:text-text tw:[&.on]:bg-accent/22 tw:[&.on]:text-accent-fg tw:disabled:opacity-35 tw:hover:enabled:border-border-3" :class="{ on: byId(p.active)?.ruler }" :title="byId(p.active)?.ruler ? 'Убрать линейки' : 'Линейки: тяните из линейки — линия, обратно в линейку — убрать'" :disabled="!pageShown(p.active)" @click="p.active && toggleRuler(p.active)"><Icon name="ruler" :size="14" /></button>

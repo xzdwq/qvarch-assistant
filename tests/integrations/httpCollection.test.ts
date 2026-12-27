@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { newFolder, newRequest, type HttpFolder, type HttpKV, type HttpNode } from '../../src/shared/http'
+import { REQUEST_TABS } from '../../src/renderer/src/app/http/httpFeatures'
 import {
   changedVars,
   cloneWithNewIds,
@@ -11,7 +12,6 @@ import {
   parentListOf,
   parseCopiedRequest,
   prettyJson,
-  requestTabCount,
   sizeLabel,
   statusClass,
   takeRunVars,
@@ -68,9 +68,10 @@ describe('http: the request', () => {
     const r = newRequest('x')
     r.params = [{ on: true, key: 'a', value: '1' }, { on: false, key: 'b', value: '' }, { on: true, key: '', value: '' }]
     r.pre = { requests: ['q'], script: ' x ' }
-    expect(requestTabCount(r, 'params')).toBe(1)
-    expect(requestTabCount(r, 'pre')).toBe(2)
-    expect(requestTabCount(r, 'post')).toBe(0)
+    const count = (id: string) => REQUEST_TABS.find((t) => t.id === id)!.count(r)
+    expect(count('params')).toBe(1)
+    expect(count('pre')).toBe(2)
+    expect(count('post')).toBe(0)
   })
   it('a JSON body: {{vars}} count as values; a broken one says why', () => {
     expect(jsonBodyError('{"id": {{id}}, "name": "{{name}}"}')).toBe('')

@@ -15,6 +15,8 @@ import RunHead from '../../ui/RunHead.vue'
 import { useBlockRun } from '../../ui/useBlockRun'
 import { useFenceSource } from '../../ui/useFenceSource'
 import { batchToggle } from '../../ui/batchToggle'
+import type { BlockSettings } from '../../ui/blockSettings'
+import { runOnSetting } from '../../ui/runOn'
 import { saveOf, withSave, type SaveKey } from './model'
 
 const props = defineProps<{ src: string; path: string; line: number; onChange?: (src: string) => void }>()
@@ -24,6 +26,7 @@ const fence = useFenceSource(props)
 const { body } = fence
 const { run, start, stop, report } = useBlockRun(props, 'save', fence)
 const batch = batchToggle(fence)
+const settings = computed<BlockSettings>(() => ({ runOn: runOnSetting(fence, props) }))
 const s = computed(() => saveOf(body.value))
 const set = (key: SaveKey, value: string) => (body.value = withSave(body.value, key, value))
 async function go(): Promise<void> {
@@ -67,7 +70,7 @@ const field = 'tw:inline-flex tw:items-center tw:gap-4 tw:text-muted tw:text-[11
 
 <template>
   <div class="tw:contain-[inline-size] tw:min-w-0 tw:flex tw:flex-col tw:gap-6 tw:py-8 tw:px-10 tw:border tw:border-border tw:[&&]:border-l-3 tw:[&&]:border-l-(--block-ref) tw:rounded-[8px] tw:bg-panel">
-    <RunHead :fold="fold" :batch="batch" :report="report" icon="download" kind="Сохранить в файл" :run="run" can-run :named="false" @run="go" @stop="stop" />
+    <RunHead :settings="settings" :fold="fold" :batch="batch" :report="report" icon="download" kind="Сохранить в файл" :run="run" can-run :named="false" @run="go" @stop="stop" />
     <template v-if="!fold || fold.open">
     <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-8">
       <label :class="field" title="Переменная заметки (можно путь: login.body.items)">

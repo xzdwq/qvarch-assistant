@@ -13,7 +13,16 @@ import { WorkLog } from '../../src/main/ssh/workLog'
 
 export const PASSWORD = 'right'
 const { utils } = ssh2
-export const newKey = (passphrase?: string) => utils.generateKeyPairSync('ed25519', passphrase ? { passphrase, cipher: 'aes256-ctr', rounds: 4 } : undefined)
+/**
+ * A new key pair. ssh2 cuts the leading zero byte off a public key it makes (1 of 256) and then cannot read that key
+ * itself: such a one is made anew. (Keys of ssh-keygen keep the byte and are read.)
+ */
+export function newKey(passphrase?: string) {
+  for (;;) {
+    const made = utils.generateKeyPairSync('ed25519', passphrase ? { passphrase, cipher: 'aes256-ctr', rounds: 4 } : undefined)
+    if (!(utils.parseKey(made.private, passphrase) instanceof Error)) return made
+  }
+}
 const hostKey = newKey().private
 
 const stops: Array<() => void> = []

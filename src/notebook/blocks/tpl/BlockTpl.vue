@@ -14,7 +14,7 @@ import Icon from '@renderer/components/Icon.vue'
 import Markdown from '@renderer/components/Markdown.vue'
 import RunHead from '../../ui/RunHead.vue'
 import { useFenceSource } from '../../ui/useFenceSource'
-import { valueBlockSettings } from '../../ui/blockSettings'
+import { runBlockSettings } from '../../ui/blockSettings'
 import { batchToggle } from '../../ui/batchToggle'
 
 /**
@@ -27,7 +27,7 @@ const props = defineProps<{ src: string; path: string; line: number; inLoop?: bo
 const fold = useBlockFold()
 const fence = useFenceSource(props)
 /** Its settings behind the gear (what it hides from the AI). */
-const settings = valueBlockSettings(fence, () => props.path)
+const settings = runBlockSettings(fence, props)
 const { parts, body } = fence
 const rename = (name: string | undefined) => fence.patchInfo({ name })
 const batch = batchToggle(fence)

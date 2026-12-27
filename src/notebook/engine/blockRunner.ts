@@ -15,6 +15,8 @@ export interface BlockRunRequest {
   noteText: string
   /** A query: run it, or show its plan (with or without running it). */
   sqlMode?: SqlMode
+  /** No one is there to stop it (a batch, a pass, the AI, a schedule, a value's change): never left listening for ever. */
+  limited?: boolean
   /** Values of its check to run anew though remembered (a matrix's — by their labels or values). */
   recheck?: string[]
 }

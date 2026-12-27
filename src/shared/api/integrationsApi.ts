@@ -1,4 +1,8 @@
 import type { JiraFacets, JiraIssue, JiraListItem, JiraListQuery, JiraState, JiraVersion } from '../jira'
+import type { HttpHistoryItem } from '../httpAnswer'
+import type { ChainEnd, ChainPlan, ChainStep } from '../httpChainPlan'
+import type { FeedNews } from '../httpFeed'
+import type { OAuthConfig, TokenAct } from '../httpOauth'
 import type { HttpDoc, HttpFolder, HttpKV, HttpRequest, HttpRunResult } from '../http'
 import type { SshApi, SshEventArgs } from '../ssh/api'
 import type { TermAlert, TermConfig, TermSession } from '../terminal'
@@ -85,14 +89,36 @@ export interface QaIntegrationsApi {
   /** HTTP: the collection (a test one on the first start), saving it, running a request. */
   httpLoad(): Promise<HttpDoc>
   httpSave(doc: HttpDoc): Promise<void>
-  httpRun(req: HttpRequest, doc: HttpDoc, runId?: string): Promise<HttpRunResult>
+  /**
+   * `ask` — the person is here: a sign-in page may be shown for a token; `sure` — they said yes to changing requests
+   * in a protected environment (without it such a run answers `needsYes`, nothing sent); `watch` — an answer that comes
+   * as messages is told as it comes (`onHttpFeed`) and goes on till it is stopped (`limited` — to its limits, as an unwatched one).
+   */
+  httpRun(req: HttpRequest, doc: HttpDoc, runId?: string, by?: { ask?: boolean; sure?: boolean; watch?: boolean; limited?: boolean }): Promise<HttpRunResult>
+  /** An OAuth token of the picked environment: what is kept (until when; 0 — no end), got now, forgotten. */
+  httpToken(act: TokenAct, oauth: OAuthConfig, doc: HttpDoc): Promise<{ expires: number } | undefined>
   /** A folder's requests in order, in the main process (goes on whatever the window shows); steps come as events. */
-  httpChain(ids: string[], doc: HttpDoc, stopOn: string, runId: string): Promise<{ stopped?: string }>
-  /** Stops a run / a chain (the request on its way is cut off). */
+  httpChain(plan: ChainPlan, doc: HttpDoc, runId: string, by?: { sure?: boolean }): Promise<ChainEnd>
+  onHttpFeed(cb: (runId: string, news: FeedNews) => void): () => void
+  /** A message into a run's open WebSocket (variables filled); a protected environment wants a yes — the question. */
+  httpSend(runId: string, text: string, sure?: boolean): Promise<string | undefined>
+  /** Stops a run / a chain: an open stream ends with what has come, a request on its way is cut off. */
   httpAbort(runId: string): Promise<void>
-  onHttpChain(cb: (runId: string, i: number, id: string, out: HttpRunResult) => void): () => void
+  onHttpChain(cb: (runId: string, step: ChainStep) => void): () => void
   /** A chain recorded in the browser → a folder on top of the collection, its variables set. */
   httpImport(folder: HttpFolder, vars: HttpKV[]): Promise<void>
+  /** A request's kept runs, the latest first. */
+  httpHistory(request: string): Promise<HttpHistoryItem[]>
+  /** A kept run as it was shown (gone — undefined). */
+  httpHistoryOpen(request: string, id: string): Promise<HttpRunResult | undefined>
+  /** The kept runs forgotten: a request's, or all. */
+  httpHistoryClear(request?: string): Promise<void>
+  /** An answer's bytes by its `raw`; not kept any more — an error in words. */
+  httpBytes(request: string, raw: string): Promise<Uint8Array>
+  /** The answer saved byte for byte where the person says: the path, or undefined. */
+  httpSaveAnswer(request: string, raw: string, name: string): Promise<string | undefined>
+  /** A file picked to be sent: its path. */
+  httpPickFile(): Promise<string | undefined>
   // ---------- MCP ----------
   /** The AI assistants' server (MCP): its settings, the clients set up. */
   mcpInfo(): Promise<McpInfoView>

@@ -17,20 +17,26 @@ export function useSwaggerSearch(deps: { curId: ComputedRef<string | undefined>;
   const apiError = ref('')
   const apiTried = ref<string[]>([])
   const apiPicked = ref(new Set<string>())
+  /** The page's descriptions when it offers several. */
+  const apiDocs = ref<Array<{ title: string; url: string }>>([])
   function clearApi(): void {
     api.value = undefined
+    apiDocs.value = []
     apiError.value = ''
     apiTried.value = []
     apiPicked.value = new Set()
   }
-  async function findSwagger(): Promise<void> {
+  /** `url` — another of the page's descriptions. */
+  async function findSwagger(url?: string): Promise<void> {
     const id = deps.curId.value
     if (!id) return
     apiBusy.value = true
+    const docs = url ? apiDocs.value : []
     // a new search (this site or another) starts from an empty list
     clearApi()
+    apiDocs.value = docs
     try {
-      const r = await window.qa.browser('swaggerFind', id)
+      const r = await window.qa.browser('swaggerFind', id, url)
       if ('error' in r) {
         apiError.value = r.error
         apiTried.value = r.tried
@@ -44,6 +50,7 @@ export function useSwaggerSearch(deps: { curId: ComputedRef<string | undefined>;
       }
       api.value = { url: r.url, spec, info: readSpec(spec), origin: urlOrigin(deps.byId(id)?.url ?? '') }
       apiPicked.value = new Set()
+      apiDocs.value = r.docs ?? docs
     } catch (e) {
       apiError.value = e instanceof Error ? e.message : String(e)
     } finally {
@@ -107,5 +114,5 @@ export function useSwaggerSearch(deps: { curId: ComputedRef<string | undefined>;
       apiError.value = e instanceof Error ? e.message : String(e)
     }
   }
-  return { api, apiBusy, apiError, apiTried, apiPicked, findSwagger, mapSpec, clearApi, apiOpts, apiAsk, askToHttp, apiToHttp }
+  return { api, apiDocs, apiBusy, apiError, apiTried, apiPicked, findSwagger, mapSpec, clearApi, apiOpts, apiAsk, askToHttp, apiToHttp }
 }

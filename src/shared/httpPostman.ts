@@ -5,7 +5,7 @@ import { isRecord } from './guards'
  * A Postman file into the HTTP section: a collection (v2.0 / v2.1 — its folders, requests with their params, headers,
  * bodies and authorization, inherited from the folders and the collection as Postman does; its variables) or an
  * environment (its variables). What can't come over (a binary body, a kind of authorization unknown here) is told; the
- * scripts (`pm.*` — not this app's API) come as comments, to be carried by hand.
+ * scripts come as they are, those that use what this app has not — as comments, to be carried by hand.
  */
 export interface PostmanImport {
   /** The collection as a folder (none — an environment: variables only). */
@@ -63,8 +63,7 @@ function collectionOf(c: Obj): PostmanImport {
   const notes = new Notes()
   const info = c.info as Obj
   const auth = authOf(c.auth, NO_AUTH, notes)
-  if (hasScripts(c.event)) notes.add('скрипты коллекции не перенесены (pm.*)')
-  const folder: HttpFolder = { id: httpId(), type: 'folder', name: str(info.name) || 'Postman', open: true, children: nodesOf(c.item, auth, notes) }
+  const folder: HttpFolder = { id: httpId(), type: 'folder', name: str(info.name) || 'Postman', open: true, ...folderScripts(c.event, notes), children: nodesOf(c.item, auth, notes) }
   const vars = arr(c.variable)
     .filter(isRecord)
     .filter((v) => str(v.key))
@@ -77,8 +76,7 @@ function nodesOf(items: unknown, auth: Auth, notes: Notes): HttpNode[] {
     .filter(isRecord)
     .map((it): HttpNode => {
       if (Array.isArray(it.item)) {
-        if (hasScripts(it.event)) notes.add('скрипты папок не перенесены (pm.*)')
-        return { id: httpId(), type: 'folder', name: str(it.name) || 'Папка', open: false, children: nodesOf(it.item, authOf(it.auth, auth, notes), notes) }
+        return { id: httpId(), type: 'folder', name: str(it.name) || 'Папка', open: false, ...folderScripts(it.event, notes), children: nodesOf(it.item, authOf(it.auth, auth, notes), notes) }
       }
       return requestOf(it, auth, notes)
     })
@@ -103,8 +101,8 @@ function requestOf(it: Obj, inherited: Auth, notes: Notes): HttpRequest {
   req.params.push(...auth.params)
   const pre = scriptOf(it.event, 'prerequest')
   const post = scriptOf(it.event, 'test')
-  if (pre) req.pre.script = commented(pre, notes)
-  if (post) req.post = commented(post, notes)
+  if (pre) req.pre.script = carried(pre, notes)
+  if (post) req.post = carried(post, notes)
   return req
 }
 
@@ -178,13 +176,9 @@ const BODIES: Record<string, (b: Obj, notes: Notes) => HttpBody | undefined> = {
   },
   graphql: (b) => {
     const g = isRecord(b.graphql) ? b.graphql : {}
-    let variables: unknown = undefined
-    try {
-      variables = str(g.variables).trim() ? JSON.parse(str(g.variables)) : undefined
-    } catch {
-      variables = str(g.variables)
-    }
-    return textBody('json', JSON.stringify({ query: str(g.query), ...(variables !== undefined ? { variables } : {}) }, null, 2))
+    // (the variables are a text there; some exports hold them as they are)
+    const variables = isRecord(g.variables) ? JSON.stringify(g.variables, null, 2) : str(g.variables)
+    return { ...textBody('graphql', str(g.query)), ...(variables.trim() ? { variables } : {}), ...(str(g.operationName) ? { operation: str(g.operationName) } : {}) }
   },
   file: (_b, notes) => {
     notes.add('тело-файл (binary) не перенесено')
@@ -246,9 +240,18 @@ const scriptOf = (events: unknown, listen: string): string =>
     .map((e) => lines((e.script as Obj).exec))
     .join('\n')
     .trim()
-const hasScripts = (events: unknown) => !!(scriptOf(events, 'prerequest') || scriptOf(events, 'test'))
-/** A Postman script kept as a comment (its `pm.*` is not this app's `qa` / `res`). */
-function commented(script: string, notes: Notes): string {
-  notes.add('скрипты Postman сохранены комментарием — перенесите вручную')
-  return `/* Скрипт из Postman (pm.* здесь не работает — перепишите на qa / res):\n${script.replace(/\*\//g, '* /')}\n*/`
+/** A folder's (or the collection's) scripts: they run around each request in it, as in Postman. */
+function folderScripts(events: unknown, notes: Notes): Pick<HttpFolder, 'pre' | 'post'> {
+  const pre = scriptOf(events, 'prerequest')
+  const post = scriptOf(events, 'test')
+  return { ...(pre ? { pre: carried(pre, notes) } : {}), ...(post ? { post: carried(post, notes) } : {}) }
+}
+/** What Postman's scripts may use and this app has not: its other calls, its old names, its libraries. */
+const POSTMAN_ONLY = /\bpm\.(?!(?:variables|environment|collectionVariables|globals|iterationData|info|request|response|test|expect|sendRequest)\b)\w+|\bpostman\.\w+|\b(?:require|xml2Json)\s*\(|\b(?:CryptoJS|cheerio|moment|responseBody|responseCode|responseTime)\b|\btests\s*\[|(?<![\w.])_\.\w+/
+/** A Postman script: as it is, or — it uses what is not here — as a comment. */
+function carried(script: string, notes: Notes): string {
+  const foreign = POSTMAN_ONLY.exec(script)?.[0]
+  if (!foreign) return script
+  notes.add(`скрипты, где есть «${foreign}», сохранены комментарием — такого здесь нет`)
+  return `/* Скрипт из Postman (${foreign} здесь нет — перепишите на pm / qa / res):\n${script.replace(/\*\//g, '* /')}\n*/`
 }

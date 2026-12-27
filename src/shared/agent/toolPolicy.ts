@@ -19,6 +19,8 @@ export interface ToolMeta {
    * opened, the chat's document and folders, a harness run's own. Every other tool is there only once loaded.
    */
   atHand?: boolean
+  /** How the feature it belongs to works: said once when any of its tools is loaded, never in the lists. */
+  guide?: { id: string; text: string }
 }
 
 export const areasOf = (t: Pick<ToolMeta, 'areas'>): readonly ToolArea[] => t.areas ?? ['notebook']

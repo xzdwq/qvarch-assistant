@@ -52,8 +52,10 @@ export function hideInBody(body: string): string {
 }
 /** A block's run as the others get it: the secret headers, query parameters, body and value fields, columns hidden. */
 export function scrubRun(r: BlockRun): BlockRun {
+  // (in whose name the owner is signed in — theirs alone)
+  const { login: _login, signIn: _signIn, ...run } = r
   return {
-    ...r,
+    ...run,
     ...(r.value !== undefined ? { value: hideFields(r.value) } : {}),
     ...(r.table ? { table: hideColumns(r.table) } : {}),
     ...(r.request ? { request: { ...r.request, url: hideInQuery(r.request.url), body: hideInBody(r.request.body), headers: hideHeaders(r.request.headers)! } } : {}),

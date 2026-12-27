@@ -61,6 +61,9 @@ function brokenAt(at: string, step: string, v: unknown): string {
 }
 const keysText = (keys: string[]) => (keys.length ? `ключи: ${keys.slice(0, KEYS_SHOWN).join(', ')}${keys.length > KEYS_SHOWN ? ', …' : ''}` : 'пустой объект')
 
+/** A value as a template takes it: a text as it is, an object as JSON, none — empty. */
+export const valueText = (v: unknown): string => (v === undefined || v === null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v))
+
 /** A {{ path }} placeholder in a text (global: reset lastIndex before exec loops). */
 export const TEMPLATE = /\{\{\s*([^{}]+?)\s*\}\}/g
 
@@ -87,7 +90,7 @@ export function interpolate(text: string, ctx: Values, write: (value: string, at
       if (r.broken) broken.push({ path, why: r.broken })
       return all
     }
-    return write(r.value === undefined || r.value === null ? '' : typeof r.value === 'object' ? JSON.stringify(r.value) : String(r.value), at)
+    return write(valueText(r.value), at)
   })
   return { text: out, missing, broken }
 }

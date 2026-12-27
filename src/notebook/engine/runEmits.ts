@@ -117,6 +117,7 @@ export function followEmits(runId: string, env: RunEnv, from: ValueSource, block
         const g = vars.get(name)!
         g.value = keptOf(g.value, g.mode, keep)
         show(env.notePath, name, g, from, block, { partial: !ok || !!lost, now: true })
+        if (ok) env.told({ name, block })
       }
       return lost ?? clash
     },

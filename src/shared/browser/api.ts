@@ -176,7 +176,8 @@ export interface BrowserApi {
   ruler(id: string, on: boolean): void
   savePage(id: string): Promise<void>
   viewSource(id: string): void
-  swaggerFind(id: string): Promise<{ url: string; text: string } | { error: string; tried: string[] }>
+  /** `url` — one of the page's several descriptions (`docs`). */
+  swaggerFind(id: string, url?: string): Promise<{ url: string; text: string; docs?: Array<{ title: string; url: string }> } | { error: string; tried: string[] }>
   /** «Проверка»: on / off and its settings, the tabs it could not watch. */
   apiMapHosts(): ApiMapHost[]
   apiMapList(host?: string): ApiEndpoint[]

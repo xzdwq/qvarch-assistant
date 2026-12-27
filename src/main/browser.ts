@@ -165,11 +165,11 @@ export class Browser extends BrowserCore implements BrowserApi {
     return this.certs.info(t?.view.webContents.getURL() || t?.t.url || '')
   }
   /** The site's Swagger / OpenAPI description (what the page shows, else the usual places on its server). */
-  async swaggerFind(id: string): Promise<SwaggerFound> {
+  async swaggerFind(id: string, url?: string): Promise<SwaggerFound> {
     const t = this.tabs.get(id)
     if (!t) return { error: 'Нет вкладки', tried: [] }
     this.wake(t)
-    return findSwagger(t.view.webContents, (u, i) => this.ses.fetch(u, i))
+    return findSwagger(t.view.webContents, (u, i) => this.ses.fetch(u, i), url)
   }
   /** A downloaded file shown in its folder. */
   reveal(path: string): void {

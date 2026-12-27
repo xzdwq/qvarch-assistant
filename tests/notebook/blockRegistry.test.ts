@@ -71,7 +71,7 @@ describe('«@» commands', () => {
   it('every command is in the menu once, in its order', () => {
     expect(new Set(NOTE_COMMANDS.map((c) => c.id)).size).toBe(NOTE_COMMANDS.length)
     expect(new Set(NOTE_COMMANDS.map((c) => c.order)).size).toBe(NOTE_COMMANDS.length)
-    expect(NOTE_COMMANDS.map((c) => c.title)).toEqual(['Аудио', 'Эмодзи', 'HTTP-запрос', 'Playwright', 'Запрос к БД', 'Перебор параметров запроса', 'Тестовые файлы', 'Регрессия', 'Браузер', 'Цикл', 'Текст по шаблону', 'Значения заметки', 'Сохранить в файл', 'Расписание (cron)', 'Код JS / TS', 'Оболочка — PowerShell / cmd / bash', 'Данные JSON', 'Значение переменной', 'Работа', 'Подборка', 'Свойства', 'Доска', 'Чат', 'Таблица', 'График', 'Схема', 'Выноска', 'Свёртка', 'Оглавление', 'Изображение', 'Чек-лист', 'Код', 'Разделитель', 'Дата', 'Валюта'])
+    expect(NOTE_COMMANDS.map((c) => c.title)).toEqual(['Аудио', 'Эмодзи', 'HTTP-запрос', 'GraphQL', 'Playwright', 'Запрос к БД', 'Перебор параметров запроса', 'Тестовые файлы', 'Регрессия', 'Браузер', 'Цикл', 'Текст по шаблону', 'Значения заметки', 'Сохранить в файл', 'Расписание (cron)', 'Код JS / TS', 'Оболочка — PowerShell / cmd / bash', 'Данные JSON', 'Значение переменной', 'Работа', 'Подборка', 'Свойства', 'Доска', 'Чат', 'Таблица', 'График', 'Схема', 'Выноска', 'Свёртка', 'Оглавление', 'Изображение', 'Чек-лист', 'Код', 'Разделитель', 'Дата', 'Валюта'])
   })
   it('finds commands by a word start, Russian or English', () => {
     expect(matchCommands('ауд').map((c) => c.id)).toEqual(['audio'])

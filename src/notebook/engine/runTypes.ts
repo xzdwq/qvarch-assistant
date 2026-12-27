@@ -39,6 +39,11 @@ export interface BlockRun {
   /** A request block: what was sent (the templates filled) and what came. */
   request?: { method: string; url: string; headers: Array<[string, string]>; body: string; missing: string[] }
   response?: HttpResponse
+  /** It came as messages: how many, how it ended (they are the answer's body). */
+  stream?: string
+  /** It went in the name of whoever is signed in there in the built-in browser; no one is — where to sign in. */
+  login?: { host: string; who?: string }
+  signIn?: string
   /** A server shell run: a program had to ask the person (sudo's password) and had no terminal to ask on. */
   noTerminal?: boolean
   /** A code block: what it returned. */

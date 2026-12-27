@@ -10,6 +10,7 @@ import type { CheckTabs } from './checkTabs'
 import type { DockedDevTools } from './dockedDevTools'
 import type { HookSearch } from './hookSearch'
 import type { KeptTabs } from './keptTabs'
+import { watchApiDocs } from './apiDocs/watch'
 import { openExternalFrom } from './externalApps'
 import { reportFound } from './findOnPage'
 import { proxyLogin } from '../app/appEnvironment'
@@ -138,6 +139,7 @@ export function wireTab(b: TabEventsHost, tab: Tab): void {
     b.changed()
   })
   tab.icon = new PageIcon(b, tab)
+  watchApiDocs(wc, t, () => b.changed())
   wc.on('did-fail-load', (_e, code, desc, url, isMain) => {
     // -3: a navigation cut off by another one — no error
     if (!isMain || code === -3 || t.error?.cert) return

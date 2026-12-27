@@ -1,8 +1,15 @@
+import { writeFile } from 'node:fs/promises'
+import { dialog } from 'electron'
 import type { HttpFolder, HttpKV } from '../../shared/http'
 import { cleanTermConfigPatch } from '../../shared/terminal'
 import { contentsOf, type AppContext } from '../app/appContext'
 import { ClipLog } from '../clipLog'
 import { HttpClient } from '../http'
+import { signInByWindow } from '../http/oauthWindow'
+import { cookieHeader } from '../http/browserCookies'
+import { scriptsApart } from '../http/scriptHost'
+import { BROWSER_PARTITION } from '../../shared/browser/constants'
+import { TOKEN_ACTS } from '../../shared/httpOauth'
 import { Terminals } from '../terminal'
 import type { SshShells } from '../terminal/terminals'
 import { PresetNotes } from '../terminal/presetNotes'
@@ -69,11 +76,40 @@ function registerTerminal(app: AppContext): void {
 
 /** The HTTP section: its collection, a request run, a folder's chain (its steps as events), import from the browser. */
 function registerHttp(app: AppContext): void {
-  const http = new HttpClient(app.store.root)
+  const http = new HttpClient(app.store.root, {
+    signIn: (page, redirect, state, signal) => signInByWindow(BROWSER_PARTITION, page, redirect, state, signal),
+    cookies: (url) => cookieHeader(BROWSER_PARTITION, url),
+    scripts: scriptsApart(() => app.script('httpScriptWorker.js')),
+  })
   handle('httpLoad', () => http.load())
   handle('httpSave', (_e, doc) => http.save(doc))
-  handle('httpRun', (_e, req, doc, runId) => http.run(req, doc, typeof runId === 'string' ? runId : undefined))
-  handle('httpChain', (_e, ids, doc, stopOn, runId) => http.chain(Array.isArray(ids) ? ids.map(String) : [], doc, String(stopOn ?? ''), String(runId), (i, id, out) => app.emitToMain('onHttpChain', runId, i, id, out)))
+  handle('httpRun', (_e, req, doc, runId, by) => http.run(req, doc, { runId: typeof runId === 'string' ? runId : undefined, ask: by?.ask === true, sure: by?.sure === true, limited: by?.limited === true, ...(by?.watch === true ? { watch: (news) => app.emitToMain('onHttpFeed', String(runId), news) } : {}) }))
+  handle('httpSend', (_e, runId, text, sure) => http.say(String(runId), String(text), sure === true))
+  handle('httpToken', (_e, act, oauth, doc) => {
+    if (!TOKEN_ACTS.includes(act)) throw new Error('httpToken: неизвестное действие')
+    return http.token(act, oauth, doc)
+  })
+  handle('httpChain', (_e, plan, doc, runId, by) => http.chain(plan, doc, { runId: String(runId), sure: by?.sure === true }, (step) => app.emitToMain('onHttpChain', String(runId), step)))
+  handle('httpHistory', (_e, request) => http.history.list(String(request)))
+  handle('httpHistoryOpen', (_e, request, id) => http.kept(String(request), String(id)))
+  handle('httpHistoryClear', (_e, request) => http.history.clear(request === undefined ? undefined : String(request)))
+  handle('httpBytes', (_e, request, raw) => http.history.bytes(String(request), String(raw)))
+  handle('httpSaveAnswer', async (_e, request, raw, name) => {
+    // (the bytes first: gone — told before the person picks a place)
+    const bytes = http.history.bytes(String(request), String(raw))
+    const opts: Electron.SaveDialogOptions = { title: 'Сохранить ответ', defaultPath: String(name) }
+    const w = app.windows.main
+    const r = w ? await dialog.showSaveDialog(w, opts) : await dialog.showSaveDialog(opts)
+    if (r.canceled || !r.filePath) return undefined
+    await writeFile(r.filePath, bytes)
+    return r.filePath
+  })
+  handle('httpPickFile', async () => {
+    const opts: Electron.OpenDialogOptions = { title: 'Файл для отправки', properties: ['openFile'] }
+    const w = app.windows.main
+    const r = w ? await dialog.showOpenDialog(w, opts) : await dialog.showOpenDialog(opts)
+    return r.canceled ? undefined : r.filePaths[0]
+  })
   handle('httpAbort', (_e, runId) => http.abort(String(runId)))
   // (the IPC gave a copy already; a folder that is not one is refused)
   handle('httpImport', (_e, folder, vars) => {

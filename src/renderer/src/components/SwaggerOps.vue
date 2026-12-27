@@ -22,10 +22,12 @@ const props = defineProps<{
   /** The operations the site's pages never called (the map's own traffic compared). */
   notCalled?: Set<string>
   canFind: boolean
+  /** The page offers several descriptions: which one to show. */
+  docs?: Array<{ title: string; url: string }>
   /** Start on the never called ones. */
   onlyNotCalled?: boolean
 }>()
-const emit = defineEmits<{ find: []; clear: []; toHttp: [ids: string[]]; made: [p: { path: string; name: string }] }>()
+const emit = defineEmits<{ find: [url?: string]; clear: []; toHttp: [ids: string[]]; made: [p: { path: string; name: string }] }>()
 
 const q = useDraft('swagger:search')
 const only = ref(!!props.onlyNotCalled)
@@ -102,7 +104,10 @@ const mColor = (m: string) => (Object.hasOwn(METHOD_VAR, m.toUpperCase()) ? METH
   <div class="sw tw:flex tw:min-h-0 tw:flex-1 tw:flex-col tw:gap-6">
     <div class="sw-top tw:flex tw:items-center tw:gap-8 tw:min-w-0 tw:whitespace-nowrap">
       <button class="primary sm tw:inline-flex tw:items-center tw:gap-6 tw:h-26 tw:py-0 tw:px-12 tw:whitespace-nowrap" :disabled="busy || !canFind" title="Посмотреть, что показывает страница, и проверить обычные адреса описания API — /v3/api-docs, /swagger.json, /openapi.json, /api-json и другие" @click="emit('find')"><Icon name="search" :size="12" />{{ busy ? 'Ищу…' : api ? 'Искать заново' : 'Найти на этом сайте' }}</button>
-      <span class="grow tw:flex-1"></span>
+      <select v-if="docs && docs.length > 1" class="tw:flex-1 tw:min-w-0 tw:h-26 tw:py-0 tw:px-6 tw:text-[12px]" title="На странице несколько описаний API: какое показать" :disabled="busy" :value="api?.url" @change="emit('find', ($event.target as HTMLSelectElement).value)">
+        <option v-for="d in docs" :key="d.url" :value="d.url">{{ d.title }}</option>
+      </select>
+      <span v-else class="grow tw:flex-1"></span>
       <button class="ib" title="Забыть найденное описание" :disabled="!api && !error" @click="emit('clear')"><Icon name="trash" :size="13" /></button>
     </div>
     <p v-if="error" class="sw-err tw:m-0 tw:text-down-fg tw:text-[12px]">{{ error }}<template v-if="tried.length"> · проверено адресов: {{ tried.length }}</template></p>
@@ -138,6 +143,6 @@ const mColor = (m: string) => (Object.hasOwn(METHOD_VAR, m.toUpperCase()) ? METH
         <p v-if="!shown.length" class="muted sw-none tw:text-muted tw:my-8 tw:mx-4 tw:whitespace-normal">Ничего не подходит.</p>
       </div>
     </template>
-    <p v-else-if="!busy && !error" class="muted sw-none tw:text-muted tw:my-8 tw:mx-4 tw:whitespace-normal">Откройте сайт (или его Swagger UI) и нажмите «Найти»: Qvarch посмотрит, что показывает страница, и проверит обычные адреса описания API.</p>
+    <p v-else-if="!busy && !error" class="muted sw-none tw:text-muted tw:my-8 tw:mx-4 tw:whitespace-normal">Откройте сайт (Swagger UI, Scalar и Redoc узнаются сами — значок появится справа от адреса) и нажмите «Найти»: Qvarch посмотрит, что показывает страница, и проверит обычные адреса описания API.</p>
   </div>
 </template>

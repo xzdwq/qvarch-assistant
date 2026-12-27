@@ -1,19 +1,68 @@
-import { safeStorage } from 'electron'
 import { existsSync } from 'node:fs'
-import { readJsonFile, writeJsonAtomic } from './fsAtomic'
 import { join } from 'node:path'
-import vm from 'node:vm'
-import { changedVars, importInto, takeRunVars, varMapOf } from '../shared/httpCollection'
-import { BODILESS_METHODS, BODY_MODES, buildHeaders, buildUrl, DEFAULT_HTTP_SETTINGS, findNode, emptyHttpDoc, stopReason, type HttpDoc, type HttpFolder, type HttpKV, type HttpSettings, type HttpRequest, type HttpResponse, type HttpRunResult, type HttpRunStep } from '../shared/http'
+import { DEFAULT_HTTP_SETTINGS, buildUrl, emptyHttpDoc, findNode, newAuth, stopReason, type HttpDoc, type HttpFolder, type HttpKV, type HttpRequest, type HttpRunResult } from '../shared/http'
+import { CHAIN_LIMITS, type ChainEnd, type ChainPlan, type ChainStep } from '../shared/httpChainPlan'
+import { importInto } from '../shared/httpCollection'
+import { docVarMap, envById, takeDocVars } from '../shared/httpEnv'
+import type { FeedNews } from '../shared/httpFeed'
+import { guardedMessage, guardQuestion } from '../shared/httpGuard'
+import type { OAuthConfig, TokenAct } from '../shared/httpOauth'
+import { isSocketUrl, SOCKET_METHOD } from '../shared/httpSocket'
+import { readJsonFile, writeJsonAtomic } from './fsAtomic'
+import { BrowserSession } from './http/browserSession'
+import { HttpHistory } from './http/httpHistory'
+import { hasPlainAuth, openDoc, sealDoc } from './http/httpSecrets'
+import { HttpTokens, type SignIn } from './http/httpTokens'
+import { pause, RequestRun, type RunTools } from './http/requestRun'
+import { RunFeed } from './http/runFeed'
+import { scriptsHere, type ScriptPlaces } from './http/scriptHost'
+import { bodyText } from './http/answerText'
+
+/** What the client takes of the app (none — the tests': no sign-in window, no browser, the scripts right here). */
+export interface HttpClientTools {
+  signIn?: SignIn
+  /** The built-in browser's cookies for an address, as a Cookie header. */
+  cookies?: (url: string) => Promise<string>
+  scripts?: ScriptPlaces
+}
+/** How a run is asked for. */
+export interface RunAsk {
+  runId?: string
+  /** A sign-in page may be shown. */
+  ask?: boolean
+  /** The person has said yes to changing requests in a protected environment. */
+  sure?: boolean
+  /** Told of an answer that comes as messages, as it comes; it goes on till it is stopped — or (`limited`) to its limits. */
+  watch?: (news: FeedNews) => void
+  limited?: boolean
+}
+/** A run on its way: how it is stopped, its open stream (a single request's), its environment. */
+interface Going {
+  ctl: AbortController
+  feed?: RunFeed
+  /** The question before a message is sent by hand (undefined — nothing to ask, or the person has said yes). */
+  asks?: string
+}
+type OnStep = (step: ChainStep) => void
 
 /**
  * The HTTP section's backend: the collection (data/http.json, empty at the first start) and running a
- * request here — no browser limits (CORS), the scripts in a separate VM context with a time limit.
+ * request here — no browser limits (CORS), the scripts in a process of their own.
  */
 export class HttpClient {
   private file: string
-  constructor(root: string) {
+  private tools: RunTools
+  readonly history: HttpHistory
+  constructor(root: string, own: HttpClientTools = {}) {
     this.file = join(root, 'http.json')
+    this.history = new HttpHistory(join(root, 'http-history'))
+    this.tools = {
+      tokens: new HttpTokens(join(root, 'http-tokens.json'), own.signIn ?? (() => Promise.reject(new Error('Вход через браузер здесь недоступен')))),
+      scripts: own.scripts ?? scriptsHere,
+      sessions: new BrowserSession(),
+      cookies: own.cookies ?? (() => Promise.resolve('')),
+      hold: (bytes) => this.history.hold(bytes),
+    }
   }
 
   load(): HttpDoc {
@@ -25,25 +74,24 @@ export class HttpClient {
     // a broken file is set aside (not overwritten by the next save)
     const d = readJsonFile<HttpDoc>(this.file)
     if (!d) return emptyHttpDoc()
-    // secret variables are kept encrypted
-    const vars = (Array.isArray(d.vars) ? d.vars : []).map((v: HttpKV & { enc?: string }) => {
-      if (!v.enc) return v
-      const { enc, ...rest } = v
-      try {
-        return { ...rest, value: safeStorage.decryptString(Buffer.from(enc, 'base64')) }
-      } catch {
-        // not readable now (another Windows user, DPAPI failed): shown empty, kept encrypted until typed anew
-        return { ...rest, value: '', enc }
-      }
-    })
-    return { v: 1, items: Array.isArray(d.items) ? d.items : [], vars, settings: { ...DEFAULT_HTTP_SETTINGS, ...d.settings } }
+    const items = Array.isArray(d.items) ? d.items : []
+    const doc = openDoc({ v: 1, items, vars: Array.isArray(d.vars) ? d.vars : [], envs: Array.isArray(d.envs) ? d.envs : [], ...(d.env ? { env: d.env } : {}), settings: { ...DEFAULT_HTTP_SETTINGS, ...d.settings } })
+    // (tokens and passwords written before they were encrypted: at once, not at the next change)
+    if (hasPlainAuth(items)) this.save(doc)
+    return doc
   }
 
   save(doc: HttpDoc): void {
-    // a secret variable's value goes to disk encrypted (Windows DPAPI) — never as plain text
-    const crypt = safeStorage.isEncryptionAvailable()
-    const vars = doc.vars.map((v) => (v.secret && v.value && crypt ? { ...v, value: '', enc: safeStorage.encryptString(v.value).toString('base64') } : v))
-    writeJsonAtomic(this.file, { ...doc, vars }, 2)
+    writeJsonAtomic(this.file, sealDoc(doc), 2)
+  }
+
+  /** An authorization's token by hand: what is kept, got now (the sign-in page shown when needed), forgotten. */
+  async token(act: TokenAct, oauth: OAuthConfig, doc: HttpDoc): Promise<{ expires: number } | undefined> {
+    const a = { oauth, vars: docVarMap(doc), env: doc.env }
+    const { tokens } = this.tools
+    if (act === 'forget') tokens.forget(a)
+    if (act === 'get') await tokens.get(a, true)
+    return tokens.state(a)
   }
 
   /**
@@ -56,172 +104,120 @@ export class HttpClient {
   }
 
   /** Running requests (a single one or a chain) — each can be stopped. */
-  private aborts = new Map<string, AbortController>()
+  private going = new Map<string, Going>()
+  /** An open stream ends with what has come (the run goes on over it); asked again, or nothing open — all is cut off. */
   abort(runId: string): void {
-    this.aborts.get(runId)?.abort()
+    const run = this.going.get(runId)
+    if (run && !run.feed?.finish()) run.ctl.abort()
+  }
+  /** A message into a run's open socket: the question first in a protected environment (one yes is for the whole connection). */
+  say(runId: string, text: string, sure: boolean): string | undefined {
+    const run = this.going.get(runId)
+    if (!run?.feed) throw new Error('Соединение уже закрыто')
+    if (run.asks && !sure) return run.asks
+    run.asks = undefined
+    run.feed.send(text)
+    return undefined
+  }
+  /** Work that can be stopped by its id, its scripts' process let go at the end. */
+  private async stoppable<T>(doc: HttpDoc, o: RunAsk, work: (run: RequestRun, signal: AbortSignal) => Promise<T>, feed?: RunFeed): Promise<T> {
+    const ctl = new AbortController()
+    if (o.runId) this.going.set(o.runId, { ctl, feed, asks: o.sure ? undefined : guardedMessage(doc) })
+    const run = new RequestRun(doc, { env: doc.env, signal: ctl.signal, ask: !!o.ask, sure: !!o.sure, feed }, this.tools)
+    try {
+      return await work(run, ctl.signal)
+    } finally {
+      run.close()
+      if (o.runId) this.going.delete(o.runId)
+    }
   }
 
   /** Runs a request (its pre requests and scripts first), with the collection's variables. */
-  async run(req: HttpRequest, doc: HttpDoc, runId?: string): Promise<HttpRunResult> {
-    const vars = varMapOf(doc.vars)
-    const ctl = new AbortController()
-    if (runId) this.aborts.set(runId, ctl)
-    try {
-      const out = await this.exec(req, doc, vars, ctl.signal)
+  async run(req: HttpRequest, doc: HttpDoc, o: RunAsk = {}): Promise<HttpRunResult> {
+    const wants = o.sure ? undefined : guardQuestion(doc, [req])
+    if (wants) return { logs: [], vars: {}, chain: [], hasResult: false, error: wants, needsYes: wants }
+    const work = async (run: RequestRun) => {
+      const out = await run.exec(req, docVarMap(doc))
       // the variables set by the scripts stay in the collection — merged into the file as it is now (the window's
       // copy of the whole collection, sent at the start, would undo what a chain running meanwhile wrote)
-      this.mergeVars(out.vars)
+      this.mergeVars(doc.env, out.vars)
+      this.keep(req, doc, out)
       return out
-    } finally {
-      if (runId) this.aborts.delete(runId)
     }
+    return this.stoppable(doc, o, work, new RunFeed(o.watch, !!o.watch && !o.limited))
   }
 
   /**
-   * A folder's requests one after another, the variables passing on (a token, an id). Runs here, not in the
-   * window — it goes on whatever the window shows; stops on what `stopOn` names, or when asked (abort).
-   * Each step is reported as it ends; the variables go into the collection's file after each (only them —
-   * the requests may be being edited meanwhile).
+   * A folder's requests one after another (for each row of its table), the variables passing on (a token, an id).
+   * Runs here, not in the window — it goes on whatever the window shows; a failed step is tried again as the plan
+   * says; stops on what `stopOn` names, or when asked (abort). Each step is reported as it ends; the variables go
+   * into the collection's file after each (only them — the requests may be being edited meanwhile).
    */
-  async chain(ids: string[], doc: HttpDoc, stopOn: string, runId: string, onStep: (i: number, id: string, out: HttpRunResult) => void): Promise<{ stopped?: string }> {
-    const vars = varMapOf(doc.vars)
-    const ctl = new AbortController()
-    this.aborts.set(runId, ctl)
-    try {
-      for (let i = 0; i < ids.length; i++) {
-        if (ctl.signal.aborted) return { stopped: 'Прервано' }
-        const req = findNode(doc.items, ids[i])
-        if (!req || req.type !== 'request') continue
-        const out = await this.exec(req, doc, vars, ctl.signal)
-        this.mergeVars(out.vars)
-        onStep(i, req.id, out)
-        if (ctl.signal.aborted) return { stopped: 'Прервано' }
-        const why = stopReason(stopOn, out)
-        if (why) return { stopped: `Остановлено на №${i + 1}: ${why}` }
+  async chain(plan: ChainPlan, doc: HttpDoc, o: RunAsk, onStep: OnStep): Promise<ChainEnd> {
+    const reqs = plan.ids.map((id) => findNode(doc.items, id)).filter((n): n is HttpRequest => n?.type === 'request')
+    const wants = o.sure ? undefined : guardQuestion(doc, reqs)
+    if (wants) return { needsYes: wants }
+    const rows = plan.rows ?? [{}]
+    const picked = plan.onlyRows ?? rows.map((_, i) => i)
+    const vars = docVarMap(doc)
+    return this.stoppable(doc, o, async (run, signal) => {
+      let failedRows = 0
+      for (const row of picked) {
+        // (a row's values over the others — for its steps only; what the scripts set goes on to the next rows)
+        const own = { ...vars, ...rows[row] }
+        const why = await this.pass(run, plan, row, reqs, doc, own, vars, signal, onStep)
+        if (signal.aborted) return { stopped: 'Прервано' }
+        if (!why) continue
+        if (!plan.rows) return { stopped: `Остановлено на ${why}` }
+        if (!plan.rowsGoOn) return { stopped: `Остановлено: строка ${row + 1}, ${why}` }
+        failedRows++
       }
-      return {}
-    } finally {
-      this.aborts.delete(runId)
+      return failedRows ? { stopped: `Не дошли до конца строк: ${failedRows} из ${picked.length}` } : {}
+    })
+  }
+  /** One pass over the steps: why it stopped (undefined — it went through). */
+  private async pass(run: RequestRun, plan: ChainPlan, row: number, reqs: HttpRequest[], doc: HttpDoc, own: Record<string, string>, vars: Record<string, string>, signal: AbortSignal, onStep: OnStep): Promise<string | undefined> {
+    for (const [index, req] of reqs.entries()) {
+      if (signal.aborted) return 'Прервано'
+      const { out, tries } = await this.tried(run, plan, req, own, signal)
+      Object.assign(vars, out.vars)
+      this.mergeVars(doc.env, out.vars)
+      this.keep(req, doc, out)
+      onStep({ row, index, id: req.id, tries, out })
+      const why = signal.aborted ? 'Прервано' : stopReason(plan.stopOn, out)
+      if (why) return `№${index + 1}: ${why}`
     }
+    return undefined
+  }
+  /** A step, tried again while it fails as the plan names (never one that waits for the person's yes). */
+  private async tried(run: RequestRun, plan: ChainPlan, req: HttpRequest, vars: Record<string, string>, signal: AbortSignal): Promise<{ out: HttpRunResult; tries: number }> {
+    const times = Math.min(plan.retry?.times ?? 0, CHAIN_LIMITS.retries)
+    for (let tries = 1; ; tries++) {
+      const out = await run.exec(req, vars)
+      const again = plan.retry && tries <= times && !out.needsYes && !signal.aborted && stopReason(plan.retry.on, out)
+      if (!again) return { out, tries }
+      await pause(plan.retry!.waitSec * 1000, signal)
+      if (signal.aborted) return { out, tries }
+    }
+  }
+
+  /** A run of the collection's request goes into its history (a note's request has none; one that never went out — no). */
+  private keep(req: HttpRequest, doc: HttpDoc, out: HttpRunResult): void {
+    const history = doc.settings?.history ?? DEFAULT_HTTP_SETTINGS.history
+    if (!history || !findNode(doc.items, req.id) || !(out.response || out.stage === 'request')) return
+    const r = out.response
+    const url = r?.url ?? buildUrl({ ...req, auth: newAuth('none') }, { ...docVarMap(doc), ...out.vars })
+    this.history.add(req.id, { method: isSocketUrl(url) ? SOCKET_METHOD : req.method, url, env: doc.env && envById(doc, doc.env)?.name, status: r?.status, time: r?.time, size: r?.size, error: out.error }, r)
+  }
+  /** A kept run as a run's outcome. */
+  kept(request: string, id: string): HttpRunResult | undefined {
+    const got = this.history.open(request, id)
+    return got && { response: got.answer && { ...got.answer, body: bodyText(got.bytes, got.answer.size) }, error: got.item.error, hasResult: false, logs: [], vars: {}, chain: [] }
   }
   /** The variables a run changed — into the file as they are now (nothing else of it touched; none — not written). */
-  private mergeVars(changed: Record<string, string>): void {
+  private mergeVars(env: string | undefined, changed: Record<string, string>): void {
     if (!Object.keys(changed).length) return
     const disk = this.load()
-    if (takeRunVars(disk.vars, changed)) this.save(disk)
-  }
-
-  /** One request run; `vars` — the run's variables, changed by its scripts (the next request sees them). */
-  private async exec(req: HttpRequest, doc: HttpDoc, vars: Record<string, string>, signal: AbortSignal): Promise<HttpRunResult> {
-    const logs: string[] = []
-    const chain: HttpRunStep[] = []
-    const before = { ...vars }
-    const out: HttpRunResult = { logs, vars: {}, chain, hasResult: false }
-    const settings = { ...DEFAULT_HTTP_SETTINGS, ...doc.settings }
-    try {
-      // the requests to run before (each with its own scripts; not their own pre requests — no loops)
-      for (const id of req.pre.requests) {
-        const p = findNode(doc.items, id)
-        if (!p || p.type !== 'request' || p.id === req.id) continue
-        const step: HttpRunStep = { name: p.name, method: p.method, url: buildUrl(p, vars) }
-        chain.push(step)
-        try {
-          if (p.pre.script.trim()) this.script(p.pre.script, { req: p, vars, logs, label: p.name })
-          const r = await this.send(p, vars, settings, signal)
-          step.status = r.status
-          step.time = r.time
-          if (p.post.trim()) this.script(p.post, { req: p, res: r, vars, logs, label: p.name })
-        } catch (e) {
-          step.error = msg(e)
-          out.stage = 'chain'
-          throw e
-        }
-      }
-      if (req.pre.script.trim()) {
-        out.stage = 'pre'
-        this.script(req.pre.script, { req, vars, logs, label: 'перед запросом' })
-      }
-      out.stage = 'request'
-      out.response = await this.send(req, vars, settings, signal)
-      if (req.post.trim()) {
-        out.stage = 'post'
-        const r = this.script(req.post, { req, res: out.response, vars, logs, label: 'обработка' })
-        out.result = r
-        out.hasResult = r !== undefined
-      }
-      out.stage = undefined
-    } catch (e) {
-      out.error = msg(e)
-    }
-    out.vars = changedVars(before, vars)
-    return out
-  }
-
-  private async send(r: HttpRequest, vars: Record<string, string>, settings: HttpSettings, stop?: AbortSignal): Promise<HttpResponse> {
-    if (stop?.aborted) throw new Error('Прервано')
-    const url = buildUrl(r, vars)
-    if (!/^https?:\/\//i.test(url)) throw new Error(`Адрес должен начинаться с http:// или https:// — «${url || 'пусто'}»`)
-    const headers = buildHeaders(r, vars, settings)
-    let body: string | FormData | undefined
-    if (!BODILESS_METHODS.has(r.method)) {
-      const mode = BODY_MODES[r.body.mode]
-      body = mode.encode(r.body, vars)
-      // fetch sets the multipart boundary itself
-      if (mode.ownContentType) for (let i = headers.length - 1; i >= 0; i--) if (headers[i][0].toLowerCase() === 'content-type') headers.splice(i, 1)
-    }
-    const t0 = performance.now()
-    const ctl = new AbortController()
-    const limitSec = Math.max(1, Math.min(600, Number(settings.timeoutSec) || 60))
-    const timer = setTimeout(() => ctl.abort(), limitSec * 1000)
-    const onStop = () => ctl.abort()
-    stop?.addEventListener('abort', onStop)
-    try {
-      const res = await fetch(url, { method: r.method, headers, body, signal: ctl.signal, redirect: 'follow' })
-      const buf = Buffer.from(await res.arrayBuffer())
-      const time = Math.round(performance.now() - t0)
-      // a big answer is cut (the window would choke on it)
-      const LIMIT = 5 * 1024 * 1024
-      const text = buf.subarray(0, LIMIT).toString('utf8') + (buf.length > LIMIT ? '\n…(обрезано)' : '')
-      return { status: res.status, statusText: res.statusText, headers: [...res.headers.entries()], body: text, time, size: buf.length, url: res.url || url }
-    } catch (e) {
-      throw new Error(stop?.aborted ? 'Прервано' : ctl.signal.aborted ? `Нет ответа за ${limitSec} с` : `Не удалось выполнить запрос: ${msg(e)}`)
-    } finally {
-      clearTimeout(timer)
-      stop?.removeEventListener('abort', onStop)
-    }
-  }
-
-  /**
-   * A script: `qa.set / qa.get / qa.log`, `req` (the request), `res` (status, headers, body, json(), header()),
-   * the usual JS. Its `return` value is the result. A separate context, 5 s at most.
-   */
-  private script(code: string, o: { req: HttpRequest; res?: HttpResponse; vars: Record<string, string>; logs: string[]; label: string }): unknown {
-    const show = (v: unknown) => (typeof v === 'string' ? v : JSON.stringify(v))
-    const log = (...a: unknown[]) => o.logs.push(`[${o.label}] ${a.map(show).join(' ')}`)
-    const res = o.res
-      ? {
-          status: o.res.status,
-          statusText: o.res.statusText,
-          headers: Object.fromEntries(o.res.headers),
-          body: o.res.body,
-          time: o.res.time,
-          json: () => JSON.parse(o.res!.body),
-          header: (name: string) => o.res!.headers.find(([k]) => k.toLowerCase() === name.toLowerCase())?.[1],
-        }
-      : undefined
-    const qa = {
-      set: (k: string, v: unknown) => (o.vars[String(k)] = typeof v === 'string' ? v : JSON.stringify(v)),
-      get: (k: string) => o.vars[String(k)],
-      log,
-    }
-    const ctx = vm.createContext({ qa, res, req: JSON.parse(JSON.stringify(o.req)), console: { log, warn: log, error: log } })
-    try {
-      const r = vm.runInContext(`(() => {\n${code}\n})()`, ctx, { timeout: 5000, filename: o.label })
-      return r === undefined ? undefined : JSON.parse(JSON.stringify(r))
-    } catch (e) {
-      throw new Error(`Скрипт «${o.label}»: ${msg(e)}`)
-    }
+    if (takeDocVars(disk, env, changed)) this.save(disk)
   }
 }
-
-const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))

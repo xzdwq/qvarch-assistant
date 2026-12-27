@@ -30,6 +30,8 @@ export interface BrowserTab {
   audible?: boolean
   /** Its sound turned off by the person (kept while the page sleeps and wakes). */
   muted?: boolean
+  /** Its page shows an API description: the viewer's name (Swagger UI, Scalar, Redoc). */
+  apiDocs?: string
   /** Asleep: not looked at for a while, its page unloaded (it loads again when shown). */
   asleep?: boolean
   /** The extension keeping this page open in the background (its site's page: never asleep; closed — hidden again). */

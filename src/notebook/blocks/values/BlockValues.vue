@@ -13,7 +13,7 @@ import { useBlockFold } from '../../ui/blockFold'
 import RunHead from '../../ui/RunHead.vue'
 import { useBlockRun } from '../../ui/useBlockRun'
 import { useFenceSource } from '../../ui/useFenceSource'
-import { valueBlockSettings } from '../../ui/blockSettings'
+import { runBlockSettings } from '../../ui/blockSettings'
 import { batchToggle } from '../../ui/batchToggle'
 import { VALUES_RUN_MODES, valuesOf, withValues, type ValuesRunMode } from './model'
 
@@ -21,7 +21,7 @@ const props = defineProps<{ src: string; path: string; line: number; onChange?: 
 const fold = useBlockFold()
 const fence = useFenceSource(props)
 /** Its settings behind the gear (what it hides from the AI). */
-const settings = valueBlockSettings(fence, () => props.path)
+const settings = runBlockSettings(fence, props)
 const { body, info } = fence
 const { run, start, stop, report } = useBlockRun(props, 'values', fence)
 const batch = batchToggle(fence)

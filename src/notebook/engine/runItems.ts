@@ -19,12 +19,14 @@ export const isLoopItem = (x: RunItem): x is LoopItem => x.kind === 'loop'
 
 /**
  * The runnable things right inside a loop (none — the note's top): its blocks, the loops in it (not their insides).
- * The ones left out of batch runs (skip) are not there — unless asked for (`withSkipped`: found by name, by hand).
+ * The ones left out of batch runs (skip) and the note's ones run by a value (`on` — reactions) are not there — unless
+ * asked for (`withSkipped`: found by name, by hand).
  */
 export function runItemsIn(text: string, loop?: LoopRange, opts: { withSkipped?: boolean } = {}): RunItem[] {
   const lines = text.split('\n')
   const loops = findLoops(lines)
   const owner = (line: number) => loopAt(loops, line)?.key
+  const inBatch = (info: BlockInfo) => !info.skip && (!info.on || !!loop)
   const out: RunItem[] = []
   const fenced = new Map(fencedBlocksOf(text).map((b) => [b.line0, b]))
   for (const b of findBlocks(lines)) {
@@ -34,7 +36,7 @@ export function runItemsIn(text: string, loop?: LoopRange, opts: { withSkipped?:
       continue
     }
     const f = fenced.get(b.line0)
-    if (!f || !isRunnableKind(b.kind) || owner(b.line0) !== loop?.key || f.info.lib || (f.info.skip && !opts.withSkipped)) continue
+    if (!f || !isRunnableKind(b.kind) || owner(b.line0) !== loop?.key || f.info.lib || !(opts.withSkipped || inBatch(f.info))) continue
     out.push({ kind: b.kind, info: f.info, body: f.body, key: f.key, line: b.line0 })
   }
   return out

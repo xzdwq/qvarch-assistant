@@ -24,8 +24,8 @@ const lit = computed(() => sections.value.filter((s) => s.isSet(s.setting)).map(
     >
       <Icon name="settings" :size="12" />
     </button>
-    <Popover v-model:open="open" :anchor="btn" :width="300" class="tw:fixed tw:z-5000 tw:flex tw:flex-col tw:gap-10 tw:p-10 tw:border tw:border-border-2 tw:rounded-r3 tw:bg-pop tw:shadow-pop tw:text-[12.5px]">
-      <section v-for="s in sections" :key="s.key" class="tw:flex tw:flex-col tw:gap-6">
+    <Popover v-model:open="open" :anchor="btn" :width="300" class="tw:fixed tw:z-5000 tw:flex tw:flex-col tw:gap-10 tw:overflow-y-auto tw:p-10 tw:border tw:border-border-2 tw:rounded-r3 tw:bg-pop tw:shadow-pop tw:text-[12.5px]">
+      <section v-for="s in sections" :key="s.key" class="tw:flex tw:flex-none tw:flex-col tw:gap-6">
         <b class="tw:text-text-hi">{{ s.title }}</b>
         <component :is="s.component" :setting="s.setting" />
       </section>
