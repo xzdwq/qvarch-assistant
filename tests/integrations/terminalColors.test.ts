@@ -20,7 +20,7 @@ describe("the terminal's colours", () => {
     for (const scheme of SHOWN)
       for (const contrast of CONTRASTS) {
         const vars = colorVars(scheme, contrast)
-        for (const name of ['--bg', '--text', ...NAMES]) expect(resolved(vars, name), `${scheme} ${contrast} ${name}`).toMatch(/^#[0-9a-f]{6}$/i)
+        for (const name of ['--bg', '--text', '--term-match', '--term-match-current', ...NAMES]) expect(resolved(vars, name), `${scheme} ${contrast} ${name}`).toMatch(/^#[0-9a-f]{6}$/i)
         expect(resolved(vars, '--ansi-selection'), scheme).toMatch(/^rgba\(\d{1,3}, \d{1,3}, \d{1,3}, 0?\.\d+\)$/)
       }
   })

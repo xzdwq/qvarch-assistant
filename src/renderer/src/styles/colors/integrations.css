@@ -19,6 +19,9 @@
   --ansi-white: var(--text-2);
   --ansi-bright-white: var(--text-hi);
   --ansi-selection: rgba(255, 107, 0, 0.3);
+  /* the search's matches in the output, the current one (only #rrggbb: the addon takes no other) */
+  --term-match: #5a4a14;
+  --term-match-current: #a35200;
 
   /* the AI assistants' server (settings): listening / done, failed to start */
   --mcp-ok: #4ade80;
@@ -73,6 +76,8 @@
   --ansi-bright-cyan: #36656a;
   /* (with commas: xterm does not take a see-through colour written with spaces) */
   --ansi-selection: rgba(255, 107, 0, 0.25);
+  --term-match: #ffe89a;
+  --term-match-current: #ffb866;
   --on-accent-pick: var(--on-accent);
   --mcp-ok: #1f6b3b;
   --mcp-bad: #9a4343;

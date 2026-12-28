@@ -1,5 +1,6 @@
 import { computed, reactive, shallowRef } from 'vue'
 import type { ITerminalOptions, ITheme } from '@xterm/xterm'
+import type { ISearchDecorationOptions } from '@xterm/addon-search'
 import type { TermAlert, TermSession } from '@shared/terminal'
 import type { ShownScheme } from '@shared/theme'
 import { cssColor } from './cssColor'
@@ -175,9 +176,19 @@ const XTERM_COLOR_VARS = {
  */
 const MIN_CONTRAST = { dark: 1, light: 4.5 } as const satisfies Record<ShownScheme, number>
 
-/** The app's look for xterm: its colours, concrete (read from the theme's variables now), the least contrast of its scheme. */
-export function termLook(): Required<Pick<ITerminalOptions, 'theme' | 'minimumContrastRatio'>> {
+/**
+ * The app's look for xterm: its colours, concrete (read from the theme's variables now), the least contrast of its
+ * scheme. While it is searched the selection is the current match (xterm draws it over the match's own mark).
+ */
+export function termLook(searched = false): Required<Pick<ITerminalOptions, 'theme' | 'minimumContrastRatio'>> {
   const theme: ITheme = Object.fromEntries(Object.entries(XTERM_COLOR_VARS).map(([key, cssVar]) => [key, cssColor(cssVar)]))
+  if (searched) theme.selectionBackground = cssColor('--term-match-current')
   // (the contrast first: xterm forgets the colours it worked out when the theme comes)
   return { minimumContrastRatio: MIN_CONTRAST[document.documentElement.dataset.scheme === 'light' ? 'light' : 'dark'], theme }
+}
+/** How the matches of the search are marked (concrete colours, as in `termLook`). */
+export function findLook(): ISearchDecorationOptions {
+  const match = cssColor('--term-match')
+  const current = cssColor('--term-match-current')
+  return { matchBackground: match, matchOverviewRuler: match, activeMatchBackground: current, activeMatchColorOverviewRuler: current }
 }

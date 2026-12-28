@@ -17,13 +17,15 @@ import Icon from './Icon.vue'
 import Popover from './Popover.vue'
 import ContextMenu from './ContextMenu.vue'
 import { useTermMenu } from './useTermMenu'
+import { useTermSearch } from './useTermSearch'
+import type { TermFindQuery, TermFound } from '@shared/terminalFind'
 
 /**
  * One shell on screen: over it the line of its place (each folder a click away; ›  — the folders inside),
  * the git branch, node / npm / pnpm, how long the last command took; under it the terminal itself.
  */
-const props = defineProps<{ session: TermSession; fontSize: number; active?: boolean; restart?: (id: string) => Promise<void> }>()
-const emit = defineEmits<{ focus: []; zoom: [dir: 1 | -1] }>()
+const props = defineProps<{ session: TermSession; fontSize: number; active?: boolean; find?: TermFindQuery; restart?: (id: string) => Promise<void> }>()
+const emit = defineEmits<{ focus: []; zoom: [dir: 1 | -1]; find: []; found: [r: TermFound] }>()
 
 const box = ref<HTMLElement>()
 let term: Terminal | undefined
@@ -49,8 +51,14 @@ function paste(): void {
     () => undefined,
   )
 }
-/** The right click's menu: the link under the pointer, copy, paste. */
-const { linkHover, menu: ctxMenu, openMenu, closeMenu } = useTermMenu({ term: () => term, paste })
+/** The search in its output (the bar is the section's: `find` — what is searched here now). */
+const search = useTermSearch({ query: () => props.find, found: (r) => emit('found', r) })
+function clear(): void {
+  term?.clear()
+  search.refresh()
+}
+/** The right click's menu: the link under the pointer, copy, paste, find. */
+const { linkHover, menu: ctxMenu, openMenu, closeMenu } = useTermMenu({ term: () => term, paste, clear, find: () => emit('find') })
 
 /**
  * The zoom the terminal sits under (the app's, the dock's) undone on its box, its font made that much bigger instead:
@@ -107,7 +115,7 @@ onMounted(async () => {
     cursorStyle: 'bar',
     allowProposedApi: true,
     scrollback: 10000,
-    ...termLook(),
+    ...termLook(!!props.find),
   })
   fit = new FitAddon()
   term.loadAddon(fit)
@@ -115,6 +123,7 @@ onMounted(async () => {
   // release — the right one opens the menu only
   term.loadAddon(new WebLinksAddon((e, uri) => e.button === 0 && openUrl(uri, true), linkHover))
   term.open(box.value!)
+  search.attach(term)
   // (the development pictures drive it: the snap steps reach the terminal through its box)
   ;(box.value as HTMLElement & { qaTerm?: Terminal }).qaTerm = term
   // what the shell printed before this pane was drawn; what comes meanwhile waits (and is not drawn twice)
@@ -144,6 +153,8 @@ onMounted(async () => {
   // Ctrl+C with a selection — copy; Ctrl+V — paste (the shell gets the text)
   term.attachCustomKeyEventHandler((e) => {
     if (e.type !== 'keydown') return true
+    // (a found match is selected as well: the keys are the shell's, not about it)
+    if (!MODIFIER_KEYS.has(e.key)) search.dropMatch()
     if (e.ctrlKey && e.code === 'KeyC' && term?.hasSelection()) {
       void navigator.clipboard.writeText(term.getSelection())
       term.clearSelection()
@@ -262,9 +273,9 @@ watch(
     fitNow()
   },
 )
-// another theme: an open terminal is repainted with its colours (its output stays)
-watch(themeVersion, () => {
-  if (term) Object.assign(term.options, termLook())
+// another theme, the search come or gone: an open terminal is repainted with its colours (its output stays)
+watch([themeVersion, () => !!props.find], () => {
+  if (term) Object.assign(term.options, termLook(!!props.find))
 })
 watch(
   () => props.active,
@@ -272,7 +283,12 @@ watch(
 )
 defineExpose({
   focus: () => term?.focus(),
-  clear: () => term?.clear(),
+  clear,
+  /** To the next match of what is searched. */
+  findStep: search.step,
+  ownSelection: search.ownSelection,
+  /** A program has the whole screen (vim, less): its keys are its own. */
+  inFullScreenProgram: () => term?.buffer.active.type === 'alternate',
   /** Types a text into the shell (a preset): the line typed so far is dropped first. */
   type: (text: string, run: boolean) => {
     window.qa.termWrite(props.session.id, `${lineClearKey(props.session)}${text}${run ? '\r' : ''}`)

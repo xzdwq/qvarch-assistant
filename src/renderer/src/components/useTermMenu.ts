@@ -6,10 +6,10 @@ import type { MenuItem } from './MenuButton.vue'
 
 /**
  * A terminal's right-click menu: the link under the pointer (the app's Браузер, the system's, its address copied),
- * the selection copied, the clipboard pasted, all selected, the screen cleared. The link is known from the links
+ * the selection copied, the clipboard pasted, the output searched, all selected, the screen cleared. The link is known from the links
  * addon's hover (`linkHover` goes into its options).
  */
-export function useTermMenu(deps: { term: () => Terminal | undefined; paste: () => void }) {
+export function useTermMenu(deps: { term: () => Terminal | undefined; paste: () => void; clear: () => void; find: () => void }) {
   /** The link under the pointer now. */
   const link = ref<string>()
   const linkHover: ILinkProviderOptions = {
@@ -44,8 +44,9 @@ export function useTermMenu(deps: { term: () => Terminal | undefined; paste: () 
         },
       },
       { label: 'Вставить', icon: 'clipboard', run: deps.paste },
-      { label: 'Выделить всё', icon: 'checkSquare', separated: true, run: () => deps.term()?.selectAll() },
-      { label: 'Очистить экран', icon: 'trash', run: () => deps.term()?.clear() },
+      { label: 'Найти…', icon: 'search', separated: true, run: deps.find },
+      { label: 'Выделить всё', icon: 'checkSquare', run: () => deps.term()?.selectAll() },
+      { label: 'Очистить экран', icon: 'trash', run: deps.clear },
     ]
   }
   /** A right click on the terminal: the menu at the pointer. */

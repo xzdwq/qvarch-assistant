@@ -6,6 +6,7 @@ import { shellLight } from '@shared/terminalEdit'
 import Icon from '../../components/Icon.vue'
 import TermPane from '../../components/TermPane.vue'
 import SftpPanel from './SftpPanel.vue'
+import TermFindBar from './TermFindBar.vue'
 import ZoomChip from '../../components/ZoomChip.vue'
 import { vFocusSelect as vFocus } from '../../lib/focusSelect'
 import { termLayout } from '../../lib/terminal'
@@ -14,10 +15,14 @@ import { pointerTravel } from '../../lib/cssZoom'
 import { useTermView } from './termViewContext'
 import { useTermTabDrag } from './useTermTabDrag'
 
-const { prefs, alerts, shells, files } = useTermView()
+const { prefs, alerts, shells, files, find } = useTermView()
 const { zoom, sideHidden, fontSize } = prefs
 const { byId, paneRefs, newShell, restartShell, toggleSplit, closeShell } = shells
-const panesEl = ref<HTMLElement>()
+const { open: findOpen, root: panesEl } = find
+/** A pane pressed becomes the current one; the controls of both panes (search, zoom) leave it as it was. */
+function onPanePress(e: PointerEvent, pi: number): void {
+  if (!(e.target as Element).closest('[data-both-panes]')) termLayout.cur = pi
+}
 const { tabDrag, zone, dragTitle, onTabDown, onTabClick } = useTermTabDrag(panesEl, shells)
 
 /** The tab being renamed. */
@@ -53,7 +58,7 @@ function onSplitResize(e: PointerEvent): void {
             class="pane tw:relative tw:min-w-0 tw:flex tw:flex-col tw:[&.cur]:after:content-[''] tw:[&.cur]:after:absolute tw:[&.cur]:after:top-0 tw:[&.cur]:after:left-0 tw:[&.cur]:after:right-0 tw:[&.cur]:after:h-2 tw:[&.cur]:after:bg-accent/80 tw:[&.cur]:after:pointer-events-none"
             :class="{ cur: termLayout.cur === pi && termLayout.panes.length > 1 }"
             :style="{ flex: termLayout.panes.length > 1 ? `${pi ? 1 - termLayout.split : termLayout.split} 1 0` : '1 1 0' }"
-            @pointerdown.capture="termLayout.cur = pi"
+            @pointerdown.capture="onPanePress($event, pi)"
           >
             <div class="tbar tw:flex-none tw:flex tw:items-center tw:gap-2 tw:h-38 tw:pt-0 tw:pr-8 tw:pb-0 tw:pl-4 tw:border-b tw:border-b-border tw:bg-bg">
               <button v-if="sideHidden && pi === 0" class="tb tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:enabled:bg-wash/7 tw:hover:enabled:text-text tw:disabled:opacity-35 tw:hover:enabled:border-border-3" title="Показать панель" @click="sideHidden = false"><Icon name="sidebar" :size="14" /></button>
@@ -87,7 +92,10 @@ function onSplitResize(e: PointerEvent): void {
               <button v-if="byId(p.active)?.ssh" class="tb tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:enabled:bg-wash/7 tw:hover:enabled:text-text tw:[&.on]:bg-accent/22 tw:[&.on]:text-accent-fg" :class="{ on: !files.hidden.value }" :title="files.hidden.value ? 'Показать проводник файлов сервера' : 'Скрыть проводник файлов сервера'" @click="files.hidden.value = !files.hidden.value">
                 <Icon name="folderOpen" :size="14" />
               </button>
-              <ZoomChip v-if="pi === termLayout.panes.length - 1" v-model="zoom" :min="60" :max="220" title="Масштаб терминала · колесо, Ctrl+колесо над терминалом · клик — 100%" />
+              <div v-if="pi === termLayout.panes.length - 1" data-both-panes class="tw:flex-none tw:flex tw:items-center tw:gap-2">
+                <button class="tb tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:enabled:bg-wash/7 tw:hover:enabled:text-text tw:[&.on]:bg-accent/22 tw:[&.on]:text-accent-fg tw:disabled:opacity-35" :class="{ on: findOpen }" :disabled="!byId(shells.curId.value)" title="Найти в выводе терминала, который в фокусе (Ctrl+F)" @click="find.toggleFind"><Icon name="search" :size="14" /></button>
+                <ZoomChip v-model="zoom" :min="60" :max="220" title="Масштаб терминала · колесо, Ctrl+колесо над терминалом · клик — 100%" />
+              </div>
             </div>
             <div class="pbody tw:flex-1 tw:min-h-0 tw:flex tw:p-8">
               <div class="tw:flex-1 tw:min-w-0 tw:min-h-0 tw:flex tw:flex-col">
@@ -100,6 +108,9 @@ function onSplitResize(e: PointerEvent): void {
                     :font-size="fontSize"
                     :active="p.active === id && termLayout.cur === pi"
                     :restart="restartShell"
+                    :find="find.queryFor(id)"
+                    @find="find.openFind"
+                    @found="find.onFound(id, $event)"
                     @focus="termLayout.cur = pi"
                     @zoom="(d) => (zoom = Math.min(220, Math.max(60, zoom + d * 10)))"
                   />
@@ -122,6 +133,7 @@ function onSplitResize(e: PointerEvent): void {
             </template>
           </section>
         </template>
+        <TermFindBar v-if="findOpen" />
       </div>
   <Teleport to="body">
     <!-- the dragged tab follows the pointer -->
