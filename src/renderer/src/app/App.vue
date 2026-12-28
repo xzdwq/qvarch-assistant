@@ -234,7 +234,7 @@ async function reloadApp(): Promise<void> {
     <TermDock :zoom="appZoom" />
     </div>
     </div>
-    <StatusBar :section="sectionName" @browser="openPlace('browser')" />
+    <StatusBar :section="sectionName" :work-days="settings?.schedule.workDays" @browser="openPlace('browser')" />
     <!-- the one terminal: in the bottom panel or in its section, wherever it is shown -->
     <Teleport v-if="termEver && termTarget" :to="termTarget"><TerminalView class="tw:[&&]:h-full" /></Teleport>
       <ImageMenu />

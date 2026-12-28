@@ -2,7 +2,6 @@
 const version = __APP_VERSION__
 import { computed } from 'vue'
 import { agoShort } from '@shared/browser/tabStats'
-import { clockText } from '@shared/timeText'
 import { useDay } from '../lib/useDay'
 import { todayKey } from '../lib/today'
 import { termLight, useTermSessions } from '../lib/terminal'
@@ -14,15 +13,16 @@ import { noteTitle, openNote } from '../lib/mentions'
 import { useTabStats } from '../lib/useTabStats'
 import { aiPulseNow } from '../lib/agent/aiPulse'
 import { agentPanelIfAny } from '../app/agent/agentPanelContext'
+import StatusClock from '../tracker/clock/StatusClock.vue'
 import Icon from './Icon.vue'
 import TabMemory from './TabMemory.vue'
 
 /**
  * The window's bottom line (a terminal's status bar): the call, the terminal (always: its light, a click — its bottom
  * panel), the AI at work / waiting; while the Браузер is open — its shown tab at a glance (memory, requests, the last
- * XHR / WebSocket); the clock. The connections (Jira, Outlook) — in the settings.
+ * XHR / WebSocket); the clock (a click — its calendar). The connections (Jira, Outlook) — in the settings.
  */
-defineProps<{ section: string }>()
+defineProps<{ section: string; workDays?: number[] }>()
 const emit = defineEmits<{ browser: [] }>()
 startBrowser()
 const terms = useTermSessions()
@@ -30,7 +30,6 @@ const terms = useTermSessions()
 const transport = useTransport()
 const { live, now } = useDay(todayKey)
 const { stats: tab, now: tabNow, ask: askTab } = useTabStats()
-const clock = computed(() => clockText(now.value, { seconds: true }))
 const panel = agentPanelIfAny()
 /** The AI's light: every chat's (the panel there), else the notes' (a harness run in a note). */
 const pulse = computed(() => {
@@ -47,7 +46,6 @@ function openPulse(): void {
   if ('room' in p) panel?.show(p.room)
   else openNote(p.note)
 }
-const date = computed(() => new Date(now.value).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' }))
 </script>
 
 <template>
@@ -81,8 +79,7 @@ const date = computed(() => new Date(now.value).toLocaleDateString('ru-RU', { da
     <span class="grow tw:flex-1"></span>
     <span class="it sec tw:inline-flex tw:items-center tw:gap-6 tw:flex-none tw:text-accent-fg tw:uppercase">{{ section }}</span>
     <span class="sep tw:flex-none tw:w-1 tw:h-12 tw:bg-border-2"></span>
-    <span class="it n opt tw:inline-flex tw:items-center tw:gap-6 tw:flex-none tw:tabular-nums tw:[&&]:@max-[760px]:hidden">{{ date }}</span>
-    <span class="it n clk tw:inline-flex tw:items-center tw:gap-6 tw:flex-none tw:tabular-nums tw:text-text">{{ clock }}</span>
+    <StatusClock :now="now" :work-days="workDays" />
     <span class="sep tw:flex-none tw:w-1 tw:h-12 tw:bg-border-2"></span>
     <span v-if="transport.server" class="it n opt tw:text-muted tw:inline-flex tw:items-center tw:gap-6 tw:flex-none tw:tabular-nums tw:[&&]:@max-[760px]:hidden" :title="`Сервер ${transport.server}${transport.status === 'online' ? '' : ' (последняя известная версия — сейчас не подключено)'}`">SRV v{{ transport.server }}</span>
     <span class="it n ver tw:text-muted tw:inline-flex tw:items-center tw:gap-6 tw:flex-none tw:tabular-nums" :title="`Qvarch Assistant ${version}`">v{{ version }}</span>

@@ -102,6 +102,30 @@ describe("an agent's context", () => {
     expect(p.prompt).toContain('[обрезано: показано 4000 из 7005 символов; целиком — инструмент chat_history]')
     expect(buildPack(input({ messages, question: 1, access: 'none' })).prompt).toContain('[обрезано: показано 4000 из 7005 символов]')
   })
+  it('written after the question (it waited while the agent worked): told apart, with its rule', () => {
+    const messages = [
+      { name: 'Виктор', text: 'сделай перенос' },
+      { name: 'Виктор', text: 'не переноси всё' },
+      { name: 'ИИ · Виктор', text: 'Готово, перенёс 7 статей' },
+    ]
+    const p = buildPack(input({ messages, question: 1 }))
+    expect(p.prompt).toContain('<discussion>\nВиктор: сделай перенос\n</discussion>\n\n<later>\nИИ · Виктор: Готово, перенёс 7 статей\n</later>\n\n<question from="Виктор">\nне переноси всё\n</question>')
+    expect(p.system).toContain('<r id="answer.later">')
+    const last = buildPack(input({ messages, question: 2 }))
+    expect(last.prompt).not.toContain('<later>')
+    expect(last.system).not.toContain('answer.later')
+  })
+  it('much written after the question: its newest kept, the talk before it not pushed out; a huge question does not hide it', () => {
+    const many = (name: string) => Array.from({ length: 100 }, (_v, i) => ({ name, text: `${name} ${i} ${'х'.repeat(200)}` }))
+    const messages = [...many('до'), { name: 'Виктор', text: 'вопрос' }, ...many('после')]
+    const p = buildPack(input({ messages, question: 100, budget: 20_000 }))
+    expect(p.prompt).toContain('после 99 ')
+    expect(p.prompt).not.toContain('после 0 ')
+    expect(p.prompt).toMatch(/\[…ещё \d+ сообщений сразу после вопроса — инструмент chat_history\]/)
+    expect(p.prompt).toContain('до 99 ')
+    const huge = buildPack(input({ messages: [{ name: 'Виктор', text: 'в'.repeat(30_000) }, { name: 'ИИ · Виктор', text: 'сделано' }], question: 0, budget: 20_000 }))
+    expect(huge.prompt).toContain('<later>\nИИ · Виктор: сделано\n</later>')
+  })
   it('too long: the oldest messages left out (said how many), the note cut to its outline and start', () => {
     const messages = Array.from({ length: 300 }, (_v, i) => ({ name: 'Анна', text: `сообщение ${i} ${'х'.repeat(200)}` }))
     const big = `# Большой\n${'текст '.repeat(40_000)}\n## Хвост`

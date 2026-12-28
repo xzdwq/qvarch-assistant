@@ -28,6 +28,8 @@ export interface When {
   untitledDoc?: boolean
   /** The question is a reaction put on the agent's message (an answer to it). */
   reaction?: boolean
+  /** Something was written in the chat after the question (it waited its turn). */
+  later?: boolean
   /** The chat has folders of the computer. */
   places?: boolean
   /** Rules of a project were found in them. */

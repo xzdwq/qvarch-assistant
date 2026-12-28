@@ -17,9 +17,9 @@ const tree = () => [{ path: 'Длинная.md', name: 'Длинная.md', dir:
 const ui = async () => LONG
 
 /** The turn's tools of an owner's chat in the note. */
-const ofTurn = (messages: Array<{ name: string; text: string }> = [{ name: 'Я', text: 'вопрос' }]): McpTool[] =>
+const ofTurn = (messages: Array<{ name: string; text: string }> = [{ name: 'Я', text: 'вопрос' }], question = messages.length - 1): McpTool[] =>
   turnTools({
-    req: { messages, question: messages.length - 1, links: [], caller: 'owner', surface: 'app' },
+    req: { messages, question, links: [], caller: 'owner', surface: 'app' },
     turnDoc: { path: 'Длинная.md' },
     profile: { folders: [] },
     base: [],
@@ -62,6 +62,12 @@ describe('a long text read in parts to its end is the text itself', () => {
     const messages = [...Array.from({ length: 40 }, (_, i) => ({ name: 'Я', text: `${i} ${'з'.repeat(2500)}` })), { name: 'Я', text: 'вопрос' }]
     const talk = await readWhole(ofTurn(messages), 'chat_history')
     expect(talk.text).toBe(messages.slice(0, 40).map((m) => `${m.name}: ${m.text}`).join('\n'))
+  })
+  it('chat_history gives what was written after the question too, never the question itself', async () => {
+    const messages = ['раньше', 'вопрос', 'позже'].map((text) => ({ name: 'Я', text }))
+    const call = callerOf(ofTurn(messages, 1))
+    expect(await call({ name: 'chat_history', input: {} })).toBe('Я: раньше\nЯ: позже')
+    expect(await call({ name: 'chat_history', input: { skip: 5 } })).toBe('Других сообщений нет')
   })
   it('a hidden value on the border of two parts is masked in both', async () => {
     const secret = 'S3CRET-VALUE-0123456789'

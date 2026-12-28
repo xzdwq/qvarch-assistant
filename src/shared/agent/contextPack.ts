@@ -112,6 +112,7 @@ function stateOf(p: PackInput): SpecState {
     doc: !!p.doc,
     ...(p.doc && isUntitledName(p.doc.title) ? { untitledDoc: true } : {}),
     ...(p.messages[p.question]?.reaction ? { reaction: true } : {}),
+    ...(p.messages.length > p.question + 1 ? { later: true } : {}),
     places: !!p.places?.length,
     projectRules: !!p.placeRules && (!!p.placeRules.files.length || !!p.placeRules.dirs.length),
     ...(memory ? { memory } : {}),

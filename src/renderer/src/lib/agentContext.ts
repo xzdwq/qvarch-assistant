@@ -88,7 +88,7 @@ const SAYS: Record<LinkKind, (l: NoteLinkRef, note: string | undefined) => Said>
 }
 
 const FOLDER_MAX = 40
-/** The voice messages heard for a turn: the question and this many before it at most. */
+/** The voice messages heard for a turn: the question's and those less than this many messages from it, before or after. */
 const VOICE_HEARD = 6
 const isVoice = (a: ChatAttach) => a.kind === 'voice' && isChatFile(a.data)
 /** A voice message as the agent reads it: its words (recognized here), or why there are none. */
@@ -144,7 +144,7 @@ export async function turnRequestFor(o: { turn: string; room: ChatRoom; message:
   const talk: PackMessage[] = await Promise.all(
     list.map(async (m, i) => {
       // (the voice messages near the question are heard: their words given — the agent reads no sound)
-      const attach = m.attach && isVoice(m.attach) && i > question - VOICE_HEARD && i <= question ? await voiceLine(m.room, m.attach) : m.attach && attachForAgent(m.attach)
+      const attach = m.attach && isVoice(m.attach) && Math.abs(i - question) < VOICE_HEARD ? await voiceLine(m.room, m.attach) : m.attach && attachForAgent(m.attach)
       const reactions = reactionsLine(m)
       return { name: authorName(m), text: m.text, seq: m.seq, ...(attach ? { attach } : {}), ...(reactions ? { reactions } : {}) }
     }),

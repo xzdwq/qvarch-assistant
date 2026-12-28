@@ -150,14 +150,14 @@ export function turnTools(c: TurnToolsCtx): McpTool[] {
       name: 'chat_history',
       touches: () => [{ kind: 'chat', op: 'read', ref: '', label: 'история чата' }],
       access: 'read',
-      description: toolDoc({ does: 'Более ранние сообщения обсуждения — не вошедшие в контекст', returns: 'сообщения «Имя: текст»' }),
+      description: toolDoc({ does: 'Сообщения обсуждения, не вошедшие в контекст: до вопроса и после него', returns: 'сообщения «Имя: текст»' }),
       inputSchema: { type: 'object', properties: { count: { type: 'number', description: 'Сколько (по умолчанию 50)' }, skip: { type: 'number', description: 'Сколько последних пропустить' }, offset: OFFSET } },
       run: async (a) => {
-        const before = c.req.messages.slice(0, c.req.question)
+        const others = c.req.messages.filter((_m, i) => i !== c.req.question)
         const skip = Math.max(0, Number(a.skip) || 0)
         const count = Math.min(200, Math.max(1, Number(a.count) || 50))
-        const part = before.slice(Math.max(0, before.length - skip - count), before.length - skip)
-        return part.length ? modelMask.part(part.map((m) => `${m.name}: ${m.text}${m.attach ? `\n  ${m.attach}` : ''}`).join('\n'), offsetArg(a.offset)) : 'Раньше сообщений нет'
+        const part = others.slice(Math.max(0, others.length - skip - count), Math.max(0, others.length - skip))
+        return part.length ? modelMask.part(part.map((m) => `${m.name}: ${m.text}${m.attach ? `\n  ${m.attach}` : ''}`).join('\n'), offsetArg(a.offset)) : 'Других сообщений нет'
       },
     },
     {

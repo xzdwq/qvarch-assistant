@@ -24,6 +24,8 @@ export interface SpecState {
   untitledDoc?: boolean
   /** The question is a reaction put on the agent's message. */
   reaction?: boolean
+  /** Something was written in the chat after the question. */
+  later?: boolean
   places: boolean
   projectRules: boolean
   memory?: 'write' | 'read'
@@ -43,6 +45,7 @@ export function holds(w: When, s: SpecState): boolean {
   if (w.doc !== undefined && w.doc !== s.doc) return false
   if (w.untitledDoc !== undefined && w.untitledDoc !== !!s.untitledDoc) return false
   if (w.reaction !== undefined && w.reaction !== !!s.reaction) return false
+  if (w.later !== undefined && w.later !== !!s.later) return false
   if (w.places !== undefined && w.places !== s.places) return false
   if (w.projectRules !== undefined && w.projectRules !== s.projectRules) return false
   if (w.memory !== undefined && w.memory !== s.memory) return false

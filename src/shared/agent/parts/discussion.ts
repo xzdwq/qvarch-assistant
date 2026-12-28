@@ -19,20 +19,34 @@ function line(m: PackMessage, tools: boolean): string {
   return `${m.name}: ${said(m, text)}`
 }
 
+/** The newest of the messages (oldest first) that fit `room` characters, a line each; their size, how many were left out. */
+function newestThatFit(messages: readonly PackMessage[], room: number, tools: boolean): { lines: string[]; size: number; omitted: number } {
+  const lines: string[] = []
+  let size = 0
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const l = line(messages[i], tools)
+    if (size + l.length > room) break
+    lines.unshift(l)
+    size += l.length
+  }
+  return { lines, size, omitted: messages.length - lines.length }
+}
+/** At most this share of the discussion's size for what was written after the question (the rest — what was before it). */
+const LATER_SHARE = 0.5
+/** What was written after the question while it waited its turn (the agent's own answer to an earlier one among it): the newest that fit. */
+export function laterOf(p: PackInput): { text: string; size: number } {
+  const tools = p.access !== 'none'
+  const { lines, size, omitted } = newestThatFit(p.messages.slice(p.question + 1), Math.floor(p.budget * TALK_SHARE * LATER_SHARE), tools)
+  return { text: [...(omitted ? [`[…ещё ${omitted} сообщений сразу после вопроса${tools ? ' — инструмент chat_history' : ''}]`] : []), ...lines].join('\n'), size }
+}
+
 /** The discussion said: its summary, the latest messages before the question that fit its share; how many were left out. */
 export function talkOf(p: PackInput): { text: string; omitted: number } {
   const talkMax = Math.floor(p.budget * TALK_SHARE)
   const before = p.messages.slice(0, p.question)
   const asked = p.messages[p.question]
-  const kept: string[] = []
-  let size = (asked ? asked.name.length + 2 + messageWords(asked).length : 0) + (p.summary?.length ?? 0)
-  for (let i = before.length - 1; i >= 0; i--) {
-    const l = line(before[i], p.access !== 'none')
-    if (size + l.length > talkMax) break
-    kept.unshift(l)
-    size += l.length
-  }
-  const omitted = before.length - kept.length
+  const taken = (asked ? asked.name.length + 2 + messageWords(asked).length : 0) + (p.summary?.length ?? 0) + laterOf(p).size
+  const { lines: kept, omitted } = newestThatFit(before, talkMax - taken, p.access !== 'none')
   const text = parts(
     p.summary && tag('summary', `${p.summary}\n— дальше сообщения после неё —`),
     [...(omitted ? [`[…ещё ${omitted} сообщений раньше${p.access !== 'none' ? ' — инструмент chat_history' : ''}]`] : []), ...kept].join('\n'),
