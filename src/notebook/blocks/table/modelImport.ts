@@ -5,6 +5,8 @@
 import { rectangular, type CellGrid, type GridMerge } from '../../../shared/tableData'
 import { type Merge, type TableModel } from './model'
 import { columnsFit } from './modelColumns'
+import { groupsFit } from './modelGroups'
+import { isStampColumn, keepingStamps, stampChanged, stampNewRow } from './modelStamps'
 import { totalsFitted } from './modelTotals'
 
 /** A generated column name (as a new table and a new column have). */
@@ -64,6 +66,7 @@ function fitColumns(t: TableModel, n: number): void {
   t.align = Array.from({ length: n }, (_, i) => t.align[i])
   if (t.widths) t.widths = Array.from({ length: n }, (_, i) => t.widths?.[i] ?? 0)
   columnsFit(t, n)
+  groupsFit(t, n)
   totalsFitted(t, n)
 }
 
@@ -72,8 +75,10 @@ function fitColumns(t: TableModel, n: number): void {
  * the columns still there. A table filled from a variable is its own after this (the variable let go).
  */
 export function importGrid(t: TableModel, grid: CellGrid, headRow: boolean): void {
-  Object.assign(t, tableShape(grid, headRow))
-  fitColumns(t, t.head.length)
+  keepingStamps(t, () => {
+    Object.assign(t, tableShape(grid, headRow))
+    fitColumns(t, t.head.length)
+  })
   t.from = undefined
   t.filled = undefined
   t.srcHash = undefined
@@ -85,14 +90,20 @@ export function importGrid(t: TableModel, grid: CellGrid, headRow: boolean): voi
  */
 export function pasteGrid(t: TableModel, grid: CellGrid, at: { r: number; c: number }): void {
   const before = t.head.length
+  const was = t.rows
   const shaped = tableShape(overlayGrid(tableGrid(t), grid, { r: at.r + 1, c: at.c }), true)
   t.head = shaped.head.map((h, i) => (i >= before && !h ? columnName(i) : h))
   t.rows = shaped.rows
   t.merges = shaped.merges
   fitColumns(t, t.head.length)
+  // (its own dates are not pasted over: the rows pasted into are changed, the ones made for it are new)
+  const own = t.head.map((_, c) => c).filter((c) => isStampColumn(t, c))
+  was.forEach((r, i) => own.forEach((c) => (t.rows[i][c] = r[c])))
+  stampChanged(t, was.map((_, r) => r).filter((r) => r >= at.r && r < at.r + grid.rows.length))
+  for (let r = was.length; r < t.rows.length; r++) stampNewRow(t, r)
 }
 
 /** A table nobody has filled yet (its head the made names or empty, its cells empty) — a paste into it asks how. */
 export function isBlankTable(t: TableModel): boolean {
-  return t.head.every((h, i) => !h.trim() || h === columnName(i)) && t.rows.every((r) => r.every((c) => !c.trim()))
+  return t.head.every((h, i) => !h.trim() || h === columnName(i) || isStampColumn(t, i)) && t.rows.every((r) => r.every((x, c) => !x.trim() || isStampColumn(t, c)))
 }

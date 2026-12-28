@@ -4,6 +4,7 @@ import { useBlockFold } from '../../ui/blockFold'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { noteVarNames } from '@nb/domain/tableVars'
 import SuggestInput from '@renderer/components/SuggestInput.vue'
+import ResizableOutput from '../../ui/ResizableOutput.vue'
 import ValueView from '../../ui/ValueView.vue'
 import { resolvePath, summary } from '@nb/domain/values'
 import { joinFence, splitFence } from '@nb/domain/fence'
@@ -32,6 +33,11 @@ function commit(v = draft.value): void {
   const p = splitFence(props.src)
   const ref = v.trim()
   if (ref !== p.info.ref) props.onChange?.(joinFence(p.fence, { ...p.info, ref }, p.body))
+}
+/** The value's height, as its edge was dragged. */
+function keepHeight(h: number | undefined): void {
+  const p = splitFence(props.src)
+  props.onChange?.(joinFence(p.fence, { ...p.info, h }, p.body))
 }
 /** «Следить»: the value shown as it grows while its run goes on (written into the info line as `watch`). */
 function toggleWatch(): void {
@@ -115,7 +121,7 @@ function saveEachRun(): void {
       </button>
     </div>
     <template v-if="!fold || fold.open">
-    <div v-if="res.ok" class="br-v"><ValueView :value="res.value" /></div>
+    <ResizableOutput v-if="res.ok" inner class="br-v" :height="parts.info.h" @keep="keepHeight"><ValueView :value="res.value" /></ResizableOutput>
     <p v-else class="muted none tw:text-muted tw:text-[11.5px] tw:m-0">{{ !parts.info.ref ? 'Выберите переменную заметки.' : growing ? 'Блок ещё выполняется — значение покажется, когда он закончит. «Следить» — смотреть вживую.' : 'Нет значения — выполните блок, который его публикует.' }}</p>
     </template>
   </div>

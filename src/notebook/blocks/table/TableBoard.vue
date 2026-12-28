@@ -1,81 +1,107 @@
 <script setup lang="ts">
 /**
- * A table shown as a board (modelTypes): a lane per value of its choice column; a card per row — its first other
- * column as the title, the rest under it. A card dragged to another lane — its cell takes that value; «+» — a new
- * row there; a click — the row in the table.
+ * A table shown as a board (modelBoards): its columns as lanes with their cells as cards, or a lane per value of one column
+ * with its rows as cards. A card dragged — to another place in its lane or to another lane; a lane dragged by its head
+ * — another order. «+» — a new card; a click on a card — its text typed there, or its row in the table.
  */
 import { computed, ref } from 'vue'
+import DragChip from '@renderer/components/DragChip.vue'
 import Icon from '@renderer/components/Icon.vue'
 import Markdown from '@renderer/components/Markdown.vue'
-import { HIDDEN_ON_SCREEN } from '@shared/notebook/hiddenFields'
-import { isHiddenColumn, type TableModel } from './model'
-import { boardLanes, columnType, dateText, isChecked, optionTone, type ColumnType } from './modelTypes'
+import { useBlockReadonly } from '../../ui/blockReadonly'
+import BoardField from './BoardField.vue'
+import { boardOf } from './modelBoards'
+import { optionTone, writeCell, type BoardBy, type TableModel } from './model'
+import { useBoardDrag, type BoardPart } from './useBoardDrag'
 
-const props = defineProps<{ table: TableModel; by: number }>()
-const emit = defineEmits<{ move: [row: number, value: string]; add: [value: string]; open: [row: number] }>()
+const props = defineProps<{ table: TableModel; by: BoardBy; height?: number }>()
+const emit = defineEmits<{ change: [edit: (t: TableModel) => void]; open: [cell: { r: number; c: number }] }>()
+const readonly = useBlockReadonly()
+const TONES = 8
+const LANES_H = 520
 
-const lanes = computed(() => boardLanes(props.table, props.by))
-/** The card's title column: the first one that is not the board's. */
-const titleCol = computed(() => (props.by === 0 ? 1 : 0))
-/** A card's other cells, as they read. */
-function facts(r: number): string {
-  const row = props.table.rows[r]
-  return props.table.head
-    .map((h, c) => ({ h, c, v: (row[c] ?? '').trim() }))
-    .filter((x) => x.c !== props.by && x.c !== titleCol.value && x.v)
-    .map((x) => (isHiddenColumn(props.table, x.c) ? HIDDEN_ON_SCREEN : undefined) ?? FACT_TEXT[columnType(props.table, x.c)]?.(x.v, x.h) ?? x.v)
-    .join(' · ')
-}
-/** A cell on a card, by its column's type (the rest — as typed). */
-const FACT_TEXT: Partial<Record<ColumnType, (v: string, head: string) => string>> = {
-  check: (v, head) => `${head}: ${isChecked(v) ? '✓' : '—'}`,
-  date: (v) => dateText(v),
+const root = ref<HTMLElement>()
+const board = computed(() => boardOf(props.by))
+const change = (edit: (t: TableModel) => void) => emit('change', edit)
+const { lanes, source, at, onDown } = useBoardDrag(
+  () => props.table,
+  () => board.value,
+  () => root.value,
+  change,
+)
+const isSource = (kind: BoardPart['kind'], id: string) => source.value?.kind === kind && source.value.id === id
+const label = computed(() => {
+  const s = source.value
+  if (!s) return ''
+  const named = s.kind === 'lane' ? lanes.value.find((l) => l.id === s.id)?.title : lanes.value.flatMap((l) => l.cards).find((c) => c.id === s.id)?.lines[0]?.title
+  return named || 'без названия'
+})
+function press(e: PointerEvent, part: BoardPart): void {
+  if (readonly.value || (e.target as HTMLElement).closest('button, textarea, a')) return
+  onDown(e, part)
 }
 
-const DRAG_TYPE = 'application/x-qa-table-row'
-const over = ref<string>()
-function start(e: DragEvent, r: number): void {
-  e.dataTransfer?.setData(DRAG_TYPE, String(r))
-  if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'
+// ---------- typed on the board: a card's text, a new card, a new lane ----------
+const typing = ref<{ kind: 'card' | 'new' | 'lane'; id: string }>()
+const isTyping = (kind: 'card' | 'new' | 'lane', id = '') => typing.value?.kind === kind && typing.value.id === id
+const cell = (card: string) => board.value.cellOf(props.table, card)
+function openCard(card: string): void {
+  if (readonly.value) return
+  if (board.value.typed) typing.value = { kind: 'card', id: card }
+  else emit('open', cell(card))
 }
-function enter(e: DragEvent, value: string): void {
-  if (!e.dataTransfer?.types.includes(DRAG_TYPE)) return
-  e.preventDefault()
-  over.value = value
+const textOf = (card: string) => props.table.rows[cell(card).r]?.[cell(card).c] ?? ''
+function putText(card: string, text: string): void {
+  const { r, c } = cell(card)
+  change((t) => writeCell(t, r, c, text))
 }
-function drop(e: DragEvent, value: string): void {
-  over.value = undefined
-  const r = Number(e.dataTransfer?.getData(DRAG_TYPE))
-  if (!Number.isInteger(r) || !props.table.rows[r]) return
-  e.preventDefault()
-  if ((props.table.rows[r][props.by] ?? '').trim() !== value) emit('move', r, value)
-}
+const LANE_BUTTON = 'nb-edit tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-20 tw:h-20 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:bg-hover tw:hover:text-text'
 </script>
 
 <template>
-  <div class="tw:flex tw:gap-8 tw:min-w-0 tw:mt-6 tw:overflow-x-auto tw:pb-4">
+  <div ref="root" class="tw:relative tw:flex tw:items-start tw:gap-8 tw:min-w-0 tw:mt-6 tw:overflow-x-auto tw:pb-4">
     <div
       v-for="l in lanes"
-      :key="l.value"
-      class="tw:flex tw:flex-col tw:flex-none tw:gap-6 tw:w-220 tw:max-h-520 tw:p-6 tw:rounded-r3 tw:bg-wash/4 tw:[&.over]:bg-accent/10 tw:[&.over]:outline tw:[&.over]:outline-accent-line"
-      :class="{ over: over === l.value }"
-      @dragover="enter($event, l.value)"
-      @dragleave="over === l.value && (over = undefined)"
-      @drop="drop($event, l.value)"
+      :key="l.id"
+      :data-lane="l.id"
+      :data-flip="`lane:${l.id}`"
+      class="tw:flex tw:flex-col tw:flex-none tw:gap-6 tw:w-220 tw:p-6 tw:rounded-r3 tw:bg-wash/4"
+      :class="{ 'tw:outline tw:outline-accent-line tw:bg-accent/10': isSource('lane', l.id) }"
+      :style="{ maxHeight: `${height ?? LANES_H}px` }"
     >
-      <div class="tw:flex tw:items-center tw:gap-6 tw:min-w-0 tw:h-22 tw:px-2 tw:whitespace-nowrap">
-        <i v-if="l.value" class="tw:flex-none tw:w-8 tw:h-8 tw:rounded-full tw:[background:var(--c)]" :style="{ '--c': `var(--option-${optionTone(l.value, 8)})` }"></i>
-        <span class="tw:min-w-0 tw:truncate tw:text-[12px]" :class="l.value ? 'tw:text-text tw:font-semibold' : 'tw:text-muted'">{{ l.value || 'Без значения' }}</span>
-        <span class="tw:flex-none tw:text-muted tw:font-data tw:text-[11px]">{{ l.rows.length }}</span>
-        <span class="tw:flex-1"></span>
-        <button class="nb-edit tw:inline-flex tw:items-center tw:justify-center tw:w-20 tw:h-20 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:bg-hover tw:hover:text-text" title="Новая строка в этой колонке" @mousedown.prevent @click="emit('add', l.value)"><Icon name="plus" :size="12" /></button>
+      <div class="tw:flex tw:flex-none tw:items-center tw:gap-6 tw:min-w-0 tw:h-22 tw:px-2 tw:whitespace-nowrap" :class="{ 'tw:cursor-grab': l.movable && !readonly }" :title="l.over ? `${l.over} / ${l.title}` : l.title" @pointerdown="l.movable && press($event, { kind: 'lane', id: l.id })">
+        <i v-if="l.toned" class="tw:flex-none tw:w-8 tw:h-8 tw:rounded-full tw:[background:var(--c)]" :style="{ '--c': `var(--option-${optionTone(l.id, TONES)})` }"></i>
+        <span class="tw:min-w-0 tw:truncate tw:text-[12px]" :class="l.movable ? 'tw:text-text tw:font-semibold' : 'tw:text-muted'">{{ l.title }}</span>
+        <span class="tw:flex-none tw:text-muted tw:font-data tw:text-[11px]">{{ l.cards.length }}</span>
+        <span v-if="l.over" class="tw:flex-1 tw:min-w-0 tw:truncate tw:text-right tw:text-muted tw:text-[11px]">{{ l.over }}</span>
+        <span v-else class="tw:flex-1"></span>
+        <button v-if="l.movable && !l.cards.length && lanes.length > 1" :class="LANE_BUTTON" title="Убрать пустую колонку" @mousedown.prevent @click="change((t) => board.removeLane(t, l.id))"><Icon name="x" :size="12" /></button>
+        <button :class="LANE_BUTTON" title="Новая карточка в этой колонке" @mousedown.prevent @click="typing = { kind: 'new', id: l.id }"><Icon name="plus" :size="12" /></button>
       </div>
-      <div class="tw:flex tw:flex-col tw:gap-6 tw:min-h-30 tw:overflow-y-auto">
-        <div v-for="r in l.rows" :key="r" draggable="true" class="tw:flex tw:flex-col tw:gap-2 tw:min-w-0 tw:py-6 tw:px-8 tw:border tw:border-border-2 tw:rounded-r2 tw:bg-panel tw:cursor-grab tw:hover:border-accent-line" @dragstart="start($event, r)" @click="emit('open', r)">
-          <span class="tw:min-w-0 tw:truncate tw:text-text tw:text-[12.5px]"><Markdown v-if="table.rows[r][titleCol]?.trim()" inline :text="isHiddenColumn(table, titleCol) ? HIDDEN_ON_SCREEN : table.rows[r][titleCol]" /><span v-else class="tw:text-muted">без названия</span></span>
-          <span v-if="facts(r)" class="tw:min-w-0 tw:truncate tw:text-muted tw:text-[11px]">{{ facts(r) }}</span>
-        </div>
+      <!-- (no scrollbar flashing while cards travel past the list's end) -->
+      <div data-cards class="tw:relative tw:flex tw:flex-col tw:gap-6 tw:min-h-30" :class="source ? 'tw:overflow-y-hidden' : 'tw:overflow-y-auto'">
+        <template v-for="card in l.cards" :key="card.id">
+          <BoardField v-if="isTyping('card', card.id)" :text="textOf(card.id)" @put="(x) => putText(card.id, x)" @leave="typing = undefined" />
+          <div
+            v-else
+            :data-card="card.id"
+            :data-flip="`card:${card.id}`"
+            class="tw:flex tw:flex-col tw:flex-none tw:gap-2 tw:min-w-0 tw:py-6 tw:px-8 tw:border tw:rounded-r2"
+            :class="[isSource('card', card.id) ? 'tw:border-accent-line tw:bg-accent/10' : 'tw:border-border-2 tw:bg-panel tw:hover:border-accent-line', { 'tw:cursor-grab': !readonly }]"
+            @pointerdown="press($event, { kind: 'card', id: card.id })"
+            @click="openCard(card.id)"
+          >
+            <template v-for="(x, i) in card.lines" :key="i">
+              <span v-if="x.title || !i" class="tw:min-w-0 tw:truncate tw:text-text tw:text-[12.5px]" :title="x.title"><Markdown v-if="x.title" inline :text="x.title" /><span v-else class="tw:text-muted">без названия</span></span>
+              <span v-if="x.facts" class="tw:min-w-0 tw:truncate tw:text-muted tw:text-[11px]" :title="x.facts">{{ x.facts }}</span>
+            </template>
+          </div>
+        </template>
+        <BoardField v-if="isTyping('new', l.id)" placeholder="Текст карточки" @put="(x) => change((t) => board.addCard(t, l.id, x))" @leave="typing = undefined" />
       </div>
     </div>
+    <div v-if="isTyping('lane')" class="tw:flex-none tw:w-180"><BoardField placeholder="Название колонки" @put="(x) => x.trim() && change((t) => board.addLane(t, x.trim()))" @leave="typing = undefined" /></div>
+    <button v-else class="nb-edit tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-wash/4 tw:text-muted tw:hover:bg-hover tw:hover:text-text" title="Новая колонка доски" @mousedown.prevent @click="typing = { kind: 'lane', id: '' }"><Icon name="plus" :size="13" /></button>
+    <DragChip v-if="source" v-bind="at" :label="label" :icon="source.kind === 'lane' ? 'columns' : 'note'" />
   </div>
 </template>

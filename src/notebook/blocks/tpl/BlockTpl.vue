@@ -12,6 +12,7 @@ import { useFlash } from '@renderer/lib/useFlash'
 import CodeArea from '@renderer/components/CodeArea.vue'
 import Icon from '@renderer/components/Icon.vue'
 import Markdown from '@renderer/components/Markdown.vue'
+import ResizableOutput from '../../ui/ResizableOutput.vue'
 import RunHead from '../../ui/RunHead.vue'
 import { useFenceSource } from '../../ui/useFenceSource'
 import { runBlockSettings } from '../../ui/blockSettings'
@@ -86,7 +87,7 @@ async function copy(): Promise<void> {
         <button v-if="hasHidden" class="ib tw:inline-grid tw:flex-none tw:place-items-center tw:w-24 tw:h-24 tw:p-0 tw:border-0 tw:rounded-[5px] tw:bg-transparent tw:text-muted tw:hover:bg-hover tw:hover:text-text" :title="revealHidden ? 'Скрыть значения снова' : 'Показать скрытые значения (ИИ их не видит)'" @mousedown.prevent @click="revealHidden = !revealHidden"><Icon :name="revealHidden ? 'eyeOff' : 'eye'" :size="13" /></button>
         <button class="ib tw:inline-grid tw:flex-none tw:place-items-center tw:w-24 tw:h-24 tw:p-0 tw:border-0 tw:rounded-[5px] tw:bg-transparent tw:text-muted tw:hover:bg-hover tw:hover:text-text tw:hover:enabled:border-border-3" :title="copied ? 'Скопировано' : 'Копировать: с оформлением (чат, Jira, письмо) и как текст Markdown'" @mousedown.prevent @click="copy"><Icon :name="copied ? 'check' : 'copy'" :size="13" /></button>
       </div>
-      <Markdown v-if="open" class="bt-md tw:py-6 tw:px-12 tw:select-text" :text="shownText" />
+      <ResizableOutput v-if="open" :height="parts.info.h" @keep="(h) => fence.patchInfo({ h })"><Markdown class="bt-md tw:py-6 tw:px-12 tw:select-text" :text="shownText" /></ResizableOutput>
     </div>
     <p v-if="parts.info.chat" class="tw:m-0 tw:min-w-0 tw:truncate tw:text-[11.5px]" :class="sent?.state === 'error' ? 'tw:text-down-fg' : 'tw:text-muted'" :title="sent?.error ?? ''">
       <template v-if="sent?.state === 'error'">Не отправлено: {{ sent.error }}</template>

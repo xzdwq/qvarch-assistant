@@ -5,6 +5,7 @@
  */
 import type { Merge, TableModel } from './model'
 import { cellAt, coveredBy } from './modelMerges'
+import { rowStamps } from './modelStamps'
 import { cellNumber } from './modelTotals'
 
 /** Rows [from, to). */
@@ -61,6 +62,8 @@ export function sortRowsBy(t: TableModel, c: number, dir: 1 | -1): void {
   // a merge's text is its first row's: with another row first now, it goes there
   merges.forEach((m) => (t.rows[m.r][m.c] = ''))
   moved.forEach((m, i) => (rows[m.r][m.c] = texts[i]))
+  const stamps = rowStamps(t)
+  t.stamps = order.map((r) => stamps[r])
   t.rows = rows
   if (t.merges) t.merges = [...t.merges.filter((m) => m.r < 0), ...moved]
 }

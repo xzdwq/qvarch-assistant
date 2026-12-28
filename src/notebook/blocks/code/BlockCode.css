@@ -1,8 +1,10 @@
 /* BlockCode: what its template cannot carry as utilities (scoped). */
 
-.bc-ed :deep(.cm-editor),
-.bc-val :deep(.cm-editor) {
+.bc-ed :deep(.cm-editor) {
   max-height: 420px;
+}
+.bc-val :deep(.cm-editor) {
+  max-height: var(--out-h, 420px);
 }
 .lg.warn {
   border-color: var(--log-warn-line);

@@ -3,7 +3,7 @@ import type { MenuItem } from '@renderer/components/MenuButton.vue'
 import { rangeBounds, rangeHas, rangeSize, type CellRange } from '@shared/gridRange'
 import { linkAddress } from '@shared/notebook/linkActions'
 import { menuWord, wordAt } from '@shared/wordAt'
-import { cellAt, clearRange, isHiddenCell, mergeAt, mergeCells, rangeText, touchedBy, unmergeCell, type TableModel } from './model'
+import { cellAt, clearRange, groupColumns, isHiddenCell, isStampColumn, mergeAt, mergeCells, rangeText, touchedBy, unmergeCell, type TableModel } from './model'
 import { cellCaret } from './modelCaret'
 
 /** What the selection needs of the cells being typed in, and of the table's shape. */
@@ -83,6 +83,17 @@ export function useTableSelection(t: Ref<TableModel>, save: (now?: boolean) => v
     const b = rangeBounds(x)
     void cells.focusCell(b.top, b.left)
   }
+  /** The chosen columns under a common head. */
+  function groupCols(from: number, to: number): void {
+    groupColumns(t.value, from, to, 'Группа')
+    sel.value = undefined
+    save(true)
+  }
+  /** Can the chosen cells be merged (a row's own dates — never)? */
+  const canMerge = computed(() => {
+    const x = sel.value
+    return selCells.value > 1 && !!x && !touchedBy(t.value, x).cols.some((c) => isStampColumn(t.value, c))
+  })
   /** The merged cell being typed in (its button «Разъединить»). */
   const curMerge = ref<{ r: number; c: number }>()
   function doUnmerge(): void {
@@ -140,9 +151,12 @@ export function useTableSelection(t: Ref<TableModel>, save: (now?: boolean) => v
     ]
     if (readonly.value) return items
     const allCols = cols.length >= t.value.head.length
+    const own = cols.some((c) => isStampColumn(t.value, c))
+    const together = cols.length > 1 && cols.at(-1)! - cols[0] === cols.length - 1
     return [
       ...items,
-      ...(count > 1 ? [{ label: 'Объединить', icon: 'layers', run: doMerge }] : []),
+      ...(count > 1 && r >= 0 && !own ? [{ label: 'Объединить', icon: 'layers', run: doMerge }] : []),
+      ...(together ? [{ label: `Столбцы — в группу (${cols.length})`, icon: 'columns', title: 'Общий заголовок над этими столбцами', run: () => groupCols(cols[0], cols.at(-1)!) }] : []),
       ...(count === 1 && r >= 0 && mergeAt(t.value, r, c) ? [{ label: 'Разъединить', icon: 'layers', run: () => ((curMerge.value = { r, c }), doUnmerge()) }] : []),
       { label: 'Очистить', icon: 'eraser', title: 'Значения ячеек — пустые', run: () => (clearRange(t.value, range), save(true)) },
       ...(rows.length ? [{ label: rows.length > 1 ? `Удалить строки (${rows.length})` : 'Удалить строку', icon: 'trash', separated: true, run: () => ((sel.value = undefined), cells.delRows(rows)) }] : []),
@@ -178,5 +192,5 @@ export function useTableSelection(t: Ref<TableModel>, save: (now?: boolean) => v
     window.removeEventListener('keydown', onEsc)
     window.removeEventListener('pointerdown', onAway, true)
   })
-  return { sel, inSel, selCells, cellDown, cellEnter, doMerge, curMerge, doUnmerge, onFocusCell, cellMenu, onCellMenu, cellItems }
+  return { sel, inSel, selCells, canMerge, cellDown, cellEnter, doMerge, curMerge, doUnmerge, onFocusCell, cellMenu, onCellMenu, cellItems }
 }

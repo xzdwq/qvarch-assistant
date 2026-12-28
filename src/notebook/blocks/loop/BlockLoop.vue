@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useBlockFold } from '../../ui/blockFold'
 import { computed, ref, watch } from 'vue'
+import ResizableOutput from '../../ui/ResizableOutput.vue'
 import ValueView from '../../ui/ValueView.vue'
 import type { BatchToggle } from '../../ui/batchToggle'
 import type { BlockSettings } from '../../ui/blockSettings'
@@ -159,7 +160,7 @@ const presetItems = computed<MenuItem[]>(() => LOOP_PRESETS.map((p) => ({ label:
         </template>
         <MenuButton v-if="showPasses && table" icon="download" title="Проходы: скопировать или сохранить в Excel / CSV" :width="240" :items="grid.exportItems.value" />
       </div>
-      <DataGrid v-if="showPasses && table" :grid="grid" :max-height="260" />
+      <ResizableOutput v-if="showPasses && table" inner :height="info.h" @keep="(h) => set({ h })"><DataGrid :grid="grid" :max-height="260" /></ResizableOutput>
       <div v-for="(l, i) in lr.logs ?? []" :key="i" class="lg tw:my-0 tw:mx-6 tw:py-1 tw:px-8 tw:border-l-2 tw:border-l-border-2 tw:text-text-2 tw:font-data tw:text-[12px] tw:whitespace-pre-wrap tw:[word-break:break-word] tw:[&.error]:border-down tw:[&.error]:text-down-fg" :class="l.level">{{ l.text }}</div>
       <p v-if="lr.error" class="bl-er tw:flex tw:items-center tw:gap-8 tw:m-0 tw:text-down-fg tw:text-[12.5px] tw:whitespace-pre-wrap tw:py-4 tw:px-8">{{ lr.error }}</p>
       <template v-if="lr.hasValue">

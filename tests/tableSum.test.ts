@@ -78,7 +78,7 @@ describe('merged cells', () => {
     mergeCells(t, 0, 0, 1, 0)
     t.totals = [{ c: 1, kind: 'sum' }]
     const md = tableMd(t)
-    expect(md.split('\n')[0]).toBe('<!-- qa:table sums=1 merge=0.0.2.1 -->')
+    expect(md.split('\n')[0]).toMatch(/^<!-- qa:table sums=1 merge=0\.0\.2\.1 stamps=\S+ keys=\S+ -->$/)
     const back = parseTable(md)
     expect(back.merges).toEqual([{ r: 0, c: 0, rs: 2, cs: 1 }])
     expect(back.totals).toEqual([{ c: 1, kind: 'sum' }])

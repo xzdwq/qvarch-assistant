@@ -1,5 +1,5 @@
 /* BlockRef: what its template cannot carry as utilities (scoped). */
 
 .br-v :deep(.cm-editor) {
-  max-height: 420px;
+  max-height: var(--out-h, 420px);
 }

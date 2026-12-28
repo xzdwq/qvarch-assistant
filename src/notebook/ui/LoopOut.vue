@@ -11,6 +11,7 @@ import GridWrapButton from '@renderer/components/GridWrapButton.vue'
 import Icon from '@renderer/components/Icon.vue'
 import Markdown from '@renderer/components/Markdown.vue'
 import MenuButton from '@renderer/components/MenuButton.vue'
+import ResizableOutput from './ResizableOutput.vue'
 import RunView from './RunView.vue'
 import { runnableViewOf } from './blockViews'
 
@@ -19,7 +20,7 @@ import { runnableViewOf } from './blockViews'
  * line — `out=`): one pass at a time (the block shows it; ‹ › — another), all together (one table / one text),
  * each apart (a result per pass, one under another). A template — its texts together only (folded or open).
  */
-const props = defineProps<{ path: string; loopKey: string; kind: RunnableKind; blockKey: string; name?: string; out?: LoopOutMode; onMode: (out: LoopOutMode | undefined) => void }>()
+const props = defineProps<{ path: string; loopKey: string; kind: RunnableKind; blockKey: string; name?: string; out?: LoopOutMode; height?: number; onMode: (out: LoopOutMode | undefined) => void; onHeight: (h: number | undefined) => void }>()
 const lr = computed(() => noteRun(props.path).loops[props.loopKey])
 /** How a pass's result reads (a text, rows, an answer, a value). */
 const shape = computed(() => runnableViewOf(props.kind).passResult)
@@ -81,16 +82,16 @@ const eachList = computed(() => (mode.value === 'each' ? passes.value.slice(0, l
       </template>
     </div>
     <template v-if="mode === 'acc'">
-      <template v-if="tpl"><Markdown v-if="open" class="lo-md tw:[.lo-bar+&]:border-t tw:[.lo-bar+&]:border-t-border tw:py-6 tw:px-12 tw:select-text" :text="text || '_Текстов пока нет_'" /></template>
-      <DataGrid class="tw:[.lo-bar+&]:border-t tw:[.lo-bar+&]:border-t-border" v-else-if="acc && acc.rows.length" :grid="grid" :wrap="wrap" />
+      <template v-if="tpl"><ResizableOutput v-if="open" class="tw:[.lo-bar+&]:border-t tw:[.lo-bar+&]:border-t-border" :height="height" @keep="onHeight"><Markdown class="lo-md tw:py-6 tw:px-12 tw:select-text" :text="text || '_Текстов пока нет_'" /></ResizableOutput></template>
+      <ResizableOutput class="tw:[.lo-bar+&]:border-t tw:[.lo-bar+&]:border-t-border" v-else-if="acc && acc.rows.length" inner :height="height" @keep="onHeight"><DataGrid :grid="grid" :wrap="wrap" /></ResizableOutput>
       <p v-else class="muted pad tw:[.lo-bar+&]:border-t tw:[.lo-bar+&]:border-t-border tw:text-muted tw:my-6 tw:mx-10">Проходы ничего не дали.</p>
     </template>
-    <div v-else-if="mode === 'each'" class="lo-each tw:[.lo-bar+&]:border-t tw:[.lo-bar+&]:border-t-border tw:flex tw:flex-col tw:max-h-640 tw:overflow-auto">
-      <div v-for="p in eachList" :key="p.n" class="lo-it tw:[.lo-bar+&]:not-[.lo-it+&]:border-t tw:[.lo-bar+&]:not-[.lo-it+&]:border-t-border tw:pt-4 tw:pr-8 tw:pb-6 tw:pl-8 tw:border-l-3 tw:border-l-transparent tw:[.lo-it+&]:border-t tw:[.lo-it+&]:border-t-border tw:[&.bad]:border-l-down" :class="{ bad: p.state === 'error' }">
+    <ResizableOutput v-else-if="mode === 'each'" class="tw:[.lo-bar+&]:border-t tw:[.lo-bar+&]:border-t-border" inner :height="height" @keep="onHeight"><div class="lo-each tw:flex tw:flex-col tw:max-h-[var(--out-h,640px)] tw:overflow-auto">
+      <div v-for="p in eachList" :key="p.n" class="lo-it tw:[--out-h:initial] tw:[.lo-bar+&]:not-[.lo-it+&]:border-t tw:[.lo-bar+&]:not-[.lo-it+&]:border-t-border tw:pt-4 tw:pr-8 tw:pb-6 tw:pl-8 tw:border-l-3 tw:border-l-transparent tw:[.lo-it+&]:border-t tw:[.lo-it+&]:border-t-border tw:[&.bad]:border-l-down" :class="{ bad: p.state === 'error' }">
         <div class="lo-ih tw:[.lo-bar+&]:border-t tw:[.lo-bar+&]:border-t-border tw:mb-3 tw:overflow-hidden tw:text-text-2 tw:font-data tw:text-[11.5px] tw:text-ellipsis tw:whitespace-nowrap">{{ passTitle(p) }}<span v-if="p.state === 'run'" class="muted tw:[.lo-bar+&]:border-t tw:[.lo-bar+&]:border-t-border tw:text-muted"> · выполняется…</span></div>
         <RunView class="tw:[.lo-bar+&]:border-t tw:[.lo-bar+&]:border-t-border" :shape="shape" :run="p.runs?.[blockKey] ?? (p.state === 'error' ? { state: 'error', at: p.at, error: p.error } : undefined)" :value="passValue(kind, p, blockKey, name)" />
       </div>
       <button v-if="passes.length > limit" class="more tw:[.lo-bar+&]:border-t tw:[.lo-bar+&]:border-t-border tw:m-6 tw:self-start tw:hover:enabled:border-border-3" @mousedown.prevent @click="limit += PAGE">Ещё {{ Math.min(PAGE, passes.length - limit) }} из {{ passes.length - limit }}</button>
-    </div>
+    </div></ResizableOutput>
   </div>
 </template>

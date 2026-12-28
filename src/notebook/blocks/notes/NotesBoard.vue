@@ -46,7 +46,7 @@ const facts = (n: QueryNote) =>
     <div
       v-for="l in lanes"
       :key="l.value"
-      class="tw:flex tw:flex-col tw:flex-none tw:gap-6 tw:w-220 tw:max-h-520 tw:p-6 tw:rounded-r3 tw:bg-wash/4 tw:[&.over]:bg-accent/10 tw:[&.over]:outline tw:[&.over]:outline-accent-line"
+      class="tw:flex tw:flex-col tw:flex-none tw:gap-6 tw:w-220 tw:max-h-[var(--out-h,520px)] tw:p-6 tw:rounded-r3 tw:bg-wash/4 tw:[&.over]:bg-accent/10 tw:[&.over]:outline tw:[&.over]:outline-accent-line"
       :class="{ over: over === l.value }"
       @dragover="enter($event, l.value)"
       @dragleave="over === l.value && (over = undefined)"

@@ -37,7 +37,7 @@ watch(viewText, (t) => t === undefined && (viewed.value = undefined))
 
 <template>
   <p v-if="g.exported.value" class="muted saved tw:text-muted tw:my-4 tw:mx-10 tw:text-[12px] tw:break-all">{{ g.exported.value }}</p>
-  <div v-if="g.data.value" :ref="setBox" class="dg tw:overflow-auto tw:contain-[inline-size] tw:focus:outline-none" tabindex="0" :style="{ maxHeight: `${maxHeight ?? 420}px` }" @keydown="g.onKey">
+  <div v-if="g.data.value" :ref="setBox" class="dg tw:overflow-auto tw:contain-[inline-size] tw:focus:outline-none" tabindex="0" :style="{ maxHeight: `var(--out-h, ${maxHeight ?? 420}px)` }" @keydown="g.onKey">
     <table class="tw:table-fixed tw:border-separate tw:[border-spacing:0] tw:font-data tw:text-[12px]" :style="{ width: `${width}px` }">
       <colgroup>
         <col :style="{ width: `${NUM_W}px` }" />

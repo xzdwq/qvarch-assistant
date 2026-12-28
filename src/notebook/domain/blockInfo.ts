@@ -96,7 +96,7 @@ export interface BlockInfo {
   id?: string
   /** What its emit() gathers goes on from the last run: its last N items / lines (none — every run anew). */
   keep?: number
-  /** The height of what a block shows under its text (a query's ER diagram and rows), px — as its edge was dragged. */
+  /** The height of what a block shows under its text (its result, an answer, a query's rows), px — as its edge was dragged. */
   h?: number
   /** A shell block: the folder it starts in (this PC; no spaces — the info line splits on them). */
   cwd?: string
@@ -139,6 +139,8 @@ export function matchOf(v: string | undefined): { source: string; flags: string 
 }
 /** A block's shown part's height within these bounds, px. */
 export const BLOCK_H = { min: 200, max: 2400 } as const
+/** A height as written, within the bounds (none — not a number). */
+export const shownHeight = (v: string): number | undefined => (Number(v) > 0 ? Math.round(Math.min(BLOCK_H.max, Math.max(BLOCK_H.min, Number(v)))) : undefined)
 
 /** A block's own id: eight small letters and digits. */
 const BLOCK_ID = /^[a-z0-9]{8}$/
@@ -196,7 +198,7 @@ const SETTINGS: Record<string, (out: BlockInfo, v: string) => void> = {
     if (BLOCK_ID.test(v)) out.id = v
   },
   h: (out, v) => {
-    if (Number(v) > 0) out.h = Math.round(Math.min(BLOCK_H.max, Math.max(BLOCK_H.min, Number(v))))
+    out.h = shownHeight(v) ?? out.h
   },
   keep: (out, v) => {
     out.keep = keepOf(v) ?? out.keep

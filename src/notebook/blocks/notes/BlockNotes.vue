@@ -17,6 +17,7 @@ import ListChip from '../../ui/ListChip.vue'
 import { useBlockFold } from '../../ui/blockFold'
 import { propKeys, queryNotes } from '../../workspace/notePropsIndex'
 import NotesBoard from './NotesBoard.vue'
+import ResizableOutput from '../../ui/ResizableOutput.vue'
 import NotesQueryEditor from './NotesQueryEditor.vue'
 import { newNoteWith, setNoteProp } from './useNoteWrites'
 
@@ -124,7 +125,8 @@ const btn = 'tw:inline-flex tw:items-center tw:justify-center tw:gap-4 tw:h-24 t
       <NotesQueryEditor v-if="editing" :query="q" @change="edit" />
       <p v-if="error" class="tw:m-0 tw:text-down-fg tw:text-[12px]">{{ error }}</p>
       <p v-if="!notes.length" class="tw:m-0 tw:py-6 tw:text-muted tw:text-[12.5px]">Нет заметок под условия. Свойства заметки задаются командой «@Свойства».</p>
-      <div v-else-if="q.view === 'table'" class="tw:min-w-0 tw:max-h-520 tw:overflow-auto">
+      <ResizableOutput v-else inner :height="q.height" @keep="(height) => edit({ height })">
+      <div v-if="q.view === 'table'" class="tw:min-w-0 tw:max-h-[var(--out-h,520px)] tw:overflow-auto">
         <table class="tw:w-full tw:border-collapse tw:text-[12.5px]">
           <thead>
             <tr class="tw:text-left tw:text-muted tw:text-[11.5px]">
@@ -149,7 +151,7 @@ const btn = 'tw:inline-flex tw:items-center tw:justify-center tw:gap-4 tw:h-24 t
           </tbody>
         </table>
       </div>
-      <div v-else-if="q.view === 'list'" class="tw:flex tw:flex-col tw:min-w-0 tw:max-h-520 tw:overflow-auto">
+      <div v-else-if="q.view === 'list'" class="tw:flex tw:flex-col tw:min-w-0 tw:max-h-[var(--out-h,520px)] tw:overflow-auto">
         <a v-for="n in notes" :key="n.path" class="tw:flex tw:items-center tw:gap-8 tw:min-w-0 tw:h-26 tw:px-6 tw:rounded-r2 tw:cursor-pointer tw:whitespace-nowrap tw:hover:bg-hover" :title="n.path" @click="openNote(n.path)">
           <Icon name="note" :size="13" class="tw:flex-none tw:text-muted" />
           <span class="tw:flex-none tw:max-w-[50%] tw:truncate tw:text-text tw:text-[12.5px]">{{ n.name }}</span>
@@ -157,6 +159,7 @@ const btn = 'tw:inline-flex tw:items-center tw:justify-center tw:gap-4 tw:h-24 t
         </a>
       </div>
       <NotesBoard v-else :lanes="lanes" :group="q.group ?? ''" :columns="columns" @move="moveTo" @add="add" @open="openNote" />
+      </ResizableOutput>
     </template>
     <Popover v-model:open="groupOpen" :anchor="groupBtn" :width="200" class="tw:fixed tw:z-5000 tw:flex tw:flex-col tw:p-4 tw:border tw:border-border-2 tw:rounded-r3 tw:bg-pop tw:shadow-pop tw:text-[12.5px]">
       <p v-if="!propKeys.length" class="tw:m-0 tw:py-4 tw:px-8 tw:text-muted">У заметок ещё нет свойств</p>

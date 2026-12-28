@@ -6,6 +6,7 @@ import ValueView from '../../ui/ValueView.vue'
 import { useFold } from '@renderer/lib/foldState'
 import CodeArea from '@renderer/components/CodeArea.vue'
 import Icon from '@renderer/components/Icon.vue'
+import ResizableOutput from '../../ui/ResizableOutput.vue'
 import RunHead from '../../ui/RunHead.vue'
 import { useBlockRun } from '../../ui/useBlockRun'
 import { useFenceSource } from '../../ui/useFenceSource'
@@ -152,6 +153,8 @@ async function go(): Promise<void> {
   fence.flush()
   await start()
 }
+/** The answer's height, as its edge was dragged. */
+const keepHeight = (h: number | undefined) => fence.patchInfo({ h })
 const tab = ref<'body' | 'headers' | 'sent'>('body')
 const statusCls = computed(() => {
   const s = shown.value?.response?.status ?? 0
@@ -186,7 +189,7 @@ const open = useFold(() => `${props.path}#${key.value}#result`, true)
     <p v-if="run?.request?.missing.length" class="bh-miss tw:m-0 tw:text-warn-fg tw:text-[12px]">Нет значения: <code class="tw:my-0 tw:mx-3 tw:font-data" v-for="m in run.request.missing" :key="m">{{ '{' }}{{ '{' }}{{ m }}{{ '}' }}{{ '}' }}</code> — выполните блок, который его даёт (или задайте переменную в разделе HTTP)</p>
     <template v-if="feed">
       <p v-if="parts.info.hide" class="tw:m-0 tw:text-muted tw:text-[12px]">сообщений: {{ feed.dropped + feed.messages.length }} · содержимое скрыто</p>
-      <HttpFeed v-else :feed="feed" class="tw:h-240 tw:border tw:border-border tw:rounded-[6px] tw:bg-bg" />
+      <ResizableOutput v-else inner :height="parts.info.h" @keep="keepHeight"><HttpFeed :feed="feed" class="tw:h-[var(--out-h,240px)] tw:border tw:border-border tw:rounded-[6px] tw:bg-bg" /></ResizableOutput>
     </template>
     <p v-if="queued && (feed || run?.stream)" class="tw:m-0 tw:text-muted tw:text-[12px]">{{ queued }}</p>
     <div v-if="shown && !feed && (shown.response || shown.error)" class="bh-res tw:flex tw:flex-col tw:gap-6">
@@ -206,14 +209,14 @@ const open = useFold(() => `${props.path}#${key.value}#result`, true)
         <span v-if="shown.error" class="er tw:text-down-fg tw:overflow-hidden tw:text-ellipsis" :title="shown.error">{{ shown.error }}</span>
         <LoginNote v-if="shown.signIn" :errors="[]" :sign-in="shown.signIn" @without-login="withoutLogin" />
       </div>
-      <template v-if="open && shown.response">
+      <ResizableOutput v-if="open && shown.response" :inner="tab !== 'headers'" :height="parts.info.h" @keep="keepHeight">
         <div v-if="tab === 'body'" class="bh-out"><ValueView :value="shown.response.body" :name="parts.info.name || 'ответ'" parse :min-height="30" :hide="bodyHide" /></div>
         <table v-else-if="tab === 'headers'" class="hdrs tw:border-collapse tw:font-data tw:text-[12px]">
           <tr v-for="([k, v], i) in shown.response.headers" :key="i"><td class="tw:pt-2 tw:pr-10 tw:pb-2 tw:pl-0 tw:align-top tw:break-all tw:first:text-accent-fg tw:first:whitespace-nowrap">{{ k }}</td><td v-if="headerHidden(k)" class="tw:pt-2 tw:pr-10 tw:pb-2 tw:pl-0 tw:align-top tw:break-all tw:cursor-pointer tw:[&:not(.on)]:text-muted" :class="{ on: shownHeaders.has(i) }" :title="shownHeaders.has(i) ? 'Скрыть' : 'Скрыто от ИИ — показать'" @click="flipHeader(i)">{{ shownHeaders.has(i) ? v : HIDDEN_ON_SCREEN }}</td><td v-else class="tw:pt-2 tw:pr-10 tw:pb-2 tw:pl-0 tw:align-top tw:break-all tw:first:text-accent-fg tw:first:whitespace-nowrap">{{ v }}</td></tr>
         </table>
-        <pre v-else class="sent tw:max-h-260 tw:m-0 tw:py-8 tw:px-10 tw:overflow-auto tw:rounded-[6px] tw:bg-bg tw:text-text-2 tw:font-data tw:text-[12px] tw:whitespace-pre-wrap tw:break-all">{{ shown.request?.method }} {{ shown.request?.url }}
+        <pre v-else class="sent tw:max-h-[var(--out-h,260px)] tw:m-0 tw:py-8 tw:px-10 tw:overflow-auto tw:rounded-[6px] tw:bg-bg tw:text-text-2 tw:font-data tw:text-[12px] tw:whitespace-pre-wrap tw:break-all">{{ shown.request?.method }} {{ shown.request?.url }}
 {{ shown.request?.headers.map(([k, v]) => `${k}: ${v}`).join('\n') }}{{ shown.request?.body ? `\n\n${shown.request.body}` : '' }}</pre>
-      </template>
+      </ResizableOutput>
     </div>
     </template>
   </div>

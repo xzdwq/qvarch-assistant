@@ -1,6 +1,6 @@
 import { nextTick, ref, type Ref } from 'vue'
 import { isFieldHeld } from '../../editor/fieldInsert'
-import { addColumn, insertRowAt, removeColumns, removeRows, setColumnTotal, setVAlign, sortRowsBy, toggleHidden, type Align, type TableModel, type TotalKind, type VAlign } from './model'
+import { addColumn, insertRowAt, isStampColumn, removeColumns, removeRows, setColumnTotal, setVAlign, sortRowsBy, toggleHidden, writeCell, type Align, type TableModel, type TotalKind, type VAlign } from './model'
 
 /**
  * Typing in the table: only the cell being typed in is a field — the others are their text (a table of hundreds of
@@ -23,7 +23,8 @@ export function useTableEditing(t: Ref<TableModel>, save: (now?: boolean) => voi
   }
   /** The cell becomes a field, the caret at `at` (a click's place; none — its end). Row -1 — the head. */
   async function focusCell(r: number, c: number, at?: number): Promise<void> {
-    if (readonly.value) return
+    // (the dates a row keeps of itself are not typed)
+    if (readonly.value || (r >= 0 && isStampColumn(t.value, c))) return
     edit.value = { r, c }
     await nextTick()
     const el = cellEl(r, c)
@@ -38,12 +39,17 @@ export function useTableEditing(t: Ref<TableModel>, save: (now?: boolean) => voi
     switch (e.key) {
       case 'Tab': {
         e.preventDefault()
+        const step = e.shiftKey ? -1 : 1
         let nr = r
-        let nc = c + (e.shiftKey ? -1 : 1)
-        if (nc >= cols()) ((nc = 0), nr++)
-        if (nc < 0) ((nc = cols() - 1), nr--)
-        if (nr > rows) addRow(rows)
-        if (nr < -1) return
+        let nc = c
+        do {
+          nc += step
+          if (nc >= cols()) ((nc = 0), nr++)
+          if (nc < 0) ((nc = cols() - 1), nr--)
+        } while (nr >= 0 && nr <= rows && isStampColumn(t.value, nc))
+        // (past the row after the last one — nothing there is typed: only the dates of rows)
+        if (nr < -1 || nr > rows) return
+        if (nr === rows) addRow(rows)
         void focusCell(nr, nc)
         break
       }
@@ -73,8 +79,7 @@ export function useTableEditing(t: Ref<TableModel>, save: (now?: boolean) => voi
     }
   }
   function setCell(r: number, c: number, v: string): void {
-    if (r === -1) t.value.head[c] = v
-    else t.value.rows[r][c] = v
+    writeCell(t.value, r, c, v)
     save()
   }
 
@@ -88,8 +93,9 @@ export function useTableEditing(t: Ref<TableModel>, save: (now?: boolean) => voi
     removeRows(t.value, rows)
     save(true)
   }
-  function addCol(at: number): void {
-    addColumn(t.value, at)
+  /** `beside` — the column it is put next to: it joins its group. */
+  function addCol(at: number, beside: number): void {
+    addColumn(t.value, at, beside)
     save(true)
   }
   function delCols(cols: readonly number[]): void {

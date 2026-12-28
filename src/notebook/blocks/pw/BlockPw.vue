@@ -2,6 +2,7 @@
 import { useBlockFold } from '../../ui/blockFold'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { durationText } from '@shared/timeText'
+import ResizableOutput from '../../ui/ResizableOutput.vue'
 import ValueView from '../../ui/ValueView.vue'
 import { useFold } from '@renderer/lib/foldState'
 import { doc, save, setText } from '@nb/workspace/noteDocs'
@@ -368,7 +369,7 @@ const allure = () => window.qa.pwAllure(props.path, key.value)
       </div>
     </div>
 
-    <div v-if="run && run.state !== 'run'" class="bp-out tw:flex tw:flex-col tw:gap-4">
+    <ResizableOutput v-if="run && run.state !== 'run'" :height="info.h" @keep="(h) => fence.patchInfo({ h })"><div class="bp-out tw:flex tw:flex-col tw:gap-4">
       <div v-for="(l, i) in run.logs ?? []" :key="i" class="lg tw:py-1 tw:px-8 tw:border-l-2 tw:border-l-border-2 tw:text-text-2 tw:font-data tw:text-[12px] tw:whitespace-pre-wrap tw:[word-break:break-word] tw:[&.error]:border-down tw:[&.error]:text-down-fg" :class="l.level">{{ l.text }}</div>
       <p v-if="run.error" class="er tw:mt-4 tw:mr-0 tw:mb-0 tw:ml-0 tw:text-down-fg tw:font-data tw:text-[12px] tw:whitespace-pre-wrap">{{ run.error }}</p>
       <div v-if="shot || hasTrace || hasAllure" class="arts tw:flex tw:items-start tw:gap-10 tw:mt-4 tw:[&:has(.shot.big)]:flex-col">
@@ -389,7 +390,7 @@ const allure = () => window.qa.pwAllure(props.path, key.value)
         </div>
         <div v-if="showValue" class="bp-val"><ValueView :value="run.value" :name="info.name" :hide="info.hide" /></div>
       </template>
-    </div>
+    </div></ResizableOutput>
     </template>
   </div>
 </template>

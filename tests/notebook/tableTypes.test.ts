@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addColumn, addToLane, boardLanes, checkCell, columnType, isChecked, moveToLane, parseTable, progressOf, removeColumn, selectColumns, selectOptions, setColumnType, tableMd } from '../../src/notebook/blocks/table/model'
+import { addColumn, addToLane, boardLanes, checkCell, columnType, isChecked, moveCard, parseTable, progressOf, removeColumn, selectOptions, setBoard, setColumnType, tableMd } from '../../src/notebook/blocks/table/model'
 
 const src = ['<!-- qa:table types=,select,check,progress board=1 -->', '| Задача | Статус | Готово | % |', '| --- | --- | --- | --- |', '| A | в работе | [ ] | 40 |', '| B | готово | [x] | 100% |', '| C | в работе | | 0.5 |', '| D | | | |'].join('\n')
 
@@ -11,12 +11,12 @@ describe('a table’s typed columns', () => {
     expect(tableMd(parseTable(tableMd(t)))).toBe(tableMd(t))
     expect(tableMd(t).split('\n')[0]).toBe('<!-- qa:table types=,select,check,progress board=1 -->')
   })
-  it('a board only by a choice column; all text — no setting kept', () => {
+  it('a board not by boxes; all text — no setting kept', () => {
     expect(parseTable(src.replace('board=1', 'board=2')).board).toBeUndefined()
     const t = parseTable(src)
     for (let c = 0; c < 4; c++) setColumnType(t, c, 'text')
     expect(t.types).toBeUndefined()
-    expect(t.board).toBeUndefined()
+    setBoard(t, undefined)
     expect(tableMd(t).startsWith('|')).toBe(true)
   })
   it('columns put and deleted: the types and the board’s column follow', () => {
@@ -40,7 +40,6 @@ describe('cells by type', () => {
   it('a choice’s values — the column’s own, each once', () => {
     const t = parseTable(src)
     expect(selectOptions(t, 1)).toEqual(['в работе', 'готово'])
-    expect(selectColumns(t)).toEqual([1])
   })
 })
 
@@ -52,14 +51,16 @@ describe('a table as a board', () => {
       { value: '', rows: [3] },
     ])
   })
-  it('a row moved — the lanes keep their order (written with the table); a row added after its lane’s last', () => {
+  it('a card moved — the lanes keep their order and stay when emptied; a row added after its lane’s last', () => {
     const t = parseTable(src)
-    moveToLane(t, 0, 1, 'готово')
+    moveCard(t, 1, 0, { value: 'готово' })
+    // (after the lane's last card: B, then A)
+    expect(t.rows.map((r) => r[0])).toEqual(['B', 'A', 'C', 'D'])
     expect(boardLanes(t, 1)[0]).toEqual({ value: 'в работе', rows: [2] })
     expect(parseTable(tableMd(t)).lanes).toEqual(['в работе', 'готово'])
-    moveToLane(t, 2, 1, 'готово')
-    expect(boardLanes(t, 1).map((l) => l.value)).toEqual(['готово', ''])
-    moveToLane(t, 2, 1, 'в работе')
+    moveCard(t, 1, 2, { value: 'готово' })
+    expect(boardLanes(t, 1).map((l) => [l.value, l.rows.length])).toEqual([['в работе', 0], ['готово', 3], ['', 1]])
+    moveCard(t, 1, 2, { value: 'в работе' })
     expect(addToLane(t, 1, 'в работе')).toBe(3)
     expect(t.rows[3]).toEqual(['', 'в работе', '', ''])
   })

@@ -10,7 +10,7 @@ import { IMPORT_SOURCE_DEFS, IMPORT_SOURCES, type ImportSourceId } from './impor
 import SuggestInput from '@renderer/components/SuggestInput.vue'
 import Icon from '@renderer/components/Icon.vue'
 import { rowsExportItems } from '@renderer/lib/grid'
-import { selectColumns, tableText, type TableModel } from './model'
+import { boardColumns, COLUMN_TYPE_INFO, setStampColumn, STAMP_TYPES, stampColumn, tableText, type BoardBy, type TableModel } from './model'
 import VarNameField from '@nb/ui/VarNameField.vue'
 import { useTableSource } from './useTableSource'
 import type { useTableVar } from './useTableVar'
@@ -19,14 +19,14 @@ type TableVarState = ReturnType<typeof useTableVar>
 
 /**
  * The line over a note's table: its variable in the note (its name, renamed here), its type (its own data, or «Из
- * переменной» — the value's path, its state, «Отделить»), how it is shown (a table or JSON), the text wrapped or cut,
- * copied / saved as Excel or CSV.
+ * переменной» — the value's path, its state, «Отделить») and one menu for the rest: how it is shown (a table, a board,
+ * JSON), scrolled inside, the text wrapped, its rows' dates; copied / saved as Excel or CSV, filled from a file.
  */
 const props = defineProps<{ table: TableModel; path?: string; line?: number; tableVar: TableVarState }>()
 /** Folded to its head (the host's fold, kept per block): the chevron at the head's start. */
 const fold = useBlockFold()
 const readonly = useBlockReadonly()
-const emit = defineEmits<{ commit: []; import: [source: ImportSourceId]; board: [c: number | undefined] }>()
+const emit = defineEmits<{ commit: []; import: [source: ImportSourceId]; board: [by: BoardBy | undefined] }>()
 const asJson = defineModel<boolean>('asJson', { required: true })
 const t = toRef(props, 'table')
 const commit = () => emit('commit')
@@ -38,10 +38,41 @@ const nameTitle = computed(() =>
     : `Переменная таблицы: строки как объекты по заголовку. В коде — ${tv.name.value}, в шаблонах — {{${tv.name.value}}}. Нажмите, чтобы переименовать`,
 )
 
-function setWrap(on: boolean): void {
-  t.value.wrap = on || undefined
-  commit()
+/** How tall a table scrolled inside is at first. */
+const SCROLL_H = 420
+/** An edit of the table's look by a menu item. */
+const edit = (fn: (table: TableModel) => void) => () => (fn(t.value), commit())
+// ---------- how it is shown ----------
+/** The board shown last: «Доска» opens it again. */
+const lastBoard = ref<BoardBy>('columns')
+function showAs(board: BoardBy | undefined): void {
+  asJson.value = false
+  if (t.value.board !== undefined) lastBoard.value = t.value.board
+  if (t.value.board !== board) emit('board', board)
 }
+const viewItems = computed<MenuItem[]>(() => [
+    { label: 'Таблица', icon: 'table', on: !asJson.value && t.value.board === undefined, run: () => showAs(undefined) },
+    { label: 'Доска', icon: 'columns', on: !asJson.value && t.value.board !== undefined, title: 'Столбцы таблицы — колонки, ячейки — карточки; по значениям одного столбца — кнопкой рядом', run: () => showAs(t.value.board ?? lastBoard.value) },
+    { label: 'JSON', icon: 'braces', title: 'Строки как JSON: заголовки — ключи', on: asJson.value, run: () => (asJson.value = true) },
+])
+/** What the board is made by, chosen over it. */
+const columnName = (c: number) => t.value.head[c] || 'Без названия'
+const boardName = computed(() => (typeof t.value.board === 'number' ? `По «${columnName(t.value.board)}»` : 'По столбцам'))
+const boardItems = computed<MenuItem[]>(() => [
+  { label: 'По столбцам таблицы', icon: 'columns', title: 'Колонки — столбцы, карточки — их заполненные ячейки', on: t.value.board === 'columns', run: () => showAs('columns') },
+  ...boardColumns(t.value).map((c, i) => ({ label: `По значениям «${columnName(c)}»`, icon: 'tag', separated: !i, title: 'Колонки — значения этого столбца, карточки — строки', on: c === t.value.board, run: () => showAs(c) })),
+])
+const lookItems = computed<MenuItem[]>(() => [
+  { label: 'Прокрутка внутри', icon: 'ruler', separated: true, title: 'Высота ограничена, шапка всегда на виду; высота меняется за нижний край', on: !!t.value.height, run: edit((x) => (x.height = x.height ? undefined : SCROLL_H)) },
+  { label: 'Переносить текст', icon: 'rows', title: 'Иначе — в одну строку, длинный с «…» (копируется целиком)', on: !!t.value.wrap, run: edit((x) => (x.wrap = !x.wrap || undefined)) },
+])
+const stampItems = computed<MenuItem[]>(() =>
+  STAMP_TYPES.map((type, i) => {
+    const on = stampColumn(t.value, type) !== undefined
+    const { title, icon } = COLUMN_TYPE_INFO[type]
+    return { label: `Столбец «${title}»`, icon, separated: !i, title: on ? 'Убрать столбец вместе с его датами' : 'Дата и время строки, заполняются сами', on, run: edit((x) => setStampColumn(x, type, !on)) }
+  }),
+)
 const exported = ref('')
 async function exportAs(format: TableFileFormat): Promise<void> {
   exported.value = ''
@@ -53,6 +84,7 @@ const fileItems = computed<MenuItem[]>(() => [
   ...rowsExportItems(() => navigator.clipboard.writeText(tableText(t.value)), exportAs),
   ...(readonly.value ? [] : IMPORT_SOURCES).map((id) => ({ ...IMPORT_SOURCE_DEFS[id], run: () => emit('import', id) })),
 ])
+const menuItems = computed<MenuItem[]>(() => [...viewItems.value, ...lookItems.value, ...(readonly.value ? [] : stampItems.value), ...fileItems.value.map((x, i) => ({ ...x, separated: !i }))])
 </script>
 
 <template>
@@ -72,13 +104,8 @@ const fileItems = computed<MenuItem[]>(() => [
       <span v-else-if="edited" class="muted tw:text-muted" title="Таблицу правили: при изменении переменной спрошу, обновлять ли">изменена</span>
       <button class="nb-edit ib tw:inline-grid tw:flex-none tw:place-items-center tw:w-24 tw:h-24 tw:p-0 tw:border-0 tw:rounded-[5px] tw:bg-transparent tw:text-muted tw:hover:bg-hover tw:hover:text-text" title="Отделить от переменной: таблица остаётся со своими данными" @click="detach"><Icon name="scissors" :size="13" /></button>
     </template>
-    <span class="seg tw:inline-flex tw:flex-none tw:border tw:border-border-2 tw:rounded-[6px] tw:overflow-hidden" title="Как показать">
-      <button class="tw:h-22 tw:py-0 tw:px-7 tw:border-0 tw:rounded-none tw:bg-transparent tw:text-muted tw:text-[11.5px] tw:[&.on]:bg-accent/20 tw:[&.on]:text-accent-fg" :class="{ on: !asJson && table.board === undefined }" @click="((asJson = false), table.board !== undefined && emit('board', undefined))">Таблица</button>
-      <button v-if="selectColumns(table).length" class="tw:h-22 tw:py-0 tw:px-7 tw:border-0 tw:rounded-none tw:bg-transparent tw:text-muted tw:text-[11.5px] tw:[&.on]:bg-accent/20 tw:[&.on]:text-accent-fg" :class="{ on: !asJson && table.board !== undefined }" :title="`Доска: колонки — значения столбца «${table.head[table.board ?? selectColumns(table)[0]]}»; другой столбец — в его меню ▾`" @click="((asJson = false), table.board === undefined && emit('board', selectColumns(table)[0]))">Доска</button>
-      <button class="tw:h-22 tw:py-0 tw:px-7 tw:border-0 tw:rounded-none tw:bg-transparent tw:text-muted tw:text-[11.5px] tw:[&.on]:bg-accent/20 tw:[&.on]:text-accent-fg" :class="{ on: asJson }" title="Строки как JSON: заголовки — ключи" @click="asJson = true">JSON</button>
-    </span>
-    <button class="ib tw:inline-grid tw:flex-none tw:place-items-center tw:w-24 tw:h-24 tw:p-0 tw:border-0 tw:rounded-[5px] tw:bg-transparent tw:text-muted tw:[&.on]:not-hover:bg-accent/20 tw:[&.on]:not-hover:text-accent-fg tw:hover:bg-hover tw:hover:text-text" :class="{ on: table.wrap }" :title="table.wrap ? 'Текст в ячейках переносится — нажмите: в одну строку с «…»' : 'Текст в ячейках в одну строку, длинный — с «…» (копируется целиком). Нажмите — переносить'" @click="setWrap(!table.wrap)"><Icon name="rows" :size="13" /></button>
-    <MenuButton icon="download" title="Скопировать, сохранить в Excel / CSV или заполнить из файла / буфера" :width="250" :items="fileItems" />
+    <MenuButton v-if="table.board !== undefined && !asJson && !readonly" :label="boardName" icon="columns" title="Что считать колонками доски: столбцы таблицы или значения одного из них" :width="260" :items="boardItems" btn-class="tw:max-w-180 tw:overflow-hidden" />
+    <MenuButton icon="more" title="Вид: таблица, доска, JSON, прокрутка, перенос; скопировать, сохранить, импортировать" :width="250" :items="menuItems" />
     <span v-if="exported" class="muted ex tw:text-muted tw:min-w-0 tw:overflow-hidden tw:text-ellipsis" :title="exported">{{ exported }}</span>
   </div>
 </template>

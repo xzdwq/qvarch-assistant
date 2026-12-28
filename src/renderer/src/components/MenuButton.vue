@@ -12,6 +12,8 @@ export interface MenuItem {
   icon?: string
   title?: string
   disabled?: boolean
+  /** a choice in effect (a view shown, a setting on): marked with a tick */
+  on?: boolean
   /** a line before it: the start of another group of the menu */
   separated?: boolean
   run: () => unknown
@@ -48,7 +50,7 @@ function pick(it: MenuItem): void {
       <template v-for="(it, i) in items" :key="i">
         <div v-if="it.separated && i" class="sep tw:flex-none tw:h-1 tw:my-4 tw:mx-6 tw:bg-border"></div>
         <button class="tw:flex tw:items-center tw:gap-8 tw:h-30 tw:py-0 tw:px-8 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text tw:text-[12.5px] tw:overflow-hidden tw:text-left tw:text-ellipsis tw:whitespace-nowrap tw:hover:enabled:bg-hover tw:disabled:opacity-45" :disabled="it.disabled" :title="it.title" @mousedown.prevent @click="pick(it)">
-          <Icon v-if="it.icon" :name="it.icon" :size="13" />{{ it.label }}
+          <Icon v-if="it.icon" :name="it.icon" :size="13" />{{ it.label }}<Icon v-if="it.on" name="check" :size="13" class="tw:flex-none tw:ml-auto tw:text-accent-fg" />
         </button>
       </template>
   </Popover>

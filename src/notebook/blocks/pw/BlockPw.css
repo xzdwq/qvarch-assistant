@@ -1,8 +1,10 @@
 /* BlockPw: what its template cannot carry as utilities (scoped). */
 
-.bp-ed :deep(.cm-editor),
-.bp-val :deep(.cm-editor) {
+.bp-ed :deep(.cm-editor) {
   max-height: 420px;
+}
+.bp-val :deep(.cm-editor) {
+  max-height: var(--out-h, 420px);
 }
 .ck-pop small {
   color: var(--muted);

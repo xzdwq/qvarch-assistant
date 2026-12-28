@@ -1,6 +1,6 @@
 import { ref, watch } from 'vue'
 import { onReadonlyStart } from '../../ui/blockReadonly'
-import { parseTable, tableMd, type TableModel } from './model'
+import { dateUnknownRows, parseTable, tableMd, type TableModel } from './model'
 
 /**
  * The table's model kept in step with its text in the note: read again when the text changes from outside,
@@ -22,8 +22,9 @@ export function useTableDoc(src: () => string, onChange: (md: string) => void) {
     timer = undefined
     const go = () => {
       timer = undefined
+      if (tableMd(t.value) === mine) return
+      dateUnknownRows(t.value)
       const md = tableMd(t.value)
-      if (md === mine) return
       mine = md
       onChange(md)
     }

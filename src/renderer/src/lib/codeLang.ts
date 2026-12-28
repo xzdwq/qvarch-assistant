@@ -1,5 +1,6 @@
 import type { Extension } from '@codemirror/state'
 import { escapeText } from '@shared/html'
+import { httpSyntax } from '@shared/httpSyntax'
 import type { StreamParser } from '@codemirror/language'
 import { formatCode, markdownSourceHighlighting } from './codeblocks'
 
@@ -48,7 +49,7 @@ const LANGUAGES: Record<string, LanguageLoader> = {
   css: async () => (await import('@codemirror/lang-css')).css(),
   md: markdown,
   markdown,
-  http: legacyMode(async () => (await import('@codemirror/legacy-modes/mode/http')).http),
+  http: legacyMode(async () => httpSyntax as StreamParser<unknown>),
   xml: legacyMode(async () => (await import('@codemirror/legacy-modes/mode/xml')).xml),
   yaml: legacyMode(async () => (await import('@codemirror/legacy-modes/mode/yaml')).yaml),
   bash: legacyMode(async () => (await import('@codemirror/legacy-modes/mode/shell')).shell),

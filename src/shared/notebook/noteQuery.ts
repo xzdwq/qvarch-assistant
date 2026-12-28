@@ -44,6 +44,8 @@ export interface NoteQuery {
   /** The board's columns: this property's values. */
   group?: string
   limit?: number
+  /** How tall it is shown, px — as its edge was dragged. */
+  height?: number
 }
 
 /** A note's own facts, by their key. */
@@ -91,6 +93,9 @@ export function parseQuery(body: string): NoteQuery {
       case 'group':
         q.group = v || undefined
         break
+      case 'height':
+        q.height = /^\d+$/.test(v) && Number(v) > 0 ? Number(v) : undefined
+        break
       case 'limit':
         q.limit = /^\d+$/.test(v) && Number(v) > 0 ? Number(v) : undefined
         break
@@ -110,6 +115,7 @@ export function queryBody(q: NoteQuery): string {
     `view: ${q.view}`,
     q.group ? `group: ${q.group}` : '',
     q.limit ? `limit: ${q.limit}` : '',
+    q.height ? `height: ${q.height}` : '',
   ]
     .filter(Boolean)
     .join('\n')

@@ -16,7 +16,7 @@ const props = defineProps<{ type: ColumnType; text: string }>()
 const emit = defineEmits<{ toggle: []; set: [text: string] }>()
 const TONES = 8
 /** How each type is drawn. */
-const LOOKS: Record<ColumnType, 'markdown' | 'chip' | 'check' | 'progress' | 'date' | 'note'> = {
+const LOOKS: Record<ColumnType, 'markdown' | 'chip' | 'check' | 'progress' | 'date' | 'note' | 'stamp'> = {
   text: 'markdown',
   number: 'markdown',
   select: 'chip',
@@ -24,6 +24,8 @@ const LOOKS: Record<ColumnType, 'markdown' | 'chip' | 'check' | 'progress' | 'da
   check: 'check',
   progress: 'progress',
   note: 'note',
+  created: 'stamp',
+  updated: 'stamp',
 }
 const look = () => LOOKS[props.type]
 const calBtn = ref<HTMLElement>()
@@ -57,6 +59,7 @@ function applyDate(v: DateValue, fmt: string): void {
     <DateTimePop v-model:open="calOpen" :anchor="calBtn" :value="dateCell(text)" @apply="(v) => emit('set', dateCellText(v))" />
   </span>
   <template v-else-if="!text.trim()">&nbsp;</template>
+  <span v-else-if="look() === 'stamp'" class="tw:text-muted tw:tabular-nums tw:cursor-default" title="Заполняется само">{{ dateText(text) }}</span>
   <span v-else-if="look() === 'chip'" class="tw:inline-block tw:max-w-full tw:px-7 tw:rounded-[9px] tw:truncate tw:align-middle tw:text-[0.92em] tw:leading-[1.6] tw:[background:color-mix(in_srgb,var(--c)_22%,transparent)] tw:[color:color-mix(in_srgb,var(--c)_70%,var(--text))]" :style="{ '--c': `var(--option-${optionTone(text, TONES)})` }">{{ text }}</span>
   <span v-else-if="look() === 'progress' && progressOf(text) !== undefined" class="tw:inline-flex tw:items-center tw:gap-6 tw:w-full tw:min-w-60 tw:align-middle" :title="`${Math.round(progressOf(text)!)}%`">
     <span class="tw:relative tw:flex-1 tw:h-6 tw:rounded-full tw:bg-wash/8 tw:overflow-hidden"><span class="tw:absolute tw:inset-y-0 tw:left-0 tw:rounded-full tw:bg-accent" :style="{ width: `${progressOf(text)}%` }"></span></span>

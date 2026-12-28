@@ -147,12 +147,12 @@ const inLoop = computed(() => {
   const kind = props.kind
   if (!props.loop || !isRunnableKind(kind)) return undefined
   const info = splitFence(props.src).info
-  return info.lib ? undefined : { kind, key: blockRunKey(info.name, kind, props.line, info.id), name: info.name, out: info.out }
+  return info.lib ? undefined : { kind, key: blockRunKey(info.name, kind, props.line, info.id), name: info.name, out: info.out, h: info.h }
 })
-/** How the block's results over the passes are shown (kept in its info line: out=). */
-function setOut(out: LoopOutMode | undefined): void {
+/** How the block's results over the passes are shown, how tall (kept in its info line: out=, h=). */
+function setOut(patch: { out?: LoopOutMode; h?: number }): void {
   const p = splitFence(props.src)
-  change(joinFence(p.fence, { ...p.info, out }, p.body))
+  change(joinFence(p.fence, { ...p.info, ...patch }, p.body))
 }
 function applyRaw(): void {
   if (raw.value !== undefined && raw.value !== props.src) change(raw.value)
@@ -172,7 +172,7 @@ onReadonlyStart(applyRaw)
       <textarea class="tw:min-h-80 tw:p-8 tw:border tw:border-line-control tw:rounded-[6px] tw:bg-bg tw:text-text tw:font-data tw:text-[12.5px] tw:leading-[1.5] tw:field-sizing-content tw:resize-none tw:outline-none" v-model="raw" spellcheck="false" @keydown.ctrl.enter.prevent="applyRaw" @keydown.esc.prevent="raw = undefined"></textarea>
     </div>
     <component :is="view.component" v-else :key="made" v-bind="viewProps" />
-    <LoopOut v-if="inLoop && raw === undefined" :path="path" :loop-key="loop!" :kind="inLoop.kind" :block-key="inLoop.key" :name="inLoop.name" :out="inLoop.out" :on-mode="setOut" />
+    <LoopOut v-if="inLoop && raw === undefined" :path="path" :loop-key="loop!" :kind="inLoop.kind" :block-key="inLoop.key" :name="inLoop.name" :out="inLoop.out" :height="inLoop.h" :on-mode="(out) => setOut({ out })" :on-height="(h) => setOut({ h })" />
     <Popover v-model:open="menu" :anchor="menuAnchor" :place="menuPlace" class="nb-menu tw:fixed tw:z-5000 tw:flex tw:flex-col tw:w-260 tw:p-4 tw:border tw:border-border-2 tw:rounded-r3 tw:bg-pop tw:shadow-pop">
         <template v-for="a in actions" :key="a.id">
           <hr v-if="a.danger" class="tw:my-4 tw:mx-0 tw:border-0 tw:[&&]:border-t tw:[&&]:border-t-border" />

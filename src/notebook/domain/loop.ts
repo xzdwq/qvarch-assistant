@@ -13,7 +13,7 @@
  *
  * The start and the end are comments: in other Markdown viewers the note is its blocks as they are. Loops nest.
  */
-import { isName } from './blockInfo'
+import { isName, shownHeight } from './blockInfo'
 import { keepOf } from './emits'
 import { FENCE_OPEN, findFenceClose } from './fence'
 
@@ -37,6 +37,8 @@ export interface LoopInfo {
   pause?: LoopPause
   /** What its head's emit() gathers goes on from the last run: its last N items / lines. */
   keep?: number
+  /** The height of its passes' table, px — as its edge was dragged. */
+  h?: number
 }
 export const LOOP_MAX = 1000
 export const LOOP_MAX_LIMIT = 100_000
@@ -89,6 +91,9 @@ const LOOP_SETTINGS: Record<string, (out: LoopInfo, v: string) => void> = {
   keep: (out, v) => {
     out.keep = keepOf(v) ?? out.keep
   },
+  h: (out, v) => {
+    out.h = shownHeight(v) ?? out.h
+  },
 }
 
 /** Parses the attributes of a loop's start comment (name=, parallel=, max=, timeout=, pause=, soft). */
@@ -107,7 +112,7 @@ export function parseLoopInfo(attrs: string): LoopInfo {
 }
 /** Writes a loop's start comment (defaults left out). */
 export function loopOpenMd(i: LoopInfo): string {
-  const a = [i.name ? `name=${i.name}` : '', i.parallel > 1 ? `parallel=${i.parallel}` : '', i.max !== LOOP_MAX ? `max=${i.max}` : '', i.timeout !== LOOP_TIMEOUT ? `timeout=${i.timeout}` : '', i.pause ? `pause=${pauseText(i.pause)}` : '', i.keep ? `keep=${i.keep}` : '', i.soft ? 'soft' : '', i.skip ? 'skip' : ''].filter(Boolean)
+  const a = [i.name ? `name=${i.name}` : '', i.parallel > 1 ? `parallel=${i.parallel}` : '', i.max !== LOOP_MAX ? `max=${i.max}` : '', i.timeout !== LOOP_TIMEOUT ? `timeout=${i.timeout}` : '', i.pause ? `pause=${pauseText(i.pause)}` : '', i.keep ? `keep=${i.keep}` : '', i.h ? `h=${i.h}` : '', i.soft ? 'soft' : '', i.skip ? 'skip' : ''].filter(Boolean)
   return `<!-- qa:loop${a.length ? ` ${a.join(' ')}` : ''} -->`
 }
 export const LOOP_CLOSE_MD = '<!-- /qa:loop -->'

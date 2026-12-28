@@ -6,15 +6,23 @@
  */
 import { rangeBounds, tsvRows, type CellRange } from '../../../shared/gridRange'
 import { valueGrid } from '../../../shared/valueGrid'
-import { isName } from '../../domain/blockInfo'
+import { isName, shownHeight } from '../../domain/blockInfo'
 import { columnsDelete, columnsInsert, columnsMd, parseHidden, parseVAligns, type VAlign } from './modelColumns'
+import { groupsDelete, groupsInsert, groupsMd, parseGroups, type ColumnGroup } from './modelGroups'
 import { cellAt, coveredBy, deleteColAt, deleteRowAt, insertColAt, overlaps } from './modelMerges'
+import { boardColumns, type BoardBy } from './modelBoard'
+import { keepingStamps, readStampColumns, stampText, writeCell, type RowStamp } from './modelStamps'
+import { parseStamps, stampsMd } from './modelStampsMd'
 import { parseTotals, totalsFitted, totalsMd, type ColumnTotal } from './modelTotals'
 import { parseTypes, typesDeleteCol, typesInsertCol, typesMd, type ColumnType } from './modelTypes'
 
+export * from './modelBoard'
 export * from './modelColumns'
+export * from './modelGroups'
 export * from './modelMerges'
+export * from './modelMove'
 export * from './modelSort'
+export * from './modelStamps'
 export * from './modelTotals'
 export * from './modelValue'
 export * from './modelTypes'
@@ -55,6 +63,10 @@ export interface TableModel {
   valign?: Array<VAlign | undefined>
   /** The columns hidden (modelColumns): dots on the screen, masked for the AI. */
   hidden?: boolean[]
+  /** The columns' common heads (modelGroups), the outer ones first. */
+  groups?: ColumnGroup[]
+  /** Scrolled inside: this tall at most, px (the head stays in sight); none — as tall as its rows. */
+  height?: number
   /** Column widths, px (0 — by the content); none — all by the content. */
   widths?: number[]
   /** The columns with a total under them (a sum, an average…), by column. */
@@ -71,8 +83,10 @@ export interface TableModel {
   srcHash?: string
   /** The columns' types (modelTypes; none — text). */
   types?: Array<ColumnType | undefined>
-  /** Shown as a board, by this (choice) column. */
-  board?: number
+  /** The rows' dates, kept all the time (modelStamps; read by `rowStamps` — one for each row). */
+  stamps?: RowStamp[]
+  /** Shown as a board: of its own columns, or by the values of one of them. */
+  board?: BoardBy
   /** The board's lanes in their order (fixed once the board is changed: a lane does not jump when its first row leaves). */
   lanes?: string[]
 }
@@ -126,10 +140,13 @@ export function parseTable(src: string): TableModel {
     if (kv.fill) t.filled = kv.fill
     if (kv.src) t.srcHash = kv.src
     if (kv.wrap === '1') t.wrap = true
+    if (kv.h) t.height = shownHeight(kv.h)
+    if (kv.groups) t.groups = parseGroups(kv.groups, n)
     if (kv.types) t.types = parseTypes(kv.types, n)
     if (kv.valign) t.valign = parseVAligns(kv.valign, n)
     if (kv.hide) t.hidden = parseHidden(kv.hide, n)
-    if (kv.board && /^\d+$/.test(kv.board) && t.types?.[Number(kv.board)] === 'select') t.board = Number(kv.board)
+    if (kv.board === 'columns') t.board = kv.board
+    else if (kv.board && boardColumns(t).includes(Number(kv.board))) t.board = Number(kv.board)
     if (kv.lanes) t.lanes = kv.lanes.split('|').map(decodeURIComponent).filter(Boolean)
     if (kv.merge) {
       const ms = kv.merge
@@ -144,6 +161,8 @@ export function parseTable(src: string): TableModel {
       for (const m of ms) if (!ok.some((o) => overlaps(o, m))) ok.push(m)
       if (ok.length) t.merges = ok
     }
+    if (kv.stamps && kv.keys) t.stamps = parseStamps(t, kv.stamps, kv.keys)
+    readStampColumns(t)
   }
   return t
 }
@@ -165,11 +184,14 @@ export function tableMd(t: TableModel): string {
     ...(t.totals?.some((x) => x.c < n) ? [`sums=${totalsMd(t.totals, n)}`] : []),
     ...(t.merges?.length ? [`merge=${t.merges.map((m) => `${m.r}.${m.c}.${m.rs}.${m.cs}`).join(';')}`] : []),
     ...(t.wrap ? ['wrap=1'] : []),
+    ...(t.height ? [`h=${t.height}`] : []),
+    ...(t.groups?.length ? [`groups=${groupsMd(t.groups)}`] : []),
     ...(typesMd(t.types, n) ? [`types=${typesMd(t.types, n)}`] : []),
     ...columnsMd(t, n),
-    ...(t.board !== undefined && t.board < n ? [`board=${t.board}`] : []),
+    ...(t.board === 'columns' || (t.board !== undefined && t.board < n) ? [`board=${t.board}`] : []),
     ...(t.lanes?.length ? [`lanes=${t.lanes.map(encodeURIComponent).join('|')}`] : []),
     ...(t.from ? [`var=${t.from}`, ...(t.filled ? [`fill=${t.filled}`] : []), ...(t.srcHash ? [`src=${t.srcHash}`] : [])] : []),
+    ...stampsMd(t),
   ]
   const head = meta.length ? [`<!-- qa:table ${meta.join(' ')} -->`] : []
   return [...head, row(all[0]), sep, ...all.slice(1).map(row)].join('\n')
@@ -200,17 +222,19 @@ export const newTable = (cols: number, rows: number): TableModel => ({
   head: Array.from({ length: cols }, (_, i) => `Столбец ${i + 1}`),
   rows: Array.from({ length: Math.max(1, rows - 1) }, () => Array(cols).fill('')),
   align: Array(cols).fill(undefined),
+  stamps: Array.from({ length: Math.max(1, rows - 1) }, () => ({ created: stampText(new Date()), updated: stampText(new Date()) })),
 })
 
 // ---------- what the table block does to it: columns, order, chosen cells, filling from a value ----------
 
-/** A column put at `at` (its name «Столбец N»), the widths / totals / merges following. */
-export function addColumn(t: TableModel, at: number): void {
+/** A column put at `at` (its name «Столбец N»), the widths / totals / merges following; `beside` — the column it is put next to (it joins its groups). */
+export function addColumn(t: TableModel, at: number, beside?: number): void {
   t.head.splice(at, 0, `Столбец ${t.head.length + 1}`)
   t.align.splice(at, 0, undefined)
   t.widths?.splice(at, 0, 0)
   typesInsertCol(t, at)
   columnsInsert(t, at)
+  groupsInsert(t, at, beside)
   insertColAt(t, at)
 }
 /** The column `at` deleted (the last one stays); false — nothing done. */
@@ -223,6 +247,7 @@ export function removeColumn(t: TableModel, at: number): boolean {
   t.widths?.splice(at, 1)
   typesDeleteCol(t, at)
   columnsDelete(t, at)
+  groupsDelete(t, at)
   return true
 }
 /** The rows and columns chosen cells touch: a merged cell among them — all it stands over (no rows — the head alone). */
@@ -266,24 +291,24 @@ export const tableText = (t: TableModel) => tsvRows([t.head, ...t.rows])
 export function clearRange(t: TableModel, x: CellRange): void {
   const b = rangeBounds(x)
   for (let r = b.top; r <= b.bottom; r++)
-    for (let c = b.left; c <= b.right; c++) {
-      if (r < 0) t.head[c] = ''
-      else if (t.rows[r]) t.rows[r][c] = ''
-    }
+    for (let c = b.left; c <= b.right; c++) writeCell(t, r, c, '')
 }
 /**
  * Filled from a value («Из переменной»): its columns and rows; the alignment and widths kept while the columns are
  * as many; totals beyond the columns, merges dropped; what was filled (and the value's key) remembered.
  */
 export function fillFromValue(t: TableModel, value: unknown, sourceKey: string | undefined): void {
+  keepingStamps(t, () => putValue(t, value))
+  t.filled = tableHash(t)
+  t.srcHash = sourceKey === undefined ? undefined : textHash(sourceKey)
+}
+function putValue(t: TableModel, value: unknown): void {
   const vt = valueTable(value)
   const same = vt.head.length === t.head.length
   t.head = vt.head
   t.rows = vt.rows.length ? vt.rows : [vt.head.map(() => '')]
   t.align = same ? t.align : vt.head.map(() => undefined)
-  if (!same) ((t.widths = undefined), (t.types = undefined), (t.board = undefined), (t.valign = undefined), (t.hidden = undefined))
+  if (!same) ((t.widths = undefined), (t.types = undefined), (t.board = t.board === 'columns' ? t.board : undefined), (t.lanes = undefined), (t.valign = undefined), (t.hidden = undefined), (t.groups = undefined))
   totalsFitted(t, vt.head.length)
   t.merges = undefined
-  t.filled = tableHash(t)
-  t.srcHash = sourceKey === undefined ? undefined : textHash(sourceKey)
 }

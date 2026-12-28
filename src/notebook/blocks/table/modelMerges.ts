@@ -4,6 +4,7 @@
  * moves, grows or shrinks them here.
  */
 import type { Merge, TableModel } from './model'
+import { isStampColumn, rowStamps, stampChanged, stampNewRow } from './modelStamps'
 import { totalsColumnDeleted, totalsColumnPut } from './modelTotals'
 
 /** A cell's text: row -1 — the head. */
@@ -37,7 +38,7 @@ export function mergeCells(t: TableModel, r0: number, c0: number, r1: number, c1
         if (n.r !== m.r || n.c !== m.c || n.rs !== m.rs || n.cs !== m.cs) ((m = n), (grown = true))
       }
   }
-  if (m.rs * m.cs < 2) return
+  if (m.rs * m.cs < 2 || touchesStamps(t, m)) return
   const texts: string[] = []
   for (let r = m.r; r < m.r + m.rs; r++)
     for (let c = m.c; c < m.c + m.cs; c++) {
@@ -47,7 +48,10 @@ export function mergeCells(t: TableModel, r0: number, c0: number, r1: number, c1
     }
   t.rows[m.r][m.c] = texts[0] ?? ''
   t.merges = [...(t.merges ?? []).filter((o) => !overlaps(o, m)), m]
+  stampChanged(t, Array.from({ length: m.rs }, (_, i) => m.r + i))
 }
+/** A row's own dates are never merged. */
+const touchesStamps = (t: TableModel, m: Merge) => Array.from({ length: m.cs }, (_, i) => m.c + i).some((c) => isStampColumn(t, c))
 /** The merge starting at (r, c) undone (its cells keep their text). */
 export function unmergeCell(t: TableModel, r: number, c: number): void {
   t.merges = t.merges?.filter((m) => !(m.r === r && m.c === c))
@@ -55,8 +59,10 @@ export function unmergeCell(t: TableModel, r: number, c: number): void {
 }
 /** A row put at `at` (0 — the first of the body): the merges below move, the ones across grow (the head's stay). */
 export function insertRowAt(t: TableModel, at: number): void {
+  rowStamps(t).splice(at, 0, {})
   t.rows.splice(at, 0, Array(t.head.length).fill(''))
   t.merges = t.merges?.map((m) => (m.r >= at ? { ...m, r: m.r + 1 } : m.r + m.rs > at ? { ...m, rs: m.rs + 1 } : m))
+  stampNewRow(t, at)
 }
 /** The row `at` deleted: the merges across shrink (a merge's first row deleted — its text goes to the next one). */
 export function deleteRowAt(t: TableModel, at: number): void {
@@ -70,6 +76,7 @@ export function deleteRowAt(t: TableModel, at: number): void {
       if (n.rs * n.cs > 1) out.push(n)
     }
   }
+  rowStamps(t).splice(at, 1)
   t.rows.splice(at, 1)
   t.merges = out.length ? out : undefined
 }

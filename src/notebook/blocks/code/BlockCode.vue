@@ -7,6 +7,7 @@ import { isTsLang } from '@nb/domain/blockInfo'
 import { summary } from '@nb/domain/values'
 import CodeArea from '@renderer/components/CodeArea.vue'
 import Icon from '@renderer/components/Icon.vue'
+import ResizableOutput from '../../ui/ResizableOutput.vue'
 import RunHead from '../../ui/RunHead.vue'
 import { useBlockRun } from '../../ui/useBlockRun'
 import { useFenceSource } from '../../ui/useFenceSource'
@@ -55,7 +56,7 @@ const showValue = useFold(() => `${props.path}#${key.value}#result`, true)
     <template v-if="!fold || fold.open">
     <div class="bc-ed"><CodeArea v-model="code" :lang="ts ? 'typescript' : 'js'" :run="go" :min-height="40" placeholder="return items.filter((x) => x.price > 100)" /></div>
     <p v-if="!info.lib && vars.length" class="bc-vars tw:m-0 tw:text-muted tw:text-[11.5px]">Доступно: <code class="tw:my-0 tw:mx-3 tw:text-accent-fg tw:font-data" v-for="v in vars" :key="v">{{ v }}</code><span class="muted tw:ml-6 tw:text-muted tw:text-[11.5px]">· set('имя', значение) — опубликовать ещё · emit('имя', порция) — копить по ходу (.text, .merge)</span></p>
-    <div v-if="shown && !info.lib" class="bc-out tw:flex tw:flex-col tw:gap-2">
+    <ResizableOutput v-if="shown && !info.lib" :height="info.h" @keep="(h) => fence.patchInfo({ h })"><div class="bc-out tw:flex tw:flex-col tw:gap-2">
       <div v-for="(l, i) in shown.logs ?? []" :key="i" class="lg tw:py-1 tw:px-8 tw:border-l-2 tw:border-l-border-2 tw:text-text-2 tw:font-data tw:text-[12px] tw:whitespace-pre-wrap tw:[word-break:break-word]" :class="l.level">{{ l.text }}</div>
       <p v-if="shown.error" class="er tw:mt-4 tw:mr-0 tw:mb-0 tw:ml-0 tw:text-down-fg tw:font-data tw:text-[12px] tw:whitespace-pre-wrap">{{ shown.error }}</p>
       <template v-else-if="shown.hasValue">
@@ -67,7 +68,7 @@ const showValue = useFold(() => `${props.path}#${key.value}#result`, true)
         <div v-if="showValue" class="bc-val"><ValueView :value="shown.value" :name="info.name" :hide="info.hide" /></div>
       </template>
       <p v-else-if="!shown.logs?.length" class="muted tw:ml-6 tw:text-muted tw:text-[11.5px]">Выполнено. Ничего не вернул — добавьте return, чтобы опубликовать результат.</p>
-    </div>
+    </div></ResizableOutput>
     </template>
   </div>
 </template>

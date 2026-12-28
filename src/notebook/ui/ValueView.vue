@@ -45,8 +45,9 @@ async function save(): Promise<void> {
 
 <template>
   <div class="tw:group/val tw:relative tw:min-w-0">
-    <CodeArea :model-value="shown" :lang="file.ext === 'json' || masked ? 'json' : 'text'" readonly :min-height="minHeight" :extensions="marks" />
-    <span class="tw:absolute tw:top-4 tw:right-4 tw:z-2 tw:inline-flex tw:gap-2">
+    <!-- (its buttons stay in sight while a long value is scrolled) -->
+    <div class="tw:sticky tw:top-0 tw:z-2 tw:h-0">
+    <span class="tw:absolute tw:top-4 tw:right-4 tw:inline-flex tw:gap-2">
       <button
         v-if="masked && (masked.hidden.length || anyRevealed)"
         class="tw:inline-flex tw:items-center tw:justify-center tw:w-22 tw:h-22 tw:p-0 tw:border tw:border-border-2 tw:rounded-[5px] tw:bg-panel tw:text-muted tw:opacity-60 tw:group-hover/val:opacity-100 tw:hover:text-text tw:hover:bg-hover"
@@ -65,6 +66,8 @@ async function save(): Promise<void> {
         <Icon name="download" :size="12" />
       </button>
     </span>
+    </div>
+    <CodeArea :model-value="shown" :lang="file.ext === 'json' || masked ? 'json' : 'text'" readonly :min-height="minHeight" :extensions="marks" />
     <p v-if="said" class="tw:m-0 tw:mt-4 tw:text-down-fg tw:text-[11.5px]">{{ said }}</p>
   </div>
 </template>
