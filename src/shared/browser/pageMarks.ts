@@ -71,6 +71,13 @@ export const SELECT_LIST_MARK = {
   line: 'ButtonBorder',
 } as const
 
+/** The page's address over its picture («Снимок страницы»: a strip of its own above the page). */
+export const SHOT_MARK = {
+  bg: '#f3f4f6',
+  text: '#1f2937',
+  line: '#d1d5db',
+} as const
+
 /** The rulers over a page (dark bars along the top and the left, the guides pulled out of them). */
 export const RULER_MARK = {
   /** The bars' background. */

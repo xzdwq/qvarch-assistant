@@ -12,6 +12,10 @@
 export const DOC_TAB =
   "tw:relative tw:rounded-none tw:first:rounded-tl-(--doc-tab-corner) tw:last:rounded-tr-(--doc-tab-corner) tw:text-muted tw:hover:not-[&.on]:bg-wash/5 tw:hover:not-[&.on]:text-text tw:[&.on]:bg-(--doc-tab-on-bg) tw:[&.on]:text-text-hi tw:[&.on]:before:content-[''] tw:[&.on]:before:absolute tw:[&.on]:before:inset-0 tw:[&.on]:before:rounded-[inherit] tw:[&.on]:before:border-t-2 tw:[&.on]:before:border-t-(--doc-tab-on-edge) tw:[&.on]:before:pointer-events-none"
 
+/** A document's tab in a column: the open one lifted out of it and outlined with the accent's line. */
+export const COLUMN_TAB =
+  "tw:relative tw:rounded-r2 tw:text-muted tw:hover:not-[&.on]:bg-wash/5 tw:hover:not-[&.on]:text-text tw:[&.on]:bg-(--doc-tab-on-bg) tw:[&.on]:text-text-hi tw:[&.on]:before:content-[''] tw:[&.on]:before:absolute tw:[&.on]:before:inset-0 tw:[&.on]:before:rounded-[inherit] tw:[&.on]:before:border tw:[&.on]:before:border-(--doc-tab-on-edge) tw:[&.on]:before:pointer-events-none"
+
 /** A view's tab (the parts of one screen): the open one in the accent's colour, underlined with it. */
 export const VIEW_TAB = 'tw:text-muted tw:hover:not-[&.on]:text-text tw:[&.on]:text-accent-fg tw:[&.on]:[box-shadow:var(--shadow-underline)]'
 

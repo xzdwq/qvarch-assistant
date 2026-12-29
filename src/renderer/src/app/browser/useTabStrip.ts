@@ -1,5 +1,5 @@
-import { reactive, ref, watch } from 'vue'
-import { addToGroup, browserId, groupOf, isPinned, leaveGroup, newGroup, pinTab, ungroup, unpinTab, type BrowserTab, type TabGroup } from '@shared/browser'
+import { reactive, ref, watch, type Ref } from 'vue'
+import { addToGroup, browserId, groupOf, isPinned, leaveGroup, newGroup, pinTab, stripItems, ungroup, unpinTab, type BrowserTab, type StripItem, type TabGroup } from '@shared/browser'
 import type { MenuItem } from '../../components/MenuButton.vue'
 import { bLayout, type BPane } from '../../lib/browser'
 
@@ -8,10 +8,10 @@ export const groupLabel = (g: TabGroup): string => g.name || `${g.tabs.length} �
 
 /**
  * The panes' strips of tabs as the person works with them: which group is open (the one of the tab shown — folded
- * again by its head; another tab shown — every group folded), a tab's menu (pin, groups, its sound, close), a group's
+ * again by its head; another tab shown — every group folded; in a column — each group on its own), a tab's menu (pin, groups, its sound, close), a group's
  * editor (its name, colour, undone, closed). The rules of the strip are shared/browser/tabStrip's.
  */
-export function useTabStrip(deps: { byId: (id?: string) => BrowserTab | undefined; show: (pi: number, id: string) => void; closeTab: (id: string) => void; focusPage: (id: string) => void }) {
+export function useTabStrip(deps: { inColumn: Ref<boolean>; byId: (id?: string) => BrowserTab | undefined; show: (pi: number, id: string) => void; closeTab: (id: string) => void; focusPage: (id: string) => void }) {
   /** Groups folded by their head while their tab is shown (forgotten once another tab is shown). */
   const folded = reactive(new Set<string>())
   watch(
@@ -20,14 +20,21 @@ export function useTabStrip(deps: { byId: (id?: string) => BrowserTab | undefine
   )
   /** A group kept open while one of its tabs is dragged (dragged out of it, it does not fold under the pointer). */
   const heldOpen = ref<string>()
-  /** The open group of a pane: the one of its shown tab (not folded by its head), or the one held while dragging. */
+  /** The open group of a pane's row: the one of its shown tab (not folded by its head), or the one held while dragging. */
   function openGroupOf(p: BPane): string | undefined {
     const g = p.active ? groupOf(p, p.active) : undefined
     if (heldOpen.value && p.groups?.some((x) => x.id === heldOpen.value)) return heldOpen.value
     return g && !folded.has(g.id) ? g.id : undefined
   }
-  /** A group's head clicked: open — folded; folded — opened on the tab of it shown last. */
+  /** A pane's tabs as drawn: a row opens one group, a column — every group not folded (the shown tab always seen). */
+  function itemsOf(p: BPane): StripItem[] {
+    if (deps.inColumn.value) return stripItems(p, (g) => !g.folded, true)
+    const open = openGroupOf(p)
+    return stripItems(p, (g) => g.id === open)
+  }
+  /** A group's head clicked: open — folded; folded — opened (in a row — on the tab of it shown last). */
   function clickGroup(pi: number, g: TabGroup): void {
+    if (deps.inColumn.value) return void (g.folded = !g.folded)
     const p = bLayout.panes[pi]
     if (openGroupOf(p) === g.id) return void folded.add(g.id)
     folded.delete(g.id)
@@ -94,5 +101,5 @@ export function useTabStrip(deps: { byId: (id?: string) => BrowserTab | undefine
     groupEdit.value = undefined
     for (const id of g?.tabs ?? []) deps.closeTab(id)
   }
-  return { openGroupOf, clickGroup, heldOpen, groupAudible, toggleMute, tabMenu, openTabMenu, groupEdit, editedGroup, openGroupEditor, ungroupEdited, closeEditedGroup }
+  return { openGroupOf, itemsOf, clickGroup, heldOpen, groupAudible, toggleMute, tabMenu, openTabMenu, groupEdit, editedGroup, openGroupEditor, ungroupEdited, closeEditedGroup }
 }

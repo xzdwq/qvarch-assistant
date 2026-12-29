@@ -18,6 +18,8 @@ export interface TabGroup {
   tabs: string[]
   /** The one of them shown last: shown again when the group is opened. */
   last?: string
+  /** Folded in the column of tabs (each group there on its own; the row opens the shown tab's group). */
+  folded?: boolean
 }
 /** What of a pane the strip works with. */
 export interface StripPane {
@@ -26,8 +28,8 @@ export interface StripPane {
   pinned?: string[]
   groups?: TabGroup[]
 }
-/** An item of the strip as drawn: a tab, or a group's head (open — its tabs follow; folded — it stands for them). */
-export type StripItem = { kind: 'tab'; id: string; pinned?: boolean; group?: TabGroup } | { kind: 'group'; group: TabGroup; open: boolean }
+/** An item of the strip as drawn: a tab, or a group's head (open — its tabs follow; folded — it stands for `span` of them). */
+export type StripItem = { kind: 'tab'; id: string; pinned?: boolean; group?: TabGroup } | { kind: 'group'; group: TabGroup; open: boolean; span: number }
 
 export const isPinned = (p: StripPane, id: string): boolean => !!p.pinned?.includes(id)
 export const groupOf = (p: StripPane, id: string): TabGroup | undefined => p.groups?.find((g) => g.tabs.includes(id))
@@ -87,8 +89,11 @@ function stripOrder(tabs: readonly string[], pinned: ReadonlySet<string>, groups
   return out
 }
 
-/** The items to draw: pinned tabs, then each group (its head; open — its tabs after it), the other tabs. */
-export function stripItems(p: StripPane, openGroup?: string): StripItem[] {
+/**
+ * The items to draw: pinned tabs, then each group (its head; open — its tabs after it), the other tabs. `keepShown` — the
+ * shown tab stays in sight after the head of its folded group.
+ */
+export function stripItems(p: StripPane, isOpen: (g: TabGroup) => boolean, keepShown = false): StripItem[] {
   const items: StripItem[] = []
   const seen = new Set<string>()
   for (const id of p.tabs) {
@@ -97,18 +102,18 @@ export function stripItems(p: StripPane, openGroup?: string): StripItem[] {
       items.push({ kind: 'tab', id, ...(isPinned(p, id) ? { pinned: true } : {}) })
       continue
     }
-    if (seen.has(g.id)) {
-      if (g.id === openGroup) items.push({ kind: 'tab', id, group: g })
-      continue
+    const open = isOpen(g)
+    const shown = !open && keepShown && !!p.active && g.tabs.includes(p.active)
+    if (!seen.has(g.id)) {
+      seen.add(g.id)
+      items.push({ kind: 'group', group: g, open, span: open ? 0 : g.tabs.length - (shown ? 1 : 0) })
     }
-    seen.add(g.id)
-    items.push({ kind: 'group', group: g, open: g.id === openGroup })
-    if (g.id === openGroup) items.push({ kind: 'tab', id, group: g })
+    if (open || (shown && id === p.active)) items.push({ kind: 'tab', id, group: g })
   }
   return items
 }
 /** How many tabs an item stands for in the pane's order (a folded group — all of its own; an open head — none). */
-export const itemSpan = (it: StripItem): number => (it.kind === 'tab' ? 1 : it.open ? 0 : it.group.tabs.length)
+export const itemSpan = (it: StripItem): number => (it.kind === 'tab' ? 1 : it.span)
 
 /** A tab pinned (out of its group; at the end of the pinned ones). */
 export function pinTab(p: StripPane, id: string): void {

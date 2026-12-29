@@ -19,7 +19,9 @@ import { cleanSignInDomains } from '../shared/browser/signInDomains'
 import { allowSignIn } from './browser/siteSignIn'
 import { KEEPS_AWAKE, type Tab } from './browser/tab'
 import { addressMenu, chooseMenu } from './browser/nativeMenus'
-import { clearSiteData, readLocalStorage } from './browser/pageTools'
+import { clearSiteData, readLocalStorage, saveShotAs } from './browser/pageTools'
+import { PageShots } from './browser/pageShot'
+import type { PageShot, ShotArea } from '../shared/browser/shot/shotPlan'
 import { findSwagger, type SwaggerFound } from './browser/swaggerFind'
 import { lookAtTab, takeLookReply } from './browser/pageLook'
 import { pageLookText } from '../shared/browser/pageLook'
@@ -185,6 +187,15 @@ export class Browser extends BrowserCore implements BrowserApi {
   }
   ruler(id: string, on: boolean): void {
     this.rulers.set(id, on)
+  }
+  private shots = new PageShots(this, this.rulers, this.devices)
+  async pageShot(id: string, area: ShotArea): Promise<PageShot> {
+    const t = this.tabs.get(id)
+    if (!t || t.asleep) throw new Error('страница не открыта')
+    return this.shots.take(t, area)
+  }
+  async saveShot(png: Uint8Array, name: string): Promise<void> {
+    if (this.win) await saveShotAs(this.win, png, name, this.emit)
   }
   /** A tab's page takes the keyboard (its tab clicked): its selection is the page's again, ready to copy. */
   focusPage(id: string): void {

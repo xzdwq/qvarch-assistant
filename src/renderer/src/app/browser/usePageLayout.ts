@@ -25,6 +25,8 @@ export function usePageLayout(deps: {
   pageShown: (id?: string) => boolean
   recOpen: Ref<boolean>
   recW: Ref<number>
+  tabsPlace: Ref<string>
+  tabsWidth: Ref<number>
 }) {
   const { byId, pageShown } = deps
   const pageEls = new Map<string, HTMLElement>()
@@ -112,7 +114,7 @@ export function usePageLayout(deps: {
     window.qa.browserLayout([])
   })
   watch(
-    () => [deps.active(), bLayout.panes.map((p) => `${p.id}:${p.active}`).join(), tabs.value.map((t) => `${t.id}${t.url}${t.error ? 'e' : ''}${t.devtools ? 'd' : ''}${t.device ? `${t.device.w}x${t.device.h}` : ''}`).join(), deps.recOpen.value, deps.recW.value, bLayout.split],
+    () => [deps.active(), bLayout.panes.map((p) => `${p.id}:${p.active}`).join(), tabs.value.map((t) => `${t.id}${t.url}${t.error ? 'e' : ''}${t.devtools ? 'd' : ''}${t.device ? `${t.device.w}x${t.device.h}` : ''}`).join(), deps.recOpen.value, deps.recW.value, deps.tabsPlace.value, deps.tabsWidth.value, bLayout.split],
     () => nextTick(sendLayout),
   )
   function devRef(pid: string, el: unknown): void {

@@ -134,10 +134,10 @@ describe('the browser\'s strip of tabs as drawn', () => {
   it('a folded group is one item standing for its tabs; an open one — its head, then its tabs', () => {
     const p = pane(['p', 'a', 'b', 'c'], { pinned: ['p'] })
     newGroup(p, ['a', 'b'], 'g')
-    const folded = stripItems(p)
+    const folded = stripItems(p, () => false)
     expect(folded.map((i) => (i.kind === 'tab' ? i.id : `[${i.group.id}]`))).toEqual(['p', '[g]', 'c'])
     expect(folded.map(itemSpan)).toEqual([1, 2, 1])
-    const open = stripItems(p, 'g')
+    const open = stripItems(p, (g) => g.id === 'g')
     expect(open.map((i) => (i.kind === 'tab' ? i.id : `[${i.group.id}]`))).toEqual(['p', '[g]', 'a', 'b', 'c'])
     expect(open.map(itemSpan)).toEqual([1, 0, 1, 1, 1])
   })

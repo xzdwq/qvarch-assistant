@@ -9,14 +9,14 @@ import { STORE_DELAY_MS } from '../../lib/storedRef'
 function keptStrip(p: BPane): Pick<SessionPane, 'pinned' | 'groups'> {
   const at = (id: string) => p.tabs.indexOf(id)
   const pinned = (p.pinned ?? []).map(at).filter((i) => i >= 0)
-  const groups = (p.groups ?? []).map((g) => ({ name: g.name, color: g.color, tabs: g.tabs.map(at).filter((i) => i >= 0) })).filter((g) => g.tabs.length)
+  const groups = (p.groups ?? []).map((g) => ({ name: g.name, color: g.color, tabs: g.tabs.map(at).filter((i) => i >= 0), ...(g.folded ? { folded: true } : {}) })).filter((g) => g.tabs.length)
   return { ...(pinned.length ? { pinned } : {}), ...(groups.length ? { groups } : {}) }
 }
 /** A kept pane's pinned tabs and groups put back on its tabs made again (each group opens on its first tab). */
 function restoreStrip(p: BPane, kept: SessionPane): void {
   const idAt = (i: number) => p.tabs[i]
   p.pinned = (kept.pinned ?? []).map(idAt).filter(Boolean)
-  p.groups = (kept.groups ?? []).map((g) => ({ id: browserId(), name: g.name, color: g.color, tabs: g.tabs.map(idAt).filter(Boolean) }))
+  p.groups = (kept.groups ?? []).map((g) => ({ id: browserId(), name: g.name, color: g.color, tabs: g.tabs.map(idAt).filter(Boolean), ...(g.folded ? { folded: true } : {}) }))
   normalizeStrip(p)
 }
 

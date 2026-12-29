@@ -13,6 +13,7 @@ import { useDeviceMode } from './useDeviceMode'
 import { useFindInPage } from './useFindInPage'
 import { usePageLayout } from './usePageLayout'
 import { usePaneDrag } from './usePaneDrag'
+import { useTabsPlace } from './useTabsPlace'
 import { useTabStrip } from './useTabStrip'
 import { usePasswords } from './usePasswords'
 import { useRecordingPanel } from './useRecordingPanel'
@@ -34,10 +35,11 @@ function createBrowserView(active: () => boolean, openHttp: (requestId: string) 
   const keys = () => active() && hasKeys('browser')
   const tabs = useBrowserTabs({ active: keys, focusUrl: (pi) => address.focusUrl(pi) })
   const address = useAddressLine(tabs)
-  const strip = useTabStrip(tabs)
-  const paneDrag = usePaneDrag({ ...tabs, heldOpen: strip.heldOpen, openGroupOf: strip.openGroupOf })
+  const tabsPlace = useTabsPlace()
+  const strip = useTabStrip({ ...tabs, inColumn: tabsPlace.inColumn })
+  const paneDrag = usePaneDrag({ ...tabs, flow: tabsPlace.flow, heldOpen: strip.heldOpen, openGroupOf: strip.openGroupOf })
   const side = useSidePanel()
-  const layout = usePageLayout({ ...tabs, active, recOpen: side.recOpen, recW: side.recW })
+  const layout = usePageLayout({ ...tabs, active, recOpen: side.recOpen, recW: side.recW, tabsPlace: tabsPlace.place, tabsWidth: tabsPlace.width })
   const device = useDeviceMode(tabs)
   const bookmarks = useBookmarks({ ...tabs, active })
   const bookmarkDrag = useBookmarkDrag(bookmarks)
@@ -95,7 +97,7 @@ function createBrowserView(active: () => boolean, openHttp: (requestId: string) 
     folderPick: (p) => bookmarks.runFolderPick(p),
   }
   onBrowserEvent((...e) => dispatchBrowserEvent(EVENTS, ...e))
-  return { tabs, strip, address, paneDrag, side, layout, device, bookmarks, bookmarkDrag, site, recording, swagger, history, passwords, find }
+  return { tabs, tabsPlace, strip, address, paneDrag, side, layout, device, bookmarks, bookmarkDrag, site, recording, swagger, history, passwords, find }
 }
 export type BrowserView = ReturnType<typeof createBrowserView>
 const BROWSER_VIEW: InjectionKey<BrowserView> = Symbol('browserView')

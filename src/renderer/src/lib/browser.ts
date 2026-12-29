@@ -88,7 +88,7 @@ const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is
 function sanePane(raw: unknown): BPane {
   const p = (raw ?? {}) as Record<string, unknown>
   const groups = (Array.isArray(p.groups) ? p.groups : []).flatMap((g: Record<string, unknown> | null): TabGroup[] =>
-    g && typeof g.id === 'string' ? [{ id: g.id, name: typeof g.name === 'string' ? g.name : '', color: isTabGroupColor(g.color) ? g.color : TAB_GROUP_COLORS[0], tabs: strings(g.tabs), ...(typeof g.last === 'string' ? { last: g.last } : {}) }] : [],
+    g && typeof g.id === 'string' ? [{ id: g.id, name: typeof g.name === 'string' ? g.name : '', color: isTabGroupColor(g.color) ? g.color : TAB_GROUP_COLORS[0], tabs: strings(g.tabs), ...(typeof g.last === 'string' ? { last: g.last } : {}), ...(g.folded === true ? { folded: true } : {}) }] : [],
   )
   return { id: typeof p.id === 'string' ? p.id : `p${Date.now()}`, tabs: strings(p.tabs), ...(typeof p.active === 'string' ? { active: p.active } : {}), pinned: strings(p.pinned), groups }
 }

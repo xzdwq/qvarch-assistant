@@ -12,6 +12,7 @@ import type { ClosedPlace, ClosedTab } from './closedTabs'
 import type { Bookmark, BrowserSettings, BrowserTab, CertInfo, PasswordInfo, Visit } from './tabs'
 import type { DownloadState, NavAction, PageKeyCommand, PwAnswer } from './constants'
 import type { FolderAnchor, FolderMenuPick } from './bookmarkMenu'
+import type { PageShot, ShotArea } from './shot/shotPlan'
 
 /** A text field as its right-click menu needs it: what of its editing can be done now. */
 export interface FieldEditState {
@@ -174,6 +175,10 @@ export interface BrowserApi {
   neverRemove(origin: string): void
   certInfo(id: string): CertInfo | undefined
   ruler(id: string, on: boolean): void
+  /** A tab's page as a picture: what is on the screen, or the whole of it (in pieces — the window puts them together). */
+  pageShot(id: string, area: ShotArea): Promise<PageShot>
+  /** A picture (PNG) saved where the person says (told as a download). */
+  saveShot(png: Uint8Array, name: string): Promise<void>
   savePage(id: string): Promise<void>
   viewSource(id: string): void
   /** `url` — one of the page's several descriptions (`docs`). */
@@ -210,4 +215,4 @@ export interface BrowserApi {
   /** An element of the log (its CSS path) shown on the page (`scroll` — brought into view); no path — the mark taken off. */
   inspectShow(id: string, selector?: string, scroll?: boolean): Promise<boolean>
 }
-export const BROWSER_METHODS: Array<keyof BrowserApi> = ['pwRecStart', 'pwRecStop', 'pwRecState', 'list', 'takeSession', 'saveSession', 'create', 'close', 'closedTabs', 'takeClosed', 'find', 'findStop', 'selectionText', 'tabStats', 'freeMemory', 'renewPage', 'go', 'nav', 'zoom', 'focusPage', 'mute', 'trust', 'loginReply', 'bookmarks', 'setBookmarks', 'suggest', 'typed', 'clearHistory', 'visits', 'visitsDelete', 'settings', 'setSettings', 'defaultUa', 'switchesAtStart', 'device', 'folderMenuPrepare', 'folderMenu', 'choose', 'addressMenu', 'recState', 'rec', 'recClear', 'recList', 'recFull', 'reveal', 'resetSite', 'passwords', 'pwAnswer', 'pwReveal', 'pwCopy', 'pwDelete', 'pwFill', 'importSources', 'importBookmarks', 'importPasswords', 'neverList', 'neverRemove', 'certInfo', 'ruler', 'swaggerFind', 'savePage', 'viewSource', 'apiMapHosts', 'apiMapList', 'apiMapAuth', 'apiMapClear', 'checkState', 'checkList', 'checkSet', 'checkClear', 'checkMute', 'checkNote', 'checkShow', 'checkShot', 'inspect', 'inspectView', 'inspectClear', 'inspectRequest', 'inspectPassport', 'inspectReport', 'inspectShow']
+export const BROWSER_METHODS: Array<keyof BrowserApi> = ['pwRecStart', 'pwRecStop', 'pwRecState', 'list', 'takeSession', 'saveSession', 'create', 'close', 'closedTabs', 'takeClosed', 'find', 'findStop', 'selectionText', 'tabStats', 'freeMemory', 'renewPage', 'go', 'nav', 'zoom', 'focusPage', 'mute', 'trust', 'loginReply', 'bookmarks', 'setBookmarks', 'suggest', 'typed', 'clearHistory', 'visits', 'visitsDelete', 'settings', 'setSettings', 'defaultUa', 'switchesAtStart', 'device', 'folderMenuPrepare', 'folderMenu', 'choose', 'addressMenu', 'recState', 'rec', 'recClear', 'recList', 'recFull', 'reveal', 'resetSite', 'passwords', 'pwAnswer', 'pwReveal', 'pwCopy', 'pwDelete', 'pwFill', 'importSources', 'importBookmarks', 'importPasswords', 'neverList', 'neverRemove', 'certInfo', 'ruler', 'swaggerFind', 'pageShot', 'saveShot', 'savePage', 'viewSource', 'apiMapHosts', 'apiMapList', 'apiMapAuth', 'apiMapClear', 'checkState', 'checkList', 'checkSet', 'checkClear', 'checkMute', 'checkNote', 'checkShow', 'checkShot', 'inspect', 'inspectView', 'inspectClear', 'inspectRequest', 'inspectPassport', 'inspectReport', 'inspectShow']

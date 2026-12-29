@@ -1,3 +1,4 @@
+import { writeFile } from 'node:fs/promises'
 import { app, BrowserWindow as Win, dialog, type BrowserWindow, type Session, type WebContents } from 'electron'
 import { basename, extname, join } from 'node:path'
 import type { BrowserEmit } from '../../shared/browser'
@@ -27,6 +28,14 @@ export async function savePageAs(win: BrowserWindow, wc: WebContents, emit: Brow
   } catch {
     emit('download', { name: basename(r.filePath), path: r.filePath, state: 'interrupted' })
   }
+}
+
+/** A page's picture saved where the user says. */
+export async function saveShotAs(win: BrowserWindow, png: Uint8Array, name: string, emit: BrowserEmit): Promise<void> {
+  const r = await dialog.showSaveDialog(win, { title: 'Сохранить снимок страницы', defaultPath: join(app.getPath('downloads'), basename(name)), filters: [{ name: 'Изображение PNG', extensions: ['png'] }] })
+  if (r.canceled || !r.filePath) return
+  await writeFile(r.filePath, Buffer.from(png))
+  emit('download', { name: basename(r.filePath), path: r.filePath, state: 'completed' })
 }
 
 /** Everything a site keeps (cache, cookies, storage, service workers) dropped. */
@@ -86,6 +95,10 @@ export class PageRulers {
     t.ruler = { on: typeof g.on === 'boolean' ? g.on : t.ruler.on, v: clean(g.v), h: clean(g.h) }
     t.t.ruler = t.ruler.on
     this.host.changed()
+  }
+  /** The rulers off the page for the moment of its picture (`off` false — drawn again as they are). */
+  hideFor(t: Tab, off: boolean): void {
+    if (t.ruler.on) toPage(t.view.webContents, 'ruler', { ...t.ruler, on: !off })
   }
   set(id: string, on: boolean): void {
     const t = this.host.tabs.get(id)

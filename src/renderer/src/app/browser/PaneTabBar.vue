@@ -1,21 +1,21 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { stripItems } from '@shared/browser'
 import Icon from '../../components/Icon.vue'
-import { bLayout, type BPane } from '../../lib/browser'
+import type { BPane } from '../../lib/browser'
 import { useBrowserView } from './browserViewContext'
+import TabBarTools from './TabBarTools.vue'
 import TabChip from './TabChip.vue'
 import TabGroupHead from './TabGroupHead.vue'
 
 /**
  * A pane's strip: pinned tabs, groups (folded into one item, open on a click), the other tabs — dragged to reorder,
- * into a group, to the other pane, to split; a new tab, the split's button.
+ * into a group, to the other pane, to split; a new tab, the tabs' own buttons.
  */
 const props = defineProps<{ p: BPane; pi: number }>()
 const view = useBrowserView()
-const { newTab, toggleSplit } = view.tabs
-const { openGroupOf } = view.strip
-const items = computed(() => stripItems(props.p, openGroupOf(props.p)))
+const { newTab } = view.tabs
+const { itemsOf } = view.strip
+const items = computed(() => itemsOf(props.p))
 </script>
 
 <template>
@@ -24,12 +24,12 @@ const items = computed(() => stripItems(props.p, openGroupOf(props.p)))
       <TransitionGroup tag="div" name="tabmv" class="tlist tw:relative tw:flex tw:items-end tw:gap-2 tw:min-w-0">
         <template v-for="it in items" :key="it.kind === 'tab' ? it.id : `g:${it.group.id}`">
           <TabChip v-if="it.kind === 'tab'" :id="it.id" :pi="pi" :active="p.active === it.id" :pinned="it.pinned" :group="it.group" />
-          <TabGroupHead v-else :pi="pi" :group="it.group" :open="it.open" />
+          <TabGroupHead v-else :pi="pi" :group="it.group" :open="it.open" :span="it.span" />
         </template>
       </TransitionGroup>
       <button class="tnew tw:flex-none tw:self-end tw:mb-4 tw:inline-flex tw:p-5 tw:border-0 tw:rounded-r2 tw:[background:none] tw:text-muted tw:hover:bg-wash/7 tw:hover:text-text tw:hover:enabled:border-border-3" title="Новая вкладка (Ctrl+T)" @click="newTab(pi)"><Icon name="plus" :size="13" /></button>
     </div>
-    <button class="tb tw:flex-none tw:inline-flex tw:items-center tw:justify-center tw:w-28 tw:h-28 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:enabled:bg-wash/7 tw:hover:enabled:text-text tw:[&.on]:bg-accent/22 tw:[&.on]:text-accent-fg tw:disabled:opacity-35 tw:hover:enabled:border-border-3" :class="{ on: bLayout.panes.length > 1 }" :title="bLayout.panes.length > 1 ? 'Одна колонка (вкладки соберутся слева)' : 'Разделить: вторая колонка со своими вкладками'" @click="toggleSplit"><Icon name="columns" :size="14" /></button>
+    <TabBarTools />
   </div>
 </template>
 

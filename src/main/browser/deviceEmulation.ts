@@ -1,6 +1,19 @@
 import type { DeviceMode } from '../../shared/browser'
 import type { BrowserHost, Tab } from './tab'
 
+/** A device's screen as the protocol takes it; `height` — the screen made taller (a picture of the whole page). */
+export const deviceMetrics = (dv: DeviceMode, scale: number, height = dv.h) => ({
+  width: dv.w,
+  height,
+  // (Chromium honours its own density for a mobile device only; a computer keeps the screen's)
+  deviceScaleFactor: dv.mobile ? dv.dpr : 0,
+  mobile: dv.mobile,
+  scale,
+  screenWidth: dv.w,
+  screenHeight: dv.h,
+  screenOrientation: dv.w > dv.h ? { type: 'landscapePrimary', angle: 90 } : { type: 'portraitPrimary', angle: 0 },
+})
+
 /**
  * The device mode: a tab as a phone, a tablet or a screen of a size of its own — its size, density, touch and
  * User-Agent told to the page over the DevTools protocol; drawn smaller to fit its pane.
@@ -52,18 +65,7 @@ export class DeviceEmulation {
     if (!dv) return
     try {
       const d = this.host.cdp.use(t, 'device')
-      const scale = t.devScale ?? 1
-      await d.sendCommand('Emulation.setDeviceMetricsOverride', {
-        width: dv.w,
-        height: dv.h,
-        // (Chromium honours its own density for a mobile device only; a computer keeps the screen's)
-        deviceScaleFactor: dv.mobile ? dv.dpr : 0,
-        mobile: dv.mobile,
-        scale,
-        screenWidth: dv.w,
-        screenHeight: dv.h,
-        screenOrientation: dv.w > dv.h ? { type: 'landscapePrimary', angle: 90 } : { type: 'portraitPrimary', angle: 0 },
-      })
+      await d.sendCommand('Emulation.setDeviceMetricsOverride', deviceMetrics(dv, t.devScale ?? 1))
       if (sizeOnly) return
       await d.sendCommand('Emulation.setTouchEmulationEnabled', { enabled: dv.mobile, maxTouchPoints: dv.mobile ? 5 : 1 })
       await d.sendCommand('Emulation.setEmitTouchEventsForMouse', { enabled: dv.mobile, configuration: dv.mobile ? 'mobile' : 'desktop' })

@@ -12,7 +12,8 @@ const whole = new Set<string>()
 export const inspectNotice = ref<{ text: string; error?: boolean }>()
 
 let noticeTimer: ReturnType<typeof setTimeout> | undefined
-function notice(text: string, error = false): void {
+/** A short word in the address line's bar (a copy, a page's picture), gone by itself. */
+export function pageNotice(text: string, error = false): void {
   clearTimeout(noticeTimer)
   inspectNotice.value = { text, error }
   noticeTimer = setTimeout(() => (inspectNotice.value = undefined), error ? 5000 : 2200)
@@ -45,11 +46,11 @@ export function keepInspectViews(tabIds: ReadonlySet<string>): void {
 }
 /** A copy from the page's menu done (or not). */
 export function inspectCopied(p: { what: string; chars?: number; error?: string }): void {
-  if (p.error) notice(`${p.what}: не вышло — ${p.error}`, true)
-  else notice(`Скопировано: ${p.what.replace(/^Скопировать /, '')} · ${p.chars ?? 0} символов`)
+  if (p.error) pageNotice(`${p.what}: не вышло — ${p.error}`, true)
+  else pageNotice(`Скопировано: ${p.what.replace(/^Скопировать /, '')} · ${p.chars ?? 0} символов`)
 }
 /** A copy made in the window itself (the report). */
-export const copiedHere = (what: string) => notice(`Скопировано: ${what}`)
+export const copiedHere = (what: string) => pageNotice(`Скопировано: ${what}`)
 
 /** A tab's whole view read once (the panel opened on it). */
 export async function loadInspect(tabId: string): Promise<void> {

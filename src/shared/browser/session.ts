@@ -12,7 +12,7 @@ export interface SessionPane {
   urls: string[]
   active: number
   pinned?: number[]
-  groups?: Array<{ name: string; color: TabGroupColor; tabs: number[] }>
+  groups?: Array<{ name: string; color: TabGroupColor; tabs: number[]; folded?: boolean }>
 }
 
 /** At most this many panes (the section shows one or two). */
@@ -46,7 +46,7 @@ function stripOf(p: Record<string, unknown>, count: number): Pick<SessionPane, '
     const tabs = placesIn(r.tabs, count).filter((i) => !taken.has(i))
     if (!tabs.length) continue
     tabs.forEach((i) => taken.add(i))
-    groups.push({ name: typeof r.name === 'string' ? r.name.slice(0, MAX_GROUP_NAME) : '', color: isTabGroupColor(r.color) ? r.color : TAB_GROUP_COLORS[0], tabs })
+    groups.push({ name: typeof r.name === 'string' ? r.name.slice(0, MAX_GROUP_NAME) : '', color: isTabGroupColor(r.color) ? r.color : TAB_GROUP_COLORS[0], tabs, ...(r.folded === true ? { folded: true } : {}) })
   }
   return { ...(pinned.length ? { pinned } : {}), ...(groups.length ? { groups } : {}) }
 }
