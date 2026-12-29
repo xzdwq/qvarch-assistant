@@ -15,7 +15,12 @@ try {
   // not allowed — fine
 }
 
-type In = { type: 'init'; dataDir: string } | { type: 'open'; id: string; resume?: boolean } | { type: 'cmd'; msg: { command: string } & Record<string, unknown> }
+// every git started from here: `git status` must not take the index lock (it broke a checkout or a commit going on at
+// the same moment), and with no terminal there is nobody to answer a password prompt
+process.env.GIT_OPTIONAL_LOCKS = '0'
+process.env.GIT_TERMINAL_PROMPT = '0'
+
+type In ={ type: 'init'; dataDir: string } | { type: 'open'; id: string; resume?: boolean } | { type: 'cmd'; msg: { command: string } & Record<string, unknown> }
 
 const port = process.parentPort
 setReleaseSink((msg: ReleaseMessage) => port.postMessage({ type: 'msg', msg }))

@@ -21,6 +21,7 @@ export function registerReleaseIpc(app: AppContext): void {
       if (releaseWorker !== w) return
       releaseWorker = undefined
       // fell (git, memory): the section is told — it must not wait for the timeline for ever
+      emit(contentsOf(app.windows.main), 'onRelease', { command: 'workerGone' })
       if (code !== 0) emit(contentsOf(app.windows.main), 'onRelease', { command: 'error', message: `Процесс сборки релиза завершился с ошибкой (код ${code}) — откройте проект снова` })
     })
     w.postMessage({ type: 'init', dataDir: app.store.root })

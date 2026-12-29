@@ -1,6 +1,6 @@
 import type { TaskNow } from '../extensions/appHost'
 import { fieldIds, lastStatusChange, pickField, type JiraField } from './issueNow'
-import { JIRA_KEY, type JiraComment, type JiraFacets, type JiraIssue, type JiraListItem, type JiraListQuery, type JiraState, type JiraVersion } from '../../shared/jira'
+import { JIRA_KEY, type JiraComment, type JiraFacets, type JiraIssue, type JiraListItem, type JiraListQuery, type JiraState, type JiraVersion, type VersionTask } from '../../shared/jira'
 import { JiraApi } from './jiraApi'
 import { JiraAuth } from './jiraAuth'
 import { JIRA_ISSUE_FIELDS, jiraIssueFrom, parentFieldsOf, validProjectKeys } from './jiraIssueMapping'
@@ -103,10 +103,10 @@ export class Jira {
   async findVersions(q: string, offset: number, limit: number): Promise<{ items: JiraVersion[]; total: number; unreleased: number }> {
     return findVersions(await this.versions(), q, offset, limit)
   }
-  /** The keys of every task in a release (any status). */
-  async versionIssues(id: string): Promise<string[]> {
+  /** Every task in a release (any status). */
+  async versionIssues(id: string): Promise<VersionTask[]> {
     if (!/^\d+$/.test(id)) return []
-    return this.api.search(`fixVersion = ${id}`, ['summary'], 5000, (key) => key)
+    return this.api.search(`fixVersion = ${id}`, ['summary'], 5000, (key, fields) => ({ key, summary: String(fields.summary ?? '') }))
   }
 
   // ---------- tasks ----------

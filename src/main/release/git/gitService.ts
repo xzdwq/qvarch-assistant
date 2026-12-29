@@ -1,3 +1,5 @@
+import { stat } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { ConflictSourceAnalyzer } from './conflictAnalyzer';
 import { ConflictSourceAnalysis } from './conflictText';
 import { GitHistory } from './gitHistory';
@@ -30,28 +32,71 @@ export class GitConflictError extends Error {
 export class GitService extends GitHistory {
   private readonly conflicts = new ConflictSourceAnalyzer(this);
 
-  async checkoutBranch(name: string): Promise<void> {
-    await this.git.checkout(name);
+  /** Opens a branch; one that is only on the server gets a local branch that follows it. */
+  async checkoutBranch(name: string, remoteName: string): Promise<void> {
+    const remoteRef = `${remoteName}/${name}`;
+    if (!(await this.branchExists(name)) && (await this.refExists(remoteRef))) await this.git.raw(['checkout', '-b', name, '--track', remoteRef]);
+    else await this.git.raw(['checkout', name, '--']);
+  }
+
+  async hasRemote(remoteName: string): Promise<boolean> {
+    return (await this.git.raw(['remote'])).split(/\r?\n/).includes(remoteName);
   }
 
   /**
-   * `git pull` of the current branch. Without an upstream a bare pull refuses; when `<remote>/<branch>` exists
-   * the upstream is set to it first (what git itself suggests) — checked via @{u}, not by the error text
-   * (that depends on git's locale). No such remote branch — the plain pull gives git's own error.
+   * Downloads every branch of the remote. Neither the folder nor the current branch changes. `quiet` — asked by the
+   * app itself: no sign-in window. Branches deleted on the server stay (no --prune): a release may still need them.
    */
-  async pull(remoteName: string): Promise<void> {
-    const hasUpstream = await this.git
-      .raw(['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}'])
-      .then(() => true)
-      .catch(() => false);
-    if (!hasUpstream) {
-      const branch = await this.currentBranch();
-      const remoteRef = `${remoteName}/${branch}`;
-      if (branch && (await this.refExists(remoteRef))) {
-        await this.git.raw(['branch', `--set-upstream-to=${remoteRef}`, branch]);
-      }
+  async fetchRemote(remoteName: string, quiet: boolean): Promise<void> {
+    await this.runLoud([...(quiet ? ['-c', 'credential.interactive=false'] : []), 'fetch', '--progress', '--no-auto-gc', remoteName]);
+  }
+
+  /** When the last fetch brought something in (ms); null — never. A failed one leaves the file empty. */
+  async lastFetchAt(): Promise<number | null> {
+    try {
+      const file = resolve(this.repoPath, (await this.git.raw(['rev-parse', '--git-path', 'FETCH_HEAD'])).trim());
+      const { size, mtimeMs } = await stat(file);
+      return size > 0 ? mtimeMs : null;
+    } catch {
+      return null;
     }
-    await this.git.pull();
+  }
+
+  /** How far two refs went apart. */
+  async aheadBehind(ref: string, other: string): Promise<{ ahead: number; behind: number }> {
+    const [ahead, behind] = (await this.git.raw(['rev-list', '--left-right', '--count', `${ref}...${other}`])).trim().split(/\s+/).map(Number);
+    return { ahead, behind };
+  }
+
+  /**
+   * The second half of a pull: moves the open branch up to its upstream, forward only — no merge commit, no rebase.
+   * `branch` — the one the pull was asked for; branches that went apart are explained and left alone.
+   */
+  async fastForwardCurrent(branch: string, remoteName: string): Promise<void> {
+    const state = await this.assertCanChange();
+    if (state.current !== branch) throw new Error(`Пока шла загрузка, открыли другую ветку (${state.current || 'без имени'}). Ничего не изменено.`);
+    let upstream = state.upstream;
+    if (!upstream) {
+      upstream = `${remoteName}/${branch}`;
+      if (!(await this.refExists(upstream))) throw new Error(`Ветки ${branch} нет на сервере: получать нечего.`);
+      await this.git.raw(['branch', `--set-upstream-to=${upstream}`, branch]);
+    } else if (!(await this.refExists(upstream))) {
+      throw new Error(`Ветки ${upstream} больше нет на сервере: получать нечего.`);
+    }
+    const { ahead, behind } = await this.aheadBehind('HEAD', upstream);
+    if (!behind) return;
+    if (ahead) {
+      throw new Error(
+        `Ветка ${branch} разошлась с сервером: своих коммитов ${ahead}, на сервере новых ${behind}. ` +
+          'Ничего не изменено. Объедините их сами (merge или rebase) в терминале или редакторе.'
+      );
+    }
+    await this.git.raw(['merge', '--ff-only', upstream]);
+  }
+
+  /** Moves a local branch that is not open anywhere up to its server twin; git refuses anything but forward. */
+  async fastForwardClosed(branch: string, remoteName: string): Promise<void> {
+    await this.runLoud(['fetch', '--no-write-fetch-head', '--no-tags', '--no-prune', '.', `refs/remotes/${remoteName}/${branch}:refs/heads/${branch}`]);
   }
 
   /**
@@ -145,19 +190,6 @@ export class GitService extends GitHistory {
   /** Does the index or a tracked file differ from HEAD? */
   private async hasTrackedChanges(): Promise<boolean> {
     return (await this.git.raw(['status', '--porcelain', '--untracked-files=no'])).trim() !== '';
-  }
-
-  /**
-   * The sha of a cherry-pick started but not finished (CHERRY_PICK_HEAD), or null. More reliable than
-   * conflicting files: after `git add` there are none, yet the pick still waits for --continue.
-   */
-  async cherryPickHeadSha(): Promise<string | null> {
-    try {
-      const out = await this.git.raw(['rev-parse', '--verify', 'CHERRY_PICK_HEAD']);
-      return out.trim() || null;
-    } catch {
-      return null;
-    }
   }
 
   async isCherryPickInProgress(): Promise<boolean> {

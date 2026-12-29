@@ -1,4 +1,5 @@
-import type { TaskBranch } from '../../shared/releaseView'
+import type { BranchChoice, GitOp, ServerState, WorkingState } from '../../shared/releaseGit'
+import type { TaskMatch } from '../../shared/releaseTasks'
 import { BranchCommitInfo, BranchDiffStat, BranchRef, ConflictSource, MainStatus, ReleasePlan, ReleaseProgressEvent, StaleBranchHint } from './core/types'
 
 /**
@@ -11,11 +12,13 @@ export interface BranchListInfo {
   truncated: boolean
   limit: number
   refreshedGitState: boolean
+  /** More may come: the commit messages are still being searched. */
+  partial: boolean
 }
 
 export interface ReleasePanelHost {
   onRefreshBranches(): Promise<void>
-  /** The current branch (and its dirty marks) read anew — the section was shown again. */
+  /** The working folder's state read anew — the section or the window was shown again. */
   onRefreshCurrentBranch(): Promise<void>
   onFilterBranches(query: string): Promise<void>
   onSetBranchListLimit(limit: number, hideAlreadyInMain: boolean): Promise<void>
@@ -28,7 +31,8 @@ export interface ReleasePanelHost {
   onBuildPlan(selectedRefs: string[]): Promise<void>
   onClearPlan(): Promise<void>
   onToggleItem(sha: string, included: boolean): Promise<void>
-  onStartBuilding(releaseDate: string): Promise<void>
+  /** `thenBuild` — goes on to the build right after the branch is there. */
+  onStartBuilding(releaseDate: string, thenBuild: boolean): Promise<void>
   onCheckReleaseDate(releaseDate: string): Promise<void>
   onStartAuto(): Promise<void>
   onAbortBuild(): Promise<void>
@@ -80,8 +84,8 @@ export class ReleasePanel {
 
   /** A command from the section (the webview's postMessage). */
   async dispatch(message: { command: string } & Record<string, any>): Promise<void> {
+    const h = this.host
     try {
-      const h = this.host
       switch (message.command) {
         case 'refreshBranches':
           return await h.onRefreshBranches()
@@ -110,7 +114,7 @@ export class ReleasePanel {
         case 'toggleItem':
           return await h.onToggleItem(message.sha, message.included)
         case 'startBuilding':
-          return await h.onStartBuilding(message.releaseDate)
+          return await h.onStartBuilding(message.releaseDate, !!message.thenBuild)
         case 'checkReleaseDate':
           return await h.onCheckReleaseDate(message.releaseDate)
         case 'startAuto':
@@ -123,7 +127,8 @@ export class ReleasePanel {
           return await h.onSetStaleBranchesLookback(message.value)
       }
     } catch (err: any) {
-      this.postError(err?.message ?? String(err))
+      // the project was switched while it ran: its failure is not the new project's
+      if (this.host === h) this.postError(err?.message ?? String(err))
     }
   }
 
@@ -132,8 +137,23 @@ export class ReleasePanel {
     sink(JSON.parse(JSON.stringify(msg)) as ReleaseMessage)
   }
 
-  postCurrentBranch(current: string, mainBranch: string, devBranch: string, staleBranchesLookbackReleases: number, dirtyState: { hasStaged: boolean; hasUnstaged: boolean }): void {
-    this.post({ command: 'currentBranch', current, mainBranch, devBranch, staleBranchesLookbackReleases, hasStaged: dirtyState.hasStaged, hasUnstaged: dirtyState.hasUnstaged })
+  postCurrentBranch(working: WorkingState, mainBranch: string, devBranch: string, staleBranchesLookbackReleases: number): void {
+    this.post({ command: 'currentBranch', working, mainBranch, devBranch, staleBranchesLookbackReleases })
+  }
+  /** The operation that changes the repository now; null — it is free. */
+  postGitOp(op: GitOp | null): void {
+    this.post({ command: 'gitOp', op })
+  }
+  postServerState(state: ServerState): void {
+    this.post({ command: 'serverState', state })
+  }
+  /** Every branch one can switch to (whatever the list shows). */
+  postBranchChoices(choices: BranchChoice[]): void {
+    this.post({ command: 'branchChoices', choices })
+  }
+  /** main or a picked branch moved since the chronology was built. */
+  postPlanOutdated(outdated: boolean): void {
+    this.post({ command: 'planOutdated', outdated })
   }
   postReleaseBranchInfo(
     releaseBranch: string,
@@ -150,6 +170,14 @@ export class ReleasePanel {
   }
   postBranches(branches: BranchRef[], selectedRefs: string[], info: BranchListInfo): void {
     this.post({ command: 'branches', branches, selectedRefs, info })
+  }
+  /** The branches were read anew: refs that are shown under another one now (see joinTwins) — a selection follows. */
+  postRenamedRefs(renamed: Record<string, string>): void {
+    this.post({ command: 'renamedRefs', renamed })
+  }
+  /** The shown branches that are fully in main by the quick check (it comes after the list). */
+  postQuickInMain(refs: string[]): void {
+    this.post({ command: 'quickInMain', refs })
   }
   postBranchCommits(ref: string, commits: BranchCommitInfo[], truncated: boolean, forkedFrom: string | null = null): void {
     this.post({ command: 'branchCommits', ref, commits, truncated, forkedFrom })
@@ -171,8 +199,8 @@ export class ReleasePanel {
     this.post({ command: 'branchChanges', running })
   }
   /** The branches of a Jira release's tasks (answers selectTaskBranches with its requestId). */
-  postTaskBranches(requestId: number, branches: TaskBranch[], keys: number, found: number): void {
-    this.post({ command: 'taskBranches', requestId, branches, keys, found })
+  postTaskBranches(requestId: number, matches: TaskMatch[]): void {
+    this.post({ command: 'taskBranches', requestId, matches })
   }
   postPlan(plan: ReleasePlan | null): void {
     this.post({ command: 'planBuilt', plan })

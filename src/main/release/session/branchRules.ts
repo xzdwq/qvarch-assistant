@@ -24,14 +24,32 @@ export function branchMatchesNeedles(branch: BranchRef, needles: string[]): bool
   return needles.some((needle) => haystack.includes(needle));
 }
 
+/** A local branch and its server twin (`<remote>/<name>`) that stand on different commits. */
+export function differingTwins(branches: BranchRef[], remoteName: string): Array<{ local: BranchRef; remote: BranchRef }> {
+  const remotes = new Map(branches.filter((b) => b.isRemote).map((b) => [b.ref, b]));
+  return branches.flatMap((local) => {
+    const remote = local.isRemote ? undefined : remotes.get(`${remoteName}/${local.name}`);
+    return remote && remote.lastCommitSha !== local.lastCommitSha ? [{ local, remote }] : [];
+  });
+}
+
 /**
- * Drops a remote-tracking branch whose local twin has the same name AND the same last commit. The sha check
- * is a must: a stale local branch of the same name once hid the real remote one with all the work; when the
- * two differ both stay — the difference itself is a useful signal.
+ * One row for a local branch and its server twin when nothing is lost by it: on the same commit — the local one,
+ * a local one simply behind — the server's. A local branch with commits of its own stays beside the server's
+ * (which of them goes into the release is the person's choice), marked with how far they went apart.
+ * `apart` — by the branch name, only for the differing twins; not known — both stay. `renamed` — a dropped ref → the
+ * one left instead, so that a selection follows it.
  */
-export function dropDuplicateRemoteBranches(branches: BranchRef[]): BranchRef[] {
-  const localShaByName = new Map(branches.filter((b) => !b.isRemote).map((b) => [b.name, b.lastCommitSha]));
-  return branches.filter((b) => !b.isRemote || localShaByName.get(b.name) !== b.lastCommitSha);
+export function joinTwins(branches: BranchRef[], remoteName: string, apart: Map<string, { ahead: number; behind: number }>): { branches: BranchRef[]; renamed: Record<string, string> } {
+  const renamed: Record<string, string> = {};
+  const localByName = new Map(branches.filter((b) => !b.isRemote).map((b) => [b.name, b]));
+  for (const { local, remote } of differingTwins(branches, remoteName)) if (apart.get(local.name)?.ahead === 0) renamed[local.ref] = remote.ref;
+  for (const b of branches) {
+    const local = b.isRemote ? localByName.get(b.name) : undefined;
+    if (local && local.lastCommitSha === b.lastCommitSha && !renamed[local.ref]) renamed[b.ref] = local.ref;
+  }
+  const left = branches.filter((b) => !renamed[b.ref]);
+  return { branches: left.map((b) => (!b.isRemote && apart.get(b.name) ? { ...b, apart: apart.get(b.name) } : b)), renamed };
 }
 
 /** Of two ISO dates the later one (`b` may be missing). */

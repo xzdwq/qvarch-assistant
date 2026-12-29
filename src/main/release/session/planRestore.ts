@@ -58,6 +58,7 @@ export class PlanRestore {
     try {
       const refs = await s.refs.current();
       mainRef = refs.mainRef;
+      await s.markPlanSources();
       s.plan.mergeEventsByBranch = this.builder.applyMergeEvents(s.plan.items, refs.mergeEvents);
       await this.checks.syncAppliedFromReleaseBranch();
       await this.checks.syncAlreadyInMain(mainRef);
@@ -105,6 +106,7 @@ export class PlanRestore {
 
       const orphans = uncoveredCommits(ownCommits, coveredKeys);
       if (orphans.length > 0) {
+        await s.markPlanSources();
         const alreadyMerged = await s.git.isAncestor(s.releaseBranch, mainRef);
         const orphanItems = orphans.map((c) => orphanPlanItem(c, s.releaseBranch, alreadyMerged, (...args) => s.links.of(...args)));
         s.plan.items = [...s.plan.items, ...orphanItems].sort(byAuthorDate);

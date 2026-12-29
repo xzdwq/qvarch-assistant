@@ -1,76 +1,22 @@
-import { reactive, ref } from 'vue'
-import { mainStatusOf, type BranchCommitInfo, type BranchDiffStat, type BranchRef, type ConflictSource, type MainStatus, type ProjectProfile, type ReleasePlan, type ReleaseProgressEvent, type StaleBranchHint } from '@shared/release'
-import type { JiraVersion } from '@shared/jira'
-import { taskTickInfo, type TaskBranch } from '@shared/releaseView'
-import { makeColors } from './releaseRail'
-import { onNewDay, todayKey } from './today'
+import { mainStatusOf, type BranchCommitInfo, type BranchDiffStat, type BranchRef, type ConflictSource, type MainStatus, type ReleaseProgressEvent, type StaleBranchHint } from '@shared/release'
+import { emptyServerState, emptyWorkingState } from '@shared/releaseGit'
+import { branchesToTick, taskTickInfo, type TaskMatch } from '@shared/releaseTasks'
+import { colors, idleBusy, planTick, rs } from './releaseState'
+import { onNewDay } from './today'
 
 /**
- * The "Релиз" section's state — kept here, outside the component, so that leaving the section and coming
- * back keeps the branch list, the selection and the chronology (the extension's panel was "retained" too).
- * Messages come from main (the session) exactly as they came to the extension's webview.
+ * The "Релиз" section's commands to the session in main and its messages back, over the state of releaseState.ts.
  */
-export const colors = makeColors()
+export { colors, planTick, rs }
 
 type Msg = { command: string } & Record<string, any>
-export const rs = reactive({
-  projects: [] as ProjectProfile[],
-  projectId: '' as string,
-  projectName: '',
-  opened: '' as string,
-  mainBranch: 'main',
-  devBranch: 'dev',
-  lookback: 4,
-  patternCount: null as number | null,
-  branches: [] as BranchRef[],
-  selected: new Set<string>(),
-  selectionInit: false,
-  expanded: new Set<string>(),
-  commits: new Map<string, 'loading' | { commits: BranchCommitInfo[]; truncated: boolean; forkedFrom: string | null }>(),
-  nameByRef: new Map<string, string>(),
-  statusOverride: new Map<string, MainStatus>(),
-  diffStats: new Map<string, BranchDiffStat>(),
-  /** What the branch list shows («N из M»); null — the branches are still loading. */
-  listInfo: null as string | null,
-  limit: 100,
-  limitInit: false,
-  filter: '',
-  hideInMain: false,
-  showService: false,
-  /** The Jira release whose tasks' branches were ticked (kept while the section is switched). */
-  jiraRelease: undefined as JiraVersion | undefined,
-  jiraReleaseInfo: '',
-  /** The session is looking for the release's task branches. */
-  jiraBusy: false,
-  current: '',
-  dirty: { hasStaged: false, hasUnstaged: false },
-  dateCheck: { branchName: null as string | null, exists: false },
-  releaseDate: todayKey.value,
-  plan: null as ReleasePlan | null,
-  staleHints: null as StaleBranchHint[] | null,
-  staleLoading: false,
-  releaseInfo: null as null | { releaseBranch: string; commits: Array<{ sha: string; subject: string; authorDate: string; authorName: string; taskUrl: string | null; commitUrl: string | null }>; note: string | null },
-  expandedConflicts: new Set<string>(),
-  copied: new Set<string>(),
-  contextCollapsed: true,
-  published: false,
-  error: '',
-  /** The last error was a cherry-pick conflict — "Открыть в VS Code" is offered. */
-  conflict: false,
-  busy: idleBusy(),
-})
-/** Nothing running: the section's buttons are free. `changes` — the branches' changes are being counted. */
-function idleBusy() {
-  return { refresh: false, pull: false, plan: false, create: false, start: false, publish: false, changes: false }
-}
+
 onNewDay((prev, next) => {
   if (rs.releaseDate === prev) {
     rs.releaseDate = next
     requestDateCheck()
   }
 })
-/** Bumped on every change of the chronology — the rail is redrawn. */
-export const planTick = ref(0)
 
 const KEY = 'qa.release.project'
 try {
@@ -83,11 +29,11 @@ export function send(msg: Msg): void {
   void window.qa.releaseCmd(msg)
 }
 /**
- * The open project's current branch read anew (the section shown again; the first opening reads it by itself). Not
- * while a pull / a branch being made goes: its answer clears their marks — they tell the branch themselves at the end.
+ * The open project's folder read anew (the section or the window shown again: it may have been changed in a terminal;
+ * the first opening reads it by itself). A running operation tells it at its end.
  */
 export function refreshCurrentBranch(): void {
-  if (rs.opened && !rs.busy.pull && !rs.busy.create) send({ command: 'refreshCurrentBranch' })
+  if (rs.opened && !rs.op) send({ command: 'refreshCurrentBranch' })
 }
 export function showError(m: string, conflict = false): void {
   rs.error = m
@@ -110,6 +56,8 @@ export async function openProject(id: string, force = false, resume = false): Pr
     // not remembered — fine
   }
   rs.listInfo = null
+  // the new session starts without filters — even of the same project
+  resetFilters()
   try {
     await window.qa.releaseOpen(id, resume)
   } catch (e) {
@@ -126,10 +74,20 @@ export function requestPlan(): void {
 
 /** The id of the last Jira tick request — a later pick or a reset makes an older answer stale. */
 let taskBranchesRequest = 0
-/** Asks the session for the branches of a Jira release's tasks (among all branches, whatever the list limit). */
-export function requestTaskBranches(keys: string[]): void {
+/**
+ * What to do with the branches found: `build` — tick them and build the chronology (the release was just picked),
+ * `add` — tick only those not offered before (the server brought new ones), `show` — only show (another project).
+ */
+type TaskTicking = 'build' | 'add' | 'show'
+let taskTicking: TaskTicking = 'show'
+/** The names ticked by the release already: one the person took out is not ticked again. */
+let offeredNames = new Set<string>()
+/** Asks the session for the branches of the Jira release's tasks (among all branches, whatever the list limit). */
+export function requestTaskBranches(ticking: TaskTicking): void {
+  taskTicking = ticking
+  if (ticking === 'build') offeredNames = new Set()
   rs.jiraBusy = true
-  send({ command: 'selectTaskBranches', keys, requestId: ++taskBranchesRequest })
+  send({ command: 'selectTaskBranches', keys: rs.jiraTasks.map((t) => t.key), requestId: ++taskBranchesRequest })
 }
 /** Forgets the pending tick request (the release was reset or another one is being loaded). */
 export function dropTaskBranchesRequest(): void {
@@ -137,18 +95,34 @@ export function dropTaskBranchesRequest(): void {
   rs.jiraBusy = false
 }
 
-/** The task branches came: ticked (names kept for the chips), and the chronology is built right away. */
-function onTaskBranches(requestId: number, branches: TaskBranch[], keys: number, found: number): void {
+/** The task branches came: shown by task (names kept for the chips), the new ones ticked as asked. */
+function onTaskBranches(requestId: number, matches: TaskMatch[]): void {
   if (requestId !== taskBranchesRequest) return
   rs.jiraBusy = false
-  const selected = new Set(rs.selected)
-  for (const b of branches) {
-    selected.add(b.ref)
-    rs.nameByRef.set(b.ref, b.name)
+  rs.jiraMatches = matches
+  rs.jiraReleaseInfo = taskTickInfo(matches)
+  for (const b of matches.flatMap((m) => m.branches)) rs.nameByRef.set(b.ref, b.name)
+  if (taskTicking === 'show') return
+  const fresh = branchesToTick(matches).filter((b) => !offeredNames.has(b.name))
+  for (const b of fresh) offeredNames.add(b.name)
+  if (!fresh.length) return
+  rs.selected = new Set([...rs.selected, ...fresh.map((b) => b.ref)])
+  if (taskTicking === 'build') requestPlan()
+}
+
+/** Refs that are shown under another one now (a branch joined with its server twin): what was picked follows. */
+function followRenamed(renamed: Record<string, string>): void {
+  for (const [from, to] of Object.entries(renamed)) {
+    const name = rs.nameByRef.get(from)
+    if (name) rs.nameByRef.set(to, name)
   }
-  rs.selected = selected
-  rs.jiraReleaseInfo = taskTickInfo(keys, found)
-  if (branches.length) requestPlan()
+  if ([...rs.selected].some((r) => renamed[r])) rs.selected = new Set([...rs.selected].map((r) => renamed[r] ?? r))
+}
+
+function resetFilters(): void {
+  rs.filter = ''
+  rs.hideInMain = false
+  rs.showService = false
 }
 
 export function requestDateCheck(): void {
@@ -169,9 +143,6 @@ function resetForNewContext(): void {
   rs.staleHints = null
   rs.staleLoading = false
   rs.copied = new Set()
-  rs.filter = ''
-  rs.hideInMain = false
-  rs.showService = false
   rs.expanded = new Set()
   rs.expandedConflicts = new Set()
   rs.commits = new Map()
@@ -179,9 +150,21 @@ function resetForNewContext(): void {
   rs.statusOverride = new Map()
   rs.diffStats = new Map()
   rs.published = false
-  rs.busy.changes = false
-  // the other project's session will not answer a tick asked of this one
+  rs.busy = idleBusy()
+  rs.searching = false
+  rs.quickInMain = new Set()
+  rs.working = emptyWorkingState()
+  rs.server = emptyServerState()
+  rs.op = null
+  rs.choices = []
+  rs.planOutdated = false
+  // the other project's session will not answer a tick asked of this one; the release stays, its branches are looked
+  // for here — but ticked only when asked: this project may have a build of its own open
   dropTaskBranchesRequest()
+  taskTicking = 'show'
+  offeredNames = new Set()
+  rs.jiraMatches = []
+  rs.jiraReleaseInfo = ''
   colors.reset()
   planTick.value++
 }
@@ -199,20 +182,41 @@ function onMsg(msg: Msg): void {
       resetForNewContext()
       break
     case 'currentBranch':
-      rs.busy.create = false
-      rs.busy.pull = false
-      rs.current = msg.current
-      rs.dirty = { hasStaged: !!msg.hasStaged, hasUnstaged: !!msg.hasUnstaged }
+      rs.working = msg.working
       rs.mainBranch = msg.mainBranch
       rs.devBranch = msg.devBranch
       rs.lookback = msg.staleBranchesLookbackReleases
       break
+    case 'gitOp':
+      rs.op = msg.op
+      break
+    case 'serverState':
+      rs.server = msg.state
+      break
+    case 'branchChoices':
+      rs.choices = msg.choices
+      break
+    case 'planOutdated':
+      rs.planOutdated = !!msg.outdated
+      break
+    case 'renamedRefs':
+      followRenamed(msg.renamed)
+      break
+    case 'quickInMain':
+      rs.quickInMain = new Set(msg.refs)
+      break
+    case 'workerGone':
+      rs.op = null
+      rs.server.fetching = false
+      break
     case 'branches': {
       rs.busy.refresh = false
+      rs.searching = !!msg.info.partial
       requestDateCheck()
       if (msg.info.refreshedGitState) {
         rs.statusOverride = new Map()
         rs.diffStats = new Map()
+        if (rs.jiraTasks.length) requestTaskBranches(taskTicking === 'show' ? 'show' : 'add')
       }
       rs.branches = msg.branches
       for (const b of msg.branches as BranchRef[]) rs.nameByRef.set(b.ref, b.name)
@@ -246,7 +250,7 @@ function onMsg(msg: Msg): void {
       rs.busy.changes = !!msg.running
       break
     case 'taskBranches':
-      onTaskBranches(msg.requestId, msg.branches, msg.keys, msg.found)
+      onTaskBranches(msg.requestId, msg.matches)
       break
     case 'branchDiffStats':
       for (const [ref, s] of Object.entries(msg.diffStatByRef as Record<string, BranchDiffStat>)) rs.diffStats.set(ref, s)
@@ -273,6 +277,7 @@ function onMsg(msg: Msg): void {
       rs.releaseInfo = null
       rs.copied = new Set()
       rs.published = false
+      rs.planOutdated = false
       planTick.value++
       break
     case 'conflictAnalysisUpdate':
@@ -313,11 +318,9 @@ function onMsg(msg: Msg): void {
           break
         }
         case 'conflict':
-          rs.busy.start = false
           showError(`Конфликт на коммите ${ev.item.sha.slice(0, 8)} «${ev.item.subject}». Разрешите его в репозитории и нажмите «Продолжить сборку».`, true)
           break
         case 'done':
-          rs.busy.start = false
           showError('')
           break
         default: {
@@ -329,11 +332,11 @@ function onMsg(msg: Msg): void {
       break
     }
     case 'published':
-      rs.busy.publish = false
       rs.published = true
       break
     case 'error':
       rs.busy = idleBusy()
+      rs.searching = false
       rs.jiraBusy = false
       showError(msg.message)
       break

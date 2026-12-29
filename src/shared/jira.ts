@@ -64,6 +64,11 @@ export interface JiraListItem extends JiraIssue {
   context?: boolean
 }
 
+/** A task of a release: enough to look for its branch and to show it. */
+export interface VersionTask {
+  key: string
+  summary: string
+}
 /** A release (a fix version) of a Jira project. */
 export interface JiraVersion {
   id: string

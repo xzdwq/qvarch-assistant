@@ -1,4 +1,4 @@
-import type { JiraFacets, JiraIssue, JiraListItem, JiraListQuery, JiraState, JiraVersion } from '../jira'
+import type { JiraFacets, JiraIssue, JiraListItem, JiraListQuery, JiraState, JiraVersion, VersionTask } from '../jira'
 import type { HttpHistoryItem } from '../httpAnswer'
 import type { ChainEnd, ChainPlan, ChainStep } from '../httpChainPlan'
 import type { FeedNews } from '../httpFeed'
@@ -48,8 +48,8 @@ export interface QaIntegrationsApi {
   jiraFind(q: string, offset: number, limit: number, mode?: 'list' | 'pick', query?: JiraListQuery): Promise<{ items: JiraListItem[]; total: number; found: number; facets: JiraFacets }>
   /** A page of the Jira releases of the projects (unreleased first). */
   jiraVersions(q: string, offset: number, limit: number): Promise<{ items: JiraVersion[]; total: number; unreleased: number }>
-  /** The task keys of a Jira release. */
-  jiraVersionIssues(id: string): Promise<string[]>
+  /** The tasks of a Jira release. */
+  jiraVersionIssues(id: string): Promise<VersionTask[]>
   /** One Jira task in full (with its description). */
   jiraIssue(key: string): Promise<JiraIssue | undefined>
   // ---------- terminal ----------

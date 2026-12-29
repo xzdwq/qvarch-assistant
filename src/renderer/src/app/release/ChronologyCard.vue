@@ -1,25 +1,21 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import Icon from '../../components/Icon.vue'
-import { compactCount, planMatchesSelection } from '@shared/releaseView'
+import { compactCount } from '@shared/releaseView'
 import { rs, send, showError } from '../../lib/releaseStore'
 import ChronoContextRow from './ChronoContextRow.vue'
 import ChronoItemRow from './ChronoItemRow.vue'
 import ReleaseCardHead from './ReleaseCardHead.vue'
 import StaleBranches from './StaleBranches.vue'
-import { chronologySummary as summary, plan, planItems as items } from './planView'
+import { chronologySummary as summary, plan, planInSync as inSync, planItems as items } from './planView'
 import { buildPlan } from './releaseActions'
 import { useChronologyRail } from './useChronologyRail'
 
 /** 2. The chronology: the picked branches' commits by date on the branch rail, with dev's context, forgotten branches, totals. */
 const collapsed = ref(false)
-/** null — no plan; otherwise whether it was built from the current selection. */
-const inSync = computed(() => {
-  if (!plan.value) return null
-  return planMatchesSelection(
-    items.value.map((i) => i.branch),
-    [...rs.selected].map((r) => rs.nameByRef.get(r) ?? r),
-  )
+const syncTitle = computed(() => {
+  if (!inSync.value) return 'Выбор веток изменился — нажмите, чтобы перестроить'
+  return rs.planOutdated ? 'На сервере появились новые коммиты — нажмите, чтобы перестроить' : 'Хронология соответствует текущему выбору веток'
 })
 const contextCount = computed(() => plan.value?.contextCommits?.length ?? 0)
 function clearPlan(): void {
@@ -33,7 +29,7 @@ const { rows, railW, railSvg, railH, onRailOver } = useChronologyRail(rowsEl, ()
 <template>
   <section class="card tw:mb-14 tw:py-12 tw:px-14 tw:rounded-(--rad) tw:border tw:border-border tw:bg-panel">
     <ReleaseCardHead :num="2" title="Хронология коммитов" desc="Проверьте порядок коммитов перед сборкой релиза." :collapsed="collapsed" @toggle="collapsed = !collapsed">
-      <button v-if="inSync !== null || rs.busy.plan" class="ib sync tw:inline-flex tw:items-center tw:justify-center tw:w-26 tw:h-26 tw:p-0 tw:border-0 tw:rounded-[50%] tw:bg-transparent tw:text-muted tw:cursor-pointer tw:hover:enabled:bg-wash/8 tw:hover:enabled:not-[&.ok]:not-[&.bad]:text-text tw:disabled:opacity-40 tw:[&.ok]:not-[&.bad]:text-up tw:[&.bad]:text-down tw:hover:enabled:border-border-3" :class="inSync ? 'ok' : 'bad'" :title="inSync ? 'Хронология соответствует текущему выбору веток' : 'Выбор веток изменился — нажмите, чтобы перестроить'" @click.stop="buildPlan">
+      <button v-if="inSync !== null || rs.busy.plan" class="ib sync tw:inline-flex tw:items-center tw:justify-center tw:w-26 tw:h-26 tw:p-0 tw:border-0 tw:rounded-[50%] tw:bg-transparent tw:text-muted tw:cursor-pointer tw:hover:enabled:bg-wash/8 tw:hover:enabled:not-[&.ok]:not-[&.bad]:text-text tw:disabled:opacity-40 tw:[&.ok]:not-[&.bad]:text-up tw:[&.bad]:text-down tw:hover:enabled:border-border-3" :class="inSync && !rs.planOutdated ? 'ok' : 'bad'" :title="syncTitle" @click.stop="buildPlan">
         <span v-if="rs.busy.plan" class="ld tw:inline-block tw:flex-none tw:w-10 tw:h-10 tw:[vertical-align:-1px] tw:rounded-[50%] tw:border-2 tw:border-wash/18 tw:[&&]:border-t-current tw:animate-[Shared-spin_0.8s_linear_infinite] tw:m-0"></span><Icon v-else name="refresh" :size="15" />
       </button>
       <template v-if="items.length">
@@ -49,6 +45,11 @@ const { rows, railW, railSvg, railH, onRailOver } = useChronologyRail(rowsEl, ()
       <button v-if="items.length && (contextCount || plan?.anchorCommit)" class="b sec sm ctxb tw:inline-flex tw:items-center tw:border-0 tw:rounded-(--rad-sm) tw:whitespace-nowrap tw:cursor-pointer tw:hover:enabled:filter-[brightness(1.12)] tw:disabled:opacity-50 tw:disabled:cursor-default tw:bg-wash/8 tw:hover:enabled:bg-(--release-button-hover) tw:text-text tw:h-22 tw:py-0 tw:px-8 tw:text-[11px] tw:mb-6 tw:hover:enabled:border-border-3" @click="rs.contextCollapsed = !rs.contextCollapsed">
         {{ rs.contextCollapsed ? `▸ показать контекстные коммиты ${rs.devBranch} (${contextCount}${plan?.contextCommitsTruncated ? '+' : ''})` : `▾ скрыть контекстные коммиты ${rs.devBranch}` }}
       </button>
+
+      <div v-if="rs.planOutdated && inSync && items.length" class="tw:flex tw:items-center tw:gap-8 tw:mb-8 tw:py-6 tw:px-10 tw:rounded-(--rad-sm) tw:border tw:border-warn/45 tw:text-warn tw:text-[12px]">
+        <span class="tw:flex-1 tw:min-w-0">После построения хронологии в {{ rs.server.mainRef || rs.mainBranch }} или выбранных ветках появились новые коммиты</span>
+        <button class="tw:flex-none tw:h-24 tw:px-10 tw:border-0 tw:rounded-(--rad-sm) tw:bg-wash/8 tw:text-text tw:text-[11.5px] tw:cursor-pointer tw:hover:enabled:bg-(--release-button-hover) tw:disabled:opacity-50" :disabled="rs.busy.plan" @click="buildPlan">Перестроить</button>
+      </div>
 
       <StaleBranches v-if="plan && items.length && (rs.staleLoading || rs.staleHints)" />
 

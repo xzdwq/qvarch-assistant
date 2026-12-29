@@ -1,6 +1,6 @@
 import { computed } from 'vue'
 import type { PlanItem } from '@shared/release'
-import { summarizeChronology } from '@shared/releaseView'
+import { planMatchesSelection, summarizeChronology } from '@shared/releaseView'
 import { planTick, rs } from '../../lib/releaseStore'
 
 /**
@@ -9,6 +9,15 @@ import { planTick, rs } from '../../lib/releaseStore'
  */
 export const plan = computed(() => rs.plan)
 export const planItems = computed<PlanItem[]>(() => plan.value?.items ?? [])
+/** null — no plan; otherwise whether it was built from the current selection. */
+export const planInSync = computed(() => {
+  if (!plan.value) return null
+  return planMatchesSelection(
+    planItems.value.map((i) => i.branch),
+    [...rs.selected].map((r) => rs.nameByRef.get(r) ?? r),
+    plan.value.emptyBranches,
+  )
+})
 export const shaToBranch = computed(() => new Map(planItems.value.map((i) => [i.sha, i.branch])))
 export const includedItems = computed(() => planItems.value.filter((i) => i.included))
 export const chronologySummary = computed(() => {

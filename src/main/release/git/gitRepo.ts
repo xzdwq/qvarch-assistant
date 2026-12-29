@@ -1,11 +1,17 @@
 import { ChildProcessWithoutNullStreams, spawn } from 'child_process';
 import simpleGit, { SimpleGit } from 'simple-git';
-
-/** The porcelain X/Y status codes the working-tree state reads. */
-const PORCELAIN_CODE = { unmodified: ' ', untracked: '?' } as const;
+import { changeBlockedReason, type WorkingState } from '../../../shared/releaseGit';
+import { parseWorkingState, WORKING_STATE_ARGS } from './workingState';
 
 /** A git process silent this long (credentials, GPG, a stuck pipe) is killed. */
 const GIT_IDLE_TIMEOUT_MS = 120000;
+
+/** git's own complaint out of its stderr: the progress of a download left out. */
+function gitErrorText(stderr: string): string {
+  const lines = stderr.split(/[\r\n]+/).filter((l) => l.trim());
+  const complaints = lines.filter((l) => /^(fatal|error|remote: error)/i.test(l));
+  return (complaints.length ? complaints : lines.slice(-3)).join('\n') || 'git завершился с ошибкой.';
+}
 
 /**
  * The repository at its lowest level: running git (simple-git, raw spawns piped into `git patch-id`) and the
@@ -87,30 +93,70 @@ export class GitRepo {
     }
   }
 
-  async assertClean(): Promise<void> {
-    const status = await this.git.status();
-    if (!status.isClean()) {
-      throw new Error(
-        'В рабочем каталоге есть незакоммиченные изменения. Закоммитьте, застэшьте или отмените их перед сборкой релиза.'
-      );
+  /** The working folder: the branch against its upstream, what is not committed, an unfinished cherry-pick. */
+  async workingState(): Promise<WorkingState> {
+    const [raw, cherryPickHead] = await Promise.all([this.git.raw(WORKING_STATE_ARGS), this.cherryPickHeadSha()]);
+    return parseWorkingState(raw, cherryPickHead !== null);
+  }
+
+  /**
+   * Throws, with the reason, when the branch must not be changed now. Untracked files are fine: git itself
+   * refuses to overwrite one, and nothing is changed then.
+   */
+  async assertCanChange(): Promise<WorkingState> {
+    const state = await this.workingState();
+    const reason = changeBlockedReason(null, state);
+    if (reason) throw new Error(`${reason}.`);
+    return state;
+  }
+
+  /**
+   * The sha of a cherry-pick started but not finished (CHERRY_PICK_HEAD), or null. More reliable than
+   * conflicting files: after `git add` there are none, yet the pick still waits for --continue.
+   */
+  async cherryPickHeadSha(): Promise<string | null> {
+    try {
+      const out = await this.git.raw(['rev-parse', '--verify', 'CHERRY_PICK_HEAD']);
+      return out.trim() || null;
+    } catch {
+      return null;
     }
   }
 
   /**
-   * Uncommitted changes of the current branch, staged apart from unstaged (the "*" / "+" marks by the
-   * current branch). Read from the porcelain X/Y codes: an untracked file (`??`) is unstaged only.
+   * git run for its effect, stdout ignored: rejects with git's own error. `--progress` output keeps a long
+   * download from looking silent (the idle timeout).
    */
-  async workingTreeState(): Promise<{ hasStaged: boolean; hasUnstaged: boolean }> {
-    const status = await this.git.status();
-    return {
-      hasStaged: status.files.some((f) => f.index !== PORCELAIN_CODE.unmodified && f.index !== PORCELAIN_CODE.untracked),
-      hasUnstaged: status.files.some((f) => f.working_dir !== PORCELAIN_CODE.unmodified),
-    };
-  }
-
-  async currentBranch(): Promise<string> {
-    const status = await this.git.status();
-    return status.current ?? '';
+  protected runLoud(args: string[]): Promise<void> {
+    return new Promise((resolve, reject) => {
+      const proc = spawn('git', args, { cwd: this.repoPath, windowsHide: true });
+      let stderr = '';
+      let timedOut = false;
+      let idle: ReturnType<typeof setTimeout> | undefined;
+      const armIdle = () => {
+        clearTimeout(idle);
+        idle = setTimeout(() => {
+          timedOut = true;
+          proc.kill();
+        }, GIT_IDLE_TIMEOUT_MS);
+      };
+      armIdle();
+      proc.stdin.end();
+      proc.stdout.on('data', armIdle);
+      proc.stderr.on('data', (d) => {
+        armIdle();
+        stderr += d;
+      });
+      proc.on('error', (err) => {
+        clearTimeout(idle);
+        reject(err);
+      });
+      proc.on('close', (code) => {
+        clearTimeout(idle);
+        if (code === 0) resolve();
+        else reject(new Error(timedOut ? 'git долго не отвечает — операция остановлена.' : gitErrorText(stderr)));
+      });
+    });
   }
 
   async conflictedFiles(): Promise<string[]> {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { listen, loadProjects, openProject, refreshCurrentBranch, rs, showError } from '../../lib/releaseStore'
 import { isShown } from '../../lib/views'
 import BranchesCard from './BranchesCard.vue'
@@ -38,6 +38,10 @@ watch(
   (on) => on && refreshCurrentBranch(),
   { immediate: true },
 )
+// the same when the window is come back to from an editor or a terminal
+const onFocus = (): void => void (isShown('release') && refreshCurrentBranch())
+window.addEventListener('focus', onFocus)
+onBeforeUnmount(() => window.removeEventListener('focus', onFocus))
 </script>
 
 <template>

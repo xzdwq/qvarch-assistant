@@ -1,9 +1,12 @@
-import { clampBranchListLimit, findTaskBranches, type TaskBranch } from '../../../shared/releaseView';
+import { branchChoices } from '../../../shared/releaseGit';
+import { matchTaskBranches, type TaskMatch } from '../../../shared/releaseTasks';
+import { clampBranchListLimit } from '../../../shared/releaseView';
+import { mapWithConcurrency } from '../core/concurrency';
 import { boundedPatchIdSince, earliestDate } from '../core/isoDates';
-import { FAST_PATCH_ID_WINDOW_DAYS } from '../core/planLimits';
+import { CONCURRENCY, FAST_PATCH_ID_WINDOW_DAYS } from '../core/planLimits';
 import { BranchRef } from '../core/types';
-import { mainSubjectDateKey } from '../git/gitService';
-import { branchMatchesNeedles, dropDuplicateRemoteBranches, parseFilterNeedles } from './branchRules';
+import { mainSubjectDateKey, type MergeEventDetails } from '../git/gitService';
+import { branchMatchesNeedles, differingTwins, joinTwins, parseFilterNeedles } from './branchRules';
 import { lastCommitPrNumber } from './planShapes';
 import type { SessionState } from './sessionState';
 
@@ -13,9 +16,18 @@ export interface ShownSlice {
   generation: number;
 }
 
+/** What every slice of one request shares. */
+interface SliceContext {
+  generation: number;
+  mainRef: string;
+  mergeEvents: Map<string, MergeEventDetails[]>;
+  refreshedGitState: boolean;
+  partial: boolean;
+}
+
 /**
- * The branch list of the section: reads the branches, sends a filtered, limited slice with a quick "in main"
- * status. The exact status and the line totals of the rows are counted only on request (BranchChanges).
+ * The branch list of the section: reads the branches and sends a filtered, limited slice at once; the quick "in main"
+ * status follows it. The exact status and the line totals of the rows are counted only on request (BranchChanges).
  */
 export class BranchList {
   /** The last filter text — to resend the slice after the limit or a switch changed. */
@@ -31,16 +43,58 @@ export class BranchList {
   private sliceGeneration = 0;
   private shownSlice: ShownSlice = { branches: [], generation: 0 };
 
+  /** The refs and their commits as last read — tells whether a fetch brought anything. */
+  private readRefs = '';
+  /** The quick "in main" answers by a branch's last commit, true for one commit of main. */
+  private inMain = { mainSha: '', bySha: new Map<string, boolean>() };
+
   constructor(private readonly s: SessionState) {}
 
-  /** Re-reads the branches from git and sends the first slice (the repository may have changed — refs too). */
+  /** Re-reads the branches from git and sends the slice (the repository may have changed — refs too). */
   async refresh(): Promise<void> {
     this.s.refs.invalidate();
-    const branches = await this.s.git.listBranches();
-    this.s.fullBranches = this.s.config.hideDuplicateRemoteBranches ? dropDuplicateRemoteBranches(branches) : branches;
+    // needed by the slice: read alongside the branches, not after them
+    this.s.refs.current().catch(() => undefined);
+    await this.read();
+    await this.sendSlice(this.lastFilterQuery, true);
+  }
+
+  /** The same, but the slice goes only when a branch moved, came or went; false — nothing new. */
+  async refreshIfChanged(): Promise<boolean> {
+    const before = this.readRefs;
+    await this.read();
+    if (this.readRefs === before) return false;
+    this.s.refs.invalidate();
+    await this.sendSlice(this.lastFilterQuery, true);
+    return true;
+  }
+
+  /** Reads every branch; a ref joined with its twin is renamed in the selection too. */
+  private async read(): Promise<void> {
+    const { git, config, selectedRefs } = this.s;
+    const branches = await git.listBranches();
+    this.readRefs = branches.map((b) => `${b.ref} ${b.lastCommitSha}`).join('\n');
+    const joined = config.hideDuplicateRemoteBranches ? joinTwins(branches, config.remoteName, await this.twinsApart(branches)) : { branches, renamed: {} };
+    this.s.fullBranches = joined.branches;
+    if ([...selectedRefs].some((r) => joined.renamed[r])) this.s.selectedRefs = new Set([...selectedRefs].map((r) => joined.renamed[r] ?? r));
     this.s.markBranchesRead();
+    if (!this.s.isActive()) return;
     this.postReleaseBranchPatternCount();
-    await this.sendSlice('', true);
+    this.s.panel.postRenamedRefs(joined.renamed);
+    this.s.panel.postBranchChoices(branchChoices(branches));
+  }
+
+  /** How far each local branch went from its server twin — only for those that differ (a handful). */
+  private async twinsApart(branches: BranchRef[]): Promise<Map<string, { ahead: number; behind: number }>> {
+    const apart = new Map<string, { ahead: number; behind: number }>();
+    await mapWithConcurrency(differingTwins(branches, this.s.config.remoteName), CONCURRENCY, async ({ local, remote }) => {
+      try {
+        apart.set(local.name, await this.s.git.aheadBehind(`refs/heads/${local.name}`, `refs/remotes/${remote.ref}`));
+      } catch {
+        // not known — both stay in the list
+      }
+    });
+    return apart;
   }
 
   /** The list filter changed. */
@@ -75,10 +129,10 @@ export class BranchList {
    * The branches of a Jira release's tasks among ALL branches (not only the shown slice — the limit must not
    * hide them), service branches left out as in the list. Waits for the first read of the branches.
    */
-  async taskBranches(keys: string[]): Promise<{ branches: TaskBranch[]; found: number }> {
+  async taskBranches(keys: string[]): Promise<TaskMatch[]> {
     await this.s.branchesRead;
     const pool = this.hideServiceBranches ? this.s.fullBranches.filter((b) => !this.s.rules.isService(b.name)) : this.s.fullBranches;
-    return findTaskBranches(pool, keys);
+    return matchTaskBranches(pool, keys, (name) => !this.s.rules.isIgnorableCandidate(name));
   }
 
   /** How many branches fit the release branch pattern — "how many releases were there", shown on top. */
@@ -92,7 +146,16 @@ export class BranchList {
    * history (cheap, no diffs), patch-id (cherry-picked with another context) only within a recent window.
    */
   private async computeFastMainStatus(branches: BranchRef[], mainRef: string): Promise<Map<string, boolean>> {
-    const withSha = branches.filter((b) => b.lastCommitSha);
+    const mainSha = await this.s.git.resolveRef(mainRef);
+    if (this.inMain.mainSha !== mainSha) this.inMain = { mainSha, bySha: new Map() };
+    const { bySha } = this.inMain;
+    const unknown = branches.filter((b) => b.lastCommitSha && !bySha.has(b.lastCommitSha));
+    for (const [sha, matched] of await this.compareWithMain(unknown, mainRef)) bySha.set(sha, matched);
+    return new Map(branches.map((b) => [b.ref, bySha.get(b.lastCommitSha) ?? false] as const));
+  }
+
+  /** Last commit → is it in main by content; the costly part of computeFastMainStatus. */
+  private async compareWithMain(withSha: BranchRef[], mainRef: string): Promise<Map<string, boolean>> {
     if (withSha.length === 0) return new Map();
     const minDate = earliestDate(withSha, (b) => b.lastCommitDate);
     const [mainIndex, subjectDateIndex, ownPatchIds] = await Promise.all([
@@ -104,29 +167,24 @@ export class BranchList {
       withSha.map((b) => {
         const patchId = ownPatchIds.get(b.lastCommitSha);
         const matched = (!!patchId && mainIndex.has(patchId)) || subjectDateIndex.has(mainSubjectDateKey(b.lastCommitSubject, b.lastCommitDate));
-        return [b.ref, matched] as const;
+        return [b.lastCommitSha, matched] as const;
       })
     );
   }
 
-  /** Branches matching the filter by name, plus those with a matching not-yet-released commit message. */
-  private async filterBranches(needles: string[], mainRef: string, generation: number): Promise<BranchRef[] | null> {
-    const all = this.s.fullBranches;
-    if (!needles.length) return all;
-    const nameMatches = all.filter((b) => branchMatchesNeedles(b, needles));
-    // e.g. a branch named without the task key, the key only in its commit message — one git call for all
-    const commitMatchedRefs = await this.s.git.searchCommitMessages(needles, mainRef);
-    if (generation !== this.sliceGeneration) return null;
-    if (commitMatchedRefs.size === 0) return nameMatches;
-    const alreadyMatched = new Set(nameMatches.map((b) => b.ref));
-    const extra = all.filter((b) => commitMatchedRefs.has(b.ref) && !alreadyMatched.has(b.ref));
-    return extra.length > 0 ? [...nameMatches, ...extra] : nameMatches;
+  /**
+   * Branches found not by name but by a not-yet-released commit message: the task key only there — one git call
+   * for all. A failed search finds nothing: the branches found by name are shown already.
+   */
+  private async commitMatches(needles: string[], mainRef: string, known: BranchRef[]): Promise<BranchRef[]> {
+    const refs = await this.s.git.searchCommitMessages(needles, mainRef).catch(() => new Set<string>());
+    const already = new Set(known.map((b) => b.ref));
+    return this.s.fullBranches.filter((b) => refs.has(b.ref) && !already.has(b.ref));
   }
 
   /**
-   * Sends the filtered and limited slice with the quick status. With "hide already in main" the status is
-   * needed for ALL matches before the cut, so the slice still has `limit` rows; otherwise only for the slice.
-   * Every await may be overtaken by a newer slice — or the project.
+   * Sends the filtered and limited slice: first what matches by name, then with the branches found by their commit
+   * messages. Every await may be overtaken by a newer slice — or the project.
    */
   async sendSlice(filterText: string, refreshedGitState = false): Promise<void> {
     this.lastFilterQuery = filterText;
@@ -135,9 +193,23 @@ export class BranchList {
 
     const { mainRef, mergeEvents } = await this.s.refs.current();
     if (generation !== this.sliceGeneration) return;
-    const byFilter = await this.filterBranches(needles, mainRef, generation);
-    if (!byFilter) return;
-    const matches = this.hideServiceBranches ? byFilter.filter((b) => !this.s.rules.isService(b.name)) : byFilter;
+    const byName = needles.length ? this.s.fullBranches.filter((b) => branchMatchesNeedles(b, needles)) : this.s.fullBranches;
+    const searching = needles.length ? this.commitMatches(needles, mainRef, byName) : null;
+    await this.postSlice(byName, { generation, mainRef, mergeEvents, refreshedGitState, partial: !!searching });
+    if (!searching) return;
+    const extra = await searching;
+    if (generation !== this.sliceGeneration) return;
+    await this.postSlice([...byName, ...extra], { generation, mainRef, mergeEvents, refreshedGitState: false, partial: false });
+  }
+
+  /**
+   * Posts one slice, then its quick "in main" status — the list does not wait for it. With "hide already in main" the
+   * status is needed for ALL matches before the cut, so that the slice still has `limit` rows.
+   */
+  private async postSlice(found: BranchRef[], at: SliceContext): Promise<void> {
+    const { generation, mainRef, mergeEvents, refreshedGitState, partial } = at;
+    const matches = this.hideServiceBranches ? found.filter((b) => !this.s.rules.isService(b.name)) : found;
+    const isStale = () => generation !== this.sliceGeneration || !this.s.isActive();
 
     let candidates = matches;
     let fastStatusByRef = new Map<string, boolean>();
@@ -147,16 +219,14 @@ export class BranchList {
     }
     const limit = clampBranchListLimit(this.s.config.branchListLimit, this.s.config.branchListLimit);
     const slice = candidates.slice(0, limit);
-    if (!this.hideAlreadyInMain) fastStatusByRef = await this.computeFastMainStatus(slice, mainRef);
 
     // an older request finishing later must never overwrite the newer list ("search adds extra rows")
-    if (generation !== this.sliceGeneration || !this.s.isActive()) return;
+    if (isStale()) return;
 
     const sliceWithFlags = slice.map((b) => {
       const prNumber = lastCommitPrNumber(b, mergeEvents);
-      // only none / full here (by the last commit); 'partial' comes from the "changes" pass or an expanded row
-      const mainStatus: 'none' | 'full' = fastStatusByRef.get(b.ref) ? 'full' : 'none';
-      return { ...b, mainStatus, prNumber, ...this.s.links.of(b.name, b.lastCommitSubject, b.lastCommitSha, prNumber) };
+      // 'full' follows in postQuickInMain (by the last commit), 'partial' — from the "changes" pass or an expanded row
+      return { ...b, mainStatus: 'none' as const, prNumber, ...this.s.links.of(b.name, b.lastCommitSubject, b.lastCommitSha, prNumber) };
     });
     this.shownSlice = { branches: slice, generation };
     this.s.panel.postBranches(sliceWithFlags, [...this.s.selectedRefs], {
@@ -165,6 +235,10 @@ export class BranchList {
       truncated: candidates.length > slice.length,
       limit,
       refreshedGitState,
+      partial,
     });
+    if (this.hideAlreadyInMain) return;
+    fastStatusByRef = await this.computeFastMainStatus(slice, mainRef);
+    if (!isStale()) this.s.panel.postQuickInMain(slice.filter((b) => fastStatusByRef.get(b.ref)).map((b) => b.ref));
   }
 }

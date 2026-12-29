@@ -1,7 +1,8 @@
 import { computed } from 'vue'
 import type { PlanItem } from '@shared/release'
 import { openUrl } from '../../lib/links'
-import { planTick, requestPlan, rs, send } from '../../lib/releaseStore'
+import { changeBlockedReason } from '@shared/releaseGit'
+import { planTick, requestPlan, rs, send, showError } from '../../lib/releaseStore'
 
 /** What the section's cards do — commands to the session over the store, shared by several cards. */
 
@@ -16,6 +17,26 @@ export const repoPath = computed(() => rs.projects.find((p) => p.id === rs.proje
 
 /** Builds the chronology of the selected branches (with the conflict check). */
 export const buildPlan = requestPlan
+
+/** Why the open branch cannot be changed now (switch, pull, a new branch); '' — it can. */
+export const changeBlocked = computed(() => changeBlockedReason(rs.op, rs.working))
+/** Why the build cannot go on: an unfinished cherry-pick does not stop it — the build continues it. */
+export const buildBlocked = computed(() => (rs.op || !rs.working.cherryPick ? changeBlocked.value : ''))
+
+export function switchBranch(branch: string): void {
+  showError('')
+  send({ command: 'switchBranch', branch })
+}
+export function pullBranch(): void {
+  showError('')
+  send({ command: 'pullCurrentBranch' })
+}
+/** The list and the server's data, both anew. */
+export function refreshAll(): void {
+  showError('')
+  rs.busy.refresh = true
+  send({ command: 'refreshBranches' })
+}
 
 /** Counts the line totals and the exact "in main" status of the shown branches (on request — costly). */
 export function countBranchChanges(): void {

@@ -1,3 +1,4 @@
+import type { GitOp, WorkingState } from '../../../shared/releaseGit';
 import { remoteError } from '../../../shared/remoteError';
 import { formatReleaseBranch, readProjects, saveProjects, type ReleaseContext } from '../config';
 import { applyAll } from '../core/executor';
@@ -10,6 +11,7 @@ import { PlanBuilder } from './planBuilder';
 import { PlanChecks } from './planChecks';
 import { PlanRestore } from './planRestore';
 import { emptyPlanFor } from './planShapes';
+import { ServerSync } from './serverSync';
 import { SessionState } from './sessionState';
 
 /**
@@ -24,6 +26,7 @@ export class ReleaseSession implements ReleasePanelHost {
   private readonly checks: PlanChecks;
   private readonly builder: PlanBuilder;
   private readonly restore: PlanRestore;
+  private readonly server: ServerSync;
   /** true once the repository is open — the section asks for the branches on load, maybe earlier. */
   private ready = false;
 
@@ -34,6 +37,7 @@ export class ReleaseSession implements ReleasePanelHost {
     this.checks = new PlanChecks(this.s);
     this.builder = new PlanBuilder(this.s, this.checks);
     this.restore = new PlanRestore(this.s, this.builder, this.checks);
+    this.server = new ServerSync(this.s);
   }
 
   /** The section's command (the webview's postMessage) — handled while this session owns the section. */
@@ -51,11 +55,31 @@ export class ReleaseSession implements ReleasePanelHost {
   private async openRepository(config: ReleaseConfig): Promise<void> {
     await this.s.openRepository(config);
     this.ready = true;
+    // an operation of this repository started before (the project was left meanwhile) is shown too
+    const { gate } = this.s;
+    gate.onChange = (op) => this.s.isActive() && this.s.panel.postGitOp(op);
+    this.s.panel.postGitOp(gate.running);
     await this.s.git.pruneWorktrees();
   }
 
+  /** The branches as they are on disk, then — beside the rest of the opening — what the server has new. */
+  private async showBranches(): Promise<void> {
+    const fetchNeeded = this.server.open().catch(() => false);
+    await this.branches.refresh();
+    if (await fetchNeeded) void this.bringFromServer(true).catch((err) => this.s.isActive() && this.s.panel.postError(remoteError(err)));
+  }
+
+  /** Fetches and shows what changed: the list, the open branch, a chronology that is out of date now. */
+  private async bringFromServer(quiet: boolean): Promise<string> {
+    const error = await this.server.fetch(quiet);
+    if (!error) await this.server.moveBaseBranches();
+    await this.postCurrentBranch();
+    if ((await this.branches.refreshIfChanged()) && this.s.isActive()) this.s.panel.postPlanOutdated(await this.s.isPlanOutdated());
+    return error;
+  }
+
   /**
-   * Opens the section — read-only, no checkout or pull; the branches come when ready. A build is restored
+   * Opens the section — no checkout; the branches come when ready, the server's news after them. A build is restored
    * only when the CURRENT branch is a release branch (any release — they get more commits later); being on
    * dev means the user is not on the release right now.
    */
@@ -63,9 +87,9 @@ export class ReleaseSession implements ReleasePanelHost {
     this.showSection(projectContext);
     try {
       await this.openRepository(config);
-      await this.postCurrentBranch();
-      const shouldFinishPlan = await this.restore.adoptReleaseBranch(await this.s.git.currentBranch());
-      await this.branches.refresh();
+      const { current } = await this.postCurrentBranch();
+      const shouldFinishPlan = await this.restore.adoptReleaseBranch(current);
+      await this.showBranches();
       if (shouldFinishPlan) {
         if (this.s.isActive()) this.s.panel.postPlanBuilding();
         await this.restore.finish();
@@ -87,7 +111,7 @@ export class ReleaseSession implements ReleasePanelHost {
       }
       this.s.adopt(state, (b) => emptyPlanFor(b));
       await this.postCurrentBranch();
-      await this.branches.refresh();
+      await this.showBranches();
       await this.restore.finish();
       await this.warnIfCherryPickInProgress();
     } catch (err) {
@@ -99,19 +123,27 @@ export class ReleaseSession implements ReleasePanelHost {
     if ((await this.s.git.isCherryPickInProgress()) && this.s.isActive()) {
       this.s.panel.postError(
         'В репозитории обнаружен незавершённый cherry-pick (вероятно, от прошлой сессии). ' +
-          'Это может мешать переключению веток. ' +
-          'Разрешите конфликт и нажмите "Начать сборку" ещё раз — она продолжит с того же места, либо нажмите "Отменить сборку (cherry-pick --abort)" ниже.'
+          'Пока он не закончен, ветку сменить нельзя. ' +
+          'Разрешите конфликт и нажмите «Продолжить сборку» — она продолжит с того же места, либо нажмите «Отменить сборку» ниже.'
       );
     }
   }
 
-  /** The current branch with its dirty marks — read anew each time (changes may come from a terminal). */
-  private async postCurrentBranch(): Promise<void> {
-    const current = await this.s.git.currentBranch();
-    const dirtyState = await this.s.git.workingTreeState();
-    if (!this.s.isActive()) return;
+  /** The working folder's state — read anew each time (changes may come from a terminal). */
+  private async postCurrentBranch(): Promise<WorkingState> {
+    const working = await this.s.git.workingState();
     const { mainBranch, devBranch, staleBranchesLookbackReleases } = this.s.config;
-    this.s.panel.postCurrentBranch(current, mainBranch, devBranch, staleBranchesLookbackReleases, dirtyState);
+    if (this.s.isActive()) this.s.panel.postCurrentBranch(working, mainBranch, devBranch, staleBranchesLookbackReleases);
+    return working;
+  }
+
+  /** Runs a change of the repository alone; whatever came of it, the section then shows the folder as it is. */
+  private async change<T>(op: GitOp, work: () => Promise<T>): Promise<T> {
+    try {
+      return await this.s.change(op, work);
+    } finally {
+      await this.postCurrentBranch().catch(() => undefined);
+    }
   }
 
   /** A setting changed right in the section goes into the open project's profile. */
@@ -125,14 +157,16 @@ export class ReleaseSession implements ReleasePanelHost {
     }
   }
 
-  /** The section asks for the branches on load — ignored until the repository is open (start does it then). */
+  /** "Обновить": what is on disk at once, then the server's news (it may ask to sign in — the person asked for it). */
   async onRefreshBranches(): Promise<void> {
     if (!this.ready) return;
     await this.postCurrentBranch();
     await this.branches.refresh();
+    const error = await this.bringFromServer(false);
+    if (error) throw new Error(`Не удалось обновить данные с сервера, показаны прежние.\n${error}`);
   }
 
-  /** The section shown again: only the current branch read anew (switched in a terminal meanwhile) — cheap, no list. */
+  /** The section shown again: only the folder read anew (switched in a terminal meanwhile) — cheap, no list. */
   async onRefreshCurrentBranch(): Promise<void> {
     if (!this.ready) return;
     await this.postCurrentBranch();
@@ -152,27 +186,39 @@ export class ReleaseSession implements ReleasePanelHost {
 
   /**
    * Checkout only (Pull is its own button). A release branch is adopted as on opening — unless it is the one
-   * already shown with its plan; switching to another branch leaves the release and the plan alone.
+   * already shown with its plan; switching to another branch leaves the release and the plan alone. The list does
+   * not depend on the open branch: it is not read again.
    */
   async onSwitchBranch(branchName: string): Promise<void> {
-    await this.s.git.assertClean();
-    await this.s.git.checkoutBranch(branchName);
-    await this.postCurrentBranch();
-    const alreadyOnIt = this.s.releaseBranch === branchName && !!this.s.plan;
-    const shouldFinishPlan = alreadyOnIt ? false : await this.restore.adoptReleaseBranch(branchName);
-    await this.branches.refresh();
-    if (shouldFinishPlan) {
-      if (this.s.isActive()) this.s.panel.postPlanBuilding();
-      await this.restore.finish();
-    }
+    const { s } = this;
+    await this.change('switch', async () => {
+      await s.git.assertCanChange();
+      await s.git.checkoutBranch(branchName, s.config.remoteName);
+    });
+    const alreadyOnIt = s.releaseBranch === branchName && !!s.plan;
+    if (alreadyOnIt || !(await this.restore.adoptReleaseBranch(branchName)) || !s.isActive()) return;
+    // the list is not sent again — its ticks of the adopted release go by themselves
+    if (s.selectedRefs.size) s.panel.postSelectedRefs([...s.selectedRefs]);
+    s.panel.postPlanBuilding();
+    await s.branchesRead;
+    await this.restore.finish();
   }
 
-  /** Pull of the current branch. */
+  /**
+   * Pull of the open branch: the server's data, then forward only. The branch cannot be switched under it: the whole
+   * pull is one operation of the gate.
+   */
   async onPullCurrentBranch(): Promise<void> {
-    await this.s.git.assertClean();
-    await this.s.git.pull(this.s.config.remoteName);
-    await this.postCurrentBranch();
-    await this.branches.refresh();
+    const { git, config } = this.s;
+    await this.change('pull', async () => {
+      const { current } = await git.assertCanChange();
+      if (!current) throw new Error('Сейчас открыта не ветка, а отдельный коммит: сначала перейдите на ветку.');
+      const error = await this.server.fetch(false);
+      if (error) throw new Error(`Не удалось получить изменения с сервера, ничего не изменено.\n${error}`);
+      await git.fastForwardCurrent(current, config.remoteName);
+    });
+    await this.server.moveBaseBranches();
+    if ((await this.branches.refreshIfChanged()) && this.s.isActive()) this.s.panel.postPlanOutdated(await this.s.isPlanOutdated());
   }
 
   /** A branch's own commits for the list — always answered, or the row stays "loading" forever. */
@@ -205,9 +251,8 @@ export class ReleaseSession implements ReleasePanelHost {
 
   /** The branches of a Jira release's tasks among all branches; the section adds them to its selection. */
   async onSelectTaskBranches(keys: string[], requestId: number): Promise<void> {
-    const { branches, found } = await this.branches.taskBranches(keys);
-    if (!this.s.isActive()) return;
-    this.s.panel.postTaskBranches(requestId, branches, keys.length, found);
+    const matches = await this.branches.taskBranches(keys);
+    if (this.s.isActive()) this.s.panel.postTaskBranches(requestId, matches);
   }
 
   /** Previews the chronology of the picked branches (with the conflict check); git is not changed. */
@@ -251,21 +296,52 @@ export class ReleaseSession implements ReleasePanelHost {
     this.s.panel.postReleaseDateCheck(branchName, this.s.fullBranches.some((b) => b.name === branchName));
   }
 
-  /** Creates (or reuses) the release branch from main — the only step that needs the date. */
-  async onStartBuilding(releaseDate: string): Promise<void> {
+  /**
+   * Creates (or reuses) the release branch from the server's main, whatever branch is open — the only step that needs
+   * the date. The server is asked right before it: when main or a picked branch moved, the chronology is built anew
+   * and the creation waits for another click — the person has not seen that chronology yet.
+   */
+  async onStartBuilding(releaseDate: string, thenBuild: boolean): Promise<void> {
     const s = this.s;
     if (!s.plan) throw new Error('Сначала постройте хронологию.');
     if (!releaseDate) throw new Error('Укажите дату релиза — она используется в имени релизной ветки.');
-    await s.git.assertClean();
-    s.releaseBranch = formatReleaseBranch(s.config.releaseBranchPattern, releaseDate);
-    const mainRef = await s.refs.resolveMainRef();
-    if (await s.git.branchExists(s.releaseBranch)) await s.git.checkoutBranch(s.releaseBranch);
-    else await s.git.createReleaseBranch(s.releaseBranch, mainRef);
-    s.plan.releaseBranch = s.releaseBranch;
+    const { plan } = s;
+    const name = formatReleaseBranch(s.config.releaseBranchPattern, releaseDate);
+    const created = await this.change('create', async () => {
+      await s.git.assertCanChange();
+      // no connection: the section shows how old its data is, the person decides
+      await this.server.fetch(false);
+      await this.branches.refreshIfChanged();
+      const exists = (await s.git.branchExists(name)) || (await s.git.refExists(`${s.config.remoteName}/${name}`));
+      if (!exists && (await s.isPlanOutdated())) return false;
+      if (exists) await s.git.checkoutBranch(name, s.config.remoteName);
+      else await s.git.createReleaseBranch(name, await s.refs.resolveMainRef());
+      return true;
+    });
+    if (!created) {
+      if (s.isActive()) s.panel.postPlanBuilding();
+      await this.builder.rebuild();
+      throw new Error('На сервере появились новые коммиты в основной или выбранных ветках. Хронология пересчитана: проверьте её и создайте ветку ещё раз.');
+    }
+    s.releaseBranch = name;
+    plan.releaseBranch = name;
     s.persist();
-    await this.postCurrentBranch();
-    if (!s.isActive()) return;
-    s.panel.postPlan(s.plan);
+    if (s.isActive()) s.panel.postPlan(plan);
+    if (thenBuild) await this.onStartAuto();
+  }
+
+  /** The picks go only onto the release branch: another one open (and clean) — the release branch is opened first. */
+  private async openReleaseBranch(releaseBranch: string): Promise<void> {
+    const { git, config } = this.s;
+    const state = await git.workingState();
+    if (state.current === releaseBranch) {
+      // an unfinished pick of this build is what the build continues
+      if (!state.cherryPick) await git.assertCanChange();
+      return;
+    }
+    if (state.cherryPick) throw new Error(`Не закончен cherry-pick в ветке ${state.current || 'без имени'}, а собирается ${releaseBranch}. Закончите или отмените его.`);
+    await git.assertCanChange();
+    await git.checkoutBranch(releaseBranch, config.remoteName);
   }
 
   /**
@@ -276,17 +352,21 @@ export class ReleaseSession implements ReleasePanelHost {
   async onStartAuto(): Promise<void> {
     const plan = this.s.plan;
     if (!plan?.releaseBranch) throw new Error('Сначала создайте релизную ветку.');
-    await applyAll(this.s.git, plan, (ev) => {
-      this.s.persist();
-      if (this.s.isActive()) this.s.panel.postProgress(ev);
+    await this.change('build', async () => {
+      await this.openReleaseBranch(plan.releaseBranch);
+      await applyAll(this.s.git, plan, (ev) => {
+        this.s.persist();
+        if (this.s.isActive()) this.s.panel.postProgress(ev);
+      });
     });
     await this.builder.rebuild();
   }
 
   /** The way out: aborts an unfinished cherry-pick. */
   async onAbortBuild(): Promise<void> {
-    if (await this.s.git.isCherryPickInProgress()) await this.s.git.cherryPickAbort();
-    await this.postCurrentBranch();
+    await this.change('abort', async () => {
+      if (await this.s.git.isCherryPickInProgress()) await this.s.git.cherryPickAbort();
+    });
     if (!this.s.isActive()) return;
     this.s.panel.postError('');
   }
@@ -295,7 +375,7 @@ export class ReleaseSession implements ReleasePanelHost {
   async onPublishRelease(): Promise<void> {
     const plan = this.s.plan;
     if (!plan?.releaseBranch) throw new Error('Сначала соберите релиз.');
-    await this.s.git.pushBranch(this.s.config.remoteName, plan.releaseBranch);
+    await this.change('publish', () => this.s.git.pushBranch(this.s.config.remoteName, plan.releaseBranch));
     await this.builder.rebuild();
     if (!this.s.isActive()) return;
     this.s.panel.postPublished();

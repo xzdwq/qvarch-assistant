@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BranchRules, branchMatchesNeedles, dropDuplicateRemoteBranches, laterDate, parseFilterNeedles } from '../../src/main/release/session/branchRules'
+import { BranchRules, branchMatchesNeedles, differingTwins, joinTwins, laterDate, parseFilterNeedles } from '../../src/main/release/session/branchRules'
 import {
   collectMergeEvents,
   emptyPlanFor,
@@ -47,9 +47,15 @@ describe('branch filter', () => {
     expect(branchMatchesNeedles(branch('origin/feature/abc-1'), ['origin/f'])).toBe(true)
     expect(branchMatchesNeedles(branch('feature/abc-1'), ['xyz'])).toBe(false)
   })
-  it('drops a remote twin only when it points at the same commit', () => {
-    const list = [branch('feature/a', { lastCommitSha: '1' }), branch('origin/feature/a', { lastCommitSha: '1' }), branch('feature/b', { lastCommitSha: '1' }), branch('origin/feature/b', { lastCommitSha: '2' })]
-    expect(dropDuplicateRemoteBranches(list).map((b) => b.ref)).toEqual(['feature/a', 'feature/b', 'origin/feature/b'])
+  it('a local branch and its server twin are one row unless the local one has commits of its own', () => {
+    const pair = (name: string, local: string, remote: string) => [branch(name, { lastCommitSha: local }), branch(`origin/${name}`, { lastCommitSha: remote })]
+    const list = [...pair('same', '1', '1'), ...pair('behind', '1', '2'), ...pair('ahead', '3', '2'), ...pair('unknown', '4', '5'), branch('origin/only', { lastCommitSha: '6' })]
+    expect(differingTwins(list, 'origin').map((t) => t.local.name)).toEqual(['behind', 'ahead', 'unknown'])
+    const apart = new Map([['behind', { ahead: 0, behind: 1 }], ['ahead', { ahead: 2, behind: 1 }]])
+    const { branches, renamed } = joinTwins(list, 'origin', apart)
+    expect(branches.map((b) => b.ref)).toEqual(['same', 'origin/behind', 'ahead', 'origin/ahead', 'unknown', 'origin/unknown', 'origin/only'])
+    expect(renamed).toEqual({ 'origin/same': 'same', behind: 'origin/behind' })
+    expect(branches.find((b) => b.ref === 'ahead')?.apart).toEqual({ ahead: 2, behind: 1 })
   })
   it('laterDate', () => {
     expect(laterDate('2024-01-02', '2024-01-03')).toBe('2024-01-03')

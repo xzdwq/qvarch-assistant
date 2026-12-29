@@ -75,6 +75,8 @@ export interface BranchRef {
   lastCommitSubject: string;
   /** См. MainStatus. Сервер присылает только 'none'/'full' (по последнему коммиту ветки) — 'partial' появляется на клиенте после разворачивания коммитов ветки. */
   mainStatus: MainStatus;
+  /** A local branch that has commits of its own beside its server twin: how far the two went apart. */
+  apart?: { ahead: number; behind: number };
   /** Номер PR в Bitbucket, если ветка уже была смёржена в dev (распарсен из subject merge-коммита); null, если ещё не мёржилась */
   prNumber: number | null;
   /** Ссылка на задачу в Jira, вычисленная из ключа в имени ветки; null, если ключ не найден */
@@ -315,6 +317,8 @@ export interface ReleasePlan {
    * содержит: это не "0 поглощённых веток", а "ещё не посчитано", до следующего rebuildPlan().
    */
   absorbedBranches: string[];
+  /** Picked branches that gave no commits (all of theirs are in dev or main already); a plan saved earlier has no such field. */
+  emptyBranches?: string[];
 }
 
 /** Сам merge-коммит PR, которым ветка влилась обратно в dev — см. ReleasePlan.mergeEventsByBranch. */

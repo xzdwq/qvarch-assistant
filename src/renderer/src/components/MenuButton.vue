@@ -30,6 +30,8 @@ withDefaults(
     active?: boolean
     /** The button's own size or look where it stands (beside buttons of another size). */
     btnClass?: string
+    /** The menu goes to the right of the button's left edge (a button at the left side of its place). */
+    alignLeft?: boolean
   }>(),
   { width: 220 },
 )
@@ -46,7 +48,7 @@ function pick(it: MenuItem): void {
   <button ref="btn" type="button" class="mb tw:inline-flex tw:flex-none tw:items-center tw:gap-4 tw:h-24 tw:pt-0 tw:pr-8 tw:pb-0 tw:pl-10 tw:border tw:border-border-2 tw:rounded-[12px] tw:bg-transparent tw:text-text-2 tw:text-[12px] tw:whitespace-nowrap tw:[&.solo]:justify-center tw:[&.solo]:w-26 tw:[&.solo]:h-26 tw:[&.solo]:p-0 tw:[&.solo]:not-[&.on]:border-transparent tw:[&.solo]:rounded-[6px] tw:[&.on]:border-accent tw:[&&]:hover:enabled:border-accent tw:[&.on]:text-text tw:hover:enabled:text-text tw:disabled:opacity-50 tw:hover:enabled:bg-hover" :class="[{ on: open || active, solo: !label }, btnClass]" :disabled="disabled" :title="title" @mousedown.prevent @click="open = !open">
     <Icon v-if="icon" :name="icon" :size="label ? 12 : 14" /><template v-if="label">{{ label }}<Icon name="chevronDown" :size="10" /></template>
   </button>
-  <Popover v-model:open="open" :anchor="btn" :width="width" :chrome="0" class="mb-pop tw:flex tw:flex-col tw:p-4 tw:overflow-x-hidden tw:overflow-y-auto tw:border tw:border-border-2 tw:rounded-r3 tw:bg-pop tw:shadow-pop">
+  <Popover v-model:open="open" :anchor="btn" :width="width" :align-left="alignLeft" :chrome="0" class="mb-pop tw:flex tw:flex-col tw:p-4 tw:overflow-x-hidden tw:overflow-y-auto tw:border tw:border-border-2 tw:rounded-r3 tw:bg-pop tw:shadow-pop">
       <template v-for="(it, i) in items" :key="i">
         <div v-if="it.separated && i" class="sep tw:flex-none tw:h-1 tw:my-4 tw:mx-6 tw:bg-border"></div>
         <button class="tw:flex tw:items-center tw:gap-8 tw:h-30 tw:py-0 tw:px-8 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text tw:text-[12.5px] tw:overflow-hidden tw:text-left tw:text-ellipsis tw:whitespace-nowrap tw:hover:enabled:bg-hover tw:disabled:opacity-45" :disabled="it.disabled" :title="it.title" @mousedown.prevent @click="pick(it)">

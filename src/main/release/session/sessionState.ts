@@ -1,6 +1,8 @@
+import type { GitOp } from '../../../shared/releaseGit';
 import { resolveRepositoryPath, type ReleaseContext } from '../config';
 import { BranchRef, ReleaseConfig, ReleasePlan } from '../core/types';
 import { GitService } from '../git/gitService';
+import { RepoGate } from '../git/repoGate';
 import type { ReleasePanel, ReleasePanelHost } from '../panel';
 import { BranchRules } from './branchRules';
 import { ReleaseLinks } from './releaseLinks';
@@ -22,6 +24,7 @@ export interface PersistedState {
 export class SessionState {
   config!: ReleaseConfig;
   git!: GitService;
+  gate!: RepoGate;
   panel!: ReleasePanel;
   rules!: BranchRules;
   links!: ReleaseLinks;
@@ -37,6 +40,8 @@ export class SessionState {
   releaseBranch = '';
   /** Grows with every plan build — a slow stale result never overwrites a newer plan. */
   planGeneration = 0;
+  /** See markPlanSources; null — not known (no chronology yet). */
+  private planSources: string | null = null;
   /** Settles once the branches were read the first time — a command that needs them waits for it. */
   readonly branchesRead: Promise<void>;
   private resolveBranchesRead!: () => void;
@@ -58,6 +63,7 @@ export class SessionState {
     this.config = config;
     this.repoPath = resolveRepositoryPath(this.config);
     this.git = new GitService(this.repoPath);
+    this.gate = RepoGate.of(this.repoPath);
     this.rules = new BranchRules(this.config);
     this.links = new ReleaseLinks(this.config, this.repoPath);
     this.refs = new RepoRefs(this.git, this.config);
@@ -75,6 +81,25 @@ export class SessionState {
 
   selectedBranchRefs(): BranchRef[] {
     return this.fullBranches.filter((b) => this.selectedRefs.has(b.ref));
+  }
+
+  /** Runs a git operation that changes the repository — alone (see RepoGate). */
+  change<T>(op: GitOp, work: () => Promise<T>): Promise<T> {
+    return this.gate.run(op, work);
+  }
+
+  /** What the chronology is counted from: main's commit and the picked branches' ones (by the last read list). */
+  private async planSourcesNow(): Promise<string> {
+    const mainSha = await this.git.resolveRef(await this.refs.resolveMainRef());
+    return [mainSha, ...this.selectedBranchRefs().map((b) => `${b.name}:${b.lastCommitSha}`).sort()].join('\n');
+  }
+  /** Remembers what the chronology is being built from. */
+  async markPlanSources(): Promise<void> {
+    this.planSources = await this.planSourcesNow();
+  }
+  /** main or a picked branch moved since the chronology was built. */
+  async isPlanOutdated(): Promise<boolean> {
+    return !!this.plan && this.planSources !== null && this.planSources !== (await this.planSourcesNow());
   }
 
   /** Starts a new plan generation and returns it. */

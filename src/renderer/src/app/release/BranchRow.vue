@@ -8,7 +8,7 @@ import { loadBranchCommits, openLink, setSelected } from './releaseActions'
 /** One branch of the list: its box, name and badges, last commit, links, its own commits when expanded, its diff. */
 const props = defineProps<{ b: BranchRef }>()
 
-const status = computed<MainStatus>(() => rs.statusOverride.get(props.b.ref) ?? props.b.mainStatus)
+const status = computed<MainStatus>(() => rs.statusOverride.get(props.b.ref) ?? (rs.quickInMain.has(props.b.ref) ? 'full' : props.b.mainStatus))
 const expanded = computed(() => rs.expanded.has(props.b.ref))
 const commits = computed(() => {
   const v = rs.commits.get(props.b.ref)
@@ -37,6 +37,7 @@ function toggleExpand(): void {
           <span class="bname tw:font-data tw:text-[11.5px] tw:font-medium tw:break-all tw:group-[.remote]/bgrid:after:content-['_(remote)'] tw:group-[.remote]/bgrid:after:opacity-(--release-remark-opacity) tw:group-[.remote]/bgrid:after:text-[10px]">{{ b.name }}</span>
           <span v-if="status === 'full'" class="badge inmain tw:inline-block tw:mt-2 tw:mr-4 tw:mb-0 tw:ml-0 tw:py-1 tw:px-6 tw:rounded-r2 tw:text-[11px] tw:[background:var(--c-purple)] tw:text-(--release-on-main)">уже в {{ rs.mainBranch }}</span>
           <span v-else-if="status === 'partial'" class="badge partial tw:inline-block tw:mt-2 tw:mr-4 tw:mb-0 tw:ml-0 tw:py-1 tw:px-6 tw:rounded-r2 tw:text-[11px] tw:[background:var(--release-maybe)] tw:text-on-chip">частично в {{ rs.mainBranch }}</span>
+          <span v-if="b.apart" class="badge apart tw:inline-block tw:mt-2 tw:ml-4 tw:py-1 tw:px-6 tw:rounded-r2 tw:border tw:border-border-2 tw:text-text-2 tw:text-[11px]" :title="`Локальная ветка отличается от серверной: своих коммитов ${b.apart.ahead}, на сервере новых ${b.apart.behind}. В релиз пойдёт та, которую отметите`">локальная ↑{{ b.apart.ahead }}<template v-if="b.apart.behind"> ↓{{ b.apart.behind }}</template></span>
         </div>
         <div class="sha mut tw:font-data tw:text-[11px] tw:opacity-85 tw:text-muted tw:[word-break:break-word]">{{ b.lastCommitSha ? shortSha(b.lastCommitSha) : '' }} · {{ formatDateTime(b.lastCommitDate) }} · {{ b.lastCommitAuthor }} · {{ b.lastCommitSubject }}</div>
         <div class="links">

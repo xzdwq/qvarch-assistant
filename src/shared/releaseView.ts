@@ -3,7 +3,7 @@ import { clockText, pad2 } from './timeText'
 
 /**
  * How the "Релиз" section reads the plan: formatting, the summary of the chronology, the manual cherry-pick
- * commands, conflict hints, ticking a Jira release's branches. Pure — kept in shared so its tests typecheck.
+ * commands, conflict hints. Pure — kept in shared so its tests typecheck.
  */
 
 /** The short form of a sha. */
@@ -21,32 +21,6 @@ export function formatDateTime(iso?: string | null): string {
 export const compactCount = (n: number): string =>
   n < 1000 ? String(n) : n < 10000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : Math.round(n / 1000) + 'k'
 
-/** A branch is a task's when its name holds the key as a whole word: feature/ABC-12, ABC-12-fix — not ABC-123. */
-export const taskKeyPattern = (key: string): RegExp => new RegExp(`(^|[^A-Za-z0-9])${key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![0-9])`, 'i')
-
-/** A branch the session found for a task: its ref and short name (the chip shows it even outside the shown slice). */
-export interface TaskBranch {
-  ref: string
-  name: string
-}
-
-/** The branches of the tasks among all branches; `found` — how many keys got a branch. */
-export function findTaskBranches(branches: TaskBranch[], keys: string[]): { branches: TaskBranch[]; found: number } {
-  const patterns = keys.map(taskKeyPattern)
-  const matched: TaskBranch[] = []
-  const found = new Set<string>()
-  for (const b of branches) {
-    let hit = false
-    keys.forEach((k, i) => {
-      if (!patterns[i].test(b.name)) return
-      hit = true
-      found.add(k)
-    })
-    if (hit) matched.push({ ref: b.ref, name: b.name })
-  }
-  return { branches: matched, found: found.size }
-}
-
 /** The list limits offered in the section; a bigger saved limit is cut to the last — thousands of rows only freeze the list. */
 export const BRANCH_LIST_LIMITS = [25, 50, 100, 200, 500] as const
 export const MAX_BRANCH_LIST_LIMIT = BRANCH_LIST_LIMITS[BRANCH_LIST_LIMITS.length - 1]
@@ -57,10 +31,6 @@ export function clampBranchListLimit(limit: unknown, fallback: number): number {
   if (!Number.isFinite(n) || n <= 0) return Math.min(fallback, MAX_BRANCH_LIST_LIMIT)
   return Math.min(Math.floor(n), MAX_BRANCH_LIST_LIMIT)
 }
-
-/** The text under the Jira release picker after ticking. */
-export const taskTickInfo = (keys: number, found: number): string =>
-  found === 0 ? `задач ${keys} · ветки задач релиза в этом репозитории не найдены` : `задач ${keys} · веток отмечено ${found}${keys - found ? ` · без ветки ${keys - found}` : ''}`
 
 /** An IPC error without Electron's "Error invoking remote method" prefix. */
 export { remoteError as ipcErrorText } from './remoteError'
@@ -90,11 +60,11 @@ export function summarizeChronology(included: PlanItem[]): ChronologySummary {
   }
 }
 
-/** Whether the plan's branches are exactly the selected ones. */
-export function planMatchesSelection(planBranches: string[], selectedNames: string[]): boolean {
-  const a = new Set(planBranches)
-  const b = new Set(selectedNames)
-  return a.size === b.size && [...a].every((x) => b.has(x))
+/** Whether the plan was built from the selected branches; those known to give no commits (`empty`) change nothing. */
+export function planMatchesSelection(planBranches: string[], selectedNames: string[], empty: string[] = []): boolean {
+  const known = new Set([...planBranches, ...empty])
+  const selected = new Set(selectedNames)
+  return planBranches.every((x) => selected.has(x)) && selectedNames.every((x) => known.has(x))
 }
 
 /** The pending items as `git cherry-pick` commands, each ending at a conflict or an unchecked commit. */

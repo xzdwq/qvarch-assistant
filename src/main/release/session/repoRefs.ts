@@ -2,7 +2,7 @@ import type { DevFirstParentShas } from '../core/planner';
 import { ReleaseConfig } from '../core/types';
 import type { GitService, MergeEventDetails } from '../git/gitService';
 
-/** main / dev refs with what follows from them; they change only with the repository (Pull / Refresh). */
+/** main / dev refs with what follows from them; they change only with the repository (fetch / Pull / Refresh). */
 export interface RepoRefsSnapshot {
   mainRef: string;
   devRef: string;
@@ -16,7 +16,8 @@ export interface RepoRefsSnapshot {
  * on every filter keystroke slowed the list and the chronology. invalidate() when the repository may change.
  */
 export class RepoRefs {
-  private snapshot: RepoRefsSnapshot | null = null;
+  /** The promise, not its value: the callers that come together share one reading. */
+  private snapshot: Promise<RepoRefsSnapshot> | null = null;
 
   constructor(
     private readonly git: GitService,
@@ -28,34 +29,40 @@ export class RepoRefs {
     this.snapshot = null;
   }
 
-  async current(): Promise<RepoRefsSnapshot> {
+  current(): Promise<RepoRefsSnapshot> {
     if (this.snapshot) return this.snapshot;
+    const reading = this.read();
+    this.snapshot = reading;
+    // a failed reading is not kept: the next caller tries again
+    reading.catch(() => {
+      if (this.snapshot === reading) this.snapshot = null;
+    });
+    return reading;
+  }
+
+  private async read(): Promise<RepoRefsSnapshot> {
     const [mainRef, devRef] = await Promise.all([this.resolveMainRef(), this.resolveDevRef()]);
     const [mergeEvents, devFirstParentShas] = await Promise.all([this.git.listMergeEvents(devRef), this.git.buildDevFirstParentSet(devRef)]);
-    this.snapshot = { mainRef, devRef, mergeEvents, devFirstParentShas };
-    return this.snapshot;
+    return { mainRef, devRef, mergeEvents, devFirstParentShas };
   }
 
   /**
-   * The main branch: the LOCAL one when it exists, else the remote-tracking one — no checkout. The release
-   * branch is cut from it and "already in main" is checked against it: one base for both. The user decides
-   * when to update it (Pull), the remote never leaks in as the base behind their back.
+   * The main branch as the server has it (the section fetches it by itself), the local one when there is no server.
+   * The release branch is cut from it and "already in main" is checked against it: one base for both, and no need
+   * to open main and pull it first.
    */
   resolveMainRef(): Promise<string> {
-    return this.resolveBranchRef(this.config.mainBranch);
+    return this.resolveServerFirst(this.config.mainBranch);
   }
 
   /** The dev branch — the base of feature branches' own commits; falls back to main when there is no dev. */
   async resolveDevRef(): Promise<string> {
-    const devRef = `${this.config.remoteName}/${this.config.devBranch}`;
-    if (await this.git.refExists(devRef)) return devRef;
-    if (await this.git.refExists(this.config.devBranch)) return this.config.devBranch;
-    return this.resolveMainRef();
+    const devRef = await this.resolveServerFirst(this.config.devBranch);
+    return (await this.git.refExists(devRef)) ? devRef : this.resolveMainRef();
   }
 
-  /** The local branch, or the remote-tracking one when there is no local (e.g. a fresh clone). */
-  private async resolveBranchRef(branchName: string): Promise<string> {
-    if (await this.git.refExists(branchName)) return branchName;
-    return `${this.config.remoteName}/${branchName}`;
+  private async resolveServerFirst(branchName: string): Promise<string> {
+    const remoteRef = `${this.config.remoteName}/${branchName}`;
+    return (await this.git.refExists(remoteRef)) ? remoteRef : branchName;
   }
 }

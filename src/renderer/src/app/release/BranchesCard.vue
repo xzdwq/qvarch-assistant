@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import Icon from '../../components/Icon.vue'
 import JiraReleasePicker from '../../components/JiraReleasePicker.vue'
 import { colors, rs, send, showError } from '../../lib/releaseStore'
 import BranchRow from './BranchRow.vue'
 import ReleaseCardHead from './ReleaseCardHead.vue'
+import ReleaseTasks from './ReleaseTasks.vue'
 import { BRANCH_LIST_LIMITS } from '@shared/releaseView'
 import { buildPlan, countBranchChanges, loadBranchCommits, setSelected } from './releaseActions'
 import { useBranchListRail } from './useBranchListRail'
@@ -17,31 +18,21 @@ const colorFor = colors.colorFor
 
 // ---------- the filter: the list is filtered by the session ----------
 let filterTimer: ReturnType<typeof setTimeout> | undefined
-const searching = ref(false)
 function onFilter(v: string): void {
   rs.filter = v
   clearTimeout(filterTimer)
-  searching.value = true
+  rs.searching = true
   filterTimer = setTimeout(() => send({ command: 'filterBranches', query: v }), 150)
 }
-watch(
-  () => rs.branches,
-  () => (searching.value = false),
-)
 function applyFilters(): void {
   showError('')
-  searching.value = true
+  rs.searching = true
   send({ command: 'setBranchListLimit', limit: rs.limit, hideAlreadyInMain: rs.hideInMain })
 }
 function setService(show: boolean): void {
   rs.showService = show
-  searching.value = true
+  rs.searching = true
   send({ command: 'setHideServiceBranches', hide: !show })
-}
-function refresh(): void {
-  rs.busy.refresh = true
-  searching.value = true
-  send({ command: 'refreshBranches' })
 }
 const { onRelease } = useJiraReleaseTicking()
 
@@ -72,14 +63,12 @@ const listRail = useBranchListRail(listEl, () => collapsed.value)
 
 <template>
   <section class="card tw:mb-14 tw:py-12 tw:px-14 tw:rounded-(--rad) tw:border tw:border-border tw:bg-panel">
-    <ReleaseCardHead :num="1" title="Выберите ветки для релиза" desc="Отметьте ветки, которые хотите включить в релиз." :collapsed="collapsed" @toggle="collapsed = !collapsed">
-      <button class="b sec sm tw:inline-flex tw:items-center tw:border-0 tw:rounded-(--rad-sm) tw:whitespace-nowrap tw:cursor-pointer tw:hover:enabled:filter-[brightness(1.12)] tw:disabled:opacity-50 tw:disabled:cursor-default tw:bg-wash/8 tw:hover:enabled:bg-(--release-button-hover) tw:text-text tw:h-22 tw:py-0 tw:px-8 tw:text-[11px] tw:hover:enabled:border-border-3" :disabled="rs.busy.refresh" @click.stop="refresh"><span v-if="rs.busy.refresh" class="ld tw:inline-block tw:flex-none tw:w-10 tw:h-10 tw:mr-6 tw:[vertical-align:-1px] tw:rounded-[50%] tw:border-2 tw:border-wash/18 tw:[&&]:border-t-current tw:animate-[Shared-spin_0.8s_linear_infinite]"></span>{{ rs.busy.refresh ? 'Обновляем…' : 'Обновить список веток' }}</button>
-    </ReleaseCardHead>
+    <ReleaseCardHead :num="1" title="Выберите ветки для релиза" desc="Отметьте ветки, которые хотите включить в релиз." :collapsed="collapsed" @toggle="collapsed = !collapsed" />
     <div v-show="!collapsed">
       <div class="frow tw:flex tw:flex-wrap tw:items-center tw:gap-14 tw:mt-8 tw:text-[12px]">
         <label class="sf tw:relative tw:flex tw:items-center tw:flex-[0_1_260px] tw:text-muted">
           <Icon name="search" :size="13" />
-          <input class="tw:w-full tw:pl-28" :value="rs.filter" placeholder="фильтр по названию" @input="onFilter(($event.target as HTMLInputElement).value)" />
+          <input class="tw:w-full tw:pl-28" :value="rs.filter" placeholder="Поиск по ветке или коммиту" title="Несколько слов — любое из них; фраза — в кавычках" @input="onFilter(($event.target as HTMLInputElement).value)" />
         </label>
         <label class="sw tw:inline-flex tw:items-center tw:gap-8 tw:whitespace-nowrap tw:cursor-pointer tw:select-none" title="Скрывает ветки, уже полностью выпущенные — проверка идёт git-запросом">
           <input class="tw:absolute tw:w-1 tw:h-1 tw:opacity-0 tw:m-0 tw:[accent-color:var(--accent)]" :checked="rs.hideInMain" type="checkbox" @change="(rs.hideInMain = ($event.target as HTMLInputElement).checked), applyFilters()" /><span class="tr tw:relative tw:flex-none tw:w-30 tw:h-16 tw:rounded-[4px] tw:border tw:border-line-field tw:bg-field tw:[transition:background-color_0.15s_ease,border-color_0.15s_ease] tw:[.sw_input:checked+&]:border-accent tw:[.sw_input:checked+&]:bg-accent tw:[.sw_input:focus-visible+&]:[outline:1px_solid_var(--accent-edge)] tw:[.sw_input:focus-visible+&]:outline-offset-1 tw:after:content-[''] tw:after:absolute tw:after:top-1 tw:after:left-1 tw:after:w-12 tw:after:h-12 tw:after:rounded-[50%] tw:after:bg-muted tw:after:[transition:transform_0.15s_ease,background-color_0.15s_ease] tw:[.sw_input:checked+&]:after:[transform:translateX(14px)] tw:[.sw_input:checked+&]:after:bg-on-accent-mark"></span>Скрыть уже в {{ rs.mainBranch }}
@@ -99,6 +88,7 @@ const listRail = useBranchListRail(listEl, () => collapsed.value)
         <button class="b sec sm tw:inline-flex tw:items-center tw:border-0 tw:rounded-(--rad-sm) tw:whitespace-nowrap tw:cursor-pointer tw:hover:enabled:filter-[brightness(1.12)] tw:disabled:opacity-50 tw:disabled:cursor-default tw:bg-wash/8 tw:hover:enabled:bg-(--release-button-hover) tw:text-text tw:h-22 tw:py-0 tw:px-8 tw:text-[11px] tw:hover:enabled:border-border-3" @click="expandAll">{{ allExpanded ? `▾ Скрыть коммиты в ${rs.devBranch} (для всех)` : `▸ Показать коммиты в ${rs.devBranch} (для всех)` }}</button>
         <JiraReleasePicker :model-value="rs.jiraRelease" :busy="rs.jiraBusy" :info="rs.jiraReleaseInfo" @update:model-value="onRelease" />
       </div>
+      <ReleaseTasks v-if="rs.jiraMatches.length" />
       <div v-if="rs.branches.length" class="bgrid bhead tw:grid tw:grid-cols-[22px_minmax(160px,1fr)_96px] tw:items-stretch tw:pb-4 tw:mt-4 tw:border-b tw:border-b-border tw:text-muted tw:text-[11px] tw:font-semibold tw:uppercase tw:tracking-[0.02em]">
         <span class="tw:nth-2:py-0 tw:nth-2:px-8"></span><span class="tw:nth-2:py-0 tw:nth-2:px-8">Ветка и последний коммит</span><span class="r tw:nth-2:py-0 tw:nth-2:px-8 tw:py-0 tw:px-8 tw:flex tw:items-center tw:justify-end tw:gap-4 tw:whitespace-nowrap">Изменения<button class="tw:inline-flex tw:items-center tw:justify-center tw:w-18 tw:h-18 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:cursor-pointer tw:hover:enabled:bg-hover tw:hover:enabled:text-text tw:disabled:cursor-default" :disabled="rs.busy.changes" :title="rs.busy.changes ? 'Считаем изменения показанных веток…' : 'Посчитать изменения показанных веток (строки, файлы, «частично в main»)'" @click="countBranchChanges"><span v-if="rs.busy.changes" class="ld tw:inline-block tw:flex-none tw:w-10 tw:h-10 tw:rounded-[50%] tw:border-2 tw:border-wash/18 tw:[&&]:border-t-current tw:animate-[Shared-spin_0.8s_linear_infinite]"></span><Icon v-else name="refresh" :size="11" /></button></span>
       </div>
@@ -111,7 +101,7 @@ const listRail = useBranchListRail(listEl, () => collapsed.value)
         </div>
       </div>
       <div class="info mut tw:text-muted tw:text-[12px] tw:mt-6">
-        <template v-if="searching"><span class="ld tw:inline-block tw:flex-none tw:w-10 tw:h-10 tw:mr-6 tw:[vertical-align:-1px] tw:rounded-[50%] tw:border-2 tw:border-wash/18 tw:[&&]:border-t-current tw:animate-[Shared-spin_0.8s_linear_infinite]"></span>Обновление списка веток…</template>
+        <template v-if="rs.searching"><span class="ld tw:inline-block tw:flex-none tw:w-10 tw:h-10 tw:mr-6 tw:[vertical-align:-1px] tw:rounded-[50%] tw:border-2 tw:border-wash/18 tw:[&&]:border-t-current tw:animate-[Shared-spin_0.8s_linear_infinite]"></span>Обновление списка веток…</template>
         <template v-else>{{ rs.listInfo ?? 'Загрузка веток…' }}</template>
       </div>
       <div class="selsum tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:mt-6">

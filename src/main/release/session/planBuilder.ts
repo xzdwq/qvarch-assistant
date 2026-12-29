@@ -40,6 +40,7 @@ export class PlanBuilder {
     const generation = s.nextPlanGeneration();
 
     const { mainRef, devRef, mergeEvents, devFirstParentShas } = await s.refs.current();
+    await s.markPlanSources();
     if (generation !== s.planGeneration) return; // the selection changed while the refs were read
 
     const { items, skipped, truncatedBranches, absorbedBranches } = await buildPlanItems(
@@ -70,6 +71,7 @@ export class PlanBuilder {
       anchorCommit,
       mergeEventsByBranch,
       absorbedBranches,
+      emptyBranches: selected.map((b) => b.name).filter((name) => !items.some((i) => i.branch === name)),
     };
 
     // the release branch may exist already (a rebuild of a started release): applied first, the dry-run after
@@ -86,6 +88,7 @@ export class PlanBuilder {
 
     s.persist();
     s.panel.postPlan(s.plan);
+    s.panel.postPlanOutdated(await s.isPlanOutdated());
     this.checks.startStaleBranchesScan(generation, mainRef);
     void this.checks.runBackgroundConflictAnalysis(generation);
 
