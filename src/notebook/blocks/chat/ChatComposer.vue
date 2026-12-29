@@ -2,11 +2,11 @@
 /**
  * What one writes into a room, as messengers have it: the message answered (over the input, ✕ — not answering), the
  * members to mention, the files going with it, a round input; an empty input — the microphone (a voice message:
- * recorded, then sent or dropped), else — send.
+ * recorded, then sent, made words or dropped — ChatVoiceBar), else — send.
  */
 import { computed, nextTick, ref, watch } from 'vue'
 import type { ChatSendKey } from '@shared/transport/constants'
-import { cleanChatText, callable, clockSec, type ChatReply } from '@shared/transport/chat'
+import { cleanChatText, callable, type ChatReply } from '@shared/transport/chat'
 import { remoteError } from '@shared/remoteError'
 import Icon from '@renderer/components/Icon.vue'
 import { useEscLayer } from '@renderer/lib/usePopover'
@@ -15,6 +15,7 @@ import Popover from '@renderer/components/Popover.vue'
 import { useNarrow } from '@renderer/lib/useNarrow'
 import ChatComposerTools from './ChatComposerTools.vue'
 import ChatSendButton from './ChatSendButton.vue'
+import ChatVoiceBar from './ChatVoiceBar.vue'
 import { useChatPort } from './chatPort'
 import { draftIcon, draftName, draftPicture, useChatDrafts, type ChatDraft } from './useChatDrafts'
 import { useMentionInput } from './useMentionInput'
@@ -105,15 +106,17 @@ function done(): void {
   reply.value = undefined
   emit('sent')
 }
-/** A sending step: busy meanwhile, a failure said. */
-async function withSending(fn: () => Promise<void>): Promise<void> {
+/** A sending step: busy meanwhile, a failure said (false). */
+async function withSending(fn: () => Promise<void>): Promise<boolean> {
   sending.value = true
   sendError.value = ''
   try {
     await fn()
     done()
+    return true
   } catch (e) {
     sendError.value = remoteError(e)
+    return false
   } finally {
     sending.value = false
   }
@@ -128,11 +131,11 @@ function sendDraft(d: ChatDraft, words: string, answer?: ChatReply): Promise<voi
   }
 }
 /** The attachments go one by one (each a message, the words and the answer with the first); one failed — it and the rest stay to retry. */
-function sendDrafts(): Promise<void> {
+async function sendDrafts(): Promise<void> {
   const words = cleanChatText(addressed(text.value, true)) ?? ''
-  if (text.value.trim() && !words) return Promise.resolve(void (sendError.value = 'Сообщение слишком длинное'))
+  if (text.value.trim() && !words) return void (sendError.value = 'Сообщение слишком длинное')
   let first = true
-  return withSending(async () => {
+  await withSending(async () => {
     for (const d of [...drafts.value]) {
       // (the words and the addressees go with the first one only)
       await sendDraft(d, first ? words : '', reply.value)
@@ -170,14 +173,34 @@ function submit(): void {
   }
 }
 // ---------- a voice message ----------
-// (the mentions typed go with it as its words: those mentioned are told)
-const voice = useVoiceRecord((blob, sec) =>
-  withSending(async () => {
-    await chat.sendVoice(props.room, blob, sec, reply.value, addressed(text.value.trim(), true))
+const voice = useVoiceRecord(() => props.room)
+useEscLayer(voice.recording, voice.drop)
+/** The voice bar is in the input's place: a voice is being recorded or waits for what to do with it. */
+const voiceShown = computed(() => voice.recording.value || !!voice.recorded.value)
+/** Sent as it is (the mentions typed go with it as its words: those mentioned are told); failed — it stays to retry. */
+async function sendVoice(): Promise<void> {
+  const v = voice.recorded.value
+  if (!v || sending.value) return
+  const sent = await withSending(async () => {
+    await chat.sendVoice(props.room, v.blob, v.sec, reply.value, addressed(text.value.trim(), true))
     text.value = ''
-  }),
-)
-useEscLayer(voice.recording, voice.cancel)
+  })
+  if (sent && voice.recorded.value === v) voice.drop()
+}
+/** Its words put into the input (after what is typed), to be read over. */
+async function voiceToInput(): Promise<boolean> {
+  const words = await voice.toWords()
+  if (!words) return false
+  text.value = [text.value.trimEnd(), words].filter(Boolean).join(' ')
+  voice.drop()
+  await nextTick()
+  input.value?.focus()
+  return true
+}
+/** Its words sent as a message (one that cannot be sent stays in the input). */
+async function sendVoiceWords(): Promise<void> {
+  if (await voiceToInput()) submit()
+}
 /** An agent at work here: the send button is its orb. */
 const working = computed(() => chat.workingIn(props.room))
 const canVoice = computed(() => !chat.isHeld(props.room) && chatOnline.value)
@@ -202,7 +225,7 @@ const toolsOpen = ref(false)
 watch(compact, (c) => !c && (toolsOpen.value = false))
 /** The AI the messages go to (the compact button is lit by it). */
 const addressee = computed(() => addresseeIn(pickedIn(props.room), agents.value))
-const tools = computed(() => ({ room: props.room, agents: agents.value, me: me.value, canHarness: canHarness.value, sending: sending.value, recording: voice.recording.value }))
+const tools = computed(() => ({ room: props.room, agents: agents.value, me: me.value, canHarness: canHarness.value, sending: sending.value, recording: voiceShown.value }))
 
 const placeholder = computed(() => (harnessOn.value ? 'Цель работы · ИИ составит план и будет работать до результата' : !chatOnline.value && !chat.isHeld(props.room) ? 'Нет связи с сервером — ИИ ответит, людям уйдёт, когда появится связь' : chatPrefs.value.sendKey === 'enter' ? 'Сообщение · Enter — отправить' : 'Сообщение · Ctrl+Enter — отправить'))
 </script>
@@ -261,17 +284,13 @@ const placeholder = computed(() => (harnessOn.value ? 'Цель работы · 
         </Popover>
       </template>
 
-      <!-- recording: its time and level instead of the input -->
-      <div v-if="voice.recording.value" class="tw:flex tw:flex-1 tw:items-center tw:gap-10 tw:min-w-0 tw:h-36 tw:px-14 tw:rounded-[18px] tw:bg-panel-3">
-        <span class="tw:w-10 tw:h-10 tw:flex-none tw:rounded-full tw:bg-down tw:animate-pulse"></span>
-        <span class="tw:font-data tw:text-[13px] tw:text-text">{{ clockSec(voice.sec.value) }}</span>
-        <span class="tw:flex-1 tw:h-4 tw:rounded-full tw:bg-text/10 tw:overflow-hidden"><span class="tw:block tw:h-full tw:bg-accent tw:transition-[width]" :style="{ width: `${Math.round(voice.level.value * 100)}%` }"></span></span>
-        <button class="tw:h-26 tw:py-0 tw:px-10 tw:border-0 tw:rounded-full tw:bg-transparent tw:text-muted tw:text-[12px] tw:hover:bg-hover tw:hover:text-text" title="Не отправлять (Esc)" @click="voice.cancel">Отмена</button>
-      </div>
+      <!-- a voice message: recorded, then held till it is sent — instead of the input -->
+      <ChatVoiceBar v-if="voiceShown" :voice="voice" :sending="sending" @send="sendVoice" @send-words="sendVoiceWords" @to-input="voiceToInput" />
       <textarea
         v-else
         ref="input"
         v-model="text"
+        data-dictation="other"
         class="tw:flex-1 tw:min-w-0 tw:min-h-36 tw:max-h-160 tw:py-8 tw:px-14 tw:rounded-[18px] tw:resize-none tw:text-[13px] tw:leading-[1.4] tw:field-sizing-content"
         rows="1"
         :placeholder="placeholder"
@@ -281,8 +300,7 @@ const placeholder = computed(() => (harnessOn.value ? 'Цель работы · 
         @click="mention.track"
         @keyup="mention.track"
       ></textarea>
-      <button v-if="voice.recording.value" class="tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-36 tw:h-36 tw:p-0 tw:border-0 tw:rounded-full tw:bg-accent tw:text-on-accent-btn tw:hover:brightness-110" title="Отправить голосовое" @click="voice.finish"><Icon name="send" :size="15" /></button>
-      <ChatSendButton v-else :act="act" :working="working" :sending="sending" :disabled="sending || (act === 'send' && empty)" @press="press" />
+      <ChatSendButton v-if="!voiceShown" :act="act" :working="working" :sending="sending" :disabled="sending || (act === 'send' && empty)" @press="press" />
     </div>
   </div>
 </template>

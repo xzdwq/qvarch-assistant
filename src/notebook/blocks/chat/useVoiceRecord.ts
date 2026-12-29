@@ -1,20 +1,30 @@
-import { onBeforeUnmount, ref } from 'vue'
+import { onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { VOICE_MAX_SEC } from '@shared/transport/chat'
 import { remoteError } from '@shared/remoteError'
-import { startRecording, type Recording } from '@renderer/lib/recorder'
+import { startRecording, toWav16k, type Recording } from '@renderer/lib/recorder'
+
+/** Shorter than this — a press by mistake: nothing was said. */
+const SHORTEST_SEC = 0.7
 
 /**
- * A voice message being recorded in a chat's input: started, its seconds and level shown, sent (`send` gets the
- * sound) or dropped; at its longest — sent by itself. Leaving the chat drops it.
+ * A voice message in a chat's input: recorded (its seconds and level shown), then held — listened to, sent, made words
+ * or dropped: it is never sent by itself, at its longest it only stops. Leaving the chat (another room) drops it.
  */
-export function useVoiceRecord(send: (blob: Blob, sec: number) => Promise<void>) {
+export function useVoiceRecord(room: () => string) {
   const recording = ref(false)
   const sec = ref(0)
   const level = ref(0)
   const error = ref('')
+  /** The voice recorded, not sent yet. */
+  const recorded = shallowRef<{ blob: Blob; sec: number }>()
+  /** Its words are being read. */
+  const reading = ref(false)
+  let words: Promise<string> | undefined
   let rec: Recording | undefined
   let timer: ReturnType<typeof setInterval> | undefined
   let started = 0
+  /** Another recording or none since: what an earlier one still waited for is not wanted. */
+  let turn = 0
 
   function stopTimer(): void {
     clearInterval(timer)
@@ -24,11 +34,15 @@ export function useVoiceRecord(send: (blob: Blob, sec: number) => Promise<void>)
   }
   async function start(): Promise<void> {
     if (recording.value) return
-    error.value = ''
+    drop()
+    const mine = turn
     try {
-      rec = await startRecording('voice')
+      const opened = await startRecording('voice')
+      // (the chat left while the microphone was opening)
+      if (mine !== turn) return opened.cancel()
+      rec = opened
     } catch (e) {
-      error.value = `Микрофон недоступен: ${remoteError(e)}`
+      if (mine === turn) error.value = `Микрофон недоступен: ${remoteError(e)}`
       return
     }
     started = performance.now()
@@ -40,26 +54,52 @@ export function useVoiceRecord(send: (blob: Blob, sec: number) => Promise<void>)
       if (sec.value >= VOICE_MAX_SEC) void finish()
     }, 100)
   }
-  /** Recorded: sent. */
+  /** Recorded: held till one says what to do with it. */
   async function finish(): Promise<void> {
     const r = rec
     if (!r || !recording.value) return
+    const mine = turn
     rec = undefined
     stopTimer()
     const { blob, durationSec } = await r.stop()
-    // (a press too short to say anything — nothing sent)
-    if (durationSec < 0.7) return
-    try {
-      await send(blob, durationSec)
-    } catch (e) {
-      error.value = remoteError(e)
-    }
+    if (mine === turn && durationSec >= SHORTEST_SEC) recorded.value = { blob, sec: durationSec }
   }
-  function cancel(): void {
+  /** Not wanted: the one being recorded or held is dropped. */
+  function drop(): void {
+    turn++
     rec?.cancel()
     rec = undefined
     stopTimer()
+    recorded.value = undefined
+    words = undefined
+    reading.value = false
+    error.value = ''
   }
-  onBeforeUnmount(cancel)
-  return { recording, sec, level, error, start, finish, cancel }
+  /** The held voice's words (the local recognizer); undefined — none were read (said why), or it was dropped meanwhile. */
+  async function toWords(): Promise<string | undefined> {
+    const voice = recorded.value
+    if (!voice || reading.value) return undefined
+    const mine = turn
+    reading.value = true
+    error.value = ''
+    try {
+      words ??= toWav16k(voice.blob).then((wav) => window.qa.vaultTranscribe(wav, `chat-draft-${crypto.randomUUID()}`))
+      const text = (await words).trim()
+      if (mine !== turn) return undefined
+      if (!text) error.value = 'Слов не распознано — можно отправить голосовым'
+      return text || undefined
+    } catch (e) {
+      if (mine !== turn) return undefined
+      // (asked anew next time)
+      words = undefined
+      error.value = remoteError(e)
+      return undefined
+    } finally {
+      if (mine === turn) reading.value = false
+    }
+  }
+  watch(room, drop)
+  onBeforeUnmount(drop)
+  return { recording, sec, level, error, recorded, reading, start, finish, drop, toWords }
 }
+export type VoiceRecord = ReturnType<typeof useVoiceRecord>

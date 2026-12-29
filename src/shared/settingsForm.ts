@@ -3,6 +3,9 @@ import { isProductive } from './kinds'
 import { jiraSiteUrl, projectKeys } from './jira'
 import { DEFAULT_UI } from './ui'
 import { DEFAULT_ACTIVITY_LOG } from './tracker/activity'
+import { cleanDictationLanguages, cleanDictationRules } from './voice/dictationRules'
+import { dictationHotkeyOr } from './voice/hotkey'
+import { speechLanguageOr } from './voice/speechModels'
 
 /** The settings screen's form, from the saved settings (what «Сохранить» keeps; some fields apply at once). */
 export function settingsFormFrom(s: PublicSettings) {
@@ -23,6 +26,10 @@ export function settingsFormFrom(s: PublicSettings) {
     autoTranscribe: s.voice.autoTranscribe,
     voiceModel: s.voice.model,
     micId: s.voice.micId ?? '',
+    voiceLanguage: speechLanguageOr(s.voice.language),
+    dictationHotkey: dictationHotkeyOr(s.voice.hotkey),
+    dictationRules: cleanDictationRules(s.voice.rules),
+    dictationLanguages: cleanDictationLanguages(s.voice.languages),
     jiraSyncMin: s.jira.syncMin ?? 10,
     idleMin: Math.round(s.idleThresholdSec / 60),
     sampleSec: s.sampleIntervalMs / 1000,
@@ -31,6 +38,18 @@ export function settingsFormFrom(s: PublicSettings) {
   }
 }
 export type SettingsForm = ReturnType<typeof settingsFormFrom>
+
+/** The speech settings of the form (they apply at once). */
+export const voicePatchFrom = (f: SettingsForm): NonNullable<SettingsPatch['voice']> => ({
+  enabled: f.voiceEnabled,
+  autoTranscribe: f.autoTranscribe,
+  model: f.voiceModel,
+  micId: f.micId,
+  language: f.voiceLanguage,
+  hotkey: f.dictationHotkey,
+  rules: cleanDictationRules(f.dictationRules),
+  languages: cleanDictationLanguages(f.dictationLanguages),
+})
 
 /** What «Сохранить» sends: the form as settings (empty kinds dropped, minimums kept; no secret). */
 export function settingsPatchFrom(f: SettingsForm): SettingsPatch {
@@ -46,7 +65,7 @@ export function settingsPatchFrom(f: SettingsForm): SettingsPatch {
     activityLog: { ...f.activityLog },
     island: { opacity: f.pillOpacity / 100 },
     jira: { clientId: f.jiraClientId.trim() || undefined, site: jiraSiteUrl(f.jiraSite), projects: projectKeys(f.jiraProjects), syncMin: f.jiraSyncMin },
-    voice: { enabled: f.voiceEnabled, autoTranscribe: f.autoTranscribe, model: f.voiceModel, micId: f.micId },
+    voice: voicePatchFrom(f),
   }
 }
 

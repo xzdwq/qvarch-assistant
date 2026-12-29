@@ -16,6 +16,7 @@ import { themeVersion } from '../lib/themeSignal'
 import Icon from './Icon.vue'
 import Popover from './Popover.vue'
 import ContextMenu from './ContextMenu.vue'
+import { takeDictation } from './termDictation'
 import { useTermMenu } from './useTermMenu'
 import { useTermSearch } from './useTermSearch'
 import type { TermFindQuery, TermFound } from '@shared/terminalFind'
@@ -197,6 +198,7 @@ onMounted(async () => {
 /** What the terminal says (typing, a paste, answers to a program's questions) goes to the shell; its own marks are read. */
 function hearTerminal(): void {
   term?.onData((d) => window.qa.termWrite(props.session.id, d))
+  if (term) takeDictation(term, () => props.session.exited === undefined)
   // Ctrl+A in the shell: the typed line (its length, the cursor's place in it) — shown selected here too
   term?.parser.registerOscHandler(633, (data) => {
     const m = /^QA;(\d+);(\d+)$/.exec(data)
@@ -387,7 +389,7 @@ const wantOk = computed(() => {
       <button v-if="session.exited !== undefined" class="seg bad tw:inline-flex tw:items-center tw:gap-4 tw:flex-none tw:py-0 tw:px-7 tw:h-20 tw:border-0 tw:rounded-r2 tw:bg-down/16 tw:text-down-fg tw:[font:inherit] tw:hover:bg-down/26" title="Оболочка завершилась — запустить её снова в этой вкладке (в той же папке, с переменными окружения, как они сейчас)" @click="restart"><Icon name="refresh" :size="11" />{{ session.ssh ? 'отключён · подключить снова' : `завершён (${session.exited}) · перезапустить` }}</button>
       <span v-if="restartError && session.exited !== undefined" class="seg tw:min-w-0 tw:truncate tw:text-down-fg" :title="restartError">{{ restartError }}</span>
     </div>
-    <div ref="box" class="xt tw:flex-1 tw:min-h-0 tw:pt-4 tw:pr-0 tw:pb-0 tw:pl-6" @wheel="onWheel"></div>
+    <div ref="box" data-dictation="terminal" class="xt tw:flex-1 tw:min-h-0 tw:pt-4 tw:pr-0 tw:pb-0 tw:pl-6" @wheel="onWheel"></div>
     <Popover v-model:open="menuOpen" :anchor="menuAnchor" :width="260" align-left :chrome="60" max-height="none" class="tdirs tw:flex tw:flex-col tw:max-h-340 tw:overflow-y-auto tw:p-4 tw:border tw:border-border-2 tw:rounded-r3 tw:bg-pop tw:shadow-pop">
         <button class="tw:flex tw:items-center tw:gap-7 tw:py-5 tw:px-8 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-text tw:text-[12.5px] tw:text-left tw:whitespace-nowrap tw:hover:bg-hover" v-for="d in menu?.dirs" :key="d" @click="pickDir(d)"><Icon class="tw:text-warn" name="folder" :size="12" />{{ d }}</button>
         <p class="tw:m-8 tw:text-muted tw:text-[12px]" v-if="!menu?.dirs.length">Папок нет</p>

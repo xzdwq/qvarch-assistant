@@ -5,6 +5,7 @@ import type { PulsePoint } from '../pulse'
 import type { Remind, RepeatRule } from '../repeat'
 import type { AudioNoteKind } from '../tracker/constants'
 import type { DayEventsMessage, EventRef } from '../noteEvents'
+import type { DictationMessage, DictationState } from '../voice/dictation'
 
 /** Tracker: days, blocks, notes, voice, own tasks, repeats, live activity. */
 export interface QaTrackerApi {
@@ -43,6 +44,11 @@ export interface QaTrackerApi {
   /** 16 kHz mono WAV of the note's audio → transcript (stored on the note). */
   transcribeNote(day: string, noteId: string, wav: Uint8Array): Promise<string>
   readAudio(file: string): Promise<Uint8Array>
+  // ---------- dictation into the field with the caret ----------
+  dictationState(): Promise<DictationState>
+  onDictation(cb: (s: DictationState) => void): () => void
+  /** The microphone's sound, «Стоп», «Отмена»… */
+  dictationTell(m: DictationMessage): void
   /** Own tasks (besides Jira). */
   tasks(): Promise<LocalTask[]>
   saveTask(t: LocalTask): Promise<LocalTask>

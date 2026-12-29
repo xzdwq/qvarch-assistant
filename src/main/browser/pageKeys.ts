@@ -60,7 +60,8 @@ export function pageKeyAction(i: PageKey): ((a: PageKeyActions) => void) | undef
 /** A page's keys that are the browser's: taken from the page (it never sees them) and done. */
 export function handlePageKeys(wc: WebContents, actions: PageKeyActions): void {
   wc.on('before-input-event', (e, input: Input) => {
-    if (input.type !== 'keyDown') return
+    // (taken already — the dictation's key)
+    if (input.type !== 'keyDown' || e.defaultPrevented) return
     // (a letter by its place: Ctrl+T is Ctrl+T in any keyboard layout)
     const run = pageKeyAction({ key: input.key, k: shortcutLetter(input.key, input.code), ctrl: input.control || input.meta, shift: input.shift, alt: input.alt, code: input.code })
     if (!run) return

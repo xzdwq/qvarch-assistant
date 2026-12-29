@@ -1,4 +1,4 @@
-import { isWhisperModel, titleFromTranscript, VOICE_PENDING } from '../../shared/voice'
+import { titleFromTranscript, VOICE_PENDING } from '../../shared/voice'
 import type { Note } from '../../shared/types'
 import type { AppContext } from '../app/appContext'
 import { handle } from './router'
@@ -6,13 +6,9 @@ import { handle } from './router'
 /** Voice notes and call recordings: the speech models, a recording made a note, its transcript. */
 export function registerVoiceIpc(app: AppContext): void {
   const { store, voice } = app
-  const knownModel = (id: string) => {
-    if (!isWhisperModel(id)) throw new Error('Неизвестная модель')
-    return id
-  }
   handle('voiceState', () => voice.state())
-  handle('voiceDownloadModel', (_e, id) => voice.downloadModel(knownModel(id)))
-  handle('voiceDeleteModel', (_e, id) => voice.deleteModel(knownModel(id)))
+  handle('voiceDownloadModel', (_e, id) => voice.downloadModel(String(id)))
+  handle('voiceDeleteModel', (_e, id) => voice.deleteModel(String(id)))
   handle('readAudio', (_e, file) => voice.readAudio(String(file)))
   handle('saveAudioNote', (_e, day, input, audio) => {
     const d = store.day(day)
@@ -32,7 +28,6 @@ export function registerVoiceIpc(app: AppContext): void {
     return note
   })
   handle('transcribeNote', async (_e, day, noteId, wav) => {
-    if (!store.cfg.voice.enabled) throw new Error('Расшифровка выключена в настройках')
     const text = await voice.transcribe(noteId, wav)
     const d = store.day(day)
     // the note may have been deleted meanwhile — then there is nothing to update

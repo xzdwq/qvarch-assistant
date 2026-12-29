@@ -58,6 +58,7 @@ const { openMenu } = useUrlFieldMenu((text) => typeUrl(props.pi, text))
         :class="{ painted: urlEdit[p.id] === undefined && !!urlShown(p.id, p.active) }"
         :value="urlShown(p.id, p.active)"
         placeholder="Адрес или поиск"
+        data-dictation="url"
         spellcheck="false"
         @focus="urlEdit[p.id] = urlShown(p.id, p.active)"
         @input="onUrlInput(p.id, ($event.target as HTMLInputElement).value)"

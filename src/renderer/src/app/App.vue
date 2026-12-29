@@ -5,6 +5,7 @@ import { TITLEBAR_HEIGHT } from '@shared/theme'
 import type { PublicSettings } from '@shared/types'
 import Icon from '../components/Icon.vue'
 import ZoomChip from '../components/ZoomChip.vue'
+import DictationIndicator from '../components/DictationIndicator.vue'
 import { APP_ZOOM, appZoom, setAppZoom } from '../lib/appZoom'
 import { setKinds } from '../lib/palette'
 import { setAttrDefs } from '../lib/attributes'
@@ -191,6 +192,7 @@ async function reloadApp(): Promise<void> {
 
       <div class="tside r tw:flex-[1_0_auto] tw:min-w-0 tw:flex tw:items-center tw:gap-4 tw:justify-end">
       <span class="dragfill tw:[-webkit-app-region:drag] tw:flex-1 tw:self-stretch tw:min-w-12"></span>
+      <DictationIndicator class="nodrag" :hotkey="settings?.voice.hotkey" />
       <button class="ico nodrag tw:cursor-default tw:inline-flex tw:items-center tw:gap-6 tw:bg-transparent tw:border tw:border-transparent tw:rounded-r2 tw:text-[12.5px] tw:text-muted tw:hover:enabled:bg-hover tw:hover:enabled:border-transparent tw:hover:enabled:text-text tw:p-0 tw:w-28 tw:h-28 tw:justify-center" :class="{ spin: reloading }" title="Обновить приложение (как обновление страницы) — несохранённое сохраняется" aria-label="Обновить приложение" @click="reloadApp"><Icon name="refresh" :size="15" /></button>
       <ZoomChip class="azoom tw:[&&]:cursor-default tw:[&&]:inline-flex tw:[&&]:items-center tw:[&&]:gap-6 tw:[&&]:bg-transparent tw:[&&]:not-hover:border tw:[&&]:not-hover:border-transparent tw:[&&]:rounded-r2 tw:[&&]:py-3 tw:[&&]:px-9 tw:[&&]:text-[12.5px] tw:[&&]:not-hover:text-muted tw:hover:enabled:bg-hover tw:hover:enabled:border-transparent tw:hover:enabled:text-text tw:mr-6 tw:overflow-hidden" :model-value="appZoom" :min="APP_ZOOM.min" :max="APP_ZOOM.max" title="Масштаб окна · колесо — изменить, клик — 100%" @update:model-value="setAppZoom" />
       <button class="ico nodrag tw:cursor-default tw:inline-flex tw:items-center tw:gap-6 tw:bg-transparent tw:border tw:border-transparent tw:rounded-r2 tw:text-[12.5px] tw:text-muted tw:hover:enabled:bg-hover tw:hover:enabled:border-transparent tw:hover:enabled:text-text tw:p-0 tw:w-28 tw:h-28 tw:justify-center tw:[&.on]:bg-accent-soft tw:[&.on]:text-accent-fg" :class="{ on: view === 'settings' }" title="Настройки" aria-label="Настройки" @click="openPlace('settings')">

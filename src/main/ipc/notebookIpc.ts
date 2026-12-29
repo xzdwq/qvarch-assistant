@@ -19,7 +19,7 @@ import { handle, listen } from './router'
  * files (traces, screenshots, Allure), a document packed into one file and back.
  */
 export function registerNotebookIpc(app: AppContext): void {
-  const { vault, store, voice } = app
+  const { vault, voice } = app
   const str = (v: unknown) => String(v ?? '')
 
   // ---------- notes and folders ----------
@@ -74,10 +74,9 @@ export function registerNotebookIpc(app: AppContext): void {
   handle('vaultDeleteAudio', (_e, p) => vault.deleteAudio(str(p)))
   handle('vaultRestoreAudio', (_e, p, audio) => vault.restoreAudio(str(p), audio))
   handle('vaultTranscribe', (_e, wav, key) => {
-    if (!store.cfg.voice.enabled) throw new Error('Расшифровка выключена в настройках')
     return voice.transcribe(`vault-${typeof key === 'string' && key ? key : randomUUID()}`, wav)
   })
-  // the recording deleted: its whisper stopped (or taken out of the queue)
+  // the recording deleted: its transcription stopped (or taken out of the queue)
   listen('vaultTranscribeCancel', (_e, key) => typeof key === 'string' && key && voice.cancel(`vault-${key}`))
   handle('vaultSaveImage', (_e, bytes) => vault.saveImage(bytes))
   handle('vaultReadImage', (_e, p) => vault.readImage(str(p)))

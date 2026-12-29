@@ -7,6 +7,8 @@ import type { LoggedSource } from './tracker/activity'
 import type { ChatPrefs, TransportPrefs } from './transport/constants'
 import type { IslandPanelView, OrbMode } from './islandChat'
 import type { SafePrefs } from './safe/safe'
+import type { DictationLanguages, DictationRule } from './voice/dictationRules'
+import type { SpeechLanguage } from './voice/speechModels'
 /** Epoch milliseconds. */
 export type Ms = number
 
@@ -90,7 +92,7 @@ export interface Note {
   updatedAt: Ms
   /** A voice note / a call recording: the audio file (relative to the data folder). */
   audio?: { file: string; durationSec: number; kind: AudioNoteKind }
-  /** Local speech-to-text of the audio (whisper.cpp). */
+  /** Local speech-to-text of the audio. */
   transcript?: string
   /** The own task this note was turned into. */
   taskId?: string
@@ -117,7 +119,7 @@ export interface LocalTask {
   from?: { day: string; noteId: string }
 }
 
-/** Local speech-to-text (whisper.cpp) state. */
+/** Local speech-to-text state. */
 export interface VoiceState {
   /** The chosen model is downloaded. */
   modelReady: boolean
@@ -217,8 +219,11 @@ export interface Settings {
    * syncMin — how often meetings are fetched; meetings → blocks; calls → linked to meetings; presence → a call signal.
    */
   outlook: { source: OutlookSource; clientId?: string; tenantId?: string; syncMin: number; meetings: boolean; presence: boolean }
-  /** Voice notes: local speech-to-text (whisper) — on/off, right after recording, which model; micId — the microphone ('' — the system's default). */
-  voice: { enabled: boolean; autoTranscribe: boolean; model: string; micId?: string }
+  /**
+   * Local speech-to-text — on/off, right after recording, which model, the language spoken; micId — the microphone
+   * ('' — the system's default); hotkey — starts and ends the dictation ('' — none).
+   */
+  voice: { enabled: boolean; autoTranscribe: boolean; model: string; micId?: string; language: SpeechLanguage; hotkey: string; rules: DictationRule[]; languages: DictationLanguages }
   /** The transport server (the access code is kept encrypted, not here) and the chat (shared/transport/constants). */
   transport: TransportPrefs
   chat: ChatPrefs
@@ -246,7 +251,7 @@ export interface SettingsPatch {
   activityLog?: Partial<Record<LoggedSource, boolean>>
   jira?: { clientId?: string; projects?: string[]; site?: string; syncMin?: number }
   outlook?: Partial<Settings['outlook']>
-  voice?: { enabled?: boolean; autoTranscribe?: boolean; model?: string; micId?: string }
+  voice?: Partial<Settings['voice']>
   transport?: Partial<TransportPrefs>
   chat?: Partial<ChatPrefs>
   safe?: Partial<SafePrefs>

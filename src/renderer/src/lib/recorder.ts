@@ -1,6 +1,8 @@
 import { onBeforeUnmount, ref, shallowRef } from 'vue'
 import type { Note } from '@shared/types'
 import type { AudioNoteKind } from '@shared/tracker/constants'
+import { SPEECH_RATE } from '@shared/voice/dictation'
+import { pcmToWav } from '@shared/voice/wav'
 
 /**
  * Recording in the renderer:
@@ -19,7 +21,7 @@ export interface Recording {
 export type Dictation = { blob: Blob; durationSec: number; at: number; kind: AudioNoteKind }
 
 /** The microphone picked in the settings; an unplugged one → the system's default. */
-async function openMic(echoCancellation: boolean): Promise<MediaStream> {
+export async function openMic(echoCancellation: boolean): Promise<MediaStream> {
   const base = { echoCancellation, noiseSuppression: true }
   const id = (await window.qa.getSettings()).voice.micId
   if (id) {
@@ -102,39 +104,21 @@ export async function startRecording(kind: AudioNoteKind): Promise<Recording> {
   }
 }
 
-/** Any audio blob → 16 kHz mono 16-bit WAV (what whisper.cpp reads). */
+/** Any audio blob → 16 kHz mono 16-bit WAV (what the recognizers read). */
 export async function toWav16k(blob: Blob): Promise<Uint8Array> {
   const bytes = await blob.arrayBuffer()
   // (closed at once: the browser allows only a few audio engines)
   const ctx = new AudioContext()
   const src = await ctx.decodeAudioData(bytes).finally(() => void ctx.close())
-  const rate = 16_000
-  const off = new OfflineAudioContext(1, Math.max(1, Math.ceil(src.duration * rate)), rate)
+  const off = new OfflineAudioContext(1, Math.max(1, Math.ceil(src.duration * SPEECH_RATE)), SPEECH_RATE)
   const node = off.createBufferSource()
   node.buffer = src
   node.connect(off.destination)
   node.start()
-  const pcm = (await off.startRendering()).getChannelData(0)
-  const out = new DataView(new ArrayBuffer(44 + pcm.length * 2))
-  const str = (o: number, s: string) => [...s].forEach((c, i) => out.setUint8(o + i, c.charCodeAt(0)))
-  str(0, 'RIFF')
-  out.setUint32(4, 36 + pcm.length * 2, true)
-  str(8, 'WAVE')
-  str(12, 'fmt ')
-  out.setUint32(16, 16, true)
-  out.setUint16(20, 1, true) // PCM
-  out.setUint16(22, 1, true) // mono
-  out.setUint32(24, rate, true)
-  out.setUint32(28, rate * 2, true)
-  out.setUint16(32, 2, true)
-  out.setUint16(34, 16, true)
-  str(36, 'data')
-  out.setUint32(40, pcm.length * 2, true)
-  for (let i = 0; i < pcm.length; i++) out.setInt16(44 + i * 2, Math.max(-1, Math.min(1, pcm[i])) * 0x7fff, true)
-  return new Uint8Array(out.buffer)
+  return pcmToWav((await off.startRendering()).getChannelData(0))
 }
 
-/** Transcribe a note's audio: fetch the file, convert, run whisper in main. */
+/** Transcribe a note's audio: fetch the file, convert, recognize in main. */
 export async function transcribeNote(day: string, noteId: string, file: string): Promise<string> {
   const bytes = await window.qa.readAudio(file)
   const wav = await toWav16k(new Blob([bytes as BlobPart], { type: 'audio/webm' }))

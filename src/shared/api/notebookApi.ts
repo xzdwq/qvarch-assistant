@@ -42,7 +42,7 @@ export interface QaNotebookApi {
   /** A recording for a note; its vault path (.audio/…). */
   vaultSaveAudio(audio: Uint8Array): Promise<string>
   vaultReadAudio(path: string): Promise<Uint8Array>
-  /** WAV 16 kHz → text (local whisper). */
+  /** WAV 16 kHz → text (the local recognizer). */
   vaultTranscribe(wav: Uint8Array, key?: string): Promise<string>
   /** Stops a recording's transcription (running or waiting) — its recording was deleted. */
   vaultTranscribeCancel(key: string): void

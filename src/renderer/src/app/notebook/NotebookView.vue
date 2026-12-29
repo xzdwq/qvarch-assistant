@@ -110,7 +110,7 @@ const edgeBase = 'tw:flex-none tw:bg-border tw:[&&]:bg-clip-content tw:z-2 tw:[t
   <!-- the panes first, the notes' side after them — put on its side (left or right) by the flex direction -->
   <div class="nb tw:flex tw:h-full tw:min-h-0 tw:bg-bg" :style="{ flexDirection: PANEL_SIDE_LOOK[layout.sideAt].flex }">
     <!-- one or two panes of tabs: the second at its side of the first -->
-    <div ref="panesEl" class="npanes tw:relative tw:flex-1 tw:min-w-0 tw:min-h-0 tw:flex" :style="{ flexDirection: PANEL_SIDE_LOOK[layout.splitAt].flex }">
+    <div ref="panesEl" data-dictation="note" class="npanes tw:relative tw:flex-1 tw:min-w-0 tw:min-h-0 tw:flex" :style="{ flexDirection: PANEL_SIDE_LOOK[layout.splitAt].flex }">
       <template v-for="(p, pi) in layout.panes" :key="p.id">
         <div v-if="pi" class="psplit" :class="[edgeBase, EDGE_LOOK[splitAxis], { locked: penOnly }]" :title="penOnly ? 'Планшет рисует на доске — размер не меняется' : splitAxis === 'row' ? 'Потяните — ширина' : 'Потяните — высота'" @pointerdown.prevent="!penOnly && onSplitResize($event)"></div>
         <NotePane :p="p" :pi="pi" />

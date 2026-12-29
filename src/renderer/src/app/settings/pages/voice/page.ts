@@ -6,5 +6,5 @@ export const page: SettingsPage = {
   icon: 'mic',
   label: 'Голос',
   appliesAtOnce: true,
-  ai: PERSON_SETS('микрофон и распознавание речи на этом компьютере'),
+  ai: PERSON_SETS('микрофон, распознавание речи на этом компьютере , сочетание клавиш диктовки и правила для её текста'),
 }

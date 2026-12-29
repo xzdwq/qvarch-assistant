@@ -12,6 +12,9 @@ import { dayKey, unnest } from '../shared/timeline'
 import { ENV_MAX } from '../shared/agent/profiles'
 import { nextTaskKey, taskNo } from '../shared/board'
 import { DEFAULT_ACTIVITY_LOG } from '../shared/tracker/activity'
+import { cleanDictationLanguages, cleanDictationRules } from '../shared/voice/dictationRules'
+import { DEFAULT_DICTATION_HOTKEY } from '../shared/voice/hotkey'
+import { DEFAULT_SPEECH_MODEL } from '../shared/voice/speechModels'
 import type { DayData, KindDef, LocalTask, PublicSettings, Settings, SettingsPatch } from '../shared/types'
 
 const DEFAULT_SETTINGS: Settings = {
@@ -24,7 +27,7 @@ const DEFAULT_SETTINGS: Settings = {
   // the projects, the site and the app registration are the user's own — entered in the settings
   jira: { projects: [], syncMin: 10 },
   outlook: { source: 'local', syncMin: 10, meetings: true, presence: true },
-  voice: { enabled: true, autoTranscribe: true, model: 'small' },
+  voice: { enabled: true, autoTranscribe: true, model: DEFAULT_SPEECH_MODEL, language: 'auto', hotkey: DEFAULT_DICTATION_HOTKEY, rules: [], languages: cleanDictationLanguages(undefined) },
   transport: DEFAULT_TRANSPORT,
   chat: DEFAULT_CHAT,
   safe: DEFAULT_SAFE,
@@ -75,7 +78,7 @@ export class Store {
       island: { ...DEFAULT_SETTINGS.island, ...raw.island },
       jira: { ...DEFAULT_SETTINGS.jira, ...raw.jira },
       outlook: { ...DEFAULT_SETTINGS.outlook, ...raw.outlook },
-      voice: { ...DEFAULT_SETTINGS.voice, ...raw.voice },
+      voice: { ...DEFAULT_SETTINGS.voice, ...raw.voice, rules: cleanDictationRules(raw.voice?.rules), languages: cleanDictationLanguages(raw.voice?.languages) },
       activityLog: { ...DEFAULT_ACTIVITY_LOG, ...raw.activityLog },
       transport: cleanTransport(raw.transport),
       chat: cleanChat(raw.chat),
@@ -239,7 +242,7 @@ export class Store {
     if (patch.activityLog) s.activityLog = { ...s.activityLog, ...patch.activityLog }
     if (patch.jira) s.jira = { ...s.jira, ...patch.jira, syncMin: Math.max(1, Math.min(240, Number(patch.jira.syncMin ?? s.jira.syncMin) || 10)) }
     if (patch.outlook) s.outlook = { ...s.outlook, ...patch.outlook, syncMin: Math.max(1, Math.min(240, Number(patch.outlook.syncMin ?? s.outlook.syncMin) || 10)) }
-    if (patch.voice) s.voice = { ...s.voice, ...patch.voice }
+    if (patch.voice) s.voice = { ...s.voice, ...patch.voice, rules: cleanDictationRules(patch.voice.rules ?? s.voice.rules), languages: cleanDictationLanguages(patch.voice.languages ?? s.voice.languages) }
     if (patch.transport) s.transport = cleanTransport({ ...s.transport, ...patch.transport })
     if (patch.chat) s.chat = cleanChat({ ...s.chat, ...patch.chat })
     if (patch.safe) s.safe = cleanSafePrefs({ ...s.safe, ...patch.safe })

@@ -20,7 +20,7 @@ import type { Transport } from '../transport/transport'
 import type { Recording } from '../tracker/recording'
 import type { Vault } from '../vault'
 import type { ActivityLog } from '../tracker/activityLog'
-import type { Voice } from '../voice'
+import type { Voice } from '../voice/voice'
 import { AppWindows } from './appWindows'
 
 /**

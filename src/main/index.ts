@@ -3,7 +3,6 @@ import { randomUUID } from 'node:crypto'
 import { syncMeetings } from '../shared/outlook'
 import { dayKey, dayStart, shiftDay } from '../shared/timeline'
 import type { DayData } from '../shared/types'
-import { isWhisperModel } from '../shared/voice'
 import { AppContext } from './app/appContext'
 import { registerAppIpc } from './ipc/appIpc'
 import { applyAppEnv } from './app/appEnvironment'
@@ -26,6 +25,7 @@ import { registerToolsIpc } from './ipc/toolsIpc'
 import { registerTrackerIpc } from './ipc/trackerIpc'
 import { Recording } from './tracker/recording'
 import { registerVoiceIpc } from './ipc/voiceIpc'
+import { registerDictationIpc } from './ipc/dictationIpc'
 import { Jira } from './jira'
 import { Outlook } from './outlook'
 import { Probe } from './probe'
@@ -36,7 +36,7 @@ import { Activity } from './tracker/activity'
 import { Reminders } from './tracker/reminders'
 import { Series } from './tracker/series'
 import { Vault } from './vault'
-import { Voice } from './voice'
+import { Voice } from './voice/voice'
 import { fixShortcuts, setAppIdentity } from './app/startMenu'
 import { Island } from './windows'
 import { sweepRunTemp } from './process/runTemp'
@@ -214,7 +214,7 @@ function makeServices(): Activity {
   ctx.transport = new Transport(ctx)
   // the notes' search reads a shared note's metadata where its states are kept
   ctx.vault.sharedMeta = (doc) => ctx.transport.states.aiOf(doc)
-  ctx.voice = new Voice(store.root, () => (isWhisperModel(store.cfg.voice.model) ? store.cfg.voice.model : 'small'), (s) => ctx.emitToAll('onVoice', s))
+  ctx.voice = new Voice(store.root, () => store.cfg.voice, (s) => ctx.emitToAll('onVoice', s), (file) => ctx.script(file))
   return activity
 }
 
@@ -227,6 +227,7 @@ function registerIpc(activity: Activity): void {
   registerFilesIpc(ctx)
   registerPdfIpc()
   registerVoiceIpc(ctx)
+  registerDictationIpc(ctx)
   registerIntegrationsIpc(ctx)
   registerToolsIpc(ctx)
   registerBrowserIpc(ctx)
