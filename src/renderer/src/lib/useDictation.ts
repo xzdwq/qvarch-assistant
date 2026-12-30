@@ -60,7 +60,6 @@ export function useDictation() {
   })
   // (the window loaded anew: what went on before it has no microphone any more)
   tell({ type: 'cancel' })
-  tell({ type: 'keyCapture', on: false })
   onBeforeUnmount(() => {
     off()
     micOff()

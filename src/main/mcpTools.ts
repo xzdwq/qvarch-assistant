@@ -5,10 +5,12 @@ import type { Entry, DayData, KindDef, LocalTask, WorkSchedule } from '../shared
 import type { CheckProblem, CheckSettings, CheckState } from '../shared/check'
 import type { ActivityEvent } from '../shared/tracker/activity'
 import type { JiraComment, JiraIssue } from '../shared/jira'
+import type { FindAsk, FindResult } from '../shared/things/thing'
 import type { VaultNode } from '../shared/vault'
 import type { McpTool } from './mcp'
 import type { CronSchedule } from './cron/cronSchedule'
-import type { SshSession } from '../shared/ssh/sessions'
+import type { SshSession, SshSessionInput } from '../shared/ssh/sessions'
+import type { TermConfig } from '../shared/terminal'
 import { inArea, type ToolArea } from '../shared/agent/toolPolicy'
 import type { Rule } from '../shared/agent/spec/rules'
 import { rulesOfModule, type ToolModule } from './tools/toolModule'
@@ -29,6 +31,10 @@ import type { PerfDeviceId, PerfNetworkId, PerfRun } from '../shared/browser/per
  * person's own ones at a higher risk); Outlook meetings are Outlook's, Jira tasks are only read.
  */
 export interface ToolCtx {
+  /** Another program's calls (the MCP server): no card there to confirm a risky step with. */
+  outside?: true
+  /** The app-wide search: notes, tasks, time, requests, chats, and their ties. */
+  find: (ask: FindAsk) => FindResult
   tree: () => VaultNode[]
   mkdir: (dir: string, name: string) => string
   issue: (key: string) => JiraIssue | undefined
@@ -74,8 +80,15 @@ export interface ToolCtx {
   crons: CronSchedule
   /** The app's terminals (none — not made yet). */
   terminals: () => Terminals | undefined
+  /** The terminal's presets, variables, reactions. */
+  termConfig: () => TermConfig
+  /** Some of them changed — the window is told (it saves its lists whole: an old one would undo the change). */
+  setTermConfig: (patch: Partial<TermConfig>) => void
   /** The saved SSH sessions (no passwords). */
   sshSessions: () => SshSession[]
+  /** A session saved (refused with the reason; others go through it — until `sure`). */
+  saveSshSession: (s: SshSessionInput, sure: boolean) => SshSession
+  deleteSshSession: (id: string) => void
   /** The databases: the connections (no passwords), a connection's tables and columns, a trial read-only query. */
   db: {
     conns: () => DbConn[]

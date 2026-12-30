@@ -3,9 +3,11 @@
 import { ref } from 'vue'
 import { useJira } from '../../../../lib/jira'
 import { remoteError } from '../../../../../../shared/remoteError'
+import SettingField from '../../SettingField.vue'
 import { useSettingsContext } from '../../settingsContext'
+import { settingsOf } from '../../settingFields'
 
-const { f, save, apply } = useSettingsContext()
+const { f, now, save } = useSettingsContext()
 const jira = useJira()
 const jiraBusy = ref(false)
 const jiraError = ref('')
@@ -24,10 +26,6 @@ async function jiraLogin(): Promise<void> {
     jiraBusy.value = false
   }
 }
-/** The sync interval applies at once. */
-async function applyJiraEvery(): Promise<void> {
-  await apply({ jira: { syncMin: f.jiraSyncMin } })
-}
 </script>
 
 <template>
@@ -39,17 +37,12 @@ async function applyJiraEvery(): Promise<void> {
         <label class="tw:flex tw:flex-col tw:gap-4 tw:text-[12px] tw:text-muted">Secret <input class="tw:[.secret_&]:flex-1" v-model="f.jiraSecret" type="password" spellcheck="false" :placeholder="jira.hasSecret ? 'сохранён — введите, чтобы заменить' : 'Client secret'" /></label>
         <label class="span2 tw:col-span-full tw:flex tw:flex-col tw:gap-4 tw:text-[12px] tw:text-muted">Сайт Jira <input class="tw:[.secret_&]:flex-1" v-model="f.jiraSite" spellcheck="false" placeholder="company.atlassian.net — если у учётной записи несколько сайтов" /></label>
         <label class="span2 tw:col-span-full tw:flex tw:flex-col tw:gap-4 tw:text-[12px] tw:text-muted">Проекты (ключи или ссылки на доски) <input class="tw:[.secret_&]:flex-1" v-model="f.jiraProjects" spellcheck="false" placeholder="ABC, XYZ" /></label>
-        <label class="tw:flex tw:flex-col tw:gap-4 tw:text-[12px] tw:text-muted">
-          Синхронизация каждые
-          <select v-model.number="f.jiraSyncMin" @change="applyJiraEvery">
-            <option v-for="m in [5, 10, 15, 30, 60]" :key="m" :value="m">{{ m }} мин</option>
-          </select>
-        </label>
+        <SettingField v-for="s in settingsOf('jira')" :key="s.id" :field="s" place="column" />
       </div>
       <div class="jrow tw:flex tw:items-center tw:gap-12 tw:flex-wrap tw:mt-12">
         <template v-if="jira.connected">
           <span class="ok tw:text-up-fg tw:text-[13px]">Подключено: {{ jira.account?.name }} · {{ jira.siteUrl }}</span>
-          <span class="muted small tw:text-[12px]">{{ jira.issues.length }} задач · синхр. каждые {{ f.jiraSyncMin }} мин</span>
+          <span class="muted small tw:text-[12px]">{{ jira.issues.length }} задач · синхр. каждые {{ now.jira.syncMin }} мин</span>
           <button class="tw:[.seg3_button+&]:border-l tw:[.seg3_button+&]:border-l-border-2" :disabled="jira.syncing" @click="jiraSync">{{ jira.syncing ? 'Синхронизация…' : 'Синхронизировать' }}</button>
           <button class="tw:[.seg3_button+&]:border-l tw:[.seg3_button+&]:border-l-border-2" @click="jiraLogout">Выйти</button>
         </template>

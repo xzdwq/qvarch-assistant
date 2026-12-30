@@ -6,6 +6,7 @@ import { dayKey } from '../../shared/timeline'
 import { emit } from '../ipc/router'
 import type { Browser } from '../browser'
 import type { ClipLog } from '../clipLog'
+import type { HttpClient } from '../http'
 import type { Jira } from '../jira'
 import type { Outlook } from '../outlook'
 import type { Probe } from '../probe'
@@ -15,7 +16,10 @@ import type { TabletService } from '../tablet'
 import type { Terminals } from '../terminal'
 import type { SshService } from '../ssh/sshService'
 import { TestFiles } from '../testFiles'
+import type { AppGraph } from '../things/appGraph'
+import type { ThingIndexer } from '../things/thingIndexer'
 import type { Tracker } from '../tracker'
+import type { ChatTitles } from '../transport/chatTitles'
 import type { Transport } from '../transport/transport'
 import type { Recording } from '../tracker/recording'
 import type { Vault } from '../vault'
@@ -37,6 +41,14 @@ export class AppContext {
   transport!: Transport
   voice!: Voice
   vault!: Vault
+  /** The HTTP section's collection and runs. */
+  http!: HttpClient
+  /** Every chat's title. */
+  chats!: ChatTitles
+  /** The app-wide search: everything kept and how it is tied. */
+  graph!: AppGraph
+  /** What keeps the search's index of the app's things up to date. */
+  things?: ThingIndexer
   tablet?: TabletService
   terminals?: Terminals
   ssh?: SshService

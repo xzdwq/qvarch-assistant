@@ -76,11 +76,11 @@ function registerTerminal(app: AppContext): void {
 
 /** The HTTP section: its collection, a request run, a folder's chain (its steps as events), import from the browser. */
 function registerHttp(app: AppContext): void {
-  const http = new HttpClient(app.store.root, {
+  const http = (app.http = new HttpClient(app.store.root, {
     signIn: (page, redirect, state, signal) => signInByWindow(BROWSER_PARTITION, page, redirect, state, signal),
     cookies: (url) => cookieHeader(BROWSER_PARTITION, url),
     scripts: scriptsApart(() => app.script('httpScriptWorker.js')),
-  })
+  }))
   handle('httpLoad', () => http.load())
   handle('httpSave', (_e, doc) => http.save(doc))
   handle('httpRun', (_e, req, doc, runId, by) => http.run(req, doc, { runId: typeof runId === 'string' ? runId : undefined, ask: by?.ask === true, sure: by?.sure === true, limited: by?.limited === true, ...(by?.watch === true ? { watch: (news) => app.emitToMain('onHttpFeed', String(runId), news) } : {}) }))

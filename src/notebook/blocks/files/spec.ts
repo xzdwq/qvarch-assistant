@@ -22,7 +22,7 @@ export const spec: BlockSpec<'files'> = {
       title: 'Тестовые файлы',
       hint: 'Набор файлов для сценариев с загрузкой: свои, записанные, сгенерированные; у каждого — принять / отклонить. Сценарий прогоняется по всему набору',
       icon: 'folder',
-      keys: ['файлы', 'файл', 'загрузка', 'импорт', 'excel', 'xlsx', 'csv', 'upload', 'files', 'тестовые'],
+      words: ['файлы', 'файл', 'загрузка', 'импорт', 'excel', 'xlsx', 'csv', 'upload', 'files', 'тестовые'],
       // a set of the note's own (by its name) — not the notebook's shared «Записанные» with whatever is in it already
       run: (c) => ({ kind: 'insertBlock', markdown: `\`\`\`files\n${JSON.stringify({ set: fileSetName(c.notePath) }, null, 2)}\n\`\`\`` }),
     },

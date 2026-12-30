@@ -17,6 +17,7 @@ import { TOUCHES_MAX, touchesOf, type Touch } from '../../shared/agent/touches'
 import type { AppContext } from '../app/appContext'
 import type { McpHost } from '../ipc/mcpIpc'
 import type { McpTool } from '../mcp'
+import { ownFind } from './ownFind'
 import { qvarchTools } from '../mcpTools'
 import type { AgentStore } from './agentStore'
 import { TurnTrajectory } from './turnTrajectory'
@@ -147,7 +148,7 @@ export class AgentRunner {
         req,
         turnDoc,
         profile,
-        base: qvarchTools({ ...this.host.toolCtx, ui }),
+        base: qvarchTools({ ...this.host.toolCtx, ui, find: ownFind(this.host.toolCtx.find, profile) }),
         tree: () => vault.tree(),
         kb: (q, n) => vault.kbSearch(q, n),
         graph: (q) => vault.graphSearch(q),

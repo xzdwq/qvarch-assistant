@@ -26,10 +26,16 @@ import { registerTrackerIpc } from './ipc/trackerIpc'
 import { Recording } from './tracker/recording'
 import { registerVoiceIpc } from './ipc/voiceIpc'
 import { registerDictationIpc } from './ipc/dictationIpc'
+import { registerSearchIpc } from './ipc/searchIpc'
+import { WindowKeys } from './app/windowKeys'
 import { Jira } from './jira'
 import { Outlook } from './outlook'
 import { Probe } from './probe'
 import { Store } from './store'
+import { AppGraph } from './things/appGraph'
+import { FEATURE_GRAPH } from '../renderer/src/app/search/features/appFeatures'
+import { THING_SOURCES } from './things/sources'
+import { ThingIndexer } from './things/thingIndexer'
 import { Tracker } from './tracker'
 import { Transport } from './transport/transport'
 import { Activity } from './tracker/activity'
@@ -106,10 +112,12 @@ app.whenReady().then(() => {
     { useSystemPicker: false },
   )
   registerIpc(activity)
+  makeAppGraph()
   if (SNAP) {
     Island.hidden = true
     ctx.windows.makeMain()
     ctx.windows.createIsland()
+    ctx.things?.start()
     // a broken steps file must not leave the app hanging
     // (loaded only here: the tool is never part of a normal start)
     import('./dev/snap/runSnap')
@@ -161,6 +169,7 @@ function whenWindowUp(): void {
  */
 function startDeferred(): void {
   if (ctx.windows.quitting) return
+  ctx.things?.start()
   ctx.activityLog?.prune()
   ticks.push(
     setTimeout(() => {
@@ -227,7 +236,9 @@ function registerIpc(activity: Activity): void {
   registerFilesIpc(ctx)
   registerPdfIpc()
   registerVoiceIpc(ctx)
-  registerDictationIpc(ctx)
+  const keys = new WindowKeys(ctx)
+  registerDictationIpc(ctx, keys)
+  registerSearchIpc(ctx, keys)
   registerIntegrationsIpc(ctx)
   registerToolsIpc(ctx)
   registerBrowserIpc(ctx)
@@ -241,6 +252,13 @@ function registerIpc(activity: Activity): void {
   const host = registerMcpIpc(ctx, crons)
   registerCronIpc(ctx, crons, host)
   registerAgentIpc(ctx, host)
+}
+
+/** The app-wide search over the notebook and everything the services above keep. */
+function makeAppGraph(): void {
+  const { index } = ctx.vault
+  const things = (ctx.things = new ThingIndexer(() => index.things, THING_SOURCES, ctx))
+  ctx.graph = new AppGraph({ index: () => index.indexed(), files: () => ctx.vault.filePaths(), flush: () => things.flush(), behind: () => index.behind || things.behind, features: FEATURE_GRAPH })
 }
 
 // closing windows keeps the tracker alive in the tray
@@ -273,6 +291,8 @@ function shutDown(): void {
   ctx.outlook?.stop()
   ctx.transport?.stop()
   ctx.voice?.stop()
+  // (before the notebook: its index is in the notebook's file)
+  ctx.things?.close()
   ctx.vault?.stop()
   ctx.terminals?.killAll()
   ctx.ssh?.stop()

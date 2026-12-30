@@ -33,6 +33,7 @@ const ONLY_ASK = new RegExp(`^\\s*${ASK_CALL.source}\\s*$`)
 const INSERT = /\{\{([\s\S]+?)\}\}/g
 /** A field whose value is not shown on the screen. */
 const SECRET_NAME = /passw|пароль|secret|секрет|token|токен/i
+export const isSecretName = (name: string): boolean => SECRET_NAME.test(name)
 
 /** An insert's inside read as an asked value (`?name=default`), or undefined — it is JavaScript. */
 export function fieldInsert(expr: string): { label: string; def?: string } | undefined {
@@ -45,7 +46,7 @@ export function presetFields(cmd: string): PresetField[] {
   const out: PresetField[] = []
   const add = (label: string, def: string, required: boolean): void => {
     const had = out.find((f) => f.label === label)
-    if (!had) out.push({ label, def, required, secret: SECRET_NAME.test(label) })
+    if (!had) out.push({ label, def, required, secret: isSecretName(label) })
     // (asked again with a default: that one starts the field)
     else if (!had.def && def) had.def = def
   }

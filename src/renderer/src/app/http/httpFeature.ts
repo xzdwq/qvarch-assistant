@@ -1,4 +1,5 @@
 import type { HttpDoc, HttpFolder, HttpNode, HttpRequest } from '../../../../shared/http'
+import type { Searched } from '../../../../shared/agent/featureAi'
 import type { ToolAccess } from '../../../../shared/agent/turn'
 import type { ToolRisk } from '../../../../shared/agent/toolPolicy'
 
@@ -8,7 +9,7 @@ import type { ToolRisk } from '../../../../shared/agent/toolPolicy'
  * tests; relative imports only. Beside it, when it has them: `view.ts` (its tabs and buttons), `ops.ts` (what its
  * agent tools do, in the window), `agent.ts` (the pure part of them). Nothing is listed by hand elsewhere.
  */
-export interface HttpFeature {
+export interface HttpFeature extends Searched {
   order: number
   label: string
   /** What it is, in a line: all the agent is told until it asks for the rest. */

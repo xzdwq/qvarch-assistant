@@ -13,11 +13,12 @@ import { isHeld, postMessage, roomOf, showRoom, talkOf } from './chat'
 import { parseChatLink } from '@shared/notebook/links'
 import { authorName } from '@shared/transport/chat'
 import { itemReport, noteRunsLoaded as runsLoaded, noteTextOf as textOf } from './noteRunAccess'
+import { doneText, readPlan } from '@shared/actions/plan'
 import { serveOps } from '@shared/serveOps'
 import { snapshotNow } from './agent/appContextSources'
 import { navigateTo, type NavTarget } from './agent/navigate'
 import { askApproval, dropApprovals } from './agent/approvals'
-import { askBrowserPanel } from './browserPanelAsk'
+import { askBrowserPanel } from './screenAsk'
 import { httpOps } from '../app/http/agentOps'
 import { boardOps } from './agent/boardOps'
 import { addTab, termLayout } from './terminal'
@@ -207,6 +208,15 @@ const OPS: Record<string,(a: Record<string, unknown>) => Promise<unknown>> = {
   async where() {
     return snapshotNow()
   },
+  /** An agent's plan of the app's actions (`app_do` — main has checked it): how it went, in words; nothing done — an error. */
+  async do(a) {
+    const [{ doPlan }, { appAction }] = await Promise.all([import('../app/search/actions/doActions'), import('../app/search/actions/appActions')])
+    const plan = readPlan(a.plan)
+    const r = await doPlan(plan, 'ai')
+    const said = doneText(r, plan, appAction)
+    if (r.failed && !r.done.length) throw new Error(said)
+    return said
+  },
   /** An agent shows the window at a section (and what it opens there): where it is then. */
   async navigate(a) {
     return navigateTo(String(a.section), (a.target ?? {}) as NavTarget)
@@ -271,7 +281,7 @@ const OPS: Record<string,(a: Record<string, unknown>) => Promise<unknown>> = {
   /** A side panel of the browser shown (the check, the inspector): the section stays as it is. */
   async browserPanel(a) {
     if (!isPanelMode(a.mode)) throw new Error(`Нет панели «${String(a.mode)}»`)
-    askBrowserPanel(a.mode)
+    askBrowserPanel.ask(a.mode)
     return true
   },
   /** An agent's risky step: waits for the person's answer on its card in the chat. */

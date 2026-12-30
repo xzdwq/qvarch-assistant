@@ -19,7 +19,7 @@ export const spec: BlockSpec<'mermaid'> = {
       title: 'Схема',
       hint: 'Блок-схема, последовательность, состояния, ER, Gantt (Mermaid)',
       icon: 'branch',
-      keys: ['схема', 'mermaid', 'flowchart', 'диаграмма', 'diagram', 'sequence', 'блок-схема'],
+      words: ['схема', 'mermaid', 'flowchart', 'диаграмма', 'diagram', 'sequence', 'блок-схема'],
       run: () => ({ kind: 'insertBlock', markdown: mermaidMd(NEW_MERMAID) }),
     },
   ],

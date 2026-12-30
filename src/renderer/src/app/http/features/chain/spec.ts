@@ -16,6 +16,7 @@ function tableOf(v: unknown): string {
 export const spec: HttpFeature = {
   order: 80,
   label: 'Прогон папки',
+  words: ['прогон папки', 'прогон', 'runner', 'chain', 'цепочка запросов'],
   about: 'запросы папки по порядку: остановка, таблица данных, повторы, перезапуск упавших',
   folderTabs: [{ id: 'chain', order: 10, label: 'Прогон', count: (f) => allRequests(f.children).length }],
   ai: {

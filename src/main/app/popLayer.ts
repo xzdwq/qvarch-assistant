@@ -89,6 +89,13 @@ export class PopLayer {
     view.setVisible(false)
     if (had && this.owner && !this.owner.isDestroyed()) contentsOf(this.owner)?.focus()
   }
+  /** The keyboard given back to the window, if the layer has it (pressed, not typed in); it has not — false. */
+  yieldKeyboard(): boolean {
+    const view = this.view
+    if (!view || view.webContents.isDestroyed() || !view.webContents.isFocused()) return false
+    if (this.owner && !this.owner.isDestroyed()) contentsOf(this.owner)?.focus()
+    return true
+  }
   /** What the layer's page did or saw. */
   input(i: PopInput): void {
     if (i.kind === 'painted') return this.painted(i.seq)

@@ -32,6 +32,19 @@ export function fillInserts(text: string, ctx: vm.Context, empty?: string[]): st
   })
 }
 
+/** Why a JS expression cannot be read ('' — it can); only read, never run. */
+export function formulaProblem(expr: string): string {
+  try {
+    new vm.Script(`(${expr})`)
+    return ''
+  } catch (e) {
+    return `ошибка в выражении ${expr.trim()}: ${e instanceof Error ? e.message : String(e)}`
+  }
+}
+/** Why one of a text's `{{ js }}` inserts cannot be read ('' — all can). */
+export const insertsProblem = (text: string): string =>
+  [...text.matchAll(/\{\{([\s\S]+?)\}\}/g)].map(([, expr]) => (fieldInsert(expr) ? '' : formulaProblem(expr))).find(Boolean) ?? ''
+
 /** Where the variables are worked out: the shell's folder and line, one's own variables, the shell program for `sh(…)`. */
 export interface VariableSource {
   cwd: string

@@ -23,6 +23,17 @@ describe('chunksOf', () => {
   it('a fence without a language is code', () => {
     expect(chunksOf('```\nx\n```')[0].block).toEqual({ kind: 'code' })
   })
+  it('a line longer than a piece is several pieces of that line; a run without spaces keeps only its start', () => {
+    const line = `${'слово '.repeat(600)}конец`
+    const c = chunksOf(`начало\n${line}\nпосле`)
+    expect(c.every((x) => x.text.length <= KB_CHUNK_MAX)).toBe(true)
+    expect(c.filter((x) => x.lineFrom === 2 && x.lineTo === 2).map((x) => x.text).join(' ')).toBe(line)
+    expect(c.at(-1)).toMatchObject({ lineFrom: 3, lineTo: 3, text: 'после' })
+    const data = chunksOf(`до ${'A'.repeat(20_000)} хвост`)
+    expect(data.length).toBeLessThanOrEqual(3)
+    expect(data.at(-1)!.text).toBe('хвост')
+    expect(chunksOf(' '.repeat(5000) + 'x').map((x) => x.text.trim())).toEqual(['x'])
+  })
   it('a long piece is cut by lines, none over the limit', () => {
     const line = 'а'.repeat(100)
     const c = chunksOf(['# Длинное', ...Array.from({ length: 40 }, () => line)].join('\n'))

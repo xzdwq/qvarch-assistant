@@ -6,6 +6,7 @@ export const panel: BrowserPanel = {
   order: 50,
   icon: 'pointer',
   label: 'Инспектор',
+  words: ['инспектор', 'inspector', 'devtools', 'сеть', 'network', 'элементы', 'разбор сайта'],
   title: 'Инспектор: журнал действий, запросы, ошибки, разбор сайта',
   ai: { tools: ['page_inspect', 'page_look', 'page_perf'] },
   parts: INSPECT_MENU,

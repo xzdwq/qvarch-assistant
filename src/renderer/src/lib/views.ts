@@ -82,7 +82,11 @@ export function openPlace(id: string): void {
     toolSel.value = id
     writeStoredText(TOOL_KEY, id)
     showMain('tools')
-  } else if (isView(id)) showMain(id)
+  } else if (isView(id)) {
+    const instead = menuNow?.hidden.includes(id) && !onScreen(id) ? viewOf(id).offMenu : undefined
+    if (instead) instead()
+    else showMain(id)
+  }
 }
 
 // ---------- the split: one section of the bar in an area of its own (shared/appSplit) ----------

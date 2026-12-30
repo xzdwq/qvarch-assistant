@@ -79,6 +79,8 @@ export interface QaIntegrationsApi {
   termDirs(path: string): Promise<string[]>
   termConfig(): Promise<TermConfig>
   termSetConfig(c: Partial<TermConfig>): Promise<TermConfig>
+  /** The settings changed not by the window (an agent did it). */
+  onTermConfig(cb: (c: TermConfig) => void): () => void
   /** A preset's command worked out for a shell (its folder, branch…, ask(…) → the answers); its own script (if any) written to a file — `{{ script }}`. */
   termRender(id: string, cmd: string, answers: Record<string, string>, script?: string): Promise<{ text: string; empty: string[] }>
   /** A shell's output; `end` — how much it has sent so far, this included. */

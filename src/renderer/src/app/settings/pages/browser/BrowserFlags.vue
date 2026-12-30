@@ -6,6 +6,8 @@
 import { computed, ref } from 'vue'
 import type { BrowserSettings } from '@shared/browser'
 import { hasSwitchLine, parseSwitches, SWITCH_PRESETS, switchesKey, withSwitchLine } from '@shared/browser/chromeSwitches'
+import SettingField from '../../SettingField.vue'
+import { settingsOf } from '../../settingFields'
 import { SWITCH, SWITCH_ROW } from '../../switchClass'
 
 const props = defineProps<{ settings: BrowserSettings }>()
@@ -31,10 +33,7 @@ const NOTE = 'muted small tw:mt-0 tw:mr-0 tw:mb-12 tw:ml-0 tw:text-[12px]'
 
 <template>
   <h3 class="tw:mt-26 tw:mr-0 tw:mb-8 tw:ml-0 tw:text-[11px] tw:font-data tw:font-semibold tw:tracking-[0.08em] tw:uppercase tw:text-text-2">Процессы и флаги Chromium</h3>
-  <div class="tw:flex tw:flex-col tw:max-w-420 tw:mt-10">
-    <label :class="SWITCH_ROW"><input :class="SWITCH" type="checkbox" :checked="settings.pageSandbox" @change="emit('patch', { pageSandbox: ($event.target as HTMLInputElement).checked })" /><span class="tw:-order-1">Страницы в песочнице</span></label>
-  </div>
-  <p :class="NOTE">Песочница Chromium отделяет сайт от компьютера. Если антивирус или контроль приложений не дают её процессу запуститься (страница сразу «падает»), выключите: страницы будут работать как само окно приложения. Действует для страниц, открытых после переключения; уже открытые — после «Перезапустить» или перезапуска приложения.</p>
+  <SettingField v-for="s in settingsOf('browser', 'processes')" :key="s.id" :field="s" place="column" class="tw:[&>label]:max-w-420" />
   <div class="tw:flex tw:flex-col tw:max-w-420">
     <label v-for="p in SWITCH_PRESETS" :key="p.line" :class="SWITCH_ROW" :title="`${p.hint}\n${p.line}`">
       <input :class="SWITCH" type="checkbox" :checked="hasSwitchLine(settings.switches, p.line)" @change="togglePreset(p.line, ($event.target as HTMLInputElement).checked)" />

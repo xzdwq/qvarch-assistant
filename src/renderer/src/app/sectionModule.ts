@@ -1,3 +1,4 @@
+import type { Searched } from '../../../shared/agent/featureAi'
 import type { SectionAi } from '../../../shared/appSections'
 
 /**
@@ -10,7 +11,7 @@ import type { SectionAi } from '../../../shared/appSections'
 export const SECTION_PLACES = ['bar', 'movable', 'inTools', 'own'] as const
 export type SectionPlace = (typeof SECTION_PLACES)[number]
 
-export interface SectionModule {
+export interface SectionModule extends Searched {
   /** Its place on the bar (and in lists). */
   order: number
   icon: string

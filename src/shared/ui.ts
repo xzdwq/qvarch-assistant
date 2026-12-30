@@ -1,5 +1,6 @@
 import { cleanTheme, DEFAULT_THEME } from './theme'
 import type { UiPrefs, UiPrefsPatch } from './types'
+import { DEFAULT_SEARCH_HOTKEY, searchHotkeyOr } from './voice/hotkey'
 
 /** Everything is shown by default; the user hides what they do not need (nothing is lost — only hidden). */
 export const DEFAULT_UI: UiPrefs = {
@@ -10,6 +11,7 @@ export const DEFAULT_UI: UiPrefs = {
   theme: DEFAULT_THEME,
   // (what stands in «Инструменты» by default — its sections say, `MenuPlaces.byDefault`)
   menu: { order: [], hidden: [], tools: [] },
+  search: { hotkey: DEFAULT_SEARCH_HOTKEY },
 }
 
 /** Only the keys the defaults have (settings of removed features drop out). */
@@ -27,6 +29,7 @@ export function mergeUi(base: UiPrefs, patch?: UiPrefsPatch): UiPrefs {
     timeline: clampTimeline({ ...DEFAULT_UI.timeline, ...base.timeline, ...patch?.timeline }),
     theme: cleanTheme({ ...base.theme, ...patch?.theme }),
     menu: cleanMenu({ ...DEFAULT_UI.menu, ...base.menu, ...patch?.menu }),
+    search: { hotkey: searchHotkeyOr(patch?.search?.hotkey ?? base.search?.hotkey) },
   }
 }
 /**

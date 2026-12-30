@@ -1,16 +1,15 @@
-import { rmSync } from 'node:fs'
-import { DatabaseSync } from 'node:sqlite'
-import type { GraphEdge, GraphNodeKind } from '../../shared/notebook/graph'
+import type { DatabaseSync } from 'node:sqlite'
+import { GRAPH_NODE_KINDS, NODE_KIND, type GraphEdge, type GraphNodeKind } from '../../shared/notebook/graph'
 import type { KbChunk } from '../../shared/notebook/kbChunks'
+import { yoWords } from '../../shared/notebook/kbQuery'
+import { ThingStore } from '../things/thingStore'
+import { openGraphDb } from './graphDb'
 
 /** A note's name as its pieces' title (its file name without the extension). */
 const noteTitle = (path: string) => (path.split('/').pop() ?? path).replace(/\.[^.]+$/, '')
 
-/**
- * The index's version — its layout and how the notes are read (raised when either changes: 2 — a number is a tag); another
- * one — the index is made anew (it is derived: the notes are the truth).
- */
-const SCHEMA = 5
+/** The kinds of things that say nothing of two notes sharing them (a kind of block: half the notebook has it). */
+const WEIGHTLESS = GRAPH_NODE_KINDS.filter((k) => !NODE_KIND[k].weight)
 /** The tables a note's rows are in (each keyed by `path`). */
 const NOTE_TABLES = ['docs', 'edges', 'kb'] as const
 
@@ -33,32 +32,12 @@ export interface StoredEdge extends GraphEdge {
 export class GraphStore {
   private db: DatabaseSync
 
-  constructor(private file: string) {
-    this.db = this.open()
-  }
+  /** The app's other things, in the same file. */
+  readonly things: ThingStore
 
-  private open(): DatabaseSync {
-    try {
-      return this.prepare(new DatabaseSync(this.file))
-    } catch {
-      // broken — anew (the notes are read again)
-      rmSync(this.file, { force: true })
-      return this.prepare(new DatabaseSync(this.file))
-    }
-  }
-  private prepare(db: DatabaseSync): DatabaseSync {
-    db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;')
-    const version = (db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version
-    if (version !== SCHEMA) db.exec(NOTE_TABLES.map((t) => `DROP TABLE IF EXISTS ${t};`).join(' '))
-    db.exec(`
-      CREATE TABLE IF NOT EXISTS docs (path TEXT PRIMARY KEY, hash TEXT NOT NULL, stamp TEXT NOT NULL, shared TEXT);
-      CREATE TABLE IF NOT EXISTS edges (path TEXT NOT NULL, type TEXT NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL, label TEXT NOT NULL, line INTEGER NOT NULL);
-      CREATE INDEX IF NOT EXISTS edges_path ON edges(path);
-      CREATE INDEX IF NOT EXISTS edges_node ON edges(kind, name);
-      CREATE VIRTUAL TABLE IF NOT EXISTS kb USING fts5(path UNINDEXED, title, heading, block UNINDEXED, line_from UNINDEXED, line_to UNINDEXED, text, tokenize='unicode61 remove_diacritics 2');
-      PRAGMA user_version = ${SCHEMA};
-    `)
-    return db
+  constructor(file: string) {
+    this.db = openGraphDb(file)
+    this.things = new ThingStore(this.db)
   }
   close(): void {
     this.db.close()
@@ -82,21 +61,22 @@ export class GraphStore {
   /** A note's edges and its knowledge-base pieces put anew. */
   put(path: string, hash: string, stamp: string, shared: string | undefined, edges: readonly GraphEdge[], chunks: readonly KbChunk[] = []): void {
     this.tx(() => {
+      // (a new note has no pieces yet: looking for them reads the whole of them — a notebook read anew was slow by it)
+      if (this.docOf(path)) this.db.prepare('DELETE FROM kb WHERE path = ?').run(path)
       this.db.prepare('INSERT INTO docs(path, hash, stamp, shared) VALUES (?, ?, ?, ?) ON CONFLICT(path) DO UPDATE SET hash = excluded.hash, stamp = excluded.stamp, shared = excluded.shared').run(path, hash, stamp, shared ?? null)
       this.db.prepare('DELETE FROM edges WHERE path = ?').run(path)
       const ins = this.db.prepare('INSERT INTO edges(path, type, kind, name, label, line) VALUES (?, ?, ?, ?, ?, ?)')
       for (const e of edges) ins.run(path, e.type, e.kind, e.name, e.label, e.line)
-      this.db.prepare('DELETE FROM kb WHERE path = ?').run(path)
-      const kb = this.db.prepare('INSERT INTO kb(path, title, heading, block, line_from, line_to, text) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      const kb = this.db.prepare('INSERT INTO kb(path, title, heading, block, line_from, line_to, text, yo) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
       const title = noteTitle(path)
-      for (const c of chunks) kb.run(path, title, c.heading, c.block ? JSON.stringify(c.block) : null, c.lineFrom, c.lineTo, c.text)
+      for (const c of chunks) kb.run(path, title, c.heading, c.block ? JSON.stringify(c.block) : null, c.lineFrom, c.lineTo, c.text, yoWords(`${c.heading} ${c.text}`))
     })
   }
-  /** The pieces matching an FTS5 query (kbMatch), best first: a title's word counts most, then a heading's. */
-  kbSearch(match: string, limit: number): KbHit[] {
+  /** The pieces matching an FTS5 query (kbMatch), best first: a title's word counts most, then a heading's; `paths` — of these notes only. */
+  kbSearch(match: string, limit: number, paths?: readonly string[]): KbHit[] {
     const rows = this.db
-      .prepare('SELECT path, title, heading, block, line_from, line_to, text, bm25(kb, 0, 5, 3, 0, 0, 0, 1) AS score FROM kb WHERE kb MATCH ? ORDER BY score LIMIT ?')
-      .all(match, limit) as Array<{ path: string; title: string; heading: string; block: string | null; line_from: number; line_to: number; text: string; score: number }>
+      .prepare(`SELECT path, title, heading, block, line_from, line_to, text, bm25(kb, 0, 5, 3, 0, 0, 0, 1, 1) AS score FROM kb WHERE kb MATCH ? ${paths ? 'AND path IN (SELECT value FROM json_each(?))' : ''} ORDER BY score LIMIT ?`)
+      .all(match, ...(paths ? [JSON.stringify(paths)] : []), limit) as Array<{ path: string; title: string; heading: string; block: string | null; line_from: number; line_to: number; text: string; score: number }>
     return rows.map((r) => ({ path: r.path, title: r.title, heading: r.heading, ...(r.block ? { block: JSON.parse(r.block) as KbChunk['block'] } : {}), lineFrom: Number(r.line_from), lineTo: Number(r.line_to), text: r.text, score: r.score }))
   }
   /** The file touched, its text the same: its stamp only. */
@@ -133,13 +113,17 @@ export class GraphStore {
         `SELECT o.path, o.type, o.kind, o.name, o.label, o.line,
            (SELECT count(DISTINCT d.path) FROM edges d WHERE d.kind = o.kind AND d.name = o.name) AS df
          FROM edges o
-         WHERE o.path != ? AND EXISTS (SELECT 1 FROM edges s WHERE s.path = ? AND s.kind = o.kind AND s.name = o.name)`,
+         WHERE o.path != ? AND o.kind NOT IN (${WEIGHTLESS.map(() => '?').join(', ')}) AND EXISTS (SELECT 1 FROM edges s WHERE s.path = ? AND s.kind = o.kind AND s.name = o.name)`,
       )
-      .all(path, path) as unknown as Array<StoredEdge & { df: number }>
+      .all(path, ...WEIGHTLESS, path) as unknown as Array<StoredEdge & { df: number }>
   }
   /** Every edge to a thing of this kind (links to notes — to resolve them). */
   edgesOfKind(kind: GraphNodeKind): StoredEdge[] {
     return this.db.prepare('SELECT path, type, kind, name, label, line FROM edges WHERE kind = ?').all(kind) as unknown as StoredEdge[]
+  }
+  /** The notes with an edge to this thing, at most `limit`. */
+  having(kind: GraphNodeKind, name: string, limit: number): string[] {
+    return (this.db.prepare('SELECT DISTINCT path FROM edges WHERE kind = ? AND name = ? LIMIT ?').all(kind, name, limit) as Array<{ path: string }>).map((r) => r.path)
   }
   /** The note a shared document is. */
   pathOfShared(doc: string): string | undefined {

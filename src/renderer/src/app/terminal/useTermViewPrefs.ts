@@ -1,5 +1,6 @@
 import { computed, ref, watch } from 'vue'
 import { pointerTravel } from '../../lib/cssZoom'
+import { askTermTab } from '../../lib/screenAsk'
 
 import { firstSideTab, isSideTab, type SideTab } from './termSideTabs'
 
@@ -26,6 +27,10 @@ export function useTermViewPrefs() {
     } catch {
       // fine
     }
+  })
+  askTermTab.taken((id) => {
+    sideTab.value = id
+    sideHidden.value = false
   })
   const fontSize = computed(() => Math.round(13 * (zoom.value / 100) * 2) / 2)
   /** The side panel's width dragged by its edge. */

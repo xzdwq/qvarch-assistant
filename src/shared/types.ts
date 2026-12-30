@@ -198,6 +198,8 @@ export interface UiPrefs {
    * «Инструменты», in its order (the sections moved there and its own tools — shared/places).
    */
   menu: { order: string[]; hidden: string[]; tools: string[] }
+  /** The header's search line: the key that opens it from anywhere in the window ('' — none). */
+  search: { hotkey: string }
 }
 export type UiPrefsPatch = { [K in keyof UiPrefs]?: Partial<UiPrefs[K]> }
 

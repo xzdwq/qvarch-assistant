@@ -19,7 +19,7 @@ export const spec: BlockSpec<'chat'> = {
       title: 'Чат',
       hint: 'Переписка через сервер прямо в заметке (Настройки → Сервер и чат)',
       icon: 'chat',
-      keys: ['чат', 'chat', 'переписка', 'сообщения', 'messages', 'обсуждение'],
+      words: ['чат', 'chat', 'переписка', 'сообщения', 'messages', 'обсуждение'],
       run: (c) => ({ kind: 'insertText', text: c.latin ? '@chat ' : '@чат ', keepMenu: true }),
       // (from a template: a new chat of its own)
       preset: () => ({ kind: 'make', what: 'chat' }),

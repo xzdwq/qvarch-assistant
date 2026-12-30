@@ -1,5 +1,5 @@
 import { onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
-import type { Bookmark, BrowserEventArgs, BrowserTab, RecItem, RecState } from '@shared/browser'
+import { DEFAULT_BROWSER_SETTINGS, type Bookmark, type BrowserEventArgs, type BrowserSettings, type BrowserTab, type RecItem, type RecState } from '@shared/browser'
 import { urlHost } from '@shared/url'
 import { isPinned, isTabGroupColor, normalizeStrip, TAB_GROUP_COLORS, type StripPane, type TabGroup } from '@shared/browser/tabStrip'
 import { DEFAULT_CHECK, type CheckProblem, type CheckState } from '@shared/check'
@@ -13,6 +13,8 @@ export const recState = shallowRef<RecState>({ on: false, documents: false, coun
 export const recItems = shallowRef<RecItem[]>([])
 export const bookmarks = shallowRef<Bookmark[]>([])
 export const tabsLoaded = ref(false)
+export const browserSettings = shallowRef<BrowserSettings>(DEFAULT_BROWSER_SETTINGS)
+export const setBrowserSettings = async (patch: Partial<BrowserSettings>): Promise<void> => void (browserSettings.value = await window.qa.browser('setSettings', patch))
 /** «Проверка»: on / off, its settings, its findings. */
 export const checkState = shallowRef<CheckState>({ settings: DEFAULT_CHECK, blocked: [] })
 export const checkProblems = shallowRef<CheckProblem[]>([])
@@ -27,6 +29,7 @@ export function startBrowser(): void {
   if (started) return
   started = true
   void window.qa.browser('list').then((l) => ((tabs.value = l), (tabsLoaded.value = true)))
+  void window.qa.browser('settings').then((s) => (browserSettings.value = s))
   void window.qa.browser('recState').then((s) => (recState.value = s))
   void window.qa.browser('recList').then((l) => (recItems.value = l))
   void window.qa.browser('bookmarks').then((b) => (bookmarks.value = b))
@@ -51,6 +54,7 @@ const STATE_EVENTS: Record<string, (p: unknown) => void> = {
     recItems.value = r.items
   },
   bookmarks: (p) => (bookmarks.value = p as Bookmark[]),
+  settings: (p) => (browserSettings.value = p as BrowserSettings),
   check: (p) => {
     const c = p as { state: CheckState; problems: CheckProblem[] }
     checkState.value = c.state
@@ -149,6 +153,12 @@ export function placeTab(pi: number, id: string, after?: string, index?: number)
   p.tabs.splice(at, 0, id)
   p.active = id
   bLayout.cur = bLayout.panes.indexOf(p)
+}
+/** An open tab shown where it is (one in no pane yet — in the current one); no such tab — an error. */
+export function showTab(id: string): void {
+  const pane = bLayout.panes.findIndex((p) => p.tabs.includes(id))
+  if (pane < 0 && !tabs.value.some((t) => t.id === id)) throw new Error('такой вкладки уже нет')
+  placeTab(pane < 0 ? bLayout.cur : pane, id)
 }
 export function moveTab(from: number, id: string, to: number, index: number): void {
   const a = bLayout.panes[from]

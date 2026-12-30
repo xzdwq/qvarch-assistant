@@ -2,7 +2,7 @@ import { computed, ref, watch } from 'vue'
 import { checkProblems } from '../../lib/browser'
 import { pointerTravel } from '../../lib/cssZoom'
 
-import { askedPanel } from '../../lib/browserPanelAsk'
+import { askBrowserPanel } from '../../lib/screenAsk'
 import type { PanelMode } from '@shared/browser/sidePanel'
 
 export type { PanelMode } from '@shared/browser/sidePanel'
@@ -49,15 +49,7 @@ export function useSidePanel() {
     recOpen.value = true
   }
   // (asked from elsewhere — an agent's check, its inspector: opened now, or as the browser is first shown)
-  watch(
-    askedPanel,
-    (a) => {
-      if (!a) return
-      showPanel(a.mode)
-      askedPanel.value = undefined
-    },
-    { immediate: true },
-  )
+  askBrowserPanel.taken(showPanel)
   /** A mode's own button (the history, the passwords): the panel opened on it; on it already — hidden. */
   function togglePanel(mode: PanelMode): void {
     if (panelShows(mode)) recOpen.value = false

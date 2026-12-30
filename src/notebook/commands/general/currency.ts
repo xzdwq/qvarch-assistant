@@ -9,7 +9,7 @@ export const command: GeneralCommand = {
   title: 'Валюта',
   hint: 'Знак валюты — пишите название, код или страну: рубль, USD, тенге, Япония',
   icon: 'coins',
-  keys: ['валюта', 'деньги', 'знак', 'рубль', 'доллар', 'евро', 'currency', 'money', 'sign'],
+  words: ['валюта', 'деньги', 'знак', 'рубль', 'доллар', 'евро', 'currency', 'money', 'sign'],
   run: (c) => ({ kind: 'insertText', text: c.latin ? '@currency ' : '@валюта ', keepMenu: true }),
   fieldPick: 'currency',
   // (in a template the sign itself goes as a word)

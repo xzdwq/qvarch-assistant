@@ -9,7 +9,7 @@ export const command: GeneralCommand = {
   title: 'Эмодзи',
   hint: 'Выбрать эмодзи — пишите название по-русски или по-английски',
   icon: 'sparkles',
-  keys: ['эмодзи', 'эмоджи', 'emoji', 'смайл', 'smile', 'smiley'],
+  words: ['эмодзи', 'эмоджи', 'emoji', 'смайл', 'smile', 'smiley'],
   run: (c) => ({ kind: 'insertText', text: c.latin ? '@emoji ' : '@эмодзи ', keepMenu: true }),
   fieldPick: 'emoji',
   // (in a template the emoji itself goes as a word)

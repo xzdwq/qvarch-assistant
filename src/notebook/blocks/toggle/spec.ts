@@ -31,7 +31,7 @@ export const spec: BlockSpec<'toggle'> = {
       title: 'Свёртка',
       hint: 'Заголовок, который раскрывает скрытый текст',
       icon: 'chevronRight',
-      keys: ['свёртка', 'свертка', 'toggle', 'details', 'раскрывающийся', 'спойлер', 'spoiler', 'collapse'],
+      words: ['свёртка', 'свертка', 'toggle', 'details', 'раскрывающийся', 'спойлер', 'spoiler', 'collapse'],
       run: () => ({ kind: 'insertBlock', markdown: toggleMd({ title: '', body: '', open: true }) }),
     },
   ],

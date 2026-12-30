@@ -4,7 +4,7 @@
  */
 
 /** What a note can be linked to. */
-export const GRAPH_NODE_KINDS = ['note', 'doc', 'tag', 'heading', 'table', 'endpoint', 'host', 'jira', 'event', 'prop'] as const
+export const GRAPH_NODE_KINDS = ['note', 'doc', 'tag', 'heading', 'table', 'endpoint', 'host', 'jira', 'event', 'prop', 'feature', 'emoji', 'http', 'chat'] as const
 export type GraphNodeKind = (typeof GRAPH_NODE_KINDS)[number]
 
 /** How a note is linked to it. */
@@ -23,7 +23,14 @@ export const NODE_KIND: Record<GraphNodeKind, { title: string; weight: number }>
   jira: { title: 'задача', weight: 1.5 },
   event: { title: 'событие', weight: 1 },
   prop: { title: 'свойство', weight: 1.5 },
+  // (what many notes have by their making — a request block, an emoji: found by, never a reason to be related)
+  feature: { title: 'функция', weight: 0 },
+  emoji: { title: 'эмодзи', weight: 0 },
+  http: { title: 'HTTP-запрос', weight: 2 },
+  chat: { title: 'чат', weight: 2 },
 }
+/** A note's node by its path: lower case, without .md (a `[[link]]` with its folder names it so). */
+export const noteNodeName = (path: string): string => path.replace(/\.md$/i, '').toLowerCase()
 
 /** One edge of a note: how (`type`), to what (`kind` + its key `name`), shown as `label`, at its line (0-based). */
 export interface GraphEdge {

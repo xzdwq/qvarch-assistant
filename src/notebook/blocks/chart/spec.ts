@@ -32,7 +32,7 @@ export const spec: BlockSpec<'chart'> = {
       title: 'График',
       hint: 'Столбцы, линии, круговая, радар, воронка, тепловая карта… — по своим данным или таблице заметки',
       icon: 'chart',
-      keys: ['график', 'диаграмма', 'chart', 'graph', 'plot', 'аналитика', 'гистограмма'],
+      words: ['график', 'диаграмма', 'chart', 'graph', 'plot', 'аналитика', 'гистограмма'],
       run: () => ({ kind: 'insertBlock', markdown: chartMd(structuredClone(NEW_CHART)) }),
     },
   ],

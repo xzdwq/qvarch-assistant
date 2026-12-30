@@ -83,6 +83,12 @@ export class HttpClient {
 
   save(doc: HttpDoc): void {
     writeJsonAtomic(this.file, sealDoc(doc), 2)
+    for (const cb of this.savedListeners) cb()
+  }
+  private savedListeners: Array<() => void> = []
+  /** Told when the collection is saved (by the window, a run's variables, an import). */
+  onSaved(cb: () => void): void {
+    this.savedListeners.push(cb)
   }
 
   /** An authorization's token by hand: what is kept, got now (the sign-in page shown when needed), forgotten. */

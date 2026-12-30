@@ -8,8 +8,9 @@ import { docGraph } from '../../notebook/domain/graph/docGraph'
 import { relatedNotes, type LinkRow } from '../../notebook/domain/graph/related'
 import { notebookGraph, type EdgeRow } from '../../notebook/domain/graph/notebookGraph'
 import { pauseAfter, ReindexQueue, SLICE } from '../../notebook/domain/graph/reindexQueue'
+import type { ThingStore } from '../things/thingStore'
 import { GraphStore, type KbHit } from './graphStore'
-import { chunksOf } from '../../shared/notebook/kbChunks'
+import { chunksOf, maskPrivateBlocks } from '../../shared/notebook/kbChunks'
 import { kbMatch } from '../../shared/notebook/kbQuery'
 
 /** What the graph needs of the vault: a note's file on disk, and every file of it now. */
@@ -39,6 +40,7 @@ export class VaultGraph {
   /** The start's check waits on its own: a note saved meanwhile never puts it off. */
   private reconcileTimer?: NodeJS.Timeout
   private started = false
+  private reconciled = false
   private closed = false
 
   constructor(
@@ -90,6 +92,7 @@ export class VaultGraph {
       for (const p of this.store.paths()) if (!files.has(p)) this.store.remove(p)
     })
     this.backlog.push(...files)
+    this.reconciled = true
     this.schedule()
   }
 
@@ -135,7 +138,7 @@ export class VaultGraph {
       const text = readFileSync(file, 'utf8')
       const hash = createHash('sha1').update(text).digest('hex')
       if (was?.hash === hash) return this.store.restamp(rel, stamp)
-      this.store.put(rel, hash, stamp, formatOf(rel)?.docOf(text) || undefined, docGraph(text), chunksOf(text))
+      this.store.put(rel, hash, stamp, formatOf(rel)?.docOf(text) || undefined, docGraph(maskPrivateBlocks(text)), chunksOf(text))
     })
   }
   /** The index is a help, never a hindrance: its failure leaves the notes and the app as they are. */
@@ -148,6 +151,19 @@ export class VaultGraph {
   }
 
   // ---------- asking ----------
+  /** The index with what was just written in it (the app-wide search asks it itself). */
+  indexed(): GraphStore {
+    this.flush()
+    return this.store
+  }
+  /** The start's reading of the notebook is not done yet. */
+  get behind(): boolean {
+    return !this.reconciled || this.backlog.length > 0
+  }
+  /** Where the app's other things are kept: the same file. */
+  get things(): ThingStore {
+    return this.store.things
+  }
   /** The links of a note to notes (`[[…]]`, shared notes' links), resolved among the notes there are now. */
   private linksOut(rel: string, edges: readonly GraphEdge[], files: string[]): LinkRow[] {
     const out: LinkRow[] = []

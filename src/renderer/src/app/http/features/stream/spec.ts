@@ -5,6 +5,7 @@ import type { HttpFeature } from '../../httpFeature'
 export const spec: HttpFeature = {
   order: 47,
   label: 'Поток сообщений (SSE)',
+  words: ['sse', 'поток', 'stream', 'event-stream', 'события сервера'],
   about: 'ответ text/event-stream по мере прихода: события, их данные, пределы',
   ai: {
     guide: `Ответ text/event-stream читается как поток сам, настраивать запрос не нужно (часть серверов ждёт заголовок Accept: text/event-stream или поле stream в теле).

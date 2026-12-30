@@ -7,6 +7,7 @@ import type { HttpFeature } from '../../httpFeature'
 export const spec: HttpFeature = {
   order: 140,
   label: 'Настройки раздела',
+  words: ['настройки http', 'user-agent', 'время ожидания', 'timeout'],
   about: 'общие для всех запросов: User-Agent, заголовки, время ожидания',
   ai: {
     guide: `http_settings без параметров читает настройки, с ними — меняет заданные: userAgent, headers (целиком), timeoutSec (${TIMEOUT_LIMITS.min}…${TIMEOUT_LIMITS.max}).

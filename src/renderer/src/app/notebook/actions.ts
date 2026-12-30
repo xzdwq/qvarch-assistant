@@ -1,0 +1,87 @@
+import type { ActionSet } from '../../../../shared/actions/action'
+
+const NAME = { title: 'название', type: 'text' } as const
+const EMOJI = { title: 'эмодзи', type: 'emoji' } as const
+
+/** The notebook: what is made in it (into the folder of the note open, else its root). */
+export const actions: ActionSet = {
+  order: 10,
+  of: 'section:notebook',
+  actions: {
+    new: {
+      title: 'Новая заметка',
+      words: ['создать', 'создать заметку', 'добавить заметку', 'записать', 'new note', 'create note', 'create'],
+      about: 'пустая заметка рядом с открытой; можно сразу с названием',
+      icon: 'filePlus',
+      takes: { name: { ...NAME, optional: true }, text: { title: 'текст, Markdown', type: 'text', optional: true } },
+      gives: 'note',
+      risk: 'write',
+      ai: true,
+    },
+    newBoard: {
+      title: 'Новая доска',
+      words: ['создать', 'создать доску', 'нарисовать', 'схема', 'new board', 'create'],
+      about: 'полотно для схем и рисунков',
+      icon: 'presentation',
+      takes: { name: { ...NAME, optional: true } },
+      risk: 'write',
+      ai: true,
+    },
+    newFolder: {
+      title: 'Новая папка блокнота',
+      words: ['создать', 'новая папка', 'создать папку', 'новый раздел', 'new folder', 'create'],
+      about: 'папка для заметок рядом с открытой',
+      icon: 'folderPlus',
+      takes: { name: NAME },
+      risk: 'write',
+      ai: true,
+      stays: true,
+    },
+    taskNote: {
+      title: 'Новая заметка по задаче',
+      line: 'Новая заметка по задаче {task}',
+      words: ['заметка задачи', 'task note'],
+      about: 'заметка со ссылкой на задачу: они связаны',
+      icon: 'filePlus',
+      takes: { task: { title: 'задача', type: 'task' } },
+      gives: 'note',
+      risk: 'write',
+      ai: true,
+    },
+    daily: {
+      title: 'Заметка дня',
+      line: 'Заметка дня {day}',
+      words: ['дневная заметка', 'дневник', 'заметка на сегодня', 'daily note', 'today'],
+      about: 'заметка сегодняшнего или другого дня; нет её — создаётся',
+      icon: 'calendar',
+      takes: { day: { title: 'день', type: 'date', optional: true } },
+      gives: 'note',
+      risk: 'write',
+      ai: true,
+    },
+    emojiNote: {
+      title: 'Новая заметка с эмодзи',
+      line: 'Новая заметка с {emoji}',
+      words: ['эмодзи', 'emoji'],
+      about: 'заметка, которая начинается с эмодзи',
+      icon: 'filePlus',
+      takes: { emoji: EMOJI },
+      gives: 'note',
+      risk: 'write',
+      ai: true,
+      relates: ['command:emoji'],
+    },
+    copyEmoji: {
+      title: 'Скопировать эмодзи',
+      line: 'Скопировать {emoji}',
+      words: ['копировать', 'эмодзи', 'emoji', 'copy'],
+      about: 'эмодзи — в буфер обмена',
+      icon: 'copy',
+      takes: { emoji: EMOJI },
+      risk: 'write',
+      ai: { none: 'буфер обмена человека; ИИ пишет эмодзи прямо в тексте' },
+      stays: true,
+      relates: ['command:emoji'],
+    },
+  },
+}

@@ -42,6 +42,8 @@ export interface QaBrowserApi {
   /** The popovers over the browser's pages shown in the layer above them, or none any more. */
   popLayerShow(frame: PopFrame): void
   popLayerHide(): void
+  /** The layer pressed took the keyboard: given back to the window (true); the layer has none — false. */
+  popLayerYields(): Promise<boolean>
   /** The layer's own page: the frame to show; what was done in it. */
   onPopLayerFrame(cb: (frame: PopFrame) => void): () => void
   popLayerInput(input: PopInput): void

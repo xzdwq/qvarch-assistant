@@ -32,7 +32,7 @@ export function relatedNotes(shared: readonly SharedRow[], out: readonly LinkRow
   }
   for (const l of into) reason(of(l.path), { via: 'in', kind: 'note', label: l.label, type: 'links' }, LINK_WEIGHT)
   for (const l of out) reason(of(l.path), { via: 'out', kind: 'note', label: l.label, type: 'links' }, LINK_WEIGHT)
-  for (const s of shared) reason(of(s.path), { via: 'shared', kind: s.kind, label: s.label, type: s.type }, NODE_KIND[s.kind].weight / Math.log2(1 + Math.max(1, s.df)))
+  for (const s of shared) if (NODE_KIND[s.kind].weight) reason(of(s.path), { via: 'shared', kind: s.kind, label: s.label, type: s.type }, NODE_KIND[s.kind].weight / Math.log2(1 + Math.max(1, s.df)))
   return [...by.values()]
     .map((r) => ({ ...r, score: Math.round(r.score * 100) / 100, reasons: r.reasons.sort((a, b) => weightOf(b) - weightOf(a)) }))
     .sort((a, b) => b.score - a.score || a.path.localeCompare(b.path))

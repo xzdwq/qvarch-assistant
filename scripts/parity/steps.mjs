@@ -14,6 +14,8 @@ const install = `${DUMP}\ntrue`
 const dumpPage = `${DUMP}\nwindow.__parity.dump()`
 /** A section opened by its menu button (its label). */
 const open = (label) => `(() => { const b = document.querySelector('[aria-label="${label}"]'); b?.click(); return !!b })()`
+/** An item of the header's menu. */
+const inMenu = (item) => `(async () => { ${open('Меню')}; await new Promise((r) => setTimeout(r, 300)); const b = [...document.querySelectorAll('.tb-menu button')].find((x) => x.textContent.trim() === '${item}'); b?.click(); return !!b })()`
 const SECTIONS = {
   work: { label: 'Моя работа' },
   // (a tall window: the editor draws only what is on screen — every block of the note is drawn)
@@ -24,7 +26,7 @@ const SECTIONS = {
   http: { label: 'HTTP' },
   terminal: { label: 'Терминал' },
   tools: { label: 'Инструменты' },
-  settings: { label: 'Настройки' },
+  settings: { open: inMenu('Настройки') },
 }
 const out = process.argv[2]
 const only = process.argv.slice(3)
@@ -32,7 +34,7 @@ const steps = [{ name: 'install', js: install, wait: 300 }]
 for (const [id, s] of Object.entries(SECTIONS)) {
   if (only.length && !only.includes(id)) continue
   // (every section in the same window size: the note's tall one is set back)
-  steps.push({ name: `${id}-open`, js: open(s.label), wait: 1200, w: s.w ?? 1400, h: s.h ?? 900 })
+  steps.push({ name: `${id}-open`, js: s.open ?? open(s.label), wait: 1200, w: s.w ?? 1400, h: s.h ?? 900 })
   if (s.then) steps.push({ name: `${id}-then`, js: s.then, wait: s.wait ?? 1200 })
   steps.push({ name: id, js: dumpPage, save: true, hover: { selector: HOVER, js: `(i) => window.__parity.dumpOf(${JSON.stringify(HOVER)}, i)` }, wait: 100 })
 }

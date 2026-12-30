@@ -6,6 +6,7 @@ import type { HttpFeature } from '../../httpFeature'
 export const spec: HttpFeature = {
   order: 10,
   label: 'Адрес и параметры',
+  words: ['адрес', 'параметры', 'url', 'query', 'params', 'метод'],
   about: 'метод, адрес, параметры адреса; {{переменные}} в них',
   requestTabs: [{ id: 'params', order: 10, label: 'Параметры', count: (r) => r.params.filter((x) => x.on && x.key).length }],
   ai: {

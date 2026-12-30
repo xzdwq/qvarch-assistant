@@ -30,7 +30,7 @@ export const spec: BlockSpec<'table'> = {
       title: 'Таблица',
       hint: 'Таблица — выберите размер',
       icon: 'table',
-      keys: ['таблица', 'table', 'grid', 'сетка'],
+      words: ['таблица', 'table', 'grid', 'сетка'],
       run: (c) => ({ kind: 'insertText', text: c.latin ? '@table ' : '@таблица ', keepMenu: true }),
       // (from a template: the picker's start size, named at once)
       preset: (c) => ({ kind: 'insertBlock', markdown: tableMd({ ...newTable(NEW_TABLE_SIZE.c, NEW_TABLE_SIZE.r), name: c.freeName(TABLE_VAR_BASE) }) }),

@@ -20,7 +20,7 @@ export const spec: BlockSpec<'cron'> = {
       title: 'Расписание (cron)',
       hint: 'Выполнять документ по расписанию; список всех расписаний и их последних запусков',
       icon: 'clock',
-      keys: ['cron', 'крон', 'расписание', 'schedule', 'таймер', 'по времени', 'каждый день'],
+      words: ['cron', 'крон', 'расписание', 'schedule', 'таймер', 'по времени', 'каждый день'],
       run: () => ({ kind: 'insertBlock', markdown: CRON_MD }),
     },
   ],

@@ -14,5 +14,7 @@ export const EMOJI_IN = new RegExp(ONE, 'gu')
 export const EMOJI_ONLY = new RegExp(String.raw`^\s*(?:${ONE}\s*){1,3}$`, 'u')
 /** Whether a text may hold an emoji at all (a quick look before the exact one). */
 export const mayHaveEmoji = (text: string): boolean => /[\p{Extended_Pictographic}\p{Regional_Indicator}⃣]/u.test(text)
+/** An emoji as a key: with its variation mark or without — the same one. */
+export const emojiKey = (emoji: string): string => emoji.replace(/\uFE0F/g, '')
 /** Exactly one emoji, nothing else. */
 export const isEmoji = (x: unknown): x is string => typeof x === 'string' && x.length > 0 && x.length <= EMOJI_MAX && new RegExp(`^${ONE}$`, 'u').test(x)

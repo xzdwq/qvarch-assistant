@@ -9,6 +9,7 @@ const WHICH = 'last — последний ответ, id запуска из ht
 export const spec: HttpFeature = {
   order: 110,
   label: 'Примеры и сравнение',
+  words: ['примеры ответов', 'examples', 'сравнение ответов'],
   about: 'сохранённые примеры ответов и сравнение двух ответов',
   requestTabs: [{ id: 'examples', order: 90, label: 'Примеры', count: (r) => r.examples?.length ?? 0 }],
   ai: {

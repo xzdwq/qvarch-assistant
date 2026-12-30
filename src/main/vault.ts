@@ -284,6 +284,10 @@ export class Vault {
   }
 
   // ---------- search ----------
+  /** The notes' graph as the app-wide search takes it: its index, whether it is behind, where the other things are kept. */
+  get index(): Pick<VaultGraph, 'indexed' | 'behind' | 'things'> {
+    return this.graph
+  }
   /** Every event mentioned in the notes (qvarch://event/<day>/<id>): its id → the notes (paths). */
   eventMentions(): Record<string, string[]> {
     return this.lookup.eventMentions()

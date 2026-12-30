@@ -46,6 +46,8 @@ export class Outlook {
   private cache: Cache
   private secrets: Secrets
   private syncing = false
+  /** The sync going on: asked again meanwhile — the same one is waited for. */
+  private going?: Promise<void>
   private error?: string
   private presence?: OutlookState['presence']
   private syncTimer?: NodeJS.Timeout
@@ -242,8 +244,11 @@ export class Outlook {
 
   // ---------- meetings ----------
 
-  async sync(): Promise<void> {
-    if (this.syncing || !this.state().connected) return
+  sync(): Promise<void> {
+    return (this.going ??= this.syncOnce().finally(() => (this.going = undefined)))
+  }
+  private async syncOnce(): Promise<void> {
+    if (!this.state().connected) return
     this.syncing = true
     this.changed()
     try {

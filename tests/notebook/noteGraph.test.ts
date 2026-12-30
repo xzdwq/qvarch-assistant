@@ -95,6 +95,19 @@ describe('a note’s edges', () => {
   it('a fence’s text is not prose: no tag, link or heading from it', () => {
     expect(docGraph('```md\n# x #tag [[A]]\n```').length).toBe(0)
   })
+  it('the kinds of its blocks, each once: fenced ones and a table', () => {
+    const features = docGraph('```http\nGET /a\n```\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n```http\nGET /b\n```').filter((e) => e.kind === 'feature')
+    expect(features.map((e) => `${e.type} ${e.name} ${e.line}`)).toEqual(['has block:http 0', 'has block:table 4'])
+  })
+  it('its emoji, each once, however written; those of code are not the note’s', () => {
+    const e = docGraph('план 😀 и 😀\n❤️ ❤\n```js\nconst x = "🚀"\n```')
+    expect(e.filter((x) => x.kind === 'emoji').map((x) => `${x.type} ${x.name} ${x.line}`)).toEqual(['has 😀 0', 'has ❤ 1'])
+    expect(e.filter((x) => x.name === 'command:emoji').length).toBe(1)
+  })
+  it('a chat it links to: from its text and its properties', () => {
+    const e = docGraph('---\nобсуждение: qvarch://chat/room-0001\n---\n[Общий](qvarch://chat/room-0002)')
+    expect(e.filter((x) => x.kind === 'chat').map((x) => `${x.type} ${x.name} ${x.label} ${x.line}`)).toEqual(['links room-0001 room-0001 1', 'links room-0002 Общий 3'])
+  })
 })
 
 describe('the reindexing queue', () => {
@@ -139,5 +152,17 @@ describe('related notes', () => {
     )
     expect(r.map((x) => x.path)).toEqual(['d.md', 'b.md', 'c.md'])
     expect(r[1].reasons[0]).toMatchObject({ via: 'shared', kind: 'table', label: 'orders' })
+  })
+  it('what weighs nothing (a kind of block, an emoji) is neither a tie nor a reason', () => {
+    const r = relatedNotes(
+      [
+        { path: 'b.md', type: 'has', kind: 'feature', label: 'HTTP', df: 2 },
+        { path: 'b.md', type: 'reads', kind: 'table', label: 'orders', df: 2 },
+        { path: 'c.md', type: 'has', kind: 'emoji', label: '😀', df: 2 },
+      ],
+      [],
+      [],
+    )
+    expect(r.map((x) => [x.path, x.reasons.map((y) => y.label)])).toEqual([['b.md', ['orders']]])
   })
 })

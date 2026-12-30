@@ -6,6 +6,7 @@ export const section: SectionModule = {
   order: 80,
   icon: 'settings',
   label: 'Настройки',
+  words: ['настройки', 'параметры', 'settings', 'preferences', 'опции'],
   hint: 'Настройки приложения',
   place: 'own',
   ai: { features: settingsFeatures() },

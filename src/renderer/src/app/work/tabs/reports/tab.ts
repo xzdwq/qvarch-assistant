@@ -4,5 +4,7 @@ import type { WorkTab } from '../../workTab'
 export const tab: WorkTab = {
   order: 30,
   label: 'Аналитика',
+  words: ['аналитика', 'отчёты', 'reports', 'analytics', 'итоги', 'статистика', 'табель', 'timesheet'],
+  relates: ['block:work'],
   ai: { tools: ['work_period'] },
 }

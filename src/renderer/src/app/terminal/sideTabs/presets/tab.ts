@@ -6,5 +6,6 @@ export const tab: TermSideTab = {
   icon: 'zap',
   opensFirst: true,
   label: 'Пресеты — команды в один клик',
-  ai: { none: 'кнопки человека; команды агент запускает сам (term_run)' },
+  words: ['пресеты', 'presets', 'команды', 'commands', 'быстрые команды'],
+  ai: { tools: ['term_presets', 'term_preset_save', 'term_preset_delete'] },
 }

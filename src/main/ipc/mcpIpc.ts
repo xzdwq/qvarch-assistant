@@ -59,9 +59,18 @@ export function registerMcpIpc(app: AppContext, crons: CronSchedule): McpHost {
     if (!app.browser) throw new Error('Встроенный браузер недоступен')
     return app.browser
   }
+  const terminalsNow = () => {
+    if (!app.terminals) throw new Error('Терминалы недоступны')
+    return app.terminals
+  }
+  const sshNow = () => {
+    if (!app.ssh) throw new Error('SSH недоступен')
+    return app.ssh
+  }
   /** Where the agent's page shots are kept (a shot may go into a note from there: media_add). */
   const shotsDir = join(app.store.root, 'agent-shots')
   const toolCtx: ToolCtx = {
+    find: (ask) => app.graph.find(ask),
     tree: () => app.vault.tree(),
     mkdir: (dir, name) => app.vault.create(dir, 'folder', name),
     issue: (key) => app.jira.issue(key),
@@ -104,7 +113,11 @@ export function registerMcpIpc(app: AppContext, crons: CronSchedule): McpHost {
     ui: askWindow,
     kinds: () => app.store.cfg.kinds,
     crons,
+    termConfig: () => terminalsNow().cfg,
+    setTermConfig: (patch) => app.emitToMain('onTermConfig', terminalsNow().setConfig(patch)),
     sshSessions: () => app.ssh?.sessions() ?? [],
+    saveSshSession: (s, sure) => sshNow().saveSession(s, sure),
+    deleteSshSession: (id) => sshNow().deleteSession(id),
     db: {
       conns: () => app.sql().conns(),
       schema: (conn) => app.sql().schema(conn),
@@ -125,7 +138,7 @@ export function registerMcpIpc(app: AppContext, crons: CronSchedule): McpHost {
   }
   const extHost = makeAppHost(app, toolCtx, (op, args, signal) => asker.askKept(op, args, PERSON_WAIT_MS, signal))
   app.browser?.extensions.useApp(extHost)
-  const mcp: Mcp = new Mcp(app.store.root, (): McpTool[] => qvarchTools(toolCtx), electronApp.getVersion())
+  const mcp: Mcp = new Mcp(app.store.root, (): McpTool[] => qvarchTools({ ...toolCtx, outside: true }), electronApp.getVersion())
   void mcp.restart()
   electronApp.on('will-quit', () => mcp.stop())
   handle('mcpInfo', () => mcp.info())

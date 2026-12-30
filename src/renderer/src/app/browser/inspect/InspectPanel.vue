@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, watch } from 'vue'
 import Icon from '../../../components/Icon.vue'
-import { tabs } from '../../../lib/browser'
+import { browserSettings, setBrowserSettings, tabs } from '../../../lib/browser'
 import { copiedHere, inspectNotice, inspectViews, loadInspect } from '../../../lib/browserInspect'
 import { renderLine } from '@shared/browser/inspect/renderMode'
 import { kb } from '@shared/browser/inspect/siteFacts'
@@ -22,11 +22,8 @@ const view = computed(() => (props.tabId ? inspectViews.value[props.tabId] : und
 const tab = computed(() => tabs.value.find((t) => t.id === props.tabId))
 const on = computed(() => !!tab.value?.inspect)
 /** The frame over the element under the pointer on every tab, the inspector on or not (the browser's settings keep it). */
-const frame = ref(true)
-onMounted(async () => (frame.value = (await window.qa.browser('settings')).elementFrame))
-async function toggleFrame(): Promise<void> {
-  frame.value = (await window.qa.browser('setSettings', { elementFrame: !frame.value })).elementFrame
-}
+const frame = computed(() => browserSettings.value.elementFrame)
+const toggleFrame = (): Promise<void> => setBrowserSettings({ elementFrame: !frame.value })
 watch(
   () => props.tabId,
   (id) => id && void loadInspect(id),

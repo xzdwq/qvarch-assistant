@@ -1,20 +1,24 @@
 <script setup lang="ts">
 /** A key combination: a press on the field, then the keys themselves; Esc — left as it was. */
-import { onBeforeUnmount, ref } from 'vue'
-import { DEFAULT_DICTATION_HOTKEY, hotkeyLabel, hotkeyOf, hotkeyProblem } from '@shared/voice/hotkey'
+import { computed, onBeforeUnmount, ref } from 'vue'
+import { hotkeyLabel, hotkeyOf, hotkeyProblem } from '@shared/voice/hotkey'
 import Icon from '@renderer/components/Icon.vue'
 
-defineProps<{ disabled?: boolean }>()
+/** `def` — the one it comes back to; `taken` — what another function of the window has. */
+const props = defineProps<{ def: string; taken?: { hotkey: string; by: string }; disabled?: boolean }>()
 const hotkey = defineModel<string>({ required: true })
 const taking = ref(false)
 const problem = ref('')
+const busy = (key: string): string => (key && key === props.taken?.hotkey ? `Занято: ${props.taken.by}` : '')
+/** What is wrong with the keys just pressed, or with the ones set. */
+const said = computed(() => problem.value || busy(hotkey.value))
 
 /** Taking the keys: the present combination does nothing meanwhile. */
 function take(on: boolean): void {
   if (taking.value === on) return
   taking.value = on
   problem.value = ''
-  window.qa.dictationTell({ type: 'keyCapture', on })
+  window.qa.hotkeyCapture(on)
 }
 function onKey(e: KeyboardEvent): void {
   if (!taking.value) return
@@ -23,12 +27,14 @@ function onKey(e: KeyboardEvent): void {
   if (e.code === 'Escape') return take(false)
   const next = hotkeyOf({ code: e.code, ctrl: e.ctrlKey, alt: e.altKey, shift: e.shiftKey, meta: e.metaKey })
   if (!next) return
-  problem.value = hotkeyProblem(next) ?? ''
+  problem.value = hotkeyProblem(next) ?? busy(next)
   if (problem.value) return
   take(false)
   set(next)
 }
 function set(next: string): void {
+  problem.value = busy(next)
+  if (problem.value) return
   if (next !== hotkey.value) hotkey.value = next
 }
 onBeforeUnmount(() => take(false))
@@ -48,8 +54,8 @@ onBeforeUnmount(() => take(false))
     >
       {{ taking ? 'Нажмите сочетание…' : hotkeyLabel(hotkey) }}
     </button>
-    <button v-if="hotkey !== DEFAULT_DICTATION_HOTKEY" type="button" class="tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-30 tw:h-30 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:bg-hover tw:hover:text-text" :title="`Вернуть ${hotkeyLabel(DEFAULT_DICTATION_HOTKEY)}`" :disabled="disabled" @click="set(DEFAULT_DICTATION_HOTKEY)"><Icon name="undo" :size="13" /></button>
+    <button v-if="hotkey !== def" type="button" class="tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-30 tw:h-30 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:bg-hover tw:hover:text-text" :title="`Вернуть ${hotkeyLabel(def)}`" :disabled="disabled" @click="set(def)"><Icon name="undo" :size="13" /></button>
     <button v-if="hotkey" type="button" class="tw:inline-flex tw:flex-none tw:items-center tw:justify-center tw:w-30 tw:h-30 tw:p-0 tw:border-0 tw:rounded-r2 tw:bg-transparent tw:text-muted tw:hover:bg-hover tw:hover:text-text" title="Без сочетания" :disabled="disabled" @click="set('')"><Icon name="x" :size="13" /></button>
-    <span v-if="problem" class="tw:min-w-0 tw:truncate tw:text-down-fg">{{ problem }}</span>
+    <span v-if="said" class="tw:min-w-0 tw:truncate tw:text-down-fg">{{ said }}</span>
   </span>
 </template>

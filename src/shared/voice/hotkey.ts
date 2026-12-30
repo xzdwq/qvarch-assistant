@@ -3,6 +3,8 @@
  * '' — none (switched off).
  */
 export const DEFAULT_DICTATION_HOTKEY = 'Ctrl+KeyM'
+/** The app-wide search of the header. */
+export const DEFAULT_SEARCH_HOTKEY = 'Ctrl+Shift+KeyP'
 
 /** A pressed key as both sides see it (a DOM KeyboardEvent, Electron's Input). */
 export interface KeyPress {
@@ -66,4 +68,6 @@ export function hotkeyProblem(hotkey: string): string | undefined {
   return typed ? 'Добавьте Ctrl, Alt или Win — иначе клавиша не сможет печатать' : undefined
 }
 /** A saved setting: absent or broken — the default; '' stays (switched off). */
-export const dictationHotkeyOr = (v: unknown): string => (typeof v === 'string' && (v === '' || !hotkeyProblem(v)) ? v : DEFAULT_DICTATION_HOTKEY)
+const hotkeyOr = (def: string) => (v: unknown): string => (typeof v === 'string' && (v === '' || !hotkeyProblem(v)) ? v : def)
+export const dictationHotkeyOr = hotkeyOr(DEFAULT_DICTATION_HOTKEY)
+export const searchHotkeyOr = hotkeyOr(DEFAULT_SEARCH_HOTKEY)

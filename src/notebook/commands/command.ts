@@ -66,7 +66,7 @@ export interface NoteCommand {
   /** An icon name of the Icon component. */
   icon: string
   /** Words it is found by (Russian and English, synonyms — «curl», «get» for HTTP): a whole word first, then a word's start, then a part. */
-  keys: string[]
+  words: readonly string[]
   run(ctx: CommandContext): CommandEffect
   /**
    * Run from the toolbar: a formatting edit tried first (the selection made the thing, a block taken apart); it has

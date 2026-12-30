@@ -10,7 +10,7 @@ export const command: GeneralCommand = {
   title: 'Код',
   hint: 'Блок кода с подсветкой и форматированием',
   icon: 'code',
-  keys: ['код', 'code', 'snippet', 'sql', 'json'],
+  words: ['код', 'code', 'snippet', 'sql', 'json'],
   run: () => ({ kind: 'insertText', text: '```', complete: true }),
   // (from a template: an empty fence, closed)
   preset: () => ({ kind: 'insertBlock', markdown: '```\n\n```' }),

@@ -22,8 +22,7 @@ export const DICTATION_IDLE: DictationState = { phase: 'idle', held: '', field: 
 /**
  * What the window tells: the header's microphone — the pointer came to it (`aim`: the press itself takes the focus from
  * a browser page, so where the caret is is noted before it) and it is pressed (starts or ends, like the key); the
- * microphone's sound, that it is off, that it failed; the sound broke off, «Отмена»; that the settings are taking a new
- * key combination (the present one is not acted on meanwhile).
+ * microphone's sound, that it is off, that it failed; the sound broke off, «Отмена».
  */
 export type DictationMessage =
   | { type: 'aim' }
@@ -33,7 +32,6 @@ export type DictationMessage =
   | { type: 'stop' }
   | { type: 'cancel' }
   | { type: 'failed'; message: string }
-  | { type: 'keyCapture'; on: boolean }
 
 /**
  * A field of the app's own that takes dictated text itself (a terminal: its text is not in the field). It stands on

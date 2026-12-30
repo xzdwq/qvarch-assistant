@@ -18,6 +18,8 @@ export interface SectionView {
   bind?: (ctx: ShellCtx) => Record<string, unknown>
   /** Its screen grows with its content: the area scrolls it (else it fills the area and scrolls inside). */
   page?: true
+  /** Asked for while the person has it off the menu: shown this way instead (none — the section itself opens). */
+  offMenu?: () => void
   /** What is open there now, in words for the agent (none — nothing to say). */
   open?: () => string | undefined
   /** Gone to by an agent, with what is asked opened there (none — the section shown as it is). */

@@ -25,7 +25,7 @@ export const spec: RunnableBlockSpec<'sql'> = {
       title: 'Запрос к БД',
       hint: 'SQL к PostgreSQL / MySQL / SQLite: только чтение, соединение на каждый запрос; строки — в переменную блока, план запроса с узкими местами; запросы всего блокнота — библиотекой',
       icon: 'database',
-      keys: ['бд', 'db', 'sql', 'база', 'база данных', 'запрос', 'query', 'select', 'postgres', 'postgresql', 'mysql', 'sqlite', 'explain', 'план'],
+      words: ['бд', 'db', 'sql', 'база', 'база данных', 'запрос', 'query', 'select', 'postgres', 'postgresql', 'mysql', 'sqlite', 'explain', 'план'],
       // the first connection there is (none yet — chosen in the block); no title line (one is written only when the person names the query)
       run: (c) => ({ kind: 'insertBlock', markdown: sqlMd(c.firstDbConnection(), c.freeName('rows'), 'select ') }),
       // «@select * from t where …» — the query itself

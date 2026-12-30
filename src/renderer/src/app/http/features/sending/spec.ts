@@ -44,6 +44,7 @@ const count = (n: { options?: HttpOptions }) => optionsCount(n.options)
 export const spec: HttpFeature = {
   order: 70,
   label: 'Отправка',
+  words: ['отправка', 'редиректы', 'redirects', 'сертификаты', 'certificates', 'куки', 'cookies', 'timeout'],
   about: 'время ожидания, редиректы, сертификаты, куки встроенного браузера',
   requestTabs: [{ id: 'sending', order: 80, label: 'Отправка', count }],
   folderTabs: [{ id: 'sending', order: 70, label: 'Отправка', count }],

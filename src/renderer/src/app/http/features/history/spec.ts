@@ -7,6 +7,7 @@ import type { HttpFeature } from '../../httpFeature'
 export const spec: HttpFeature = {
   order: 100,
   label: 'История ответов',
+  words: ['история ответов', 'history', 'прошлые ответы'],
   about: 'прошлые ответы запроса: когда, в каком окружении, статус, тело',
   ai: {
     guide: `Каждый запуск запроса коллекции хранится зашифрованным: последние ${HISTORY_LIMITS.perRequest} на запрос, не дольше ${HISTORY_LIMITS.days} дней.

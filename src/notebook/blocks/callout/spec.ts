@@ -38,7 +38,7 @@ export const spec: BlockSpec<'callout'> = {
       title: 'Выноска',
       hint: 'Цветной блок: информация, совет, внимание, опасно, готово',
       icon: 'bell',
-      keys: ['выноска', 'callout', 'внимание', 'совет', 'инфо', 'info', 'warning', 'note', 'tip', 'admonition'],
+      words: ['выноска', 'callout', 'внимание', 'совет', 'инфо', 'info', 'warning', 'note', 'tip', 'admonition'],
       run: () => ({ kind: 'insertBlock', markdown: calloutMd({ type: 'info', title: '', body: '' }) }),
     },
   ],

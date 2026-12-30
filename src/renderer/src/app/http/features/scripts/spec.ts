@@ -11,6 +11,7 @@ const tell = (pre: string | undefined, post: string | undefined) => [pre?.trim()
 export const spec: HttpFeature = {
   order: 50,
   label: 'Скрипты',
+  words: ['скрипты', 'scripts', 'pre-request', 'до запроса', 'после ответа'],
   about: 'что выполнить до запроса и над ответом: другие запросы, JavaScript (qa, res, pm)',
   requestTabs: [
     { id: 'pre', order: 50, label: 'Перед', count: (r) => r.pre.requests.length + (r.pre.script.trim() ? 1 : 0) },

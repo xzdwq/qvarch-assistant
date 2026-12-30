@@ -7,6 +7,7 @@ import { docAiOf } from '../../shared/agent/docAi'
 import type { AppContext } from '../app/appContext'
 import { LocalChats } from '../transport/localChats'
 import { ChatCache } from '../transport/chatCache'
+import { ChatTitles } from '../transport/chatTitles'
 import { ReactionStats } from '../transport/reactionStats'
 import { handle, listen } from './router'
 
@@ -35,12 +36,26 @@ export function registerIntegrationsIpc(app: AppContext): void {
   handle('sharedMedia', (_e, space, rels, ways) => transport.syncMedia(String(space), Array.isArray(rels) ? rels.map(String) : [], { send: ways?.send !== false, fetch: ways?.fetch !== false }))
   handle('sharedResultsPut', (_e, space, doc, changes) => transport.results.put(String(space), String(doc), changes && typeof changes === 'object' ? changes : {}))
   const local = new LocalChats(app.store.root)
-  handle('localChats', () => local.list())
-  handle('localChatSave', (_e, chat) => local.save(chat))
-  handle('localChatDrop', (_e, id) => local.drop(String(id)))
   const cache = new ChatCache(app.store.root)
+  const titles = (app.chats = new ChatTitles(local, cache))
+  handle('localChats', () => {
+    const list = local.list()
+    titles.localRead(list)
+    return list
+  })
+  handle('localChatSave', (_e, chat) => {
+    local.save(chat)
+    titles.localSaved(chat)
+  })
+  handle('localChatDrop', (_e, id) => {
+    local.drop(String(id))
+    titles.localDropped(String(id))
+  })
   handle('chatCache', () => cache.load())
-  handle('chatCacheSave', (_e, c) => cache.save(c))
+  handle('chatCacheSave', (_e, c) => {
+    cache.save(c)
+    titles.roomsSaved(c.rooms)
+  })
   const reactions = new ReactionStats(app.store.root)
   handle('chatQuickReactions', () => reactions.quick())
   handle('chatReactionPut', (_e, emoji) => reactions.put(String(emoji)))

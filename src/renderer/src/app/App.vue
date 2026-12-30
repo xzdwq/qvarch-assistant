@@ -80,10 +80,12 @@ startSharedAttachments()
 import { isKept, onScreen, openDay, openHttp, openPlace, orderedViews, scrollsAsPage, setMenu, showForRun, view } from '../lib/views'
 import { focusArea, split, splitHost } from '../lib/appSplit'
 import { splitAcross } from '@shared/appSplit'
-import MoreMenu from './shell/MoreMenu.vue'
+import AppMenu from './shell/AppMenu.vue'
 import PlainSection from './shell/PlainSection.vue'
 import SectionNav from './shell/SectionNav.vue'
 import SplitPane from './shell/SplitPane.vue'
+import SearchLine from './search/SearchLine.vue'
+import { useHeaderLine } from './search/useHeaderLine'
 import { placeOf } from '@shared/places'
 // the kept sections and the one terminal, loaded when first shown
 const [NotebookView, ToolsView, TerminalView, BrowserView] = (['notebook', 'tools', 'terminal', 'browser'] as const).map((id) => viewOf(id).view)
@@ -155,29 +157,15 @@ const menu = computed(() => orderedViews(settings.value?.ui.menu).filter((v) => 
 
 const sectionName = computed(() => sectionOf(view.value).label)
 
-/** The window reloaded (as F5 in a browser): the notes' typing is saved first. */
-const reloading = ref(false)
-async function reloadApp(): Promise<void> {
-  if (reloading.value) return
-  // a turn of the icon: something is happening
-  reloading.value = true
-  try {
-    const { saveAll } = await import('../lib/notebook')
-    await Promise.race([saveAll(), new Promise((r) => setTimeout(r, 1500))])
-  } catch {
-    // reload anyway
-  }
-  await new Promise((r) => setTimeout(r, 450))
-  // by the main process: the window itself never navigates (a guard against files dropped on it)
-  window.qa.command('reload')
-}
-
+/** The header: the search line in its middle, as wide as the header lets it be. */
+const header = ref<HTMLElement>()
+const { open: searchOpen, text: searchText, columns, crowded } = useHeaderLine(header)
 </script>
 
 <template>
   <div class="shell tw:flex tw:flex-col tw:h-screen tw:bg-shell">
-    <header class="titlebar tw:relative tw:z-50 tw:flex-none tw:flex tw:items-stretch tw:gap-4 tw:pt-0 tw:pr-140 tw:pb-0 tw:pl-0 tw:bg-shell tw:select-none tw:@container" :style="{ height: `${TITLEBAR_HEIGHT}px` }">
-      <div class="tside tw:flex-[1_0_auto] tw:min-w-0 tw:flex tw:items-center tw:gap-4">
+    <header ref="header" class="titlebar tw:relative tw:z-50 tw:flex-none tw:grid tw:items-stretch tw:gap-4 tw:p-0 tw:bg-shell tw:select-none tw:@container" :style="{ height: `${TITLEBAR_HEIGHT}px`, gridTemplateColumns: columns }">
+      <div class="tside tw:min-w-0 tw:flex tw:items-center tw:gap-4" :class="{ 'tw:overflow-hidden': crowded }">
       <button type="button" class="brand nodrag tw:relative tw:cursor-default tw:flex tw:items-center tw:gap-7 tw:pt-0 tw:pr-14 tw:pb-0 tw:pl-12 tw:border-0 tw:border-r tw:border-r-border tw:bg-transparent tw:text-accent tw:hover:bg-hover tw:[&.on]:bg-accent-soft" :class="{ on: agentPanel.open.value }" :title="brandTitle" aria-label="Чат и агент" @click="agentPanel.toggle()">
         <Icon name="qlogo" :size="17" :stroke="3.8" />
         <!-- the agents waiting for the person (a count); at work — said by the status bar only -->
@@ -187,18 +175,17 @@ async function reloadApp(): Promise<void> {
 
       <SectionNav :sections="menu" />
 
-      <span class="dragfill tw:[-webkit-app-region:drag] tw:flex-1 tw:self-stretch tw:min-w-12"></span>
+      <span class="dragfill tw:flex-1 tw:self-stretch tw:min-w-12" :class="searchOpen ? 'tw:[-webkit-app-region:no-drag]' : 'tw:[-webkit-app-region:drag]'"></span>
       </div>
 
-      <div class="tside r tw:flex-[1_0_auto] tw:min-w-0 tw:flex tw:items-center tw:gap-4 tw:justify-end">
-      <span class="dragfill tw:[-webkit-app-region:drag] tw:flex-1 tw:self-stretch tw:min-w-12"></span>
+      <SearchLine v-model:open="searchOpen" :hotkey="settings?.ui.search.hotkey" @text="searchText = $event" />
+
+      <!-- (the room at its end — the window's own buttons) -->
+      <div class="tside r tw:min-w-0 tw:pr-140 tw:flex tw:items-center tw:gap-4 tw:justify-end">
+      <span class="dragfill tw:flex-1 tw:self-stretch tw:min-w-12" :class="searchOpen ? 'tw:[-webkit-app-region:no-drag]' : 'tw:[-webkit-app-region:drag]'"></span>
       <DictationIndicator class="nodrag" :hotkey="settings?.voice.hotkey" />
-      <button class="ico nodrag tw:cursor-default tw:inline-flex tw:items-center tw:gap-6 tw:bg-transparent tw:border tw:border-transparent tw:rounded-r2 tw:text-[12.5px] tw:text-muted tw:hover:enabled:bg-hover tw:hover:enabled:border-transparent tw:hover:enabled:text-text tw:p-0 tw:w-28 tw:h-28 tw:justify-center" :class="{ spin: reloading }" title="Обновить приложение (как обновление страницы) — несохранённое сохраняется" aria-label="Обновить приложение" @click="reloadApp"><Icon name="refresh" :size="15" /></button>
       <ZoomChip class="azoom tw:[&&]:cursor-default tw:[&&]:inline-flex tw:[&&]:items-center tw:[&&]:gap-6 tw:[&&]:bg-transparent tw:[&&]:not-hover:border tw:[&&]:not-hover:border-transparent tw:[&&]:rounded-r2 tw:[&&]:py-3 tw:[&&]:px-9 tw:[&&]:text-[12.5px] tw:[&&]:not-hover:text-muted tw:hover:enabled:bg-hover tw:hover:enabled:border-transparent tw:hover:enabled:text-text tw:mr-6 tw:overflow-hidden" :model-value="appZoom" :min="APP_ZOOM.min" :max="APP_ZOOM.max" title="Масштаб окна · колесо — изменить, клик — 100%" @update:model-value="setAppZoom" />
-      <button class="ico nodrag tw:cursor-default tw:inline-flex tw:items-center tw:gap-6 tw:bg-transparent tw:border tw:border-transparent tw:rounded-r2 tw:text-[12.5px] tw:text-muted tw:hover:enabled:bg-hover tw:hover:enabled:border-transparent tw:hover:enabled:text-text tw:p-0 tw:w-28 tw:h-28 tw:justify-center tw:[&.on]:bg-accent-soft tw:[&.on]:text-accent-fg" :class="{ on: view === 'settings' }" title="Настройки" aria-label="Настройки" @click="openPlace('settings')">
-        <Icon name="settings" :size="16" />
-      </button>
-      <MoreMenu class="nodrag" />
+      <AppMenu class="nodrag" />
       </div>
     </header>
 

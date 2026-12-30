@@ -6,6 +6,8 @@ export const section: SectionModule = {
   order: 40,
   icon: 'globe',
   label: 'Браузер',
+  words: ['браузер', 'browser', 'сайт', 'страница', 'вкладка', 'интернет', 'web'],
+  relates: ['block:browser', 'block:pw'],
   hint: 'Встроенный браузер: проверки, запись, карта API',
   place: 'movable',
   ai: { area: 'browser', features: panelFeatures() },

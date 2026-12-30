@@ -22,7 +22,7 @@ export const spec: BlockSpec<'audio'> = {
       title: 'Аудио',
       hint: 'Записать голос в заметку — запись начнётся сразу',
       icon: 'mic',
-      keys: ['аудио', 'audio', 'голос', 'voice', 'запись', 'record', 'диктовка'],
+      words: ['аудио', 'audio', 'голос', 'voice', 'запись', 'record', 'диктовка'],
       run: () => ({ kind: 'request', action: 'record' }),
       preset: false,
     },

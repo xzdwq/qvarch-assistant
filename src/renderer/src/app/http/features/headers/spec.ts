@@ -11,6 +11,7 @@ const count = (n: { headers?: HttpKV[] }) => n.headers?.filter((h) => h.on && h.
 export const spec: HttpFeature = {
   order: 20,
   label: 'Заголовки',
+  words: ['заголовки', 'headers'],
   about: 'заголовки запроса и общие заголовки папки',
   requestTabs: [{ id: 'headers', order: 20, label: 'Заголовки', count }],
   folderTabs: [{ id: 'headers', order: 20, label: 'Заголовки', count, prepare: (f) => void (f.headers ??= []) }],

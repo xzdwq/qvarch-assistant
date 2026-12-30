@@ -7,6 +7,7 @@ let focusSeen = 0
 import { VIEW_TAB } from '@renderer/lib/tabLook'
 import { computed, ref, watch } from 'vue'
 import type { PublicSettings } from '@shared/types'
+import { askWorkTab } from '@renderer/lib/screenAsk'
 import { WORK_TABS } from './workTabs'
 import { workTabViewOf } from './workTabViews'
 
@@ -57,6 +58,7 @@ watch(
   },
   { immediate: true },
 )
+askWorkTab.taken((id) => (tab.value = id))
 /** The open tab's screen with what it is given. */
 const shown = computed(() => {
   const v = workTabViewOf(tab.value)

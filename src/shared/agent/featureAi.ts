@@ -5,15 +5,24 @@
  */
 export type FeatureAi = { tools: readonly string[] } | { none: string }
 
-/** A feature as the registries hold it: its name as the person sees it and what the agent knows of it. */
-export interface Feature {
+/** What is done in the window, its name as the person sees it and what the agent knows of it. */
+export interface FeaturePart {
   label: string
   ai: FeatureAi
   /** Its own features (a panel's menu, a submenu's items) — each saying it too; not told the agent, only checked. */
   parts?: FeatureSet
 }
+/** How a feature is found by the app-wide search: said in its module. */
+export interface Searched {
+  /** The words it is looked for by, Russian and English, synonyms (its name is one by itself). */
+  words: readonly string[]
+  /** The features it goes with, by their ids (`block:http`): said on one side, seen from both. */
+  relates?: readonly string[]
+}
+/** A feature with a module of its own (a panel, a tool, a tab…): found by the search. */
+export interface Feature extends FeaturePart, Searched {}
 /** A registry of features (by id). */
-export type FeatureSet = Readonly<Record<string, Feature>>
+export type FeatureSet = Readonly<Record<string, FeaturePart>>
 
 /** The features in a line: each one done with tools — by its tools, the rest — the person's only. */
 export function featuresLine(set: FeatureSet): string {
@@ -24,7 +33,7 @@ export function featuresLine(set: FeatureSet): string {
 }
 
 /** Every feature of a set, its parts' too (to check them all). */
-export const allFeatures = (set: FeatureSet): Feature[] => Object.values(set).flatMap((f) => [f, ...(f.parts ? allFeatures(f.parts) : [])])
+export const allFeatures = (set: FeatureSet): FeaturePart[] => Object.values(set).flatMap((f) => [f, ...(f.parts ? allFeatures(f.parts) : [])])
 
 /** The tools a set names, its parts' too (to check that they exist). */
 export const featureTools = (set: FeatureSet): string[] => allFeatures(set).flatMap((f) => ('tools' in f.ai ? [...f.ai.tools] : []))

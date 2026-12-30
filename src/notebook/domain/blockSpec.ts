@@ -81,6 +81,8 @@ export interface BlockSpec<K extends BlockKind = BlockKind> {
   fold?: 'none'
   /** Its «@» commands (the menu's order is set in commands/registry). */
   commands?: NoteCommand[]
+  /** The words the app-wide search finds it by — of a kind with no commands (else — its commands' words). */
+  words?: readonly string[]
   /**
    * What the AI is told of it (required: a kind added says it): how it is written — what for, its settings (an example
    * in the guide stands for the sample of its «@» command); `inRun` — it takes part in a note's run without being a

@@ -18,7 +18,7 @@ export const spec: BlockSpec<'ref'> = {
       title: 'Значение переменной',
       hint: 'Показывает значение из контекста заметки — вживую',
       icon: 'eye',
-      keys: ['значение', 'value', 'ref', 'вывод', 'output', 'показать'],
+      words: ['значение', 'value', 'ref', 'вывод', 'output', 'показать'],
       run: (c) => ({ kind: 'insertBlock', markdown: '```json ref=\n```' }),
     },
   ],

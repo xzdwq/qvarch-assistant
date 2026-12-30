@@ -24,6 +24,8 @@ const tellGraphql = (b: HttpBody): string =>
 export const spec: HttpFeature = {
   order: 45,
   label: 'GraphQL',
+  words: ['graphql', 'gql', 'схема', 'schema'],
+  relates: ['block:http'],
   about: 'запрос GraphQL с переменными, схема сервера, вход из встроенного браузера',
   ai: {
     guide: `graphql: {query, variables, operation} — тело становится GraphQL, метод — POST.

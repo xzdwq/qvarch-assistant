@@ -4,6 +4,12 @@ import { cssHex } from '../../lib/cssColor'
 import { upsertById, watchEditError, watchTestMatch } from '@shared/terminalEdit'
 import type { TermConfigState } from './useTermConfig'
 
+/** A reaction's colour as the dialog's colour field takes it (one of the palette is kept as its variable when an agent made it). */
+function hexOf(color: string): string {
+  const name = /^var\((--[\w-]+)\)$/.exec(color)?.[1]
+  return name ? (cssHex(name as `--${string}`) ?? color) : color
+}
+
 /** The reaction dialog (with a test line to try it on), switching reactions on and off, removing them. */
 export function useWatchEditor({ cfg, saveCfg }: TermConfigState) {
   const wEdit = ref<TermWatch>()
@@ -21,7 +27,7 @@ export function useWatchEditor({ cfg, saveCfg }: TermConfigState) {
     wTest.value = ''
   }
   function editWatch(w: TermWatch): void {
-    wEdit.value = { ...w }
+    wEdit.value = { ...w, color: hexOf(w.color) }
     wNew.value = false
     wTest.value = ''
   }

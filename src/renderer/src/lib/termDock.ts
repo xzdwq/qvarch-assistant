@@ -50,19 +50,26 @@ export function toggleDock(): void {
 export function showDockQuietly(): void {
   if (!termDock.sectionShown && !dockOn.value) Object.assign(termDock, { open: true, asked: 'dock' })
 }
-/** Ctrl+` — by the key's place (Ctrl+Ё in a Russian layout too), as in VS Code. */
-const isTermKey = (e: { ctrlKey: boolean; metaKey: boolean; altKey: boolean; code: string }): boolean => (e.ctrlKey || e.metaKey) && !e.altKey && e.code === 'Backquote'
-/** The panel shown or hidden by its key; shown — the typing goes into the terminal. */
-export function toggleDockByKey(): void {
-  toggleDock()
-  if (!dockOn.value) return
-  // (from a page of the Браузер the window's own document takes the focus back first)
+/** The terminal on screen to be typed into: where it is shown already, else in the panel. */
+export function openTerminal(): void {
+  showDockQuietly()
+  typeInTerminal()
+}
+/** The typing goes into the terminal (from a page of the Браузер the window's own document takes the focus back first). */
+function typeInTerminal(): void {
   void nextTick(() =>
     requestAnimationFrame(() => {
       window.focus()
       termTarget.value?.querySelector<HTMLTextAreaElement>('textarea')?.focus()
     }),
   )
+}
+/** Ctrl+` — by the key's place (Ctrl+Ё in a Russian layout too), as in VS Code. */
+const isTermKey = (e: { ctrlKey: boolean; metaKey: boolean; altKey: boolean; code: string }): boolean => (e.ctrlKey || e.metaKey) && !e.altKey && e.code === 'Backquote'
+/** The panel shown or hidden by its key; shown — the typing goes into the terminal. */
+export function toggleDockByKey(): void {
+  toggleDock()
+  if (dockOn.value) typeInTerminal()
 }
 /** The key heard in the whole window, before anything in it (a shell, an editor) takes it. */
 export function listenTermKey(): () => void {

@@ -5,6 +5,8 @@ export const panel: BrowserPanel = {
   order: 30,
   icon: 'map',
   label: 'Карта API',
+  words: ['карта api', 'api map', 'эндпоинты', 'endpoints', 'swagger', 'openapi'],
+  relates: ['section:http'],
   title: 'Карта API: какие запросы делают страницы сайта — по трафику, со Swagger, если он есть',
   ai: { tools: ['api_map'] },
 }

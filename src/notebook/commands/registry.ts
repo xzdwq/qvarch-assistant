@@ -38,11 +38,11 @@ const PART_MIN = 3
 
 function matchWeight(c: NoteCommand, q: string): number {
   const title = c.title.toLowerCase()
-  const words = [...c.keys, ...title.split(/[\s—-]+/)]
-  if (c.keys.includes(q) || title === q) return MATCH_WEIGHT.whole
-  if (c.keys.some((k) => k.startsWith(q)) || title.startsWith(q)) return MATCH_WEIGHT.start
+  const words = [...c.words, ...title.split(/[\s—-]+/)]
+  if (c.words.includes(q) || title === q) return MATCH_WEIGHT.whole
+  if (c.words.some((k) => k.startsWith(q)) || title.startsWith(q)) return MATCH_WEIGHT.start
   if (words.some((w) => w.startsWith(q))) return MATCH_WEIGHT.wordStart
-  if (q.length >= PART_MIN && [...c.keys, title].some((w) => w.includes(q))) return MATCH_WEIGHT.part
+  if (q.length >= PART_MIN && [...c.words, title].some((w) => w.includes(q))) return MATCH_WEIGHT.part
   return 0
 }
 /** A command typed with its argument: its line says what will be inserted, it inserts it. */

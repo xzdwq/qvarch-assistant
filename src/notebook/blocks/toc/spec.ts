@@ -23,7 +23,7 @@ export const spec: BlockSpec<'toc'> = {
       title: 'Оглавление',
       hint: 'Список заголовков заметки — клик ведёт к разделу',
       icon: 'list',
-      keys: ['оглавление', 'содержание', 'toc', 'contents'],
+      words: ['оглавление', 'содержание', 'toc', 'contents'],
       run: () => ({ kind: 'insertBlock', markdown: TOC_MD }),
     },
   ],

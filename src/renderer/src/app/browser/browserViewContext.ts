@@ -22,7 +22,7 @@ import { useSiteTools } from './useSiteTools'
 import { useSwaggerSearch } from './useSwaggerSearch'
 
 /** The browser's news the section itself handles (each one has its handler below — the compiler checks). */
-type SectionEvent = 'opened' | 'pageFocus' | 'key' | 'login' | 'download' | 'recError' | 'deviceError' | 'pwAsk' | 'passwords' | 'history' | 'settings' | 'closed' | 'found' | 'folderDrag' | 'folderPick'
+type SectionEvent = 'opened' | 'pageFocus' | 'key' | 'login' | 'download' | 'recError' | 'deviceError' | 'pwAsk' | 'passwords' | 'history' | 'closed' | 'found' | 'folderDrag' | 'folderPick'
 
 /**
  * Everything the Браузер section's parts share — its tabs and panes, the address lines, where the pages go, the
@@ -90,7 +90,6 @@ function createBrowserView(active: () => boolean, openHttp: (requestId: string) 
     pwAsk: (p) => (passwords.pwAsk.value = p),
     passwords: (p) => (passwords.passwords.value = p),
     history: () => side.panelShows('history') && void history.loadHistory(),
-    settings: (p) => (history.bSettings.value = p),
     closed: (p) => (history.closed.value = p),
     found: (p) => find.onFound(p),
     folderDrag: (p) => bookmarkDrag.onFolderDrag(p),

@@ -4,5 +4,6 @@ import type { WorkTab } from '../../workTab'
 export const tab: WorkTab = {
   order: 40,
   label: 'Календарь',
+  words: ['календарь', 'calendar', 'месяц', 'month', 'события'],
   ai: { tools: ['work_period'] },
 }

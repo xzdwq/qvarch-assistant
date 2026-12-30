@@ -23,7 +23,7 @@ export const spec: RunnableBlockSpec<'values'> = {
       title: 'Значения заметки',
       hint: 'Выполнить другую заметку (её текст не меняется) и взять её значения: {{имя.employees.body}}',
       icon: 'link',
-      keys: ['значения', 'заметка', 'другая заметка', 'связанная', 'values', 'note', 'import', 'импорт', 'взять', 'контекст'],
+      words: ['значения', 'заметка', 'другая заметка', 'связанная', 'values', 'note', 'import', 'импорт', 'взять', 'контекст'],
       run: (c) => ({ kind: 'insertBlock', markdown: valuesMd(c.freeName('src')) }),
     },
   ],

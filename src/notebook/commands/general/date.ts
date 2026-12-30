@@ -10,7 +10,7 @@ export const command: GeneralCommand = {
   title: 'Дата',
   hint: 'Сегодняшняя дата — значок рядом с ней меняет дату, время и формат',
   icon: 'calendar',
-  keys: ['дата', 'сегодня', 'date', 'today', 'now'],
+  words: ['дата', 'сегодня', 'date', 'today', 'now'],
   run: (c) => {
     const d = c.now()
     const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`

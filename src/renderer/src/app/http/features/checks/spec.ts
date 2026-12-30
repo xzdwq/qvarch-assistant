@@ -16,6 +16,7 @@ const text = { type: 'string' }
 export const spec: HttpFeature = {
   order: 60,
   label: 'Проверки',
+  words: ['проверки ответа', 'checks', 'asserts', 'статус ответа'],
   about: 'проверки ответа без кода: статус, время, заголовок, поле JSON, текст',
   requestTabs: [{ id: 'checks', order: 70, label: 'Проверки', count: (r) => r.checks?.filter((c) => c.on).length ?? 0 }],
   ai: {

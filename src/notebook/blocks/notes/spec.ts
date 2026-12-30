@@ -23,7 +23,7 @@ export const spec: BlockSpec<'notes'> = {
       title: 'Подборка',
       hint: 'Заметки по свойствам, тегам и папке: таблица, список или доска',
       icon: 'layers',
-      keys: ['подборка', 'коллекция', 'база', 'notes', 'collection', 'query', 'dataview', 'канбан', 'kanban', 'доска задач'],
+      words: ['подборка', 'коллекция', 'база', 'notes', 'collection', 'query', 'dataview', 'канбан', 'kanban', 'доска задач'],
       run: () => ({ kind: 'insertBlock', markdown: queryMd({ tags: [], where: [{ key: 'status' }], sort: [], columns: [], view: 'table' }) }),
     },
   ],

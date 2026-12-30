@@ -36,7 +36,7 @@ export const spec: RunnableBlockSpec<'http'> = {
       title: 'HTTP-запрос',
       hint: 'Выполняется здесь; ответ доступен дальше по имени — {{имя.body}}',
       icon: 'api',
-      keys: ['http', 'запрос', 'request', 'api', 'rest', 'curl', 'get', 'post', 'put', 'patch', 'delete', 'fetch', 'url', 'эндпоинт', 'endpoint'],
+      words: ['http', 'запрос', 'request', 'api', 'rest', 'curl', 'get', 'post', 'put', 'patch', 'delete', 'fetch', 'url', 'эндпоинт', 'endpoint'],
       run: (c) => ({ kind: 'insertBlock', markdown: httpMd(c.freeName('resp'), 'GET', 'https://') }),
       // «@get https://…», «@post /api/items» — the request to that address
       withArg: {
@@ -52,7 +52,7 @@ export const spec: RunnableBlockSpec<'http'> = {
       title: 'GraphQL',
       hint: 'Запрос, переменные и схема сервера; вход — из встроенного браузера',
       icon: 'api',
-      keys: ['graphql', 'gql', 'mutation', 'схема'],
+      words: ['graphql', 'gql', 'mutation', 'схема'],
       run: (c) => ({ kind: 'insertBlock', markdown: graphqlMd(c.freeName('gql')) }),
     },
   ],

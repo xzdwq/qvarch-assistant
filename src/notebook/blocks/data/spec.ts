@@ -21,7 +21,7 @@ export const spec: BlockSpec<'data'> = {
       title: 'Данные JSON',
       hint: 'Набор данных с именем — для кода и запросов',
       icon: 'braces',
-      keys: ['данные', 'data', 'json', 'yaml', 'массив', 'array', 'переменная', 'variable'],
+      words: ['данные', 'data', 'json', 'yaml', 'массив', 'array', 'переменная', 'variable'],
       run: (c) => ({ kind: 'insertBlock', markdown: `\`\`\`json name=${c.freeName('data')}\n[]\n\`\`\`` }),
     },
   ],

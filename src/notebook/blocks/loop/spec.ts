@@ -29,7 +29,7 @@ export const spec: BlockSpec<'loop'> = {
       title: 'Цикл',
       hint: 'Повторить блоки для каждого элемента: заголовок — обычный JS (for…of, for…in, Object.entries, while), await body({ … }) — проход; результаты — по одному, вместе (одна таблица / один текст) или каждый отдельно',
       icon: 'repeat',
-      keys: ['цикл', 'loop', 'for', 'foreach', 'each', 'while', 'повтор', 'перебор', 'итерация', 'каждый'],
+      words: ['цикл', 'loop', 'for', 'foreach', 'each', 'while', 'повтор', 'перебор', 'итерация', 'каждый'],
       // its head empty: the loop offers its kinds (for…of, a counter, for…in, while…) — the chosen one fills it
       run: (c) => ({ kind: 'insertBlock', markdown: [loopOpenMd({ name: c.freeName('passes'), parallel: 1, max: LOOP_MAX, timeout: LOOP_TIMEOUT }), '```js loop', '', '```', '', LOOP_CLOSE_MD].join('\n') }),
     },

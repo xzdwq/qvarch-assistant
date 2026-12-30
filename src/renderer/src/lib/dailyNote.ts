@@ -8,11 +8,11 @@ const onDisk = (path: string) =>
     () => false,
   )
 
-/** A day's note opened in the notebook (made the first time: its folder too; one named the old way — `yyyy-mm-dd` — is kept). */
-export async function openDailyNote(day: string): Promise<void> {
-  const path = dailyNotePath(day)
+/** A day's note opened in the notebook (made the first time: its folder too; one named the old way — `yyyy-mm-dd` — is kept); its path. */
+export async function openDailyNote(day: string): Promise<string> {
+  const named = dailyNotePath(day)
   const old = `${DAILY_DIR}/${day}.md`
-  if (await onDisk(path)) return openNote(path)
-  if (await onDisk(old)) return openNote(old)
-  await openNote(await window.qa.vaultCreate(DAILY_DIR, 'note', dailyNoteName(day), dailyNoteText(day)))
+  const path = (await onDisk(named)) ? named : (await onDisk(old)) ? old : await window.qa.vaultCreate(DAILY_DIR, 'note', dailyNoteName(day), dailyNoteText(day))
+  await openNote(path)
+  return path
 }

@@ -22,6 +22,8 @@ const current = computed(() => items.value.find((t) => t.id === toolSel.value) ?
 const opened = ref(new Set<string>())
 watch(current, (c) => c?.alive && (opened.value = new Set([...opened.value, c.id])), { immediate: true })
 const alive = computed(() => items.value.filter((t) => t.alive && opened.value.has(t.id)))
+/** The sections standing here: one moved away leaves no hidden copy of itself behind. */
+const moved = computed(() => items.value.map((t) => t.id).sort().join())
 /** On screen: in the main area or in the split's. */
 const shown = computed(() => isShown('tools'))
 
@@ -64,7 +66,7 @@ function dragWidth(e: PointerEvent): void {
     <section class="tbody tw:relative tw:min-w-0 tw:min-h-0 tw:overflow-hidden">
       <!-- the browser: kept once opened; the rest — the picked one -->
       <component :is="t.view" v-for="t in alive" v-show="current?.id === t.id" :key="t.id" class="tw:[&&]:h-full" :active="shown && current?.id === t.id" @open-http="openHttp" />
-      <KeepAlive v-if="current && !current.alive">
+      <KeepAlive v-if="current && !current.alive" :key="moved">
         <component :is="current.view" :key="current.id" />
       </KeepAlive>
     </section>

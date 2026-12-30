@@ -18,7 +18,7 @@ export const spec: BlockSpec<'regress'> = {
       title: 'Регрессия',
       hint: 'Прогнать все тесты Playwright папки: таблица результатов, история по датам, запуск на другом адресе',
       icon: 'repeat',
-      keys: ['регрессия', 'regression', 'прогон', 'тесты', 'tests', 'suite', 'набор', 'автотесты'],
+      words: ['регрессия', 'regression', 'прогон', 'тесты', 'tests', 'suite', 'набор', 'автотесты'],
       run: (c) => ({ kind: 'insertBlock', markdown: regressMd({ id: c.newId(), folder: '', deep: true }) }),
     },
   ],

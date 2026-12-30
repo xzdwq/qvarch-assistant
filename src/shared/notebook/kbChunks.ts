@@ -58,14 +58,33 @@ function blockOf(line: string): KbChunk['block'] {
   return name ? { kind, name } : { kind }
 }
 
-/** Lines [from, to] (0-based) as pieces of at most KB_CHUNK_MAX (a single longer line — cut to it). */
+/** A text longer than a piece cut between its words; an unbroken run longer than one is data, not words: only its start is kept. */
+function partsOf(text: string): string[] {
+  const out: string[] = []
+  let at = 0
+  while (text.length - at > KB_CHUNK_MAX) {
+    const space = text.slice(at, at + KB_CHUNK_MAX).search(/\s\S*$/)
+    if (space > 0) {
+      out.push(text.slice(at, at + space))
+      at += space + 1
+      continue
+    }
+    out.push(text.slice(at, at + KB_CHUNK_MAX))
+    const next = text.slice(at + KB_CHUNK_MAX).search(/\s/)
+    if (next < 0) return out
+    at += KB_CHUNK_MAX + next + 1
+  }
+  return [...out, text.slice(at)]
+}
+
+/** Lines [from, to] (0-based) as pieces of at most KB_CHUNK_MAX (a single longer line — several pieces of that line). */
 function piecesOf(lines: readonly string[], from: number, to: number, heading: string, block?: KbChunk['block']): KbChunk[] {
   const out: KbChunk[] = []
   let start = from
   let size = 0
   const flush = (end: number) => {
     const text = lines.slice(start, end + 1).join('\n')
-    if (text.trim()) out.push({ heading, ...(block ? { block } : {}), lineFrom: start + 1, lineTo: end + 1, text: text.slice(0, KB_CHUNK_MAX) })
+    for (const part of partsOf(text)) if (part.trim()) out.push({ heading, ...(block ? { block } : {}), lineFrom: start + 1, lineTo: end + 1, text: part })
   }
   for (let i = from; i <= to; i++) {
     const add = lines[i].length + (i > start ? 1 : 0)

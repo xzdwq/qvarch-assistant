@@ -9,7 +9,7 @@ export const command: GeneralCommand = {
   title: 'Разделитель',
   hint: 'Горизонтальная линия',
   icon: 'rows',
-  keys: ['разделитель', 'линия', 'divider', 'hr', 'line', 'separator'],
+  words: ['разделитель', 'линия', 'divider', 'hr', 'line', 'separator'],
   run: () => ({ kind: 'insertBlock', markdown: '---' }),
   ai: { none: 'обычный Markdown (`---`): ИИ пишет его сам' },
 }

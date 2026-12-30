@@ -2,6 +2,7 @@
 import { openUrl } from '../../../../lib/links'
 import { clockText } from '@shared/timeText'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { askTask } from '@renderer/lib/screenAsk'
 import { useDraft } from '../../../../lib/drafts'
 import { JIRA_DUE_FILTERS, JIRA_SORTS, type JiraDueFilter, type JiraIssue, type JiraListQuery, type JiraSort, type TaskRef } from '@shared/jira'
 import { jiraColumnsOf, type JiraColumn } from '@shared/jiraColumns'
@@ -243,6 +244,18 @@ async function sync(): Promise<void> {
 }
 const hm = (t?: number) => (t ? clockText(t) : '')
 const syncedText = computed(() => (jira.value.syncedAt ? clockText(jira.value.syncedAt) : '—'))
+
+// ---------- a task asked for from elsewhere (the header's search) ----------
+/** Found by its key, its project unfolded, its details open; the filters go off only when they hide it. */
+askTask.taken(async (key) => {
+  q.value = key
+  openSet.value = new Set([key])
+  const has = async (by?: JiraListQuery) => (await window.qa.jiraFind(key, 0, 50, 'list', by)).items.find((i) => i.key === key)
+  const seen = await has(JSON.parse(JSON.stringify(query.value)) as JiraListQuery)
+  const task = seen ?? (await has())
+  if (!seen && task) resetFilters()
+  if (task && folded.value.has(task.project.key)) folded.value = new Set([...folded.value].filter((k) => k !== task.project.key))
+})
 </script>
 
 <template>

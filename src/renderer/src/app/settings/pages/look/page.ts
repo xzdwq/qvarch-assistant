@@ -1,9 +1,10 @@
-import { PERSON_SETS, type SettingsPage } from '../../settingsPage'
+import type { SettingsPage } from '../../settingsPage'
 
 /** «Оформление» in the settings. */
 export const page: SettingsPage = {
   order: 40,
   icon: 'palette',
   label: 'Оформление',
-  ai: PERSON_SETS('тема (тёмная, светлая, как в Windows), контраст, акцентный цвет и места разделов в меню — личный выбор'),
+  words: ['оформление', 'тема', 'тёмная', 'светлая', 'theme', 'dark', 'light', 'контраст', 'contrast', 'акцент', 'цвет', 'меню', 'шрифт'],
+  ai: { tools: ['app_do'] },
 }

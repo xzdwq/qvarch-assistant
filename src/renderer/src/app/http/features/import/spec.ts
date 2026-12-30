@@ -5,6 +5,8 @@ import type { HttpFeature } from '../../httpFeature'
 export const spec: HttpFeature = {
   order: 130,
   label: 'Импорт',
+  words: ['импорт', 'import', 'postman', 'swagger', 'openapi', 'curl'],
+  relates: ['panel:map'],
   about: 'запросы из команды cURL; из файлов Postman и со страниц Swagger, Scalar, Redoc',
   ai: {
     guide: `http_import_curl создаёт запрос из команды cURL (bash или cmd): адрес, заголовки, тело, авторизация; что не перенеслось — скажет.

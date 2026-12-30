@@ -6,13 +6,16 @@
 import { computed, ref } from 'vue'
 import Icon from '../../components/Icon.vue'
 import HttpFolderPane from './HttpFolderPane.vue'
+import { useHttpAsked } from './httpAsked'
 import { partsOf } from './httpFeatureViews'
 import { HINT, ICON_BTN } from './httpLook'
 import HttpRequestPane from './HttpRequestPane.vue'
 import HttpTree from './HttpTree.vue'
 import { provideHttpView } from './httpViewContext'
 
-const { collection, side } = provideHttpView()
+const http = provideHttpView()
+useHttpAsked(http)
+const { collection, side } = http
 const { req, folder } = collection
 const { sideW, sideHidden, page } = side
 const root = ref<HTMLElement>()

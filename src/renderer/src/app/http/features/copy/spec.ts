@@ -7,6 +7,7 @@ import { AGENT_CODE_LANGS } from './agent'
 export const spec: HttpFeature = {
   order: 120,
   label: 'Копирование и код',
+  words: ['копировать как curl', 'curl', 'код запроса', 'snippet'],
   about: 'запрос командой cURL или кодом на JavaScript и Python',
   ai: {
     guide: `http_code отдаёт запрос таким, каким он уходит (с заголовками и авторизацией папок): ${AGENT_CODE_LANGS.join(', ')}. js — fetch, python — библиотека requests.

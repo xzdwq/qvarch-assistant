@@ -24,7 +24,7 @@ export const spec: RunnableBlockSpec<'code'> = {
       title: 'Код JS / TS',
       hint: 'Выполняется отдельно от приложения; переменные заметки — его переменные, return — результат',
       icon: 'code',
-      keys: ['код', 'js', 'ts', 'javascript', 'typescript', 'скрипт', 'script', 'run', 'выполнить', 'функция'],
+      words: ['код', 'js', 'ts', 'javascript', 'typescript', 'скрипт', 'script', 'run', 'выполнить', 'функция'],
       run: (c) => ({ kind: 'insertBlock', markdown: `\`\`\`js run name=${c.freeName('result')}\n\n\`\`\`` }),
     },
   ],

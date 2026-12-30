@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { exitCodeText, goneReasonText, launchBlocked, PAGE_GONE_TEXT } from '@shared/browser'
-import { onBrowserEvent } from '../../lib/browser'
+import { browserSettings } from '../../lib/browser'
 import Icon from '../../components/Icon.vue'
 import type { BPane } from '../../lib/browser'
 import { useBrowserView } from './browserViewContext'
@@ -23,9 +23,7 @@ const crash = computed(() => {
   return { why: goneReasonText(err.value.desc), detail: code ? `${err.value.desc} · ${code}` : err.value.desc }
 })
 /** The pages' processes start in the sandbox (the browser's settings). */
-const sandboxed = ref(false)
-void window.qa.browser('settings').then((s) => (sandboxed.value = s.pageSandbox))
-onBrowserEvent((type, p) => type === 'settings' && (sandboxed.value = (p as { pageSandbox: boolean }).pageSandbox))
+const sandboxed = computed(() => browserSettings.value.pageSandbox)
 /** The process was not let start (the system's protection) and pages run in the sandbox: without it may help. */
 const offerNoSandbox = computed(() => sandboxed.value && err.value.gone === 'crashed' && launchBlocked(err.value.desc, err.value.code))
 /** Pages without the sandbox from now on; this one started again at once. */

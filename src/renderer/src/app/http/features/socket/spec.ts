@@ -32,6 +32,7 @@ function tellSocket({ socket }: HttpRequest): string {
 export const spec: HttpFeature = {
   order: 48,
   label: 'WebSocket',
+  words: ['websocket', 'сокет', 'ws', 'wss', 'сообщения'],
   about: 'соединение ws:// и wss://: отправка сообщений, лента ответов',
   requestTabs: [{ id: 'socket', order: 45, label: 'Сообщения', count: (r) => r.socket?.messages.length ?? 0, shown: isSocketRequest, prepare: (r) => void (r.socket ??= newSocket()) }],
   ai: {

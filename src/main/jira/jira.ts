@@ -43,6 +43,8 @@ export class Jira {
   private readonly signIn = new JiraSignIn()
   private cache: JiraCache
   private syncing = false
+  /** The sync going on: asked again meanwhile — the same one is waited for. */
+  private going?: Promise<void>
   private error?: string
   /** When the last error came (the list shows it beside the last good sync). */
   private errorAt?: number
@@ -111,6 +113,19 @@ export class Jira {
 
   // ---------- tasks ----------
 
+  /** Every task known here: the open ones, then the parents above them (each once). */
+  all(): JiraIssue[] {
+    const open = new Set(this.cache.issues.map((i) => i.key))
+    return [...this.cache.issues, ...(this.cache.parents ?? []).filter((p) => !open.has(p.key))]
+  }
+  private issueListeners: Array<() => void> = []
+  /** Told when the list of tasks is another one (a sync done, signed out). */
+  onIssues(cb: () => void): void {
+    this.issueListeners.push(cb)
+  }
+  private issuesChanged(): void {
+    for (const cb of this.issueListeners) cb()
+  }
   /** One task in full (with its description). */
   issue(key: string): JiraIssue | undefined {
     return this.cache.issues.find((i) => i.key === key)
@@ -217,6 +232,7 @@ export class Jira {
     this.storage.writeCache(this.cache)
     this.error = undefined
     this.changed()
+    this.issuesChanged()
   }
 
   // ---------- sync ----------
@@ -234,9 +250,20 @@ export class Jira {
     return { fields: [...JIRA_ISSUE_FIELDS, ...Object.keys(parentFields)], toIssue: (key, f) => jiraIssueFrom(key, f, this.cache.account?.accountId, parentFields) }
   }
 
-  /** Every task of the projects that is not done (mine among them). */
-  async sync(): Promise<void> {
-    if (this.syncing || !this.cache.cloudId) return
+  /** Every task of the projects that is not done (mine among them); done when the list is here. */
+  sync(): Promise<void> {
+    return (this.going ??= this.syncAll().finally(() => (this.going = undefined)))
+  }
+  /** (signed in again while it went on: that sign-in's own list is still to be fetched) */
+  private async syncAll(): Promise<void> {
+    let cache: JiraCache
+    do {
+      cache = this.cache
+      await this.syncOnce()
+    } while (cache !== this.cache)
+  }
+  private async syncOnce(): Promise<void> {
+    if (!this.cache.cloudId) return
     const projects = validProjectKeys(this.config().projects)
     if (!projects.length) return
     this.syncing = true
@@ -257,6 +284,7 @@ export class Jira {
       cache.syncedAt = Date.now()
       this.error = undefined
       this.storage.writeCache(cache)
+      this.issuesChanged()
     } catch (e) {
       if (cache !== this.cache) return
       this.error = e instanceof Error ? e.message : String(e)
@@ -265,8 +293,6 @@ export class Jira {
     } finally {
       this.syncing = false
       this.changed()
-      // signed in again while this one went on: that sign-in's own sync did not start
-      if (cache !== this.cache) void this.sync()
     }
   }
 }

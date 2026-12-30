@@ -1,6 +1,8 @@
-import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { openGraphDb } from '../../src/main/vault/graphDb'
 import { VaultGraph } from '../../src/main/vault/vaultGraph'
 import { testDir } from '../testTemp'
 
@@ -99,5 +101,48 @@ describe('the notebook’s graph', () => {
     expect(n.graph.tags()).toEqual([{ name: 'проект/модуль', label: 'проект/модуль', count: 1 }])
     n.write('c.md', '#1')
     expect([...n.graph.search('#1').keys()]).toEqual(['c.md'])
+  })
+
+  it('what a note hides is not in the graph: its tables, its addresses (the other edges at their lines)', () => {
+    const n = notebook()
+    close = () => n.graph.close()
+    n.write('a.md', ['```sql hide', 'select *', 'from secret_table', '```', '```http hide=token', 'GET https://hidden.example.com/secret-path', '```', '```sql', 'select * from orders', '```'].join('\n'))
+    n.write('b.md', '```sql\nselect * from secret_table\n```')
+    n.write('crlf.md', '```sql hide\r\nselect * from other_secret\r\n```\r\n')
+    expect([...n.graph.search('secret_table').keys()]).toEqual(['b.md'])
+    expect(n.graph.search('other_secret').size).toBe(0)
+    expect(n.graph.search('/secret-path').size).toBe(0)
+    expect(n.graph.search('hidden.example.com').size).toBe(0)
+    expect([...n.graph.search('orders').keys()]).toEqual(['a.md'])
+  })
+
+  it('notes with the same kind of block or the same emoji are not related by that', () => {
+    const n = notebook()
+    close = () => n.graph.close()
+    n.write('a.md', '😀\n```sql\nselect 1\n```')
+    n.write('b.md', '😀\n```sql\nselect 2\n```')
+    expect(n.graph.related('a.md').related).toEqual([])
+  })
+})
+
+describe('the index file', () => {
+  it('one of another version is made anew: nothing of the old one stays, not even in the file', () => {
+    const file = join(testDir('graph-old-'), 'graph.db')
+    const old = new DatabaseSync(file)
+    old.exec(`CREATE TABLE edges (path TEXT, type TEXT, kind TEXT, name TEXT, label TEXT, line INTEGER);
+      INSERT INTO edges VALUES ('a.md', 'reads', 'table', 'secret_table', 'secret_table', 1);
+      PRAGMA user_version = 5;`)
+    old.close()
+    const db = openGraphDb(file)
+    expect(db.prepare('SELECT count(*) AS n FROM edges').get()).toEqual({ n: 0 })
+    db.close()
+    expect(readFileSync(file).includes('secret_table')).toBe(false)
+  })
+  it('a broken one is made anew', () => {
+    const file = join(testDir('graph-broken-'), 'graph.db')
+    writeFileSync(file, 'not a database at all, only some text '.repeat(50))
+    const db = openGraphDb(file)
+    expect(db.prepare('SELECT count(*) AS n FROM docs').get()).toEqual({ n: 0 })
+    db.close()
   })
 })

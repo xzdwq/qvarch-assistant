@@ -22,7 +22,7 @@ export const spec: BlockSpec<'work'> = {
       title: 'Работа',
       hint: 'Вся работа за день или период: по дням, итог по видам и всего',
       icon: 'briefcase',
-      keys: ['работа', 'work', 'отчёт', 'отчет', 'report', 'таймшит', 'timesheet', 'часы', 'hours'],
+      words: ['работа', 'work', 'отчёт', 'отчет', 'report', 'таймшит', 'timesheet', 'часы', 'hours'],
       run: () => ({ kind: 'insertBlock', markdown: workMd({ period: 'today', view: 'table' }) }),
     },
   ],

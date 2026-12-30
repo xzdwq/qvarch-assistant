@@ -1,23 +1,18 @@
 <script setup lang="ts">
-import { SWITCH, SWITCH_ROW } from '../../switchClass'
-/** Settings · the built-in browser: history, untrusted certificates, the Windows sign-in, sleeping tabs, the User-Agent; applied at once. */
+/** Settings · the built-in browser: its simple settings (settings.ts beside it), the Windows sign-in, the User-Agent; applied at once. */
 import { computed, ref } from 'vue'
-import { DEFAULT_BROWSER_SETTINGS, UA_PRESETS, type BrowserSettings } from '@shared/browser'
-import { onBrowserEvent } from '../../../../lib/browser'
+import { UA_PRESETS } from '@shared/browser'
+import { browserSettings as brSet, setBrowserSettings as brPatch } from '../../../../lib/browser'
+import SettingField from '../../SettingField.vue'
+import { settingsOf } from '../../settingFields'
 import BrowserImport from './BrowserImport.vue'
 import BrowserFlags from './BrowserFlags.vue'
 import BrowserSignIn from './BrowserSignIn.vue'
 
-const brSet = ref<BrowserSettings>({ ...DEFAULT_BROWSER_SETTINGS })
 const uaDefault = ref('')
 /** The User-Agent being typed (one's own). */
 const uaOwn = ref<string>()
-void window.qa.browser('settings').then((v) => (brSet.value = v))
 void window.qa.browser('defaultUa').then((v) => (uaDefault.value = v))
-onBrowserEvent((type, p) => type === 'settings' && (brSet.value = p as BrowserSettings))
-async function brPatch(patch: Partial<BrowserSettings>): Promise<void> {
-  brSet.value = await window.qa.browser('setSettings', patch)
-}
 /** The select's choice of one's own User-Agent (the presets are chosen by their index). */
 const OWN_UA = 'own'
 const uaPick = computed(() => {
@@ -46,29 +41,8 @@ function applyUa(): void {
 <template>
     <section class="tw:bg-panel tw:border tw:border-border tw:rounded-[4px] tw:py-14 tw:px-18">
       <h3 class="tw:mt-0 tw:mr-0 tw:mb-8 tw:ml-0 tw:text-[11px] tw:font-data tw:font-semibold tw:tracking-[0.08em] tw:uppercase tw:text-text-2">Браузер</h3>
-      <div class="olopts tw:flex tw:flex-col tw:max-w-420 tw:mt-10">
-        <label :class="SWITCH_ROW"><input :class="SWITCH" type="checkbox" :checked="brSet.history" @change="brPatch({ history: ($event.target as HTMLInputElement).checked })" /><span class="tw:-order-1">Сохранять историю посещений</span></label>
-      </div>
-      <p class="muted small tw:mt-0 tw:mr-0 tw:mb-12 tw:ml-0 tw:text-[12px]">Открытые страницы запоминаются по дням, со временем открытия: 90 дней, только на этом компьютере. По ним же — подсказки в строке адреса. Сама история — в разделе «Браузер»: кнопка с часами или Ctrl+H. Выключение не удаляет уже сохранённое.</p>
-      <div class="olopts tw:flex tw:flex-col tw:max-w-420 tw:mt-10">
-        <label :class="SWITCH_ROW"><input :class="SWITCH" type="checkbox" :checked="brSet.acceptBadCerts" @change="brPatch({ acceptBadCerts: ($event.target as HTMLInputElement).checked })" /><span class="tw:-order-1">Открывать сайты с недоверенным сертификатом</span></label>
-      </div>
-      <p class="muted small tw:mt-0 tw:mr-0 tw:mb-12 tw:ml-0 tw:text-[12px]">Свой (самоподписанный), просроченный или выданный на другое имя — как у внутренних сайтов. Такой сайт открывается сразу, замок перед адресом становится красным: защищённость соединения тогда не гарантируется. Выключено — Qvarch спросит; а не загрузившаяся часть страницы (счётчик, реклама) больше не заменяет страницу ошибкой.</p>
+      <SettingField v-for="s in settingsOf('browser', 'pages')" :key="s.id" :field="s" place="column" class="tw:[&>label]:max-w-420" />
       <BrowserSignIn :settings="brSet" @patch="brPatch" />
-      <div class="olopts tw:flex tw:flex-col tw:max-w-420 tw:mt-10">
-        <label :class="SWITCH_ROW"><input :class="SWITCH" type="checkbox" :checked="brSet.sitePermissions" @change="brPatch({ sitePermissions: ($event.target as HTMLInputElement).checked })" /><span class="tw:-order-1">Камера, микрофон и чтение буфера обмена — сайтам</span></label>
-      </div>
-      <p class="muted small tw:mt-0 tw:mr-0 tw:mb-12 tw:ml-0 tw:text-[12px]">Включено — разрешено всем сайтам без вопросов (так работают и сценарии Playwright во встроенном браузере). Выключено — запрещено всем сайтам. Копирование в буфер разрешено всегда.</p>
-      <div class="fields tw:grid tw:grid-cols-[repeat(auto-fill,minmax(170px,1fr))] tw:gap-12">
-        <label class="tw:flex tw:flex-col tw:gap-4 tw:text-[12px] tw:text-muted">
-          Неактивная вкладка засыпает через
-          <select :value="brSet.sleepMin" @change="brPatch({ sleepMin: Number(($event.target as HTMLSelectElement).value) })">
-            <option :value="0">никогда</option>
-            <option v-for="m in [5, 15, 30, 60]" :key="m" :value="m">{{ m }} мин</option>
-          </select>
-        </label>
-      </div>
-      <p class="muted small tw:mt-0 tw:mr-0 tw:mb-12 tw:ml-0 tw:text-[12px]">Каждая вкладка браузера — отдельный процесс (сотни МБ памяти). Уснувшая вкладка остаётся в списке и загружается заново, когда вы её открываете. Не засыпают: показанные, с открытыми инструментами разработчика, в режиме устройства, со звуком и во время записи запросов.</p>
       <h3 class="mt tw:mt-0 tw:mr-0 tw:mb-8 tw:ml-0 tw:text-[11px] tw:font-data tw:font-semibold tw:tracking-[0.08em] tw:uppercase tw:text-text-2 tw:[&&]:mt-26">User-Agent</h3>
       <p class="muted small tw:mt-0 tw:mr-0 tw:mb-12 tw:ml-0 tw:text-[12px]">Как браузер представляется сайтам. Действует сразу на все вкладки; уже открытые страницы увидят его после обновления (F5). У вкладки в режиме устройства — User-Agent этого устройства.</p>
       <div class="fields tw:grid tw:grid-cols-[repeat(auto-fill,minmax(170px,1fr))] tw:gap-12">

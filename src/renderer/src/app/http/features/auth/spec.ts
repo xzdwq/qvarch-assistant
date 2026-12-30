@@ -53,6 +53,7 @@ const isSet = (n: { auth?: HttpAuth }) => (n.auth && n.auth.type !== 'none' && n
 export const spec: HttpFeature = {
   order: 30,
   label: 'Авторизация',
+  words: ['авторизация', 'auth', 'authorization', 'bearer', 'basic', 'oauth', 'keycloak', 'токен', 'token'],
   about: 'Bearer, Basic, API-ключ, OAuth 2 и Keycloak — у запроса или общая у папки',
   requestTabs: [{ id: 'auth', order: 30, label: 'Авторизация', count: isSet }],
   folderTabs: [{ id: 'auth', order: 30, label: 'Авторизация', count: isSet, prepare: (f) => void (f.auth ??= newAuth()) }],

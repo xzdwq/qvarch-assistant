@@ -2,7 +2,7 @@
  * The inspector's value sets and limits: what opens a group of the log, how long a group gathers, how much is kept —
  * all bounded, so a busy site never grows the app's memory or slows the window.
  */
-import type { Feature, FeatureAi } from '../../agent/featureAi'
+import type { FeatureAi, FeaturePart } from '../../agent/featureAi'
 
 /** What opens a group of the log: a person's act on the page, a page opened, a route of a single-page app, the page by itself. */
 export const ACTION_KINDS = ['click', 'input', 'submit', 'key', 'scroll', 'nav', 'route', 'background'] as const
@@ -139,7 +139,7 @@ export type CopyKind = (typeof COPY_KINDS)[number]
 /** What the page's code gives the agent as well. */
 const BY_EVAL: FeatureAi = { tools: ['page_eval'] }
 /** Each copy: its menu item, how the agent gets the same. */
-export const COPY_INFO: Record<CopyKind, Feature> = {
+export const COPY_INFO: Record<CopyKind, FeaturePart> = {
   html: { label: 'HTML элемента', ai: BY_EVAL },
   text: { label: 'Текст', ai: { tools: ['page_read'] } },
   css: { label: 'CSS (правила сайта)', ai: BY_EVAL },

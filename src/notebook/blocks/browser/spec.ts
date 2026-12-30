@@ -22,7 +22,7 @@ export const spec: BlockSpec<'browser'> = {
       title: 'Браузер',
       hint: 'Живые страницы во вкладках прямо в заметке; запросы и время загрузки',
       icon: 'browser',
-      keys: ['браузер', 'browser', 'сайт', 'страница', 'web', 'вкладка', 'запросы', 'network', 'iframe', 'троттлинг', 'throttling', 'медленная сеть', 'офлайн'],
+      words: ['браузер', 'browser', 'сайт', 'страница', 'web', 'вкладка', 'запросы', 'network', 'iframe', 'троттлинг', 'throttling', 'медленная сеть', 'офлайн'],
       run: (c) => ({ kind: 'insertBlock', markdown: browserBlockMd(c.freeName('browser', true)) }),
     },
   ],

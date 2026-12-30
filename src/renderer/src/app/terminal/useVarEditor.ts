@@ -24,9 +24,9 @@ export function useVarEditor({ cfg, saveCfg }: TermConfigState, shells: TermShel
       runError.value = remoteError(e)
     }
   }
-  // their values for the shell in front (its folder, its branch)
+  // their values for the shell in front (its folder, its branch), again when the settings came anew
   watch(
-    () => [sideTab.value, shells.curId.value, shells.byId(shells.curId.value)?.info.cwd, shells.byId(shells.curId.value)?.info.branch],
+    () => [cfg.value, sideTab.value, shells.curId.value, shells.byId(shells.curId.value)?.info.cwd, shells.byId(shells.curId.value)?.info.branch],
     () => sideTab.value === 'vars' && void loadValues(),
     { immediate: true },
   )

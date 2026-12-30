@@ -13,5 +13,5 @@ export interface SettingsPage extends Feature {
   appliesAtOnce?: boolean
 }
 
-/** A section the person alone sets (the agent never changes the app's settings). */
+/** A section the person alone sets (what the AI may set — the look and behaviour of the window — goes through `app_do`). */
 export const PERSON_SETS = (why: string): FeatureAi => ({ none: `настраивает только человек: ${why}` })

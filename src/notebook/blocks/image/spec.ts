@@ -23,7 +23,7 @@ export const spec: BlockSpec<'image'> = {
       title: 'Изображение',
       hint: 'Вставить картинку из файла',
       icon: 'image',
-      keys: ['изображение', 'картинка', 'фото', 'image', 'picture', 'img', 'photo'],
+      words: ['изображение', 'картинка', 'фото', 'image', 'picture', 'img', 'photo'],
       run: () => ({ kind: 'request', action: 'pickImage' }),
       preset: false,
     },

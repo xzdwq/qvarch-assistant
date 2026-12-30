@@ -1,6 +1,7 @@
 import { computed, ref, shallowRef, watch } from 'vue'
-import { DEFAULT_BROWSER_SETTINGS, type BrowserSettings, type ClosedTab, type Visit } from '@shared/browser'
+import type { ClosedTab, Visit } from '@shared/browser'
 import { dayBounds, dayOf, findVisits, historyDays, plural } from '@shared/browser/historyDays'
+import { browserSettings, setBrowserSettings } from '../../lib/browser'
 
 /** The history's list grows by this many at a time. */
 const PAGE = 300
@@ -11,8 +12,6 @@ const PAGE = 300
  * (the browser's settings). Read again each time the panel shows it.
  */
 export function useBrowserHistory(deps: { openUrl: (url: string, inNew?: boolean) => void; shown: () => boolean; toggle: () => void }) {
-  const bSettings = ref<BrowserSettings>({ ...DEFAULT_BROWSER_SETTINGS })
-  void window.qa.browser('settings').then((v) => (bSettings.value = v))
   const visits = shallowRef<Visit[]>([])
   /** The tabs the person closed, newest first (main's list — told again on each change). */
   const closed = shallowRef<ClosedTab[]>([])
@@ -72,8 +71,6 @@ export function useBrowserHistory(deps: { openUrl: (url: string, inNew?: boolean
     visits.value = visits.value.filter((v) => v.at < from)
     void window.qa.browser('visitsDelete', { from, to: now + 60e3 })
   }
-  async function setHistoryOn(on: boolean): Promise<void> {
-    bSettings.value = await window.qa.browser('setSettings', { history: on })
-  }
-  return { bSettings, visits, closed, closedFound, reopenClosed, histQ, histLimit, loadHistory, openHistory, histFound, histDays, histGo, histDel, histDelDay, histClear, setHistoryOn }
+  const setHistoryOn = (on: boolean): Promise<void> => setBrowserSettings({ history: on })
+  return { bSettings: browserSettings, visits, closed, closedFound, reopenClosed, histQ, histLimit, loadHistory, openHistory, histFound, histDays, histGo, histDel, histDelDay, histClear, setHistoryOn }
 }

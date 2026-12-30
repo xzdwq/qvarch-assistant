@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { PublicSettings } from '../../src/shared/types'
 import { DEFAULT_UI } from '../../src/shared/ui'
-import { settingsFormFrom, settingsPatchFrom, uiPresetPrefs } from '../../src/shared/settingsForm'
+import { settingsFormFrom, settingsPatchFrom, settingsSaved, uiPresetPrefs } from '../../src/shared/settingsForm'
 
 /** Saved settings as the screen opens with them. */
 function savedSettings(): PublicSettings {
@@ -26,11 +26,8 @@ function savedSettings(): PublicSettings {
 }
 
 describe('settings form', () => {
-  it('opens with the saved settings in the form units', () => {
+  it('opens with the saved settings', () => {
     const f = settingsFormFrom(savedSettings())
-    expect(f.idleMin).toBe(15)
-    expect(f.sampleSec).toBe(3)
-    expect(f.pillOpacity).toBe(85)
     expect(f.jiraProjects).toBe('ABC, XYZ')
     expect(f.jiraSecret).toBe('')
     expect(f.micId).toBe('')
@@ -38,36 +35,25 @@ describe('settings form', () => {
     expect(f.kinds.map((k) => k.productive)).toEqual([true, false, false])
   })
 
-  it("the day's log: older settings get the defaults (the terminal off), a change is saved", () => {
-    const f = settingsFormFrom(savedSettings())
-    expect(f.activityLog).toEqual({ note: true, run: true, terminal: false, agent: true })
-    f.activityLog.terminal = true
-    expect(settingsPatchFrom(f).activityLog).toEqual({ note: true, run: true, terminal: true, agent: true })
+  it('only what was changed is sent; a field emptied is sent as empty', () => {
+    const was = settingsFormFrom({ ...savedSettings(), jira: { clientId: 'app-id', site: 'https://example.com', projects: ['ABC'], syncMin: 15 } } as PublicSettings)
+    const patch = settingsSaved({ ...was, jiraClientId: '', jiraSite: ' ' }, was)
+    expect(Object.keys(patch)).toEqual(['jira'])
+    expect(Object.entries(patch.jira!)).toEqual([['clientId', undefined], ['site', undefined]])
+    expect(settingsSaved({ ...was }, was)).toEqual({})
   })
-  it('a missing opacity and sync interval fall back to the defaults', () => {
-    const s = savedSettings()
-    s.island = {}
-    s.jira = { projects: [], syncMin: undefined as unknown as number }
-    const f = settingsFormFrom(s)
-    expect(f.pillOpacity).toBe(100)
-    expect(f.jiraSyncMin).toBe(10)
-    expect(f.jiraClientId).toBe('')
-  })
-
-  it('saves the form back as settings: units, trimmed names, project keys from links', () => {
+  it('saves the form back as settings: trimmed names, project keys from links', () => {
     const f = settingsFormFrom(savedSettings())
-    f.idleMin = 0
-    f.sampleSec = 2
     f.kinds[0].label = '  Работа  '
     f.kinds.push({ id: 'k1', label: '   ', color: '#fff', icon: 'tag', productive: true })
     f.jiraClientId = '  '
     f.jiraProjects = 'abc, https://site.example/jira/software/projects/QQ/boards/1; abc'
     const p = settingsPatchFrom(f)
-    expect(p.idleThresholdSec).toBe(60)
-    expect(p.sampleIntervalMs).toBe(2000)
     expect(p.kinds?.map((k) => k.label)).toEqual(['Работа', 'Перерыв', 'Ревью'])
-    expect(p.jira).toEqual({ clientId: undefined, site: undefined, projects: ['ABC', 'QQ'], syncMin: 15 })
-    expect(p.island).toEqual({ opacity: 0.85 })
+    expect(p.jira).toEqual({ clientId: undefined, site: undefined, projects: ['ABC', 'QQ'] })
+    // what is set by a field of its own at once is not in the form (it would write an old value over)
+    for (const own of ['island', 'autoStart', 'countKeys', 'activityLog', 'idleThresholdSec']) expect(p).not.toHaveProperty(own)
+    expect(p.voice).not.toHaveProperty('enabled')
     // the secret never goes into the settings
     expect(JSON.stringify(p)).not.toContain('jiraSecret')
   })
@@ -92,7 +78,7 @@ describe('settings form', () => {
     expect(min.pill.combo).toBe(false)
     expect(min.island.wave).toBe(false)
     expect(min.timeline.stepSec).toBe(120)
-    expect(min.timeline).not.toBe(ui.timeline)
+    expect(min.pill).not.toBe(uiPresetPrefs('minimal', ui).pill)
     expect(min.theme).toBe(ui.theme)
     expect(min.menu).toBe(ui.menu)
     const full = uiPresetPrefs('full', ui)

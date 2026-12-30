@@ -23,7 +23,7 @@ export const spec: RunnableBlockSpec<'save'> = {
       title: 'Сохранить в файл',
       hint: 'Каждый прогон — новый файл с переменной (Excel / CSV / JSON / текст), только если данные изменились',
       icon: 'download',
-      keys: ['файл', 'сохранить', 'save', 'export', 'экспорт', 'выгрузка', 'excel', 'xlsx', 'csv', 'json', 'txt'],
+      words: ['файл', 'сохранить', 'save', 'export', 'экспорт', 'выгрузка', 'excel', 'xlsx', 'csv', 'json', 'txt'],
       run: (c) => ({ kind: 'insertBlock', markdown: saveMd('') }),
     },
   ],

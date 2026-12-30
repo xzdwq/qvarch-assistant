@@ -50,6 +50,7 @@ export class Store {
   private days = new Map<string, DayData>()
   private dirty = new Set<string>()
   private readonly dirtyListeners: ((day: string) => void)[] = []
+  private readonly taskListeners: (() => void)[] = []
   private settings: Settings
   /** Days, own tasks and the search index live in SQLite (data/qvarch.db). */
   readonly db: Db
@@ -280,10 +281,15 @@ export class Store {
     return this.db.tasks()
   }
 
+  /** Told when an own task is saved. */
+  onTasks(cb: () => void): void {
+    this.taskListeners.push(cb)
+  }
   /** Saves an own task; a new one gets the next number (Q-n). */
   putTask(t: LocalTask): LocalTask {
     const task = t.key ? t : { ...t, key: nextTaskKey(this.tasks(), this.lastTaskNo()) }
     this.db.putTask(task)
+    for (const cb of this.taskListeners) cb()
     if (taskNo(task.key) > this.lastTaskNo()) this.setLastTaskNo(taskNo(task.key))
     return task
   }

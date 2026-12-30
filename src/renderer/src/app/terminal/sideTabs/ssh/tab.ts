@@ -5,5 +5,6 @@ export const tab: TermSideTab = {
   order: 10,
   icon: 'monitor',
   label: 'Сессии SSH',
-  ai: { tools: ['ssh_sessions'] },
+  words: ['ssh', 'сервер', 'server', 'удалённый', 'remote', 'sftp'],
+  ai: { tools: ['ssh_sessions', 'ssh_session_save', 'ssh_session_delete'] },
 }

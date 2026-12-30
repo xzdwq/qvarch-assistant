@@ -11,7 +11,7 @@ import { settingsPanelsOf } from './settingsPageViews'
 
 const props = defineProps<{ settings: PublicSettings }>()
 const emit = defineEmits<{ changed: [s: PublicSettings] }>()
-const { cat, save, saved, saveError } = provideSettingsContext(props.settings, (s) => emit('changed', s))
+const { cat, save, saved, saveError } = provideSettingsContext(() => props.settings, (s) => emit('changed', s))
 /** Every section's panels, in the sections' order (a heavy one is made only while its section is open; the others stay, hidden). */
 const PANELS = SETTINGS_PAGES.flatMap((p) => settingsPanelsOf(p.id).map((panel, i) => ({ key: `${p.id}:${i}`, page: p.id, ...panel })))
 const appliesAtOnce = (id: string) => !!settingsPageOf(id)?.appliesAtOnce

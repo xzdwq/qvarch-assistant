@@ -27,7 +27,7 @@ export const spec: RunnableBlockSpec<'shell'> = {
       title: 'Оболочка — PowerShell / cmd / bash',
       hint: 'Команды на этом ПК или на сервере по SSH; вывод — значение по имени: {{имя.stdout}}, {{имя.lines}}',
       icon: 'terminal',
-      keys: ['оболочка', 'shell', 'powershell', 'pwsh', 'cmd', 'bash', 'терминал', 'terminal', 'команда', 'скрипт', 'ssh', 'сервер', 'консоль'],
+      words: ['оболочка', 'shell', 'powershell', 'pwsh', 'cmd', 'bash', 'терминал', 'terminal', 'команда', 'скрипт', 'ssh', 'сервер', 'консоль'],
       run: (c) => ({ kind: 'insertBlock', markdown: `\`\`\`powershell run name=${c.freeName('out')}\n\n\`\`\`` }),
     },
   ],

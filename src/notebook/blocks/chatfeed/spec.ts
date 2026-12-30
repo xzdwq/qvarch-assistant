@@ -6,6 +6,7 @@ export const spec: BlockSpec<'chatfeed'> = {
   kind: 'chatfeed',
   ai: { none: 'лента чатов — вид для человека, без настроек' },
   title: 'Лента чатов',
+  words: ['лента', 'feed', 'чаты', 'обсуждения'],
   detect: fenceOfLang('chatfeed'),
   estimateHeight: fixedHeight(640),
   rawEditable: true,

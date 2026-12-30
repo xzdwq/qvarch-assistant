@@ -41,6 +41,7 @@ function tellBody(b: HttpBody): string {
 export const spec: HttpFeature = {
   order: 40,
   label: 'Тело',
+  words: ['тело запроса', 'body', 'json', 'form-data', 'файл в запросе'],
   about: 'JSON, текст, поля формы с файлами, файл целиком',
   requestTabs: [{ id: 'body', order: 40, label: 'Тело', count: (r) => (r.body.mode === 'none' ? 0 : 1), shown: (r, vars) => !isSocketRequest(r, vars) }],
   ai: {

@@ -17,7 +17,7 @@ describe('the agent’s areas', () => {
   })
   it('each section’s work is in reach: HTTP, terminals, the API map, the release projects, taking tasks', () => {
     const names = new Set(tools.map((t) => t.name))
-    for (const n of ['http_list', 'http_save', 'http_run', 'http_delete', 'term_list', 'term_read', 'term_run', 'term_close', 'api_map', 'release_projects', 'work_take', 'chat_read'])
+    for (const n of ['http_list', 'http_save', 'http_run', 'http_delete', 'term_list', 'term_read', 'term_run', 'term_close', 'term_preset_save', 'term_var_save', 'term_watch_save', 'ssh_session_save', 'api_map', 'release_projects', 'work_take', 'chat_read'])
       expect(names, n).toContain(n)
   })
   it('what the person does by hand the agent can too: blocks moved, shifted, deleted; own tasks changed; notes moved and deleted', () => {

@@ -9,7 +9,7 @@ export const command: GeneralCommand = {
   title: 'Чек-лист',
   hint: 'Пункт с галочкой',
   icon: 'checkSquare',
-  keys: ['чек-лист', 'чеклист', 'задача', 'todo', 'checkbox', 'checklist', 'галочка'],
+  words: ['чек-лист', 'чеклист', 'задача', 'todo', 'checkbox', 'checklist', 'галочка'],
   run: () => ({ kind: 'insertText', text: '- [ ] ' }),
   ai: { none: 'обычный Markdown (`- [ ] `): ИИ пишет его сам' },
 }

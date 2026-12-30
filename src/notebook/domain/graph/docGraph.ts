@@ -1,11 +1,15 @@
 import type { GraphEdge, GraphEdgeType } from '../../../shared/notebook/graph'
-import { linksIn, parseDocLink, placeKey, type NoteLinkRef } from '../../../shared/notebook/links'
+import { EMOJI_IN, emojiKey, mayHaveEmoji } from '../../../shared/emoji'
+import { linksIn, parseChatLink, parseDocLink, placeKey, type NoteLinkRef } from '../../../shared/notebook/links'
 import { parseNoteLink } from '../../../shared/noteEvents'
 import { noteEmbedOf } from '../../../shared/notebook/noteEmbed'
 import { parseQuery } from '../../../shared/notebook/noteQuery'
 import { propEdges } from './propEdges'
 import { CODE_LANGS } from '../blockInfo'
 import { FENCE_OPEN, findFenceClose } from '../fence'
+import { findBlocks } from '../findBlocks'
+import { blockSpec } from '../../blocks/specs'
+import { command as emojiCommand } from '../../commands/general/emoji'
 import { endpointOf, httpEndpoints, urlsIn, type Endpoint } from './endpoints'
 import { sqlTables } from './sqlTables'
 import { tagsIn } from './tags'
@@ -75,8 +79,25 @@ const LINK_EDGES: Record<NoteLinkRef['kind'], (l: NoteLinkRef, line: number) => 
     return host ? { type: 'mentions', kind: 'host', name: host, label: host, line } : undefined
   },
   file: () => undefined,
-  // (a chat is no note: the graph keeps the notes' ties)
-  chat: () => undefined,
+  chat: (l, line) => {
+    const room = parseChatLink(l.target)
+    return room ? { type: 'links', kind: 'chat', name: room, label: ('label' in l && l.label) || room, line } : undefined
+  },
+}
+
+/** The components of the note: each kind once, as the function it is. */
+function blockEdges(text: string): GraphEdge[] {
+  return findBlocks(text.split('\n')).map((b) => ({ type: 'has', kind: 'feature', name: `block:${b.kind}`, label: blockSpec(b.kind).title, line: b.line0 - 1 }))
+}
+/** The emoji of the prose, and the function they are made by. */
+function emojiEdges(prose: string): GraphEdge[] {
+  if (!mayHaveEmoji(prose)) return []
+  return prose.split('\n').flatMap((l, line) =>
+    [...l.matchAll(EMOJI_IN)].flatMap(([e]): GraphEdge[] => [
+      { type: 'has', kind: 'feature', name: `command:${emojiCommand.id}`, label: emojiCommand.title, line },
+      { type: 'has', kind: 'emoji', name: emojiKey(e), label: e, line },
+    ]),
+  )
 }
 
 /** The note's text taken apart: its prose (fences blanked, lines kept) and its fenced blocks. */
@@ -107,6 +128,8 @@ export function docGraph(text: string): GraphEdge[] {
   }
   const { prose, fences } = partsOf(text)
   const lineOf = (needle: string) => Math.max(0, prose.slice(0, Math.max(0, prose.indexOf(needle))).split('\n').length - 1)
+  // (first: few, and never the ones cut off by EDGES_MAX)
+  for (const e of blockEdges(text)) add(e)
   for (const t of tagsIn(prose)) add({ type: 'tagged', kind: 'tag', name: t.name, label: t.label, line: t.line })
   prose.split('\n').forEach((l, line) => {
     const h = /^#{1,6}\s+(.+?)\s*#*\s*$/.exec(l)
@@ -120,6 +143,7 @@ export function docGraph(text: string): GraphEdge[] {
     if (e) add({ type: 'embeds', kind: 'note', name: e.note.replace(/\.md$/i, '').toLowerCase(), label: e.note, line })
   })
   for (const e of propEdges(text)) add(e)
+  for (const e of emojiEdges(prose)) add(e)
   for (const f of fences) {
     const family = Object.hasOwn(FAMILY_OF, f.lang) ? FAMILY_OF[f.lang] : undefined
     if (family) for (const e of FENCE_EDGES[family](f.body, f.line0)) add(e)

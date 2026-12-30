@@ -1,10 +1,11 @@
-import { PERSON_SETS, type SettingsPage } from '../../settingsPage'
+import type { SettingsPage } from '../../settingsPage'
 
 /** «Интерфейс» in the settings. */
 export const page: SettingsPage = {
   order: 50,
   icon: 'layers',
   label: 'Интерфейс',
+  words: ['интерфейс', 'interface', 'остров', 'island', 'таймлайн', 'timeline', 'поиск', 'клавиша поиска'],
   appliesAtOnce: true,
-  ai: PERSON_SETS('что и как показывает окно — личный выбор'),
+  ai: { tools: ['app_do'] },
 }
