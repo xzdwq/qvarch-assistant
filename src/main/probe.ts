@@ -8,6 +8,7 @@ export interface ProbeSample {
   pid: number
   proc: string
   path: string
+  /** The apps recording from a microphone: by Windows' privacy journal and by the sound system's active sessions. */
   mic: string[]
   /** Visible windows of call apps, "process\ttitle" — only when title capture is on. */
   cw?: string[]

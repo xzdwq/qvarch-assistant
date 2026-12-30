@@ -106,6 +106,57 @@ public class QaKeys : NativeWindow {
   [QaKeys]::Start()
 }
 
+# Who records right now, as the sound system itself knows (Core Audio): the processes with an active session on a
+# recording device - only their names, the sound is never opened. Windows' own journal below may stop being written.
+Add-Type -TypeDefinition @"
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+[ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class QaDevices {}
+[ComImport, InterfaceType(1), Guid("A95664D2-9614-4F35-A746-DE8DB63617E6")] interface IQaDevices { void List(int flow, int mask, out IQaList l); }
+[ComImport, InterfaceType(1), Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E")] interface IQaList { void Count(out int n); void Item(int i, out IQaDevice d); }
+[ComImport, InterfaceType(1), Guid("D666063F-1587-4E43-81F1-B948E807363F")] interface IQaDevice { void Activate(ref Guid id, int ctx, IntPtr p, [MarshalAs(UnmanagedType.IUnknown)] out object o); }
+[ComImport, InterfaceType(1), Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F")] interface IQaManager { void X1(); void X2(); void Sessions(out IQaSessions s); }
+[ComImport, InterfaceType(1), Guid("E2F5BB11-0570-40CA-ACDD-3AA01277DEE8")] interface IQaSessions { void Count(out int n); void Item(int i, [MarshalAs(UnmanagedType.IUnknown)] out object s); }
+[ComImport, InterfaceType(1), Guid("BFB7FF88-7239-4FC9-8FA2-07C950BE9C6D")] interface IQaSession { void State(out int s); void X2(); void X3(); void X4(); void X5(); void X6(); void X7(); void X8(); void X9(); void X10(); void X11(); void Pid(out int p); }
+public static class QaAudio {
+  static void Free(object o) { if (o != null) Marshal.ReleaseComObject(o); }
+  // flow: 1 - recording devices, 0 - playing ones
+  public static string[] Active(int flow) {
+    var names = new List<string>();
+    object e = null; IQaList list = null;
+    try {
+      e = new QaDevices();
+      ((IQaDevices)e).List(flow, 1, out list);
+      int n; list.Count(out n);
+      for (int i = 0; i < n; i++) {
+        IQaDevice d = null; object m = null; IQaSessions all = null;
+        // (a device pulled out meanwhile: the others are still read)
+        try {
+          list.Item(i, out d);
+          var id = typeof(IQaManager).GUID;
+          d.Activate(ref id, 23, IntPtr.Zero, out m);
+          ((IQaManager)m).Sessions(out all);
+          int c; all.Count(out c);
+          for (int k = 0; k < c; k++) {
+            object s = null;
+            try {
+              all.Item(k, out s);
+              int state, pid;
+              ((IQaSession)s).State(out state);
+              if (state != 1) continue;
+              ((IQaSession)s).Pid(out pid);
+              using (var p = System.Diagnostics.Process.GetProcessById(pid)) if (pid != 0) names.Add(p.ProcessName + ".exe");
+            } catch {} finally { Free(s); }
+          }
+        } catch {} finally { Free(all); Free(m); Free(d); }
+      }
+    } catch {} finally { Free(list); Free(e); }
+    return names.ToArray();
+  }
+}
+"@
+
 $micRoot = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone'
 
 function Get-MicUsers {
@@ -122,6 +173,7 @@ function Get-MicUsers {
       $users.Add($name)
     }
   }
+  foreach ($name in [QaAudio]::Active(1)) { if (-not $users.Contains($name)) { $users.Add($name) } }
   return ,$users.ToArray()
 }
 

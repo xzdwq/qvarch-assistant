@@ -107,6 +107,7 @@ describe('time helpers', () => {
 describe('call apps', () => {
   it('recognises call apps holding the microphone', () => {
     expect(isCallApp('MSTeams_8wekyb3d8bbwe')).toBe('Teams')
+    expect(isCallApp('ms-teams.exe')).toBe('Teams')
     expect(isCallApp('Zoom.exe')).toBe('Zoom')
     expect(isCallApp('SoundRecorder.exe')).toBeUndefined()
   })
